@@ -219,16 +219,65 @@ function criarRotas({ db, config }) {
     res.json({ itens, total, porFonte, pagina, paginas: Math.max(1, Math.ceil(total / tam)) });
   });
 
-  // Sacas do Mercado Livre de hoje (só leitura).
+  // Sacas do Mercado Livre de hoje: Delivery em destaque (zonas para os entregadores), Next,
+  // e a situação da mensagem de cada grupo, com botão para mandar de novo.
+  const SIT = { pendente: 'na_fila', enviando: 'na_fila', enviado: 'enviada', falhou: 'falhou', teste: 'teste' };
   r.get('/sacas', exigir, (req, res) => {
     const s = sacas.resumo(db);
+    const msg = (chave, grupo) => {
+      const doGrupo = s.avisos.filter((a) => a.envio === chave && a.grupo === grupo && !a.generico)
+        .sort((x, y) => String(y.criadoEm).localeCompare(String(x.criadoEm)));
+      const chegada = doGrupo.filter((a) => a.tipo === 'chegada');
+      const ult = chegada[0] || doGrupo[0];
+      const enviadas = doGrupo.filter((a) => a.situacao === 'enviado');
+      return {
+        situacao: ult ? SIT[ult.situacao] || ult.situacao : 'nenhuma',
+        tipo: ult ? ult.tipo : null,
+        em: ult ? (ult.enviadoEm || ult.criadoEm) : null,
+        erro: ult && ult.situacao === 'falhou' ? ult.erro : null,
+        enviadas: enviadas.length,
+        ultimaEnviadaEm: enviadas.length ? enviadas.map((a) => a.enviadoEm).sort().pop() : null
+      };
+    };
     res.json({
-      hoje: s.hoje, ultimaLeitura: s.ultimaLeitura,
-      envios: s.envios.filter((e) => e.hoje).map((e) => ({
-        numero: e.numero, status: e.status, sacas: e.sacas, delivery: e.entregar, next: e.extra,
-        pacotes: e.pacotes, caminhoEm: e.caminhoEm, chegouEm: e.recebidoEm
-      }))
+      hoje: s.hoje, ultimaLeitura: s.ultimaLeitura, envioLigado: Boolean(s.config.ativo),
+      envios: s.envios.filter((e) => e.hoje).map((e) => {
+        const previa = (g) => (e.previas.find((p) => p.grupo === g) || {}).texto || '';
+        return {
+          chave: e.chave, numero: e.numero, status: e.status, onda: e.onda || null,
+          caminhoEm: e.caminhoEm || null, chegouEm: e.recebidoEm || null, sacas: e.sacas ?? null,
+          detalhe: e.entregar !== null && e.entregar !== undefined,
+          delivery: (e.entregar || 0) > 0 ? {
+            sacas: e.entregar, pacotes: e.pacotes ?? null, paradas: e.paradas ?? null,
+            zonas: Array.isArray(e.zonas) ? e.zonas.map((z) => ({ nome: z.nome, pacotes: z.pacotes, paradas: z.paradas })) : [],
+            mensagem: msg(e.chave, 'delivery'), texto: previa('delivery')
+          } : null,
+          next: (e.extra || 0) > 0 ? { sacas: e.extra, mensagem: msg(e.chave, 'nex'), texto: previa('nex') } : null
+        };
+      })
     });
+  });
+
+  // Mandar a mensagem do grupo agora (quando não saiu sozinha, ou para avisar de novo).
+  const ultimoManual = new Map();
+  r.post('/sacas/enviar', exigir, (req, res) => {
+    const b = req.body || {};
+    const chave = String(b.envio || '').slice(0, 40);
+    const grupo = b.grupo === 'nex' ? 'nex' : b.grupo === 'delivery' ? 'delivery' : '';
+    if (!chave || !grupo) return res.status(400).json({ erro: 'Escolha o envio e o grupo.' });
+    const s = sacas.resumo(db);
+    if (!s.config.ativo) return res.status(409).json({ erro: 'O envio para o grupo está desligado pelo administrador.' });
+    const naFila = s.avisos.some((a) => a.envio === chave && a.grupo === grupo && !a.generico && ['pendente', 'enviando'].includes(a.situacao));
+    if (naFila) return res.status(409).json({ erro: 'Essa mensagem já está na fila. Aguarde um instante.' });
+    const k = `${chave}|${grupo}`;
+    if (Date.now() - (ultimoManual.get(k) || 0) < 60_000) return res.status(429).json({ erro: 'Acabou de ser enviada. Aguarde um minuto para mandar de novo.' });
+    try {
+      const a = sacas.enviarAgora(db, chave, grupo);
+      ultimoManual.set(k, Date.now());
+      const conta = contaLogada(db, req);
+      console.log(`[equipe] ${conta ? conta.usuario : '?'} pediu a mensagem ${grupo} do envio ${chave}`);
+      return res.json({ ok: true, situacao: SIT[a.situacao] || a.situacao });
+    } catch (e) { return res.status(409).json({ erro: e.message }); }
   });
 
   // Bipar etiqueta de cliente (dar baixa quando o cliente entrega o pacote na agência).

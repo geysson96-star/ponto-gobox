@@ -35,26 +35,41 @@
       <img src="/assets/wordmark.webp" alt="" class="marca-nome">
       <span class="etiqueta-admin">Equipe</span>
     </div>
-    <nav class="segmentos eq-abas" role="tablist" aria-label="Funções da agência">
-      <button type="button" class="segmento" data-tela="buscar" aria-current="page">Procurar pacote</button>
-      <button type="button" class="segmento" data-tela="agencia">Na agência</button>
-      <button type="button" class="segmento" data-tela="sacas">Sacas de hoje</button>
-      <button type="button" class="segmento" data-tela="bipar">Bipar etiquetas</button>
-      <a class="segmento segmento-link" href="/frete" target="_blank" rel="noopener">Cotar frete</a>
-    </nav>
-    <span id="quem" class="nota"></span>
-    <button type="button" id="sair" class="botao-secundario">Sair</button>
+    <div class="eq-quem"><span id="quem"></span><button type="button" id="sair" class="botao-secundario botao-pequeno">Sair</button></div>
   </header>
+  <nav class="eq-nav" aria-label="Funções da agência">
+    <button type="button" data-tela="inicio" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Início</span></button>
+    <button type="button" data-tela="buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5"/></svg><span>Procurar</span></button>
+    <button type="button" data-tela="sacas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2"/></svg><span>Sacas de hoje</span><b class="eq-badge" id="badge-sacas" hidden></b></button>
+    <button type="button" data-tela="agencia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10"/></svg><span>Na agência</span></button>
+    <button type="button" data-tela="bipar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6v12M7 6v12M10 6v12M14 6v12M17 6v12M20 6v12"/></svg><span>Bipar etiquetas</span></button>
+    <a href="/frete" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16V7h11v9M14 10h4l3 3v3h-7M7 19.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg><span>Cotar frete</span></a>
+  </nav>
 
   <main class="eq-conteudo">
-    <section id="tela-buscar" class="eq-tela">
+    <section id="tela-inicio" class="eq-tela">
+      <h1 id="saudacao">Bom dia</h1>
+      <form id="form-rapido" class="eq-busca">
+        <input id="codigo-rapido" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Bipe ou digite o código do pacote" aria-label="Código do pacote">
+        <button type="submit" class="botao-principal botao-medio">Procurar</button>
+      </form>
+      <div class="eq-resumo" id="resumo"></div>
+    </section>
+
+    <section id="tela-buscar" class="eq-tela" hidden>
       <h1>Procurar pacote</h1>
       <p class="nota">Bipe ou digite o código (ou parte dele). Mostra a empresa, se está na agência e quando chegou.</p>
       <form id="form-buscar" class="eq-busca">
-        <input id="codigo" name="codigo" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="BR2612345678901" aria-label="Código do pacote" autofocus>
+        <input id="codigo" name="codigo" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="BR2612345678901" aria-label="Código do pacote">
         <button type="submit" class="botao-principal botao-medio">Procurar</button>
       </form>
       <div id="resultado-busca" class="eq-resultados" aria-live="polite"></div>
+    </section>
+
+    <section id="tela-sacas" class="eq-tela" hidden>
+      <div class="eq-titulo-linha"><h1>Sacas do Mercado Livre hoje</h1><span class="nota" id="sacas-nota"></span></div>
+      <p class="eq-aviso" id="sacas-desligado" hidden>O envio de mensagens para os grupos está desligado pelo administrador. As mensagens não saem até ele ligar.</p>
+      <div id="lista-sacas" class="eq-sacas"></div>
     </section>
 
     <section id="tela-agencia" class="eq-tela" hidden>
@@ -66,12 +81,6 @@
         </div>
         <div class="eq-paginas" id="paginas-agencia"></div>
       </section>
-    </section>
-
-    <section id="tela-sacas" class="eq-tela" hidden>
-      <h1>Sacas do Mercado Livre hoje</h1>
-      <p class="nota" id="sacas-nota"></p>
-      <div id="lista-sacas" class="eq-sacas"></div>
     </section>
 
     <section id="tela-bipar" class="eq-tela" hidden>

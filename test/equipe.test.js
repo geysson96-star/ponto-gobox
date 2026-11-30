@@ -7,6 +7,7 @@ const { openDb } = require('../src/db');
 const { createApp } = require('../src/app');
 const imp = require('../src/importer');
 const fin = require('../src/financeiro');
+const sacas = require('../src/sacas');
 
 let server; let base; let db; let cookie = '';
 before(async () => {
@@ -96,6 +97,33 @@ test('equipe: login separado do dono, contagem de entradas, desligar e excluir',
   assert.equal(depois.total, 1);
   assert.equal((await eq('/pacotes', c2)).status, 401);
   assert.equal((await entrar2('agencia', 'senha-da-agencia')).status, 200);
+});
+
+test('equipe: sacas de hoje com Delivery em destaque e botão de mensagem', async () => {
+  const c = (await eq('/login', null, { method: 'POST', body: JSON.stringify({ usuario: 'agencia', senha: 'senha-da-agencia' }) })).headers.get('set-cookie').split(';')[0];
+  const agora = new Date().toISOString();
+  sacas.registrar(db, [{ numero: '078', status: 'recebido', entregar: 2, extra: 3, sacas: 5, recebidoEm: agora, caminhoEm: agora,
+    pacotes: 69, paradas: 49, zonas: [{ nome: 'zona 01', paradas: 20, pacotes: 30 }, { nome: 'zona 02', paradas: 29, pacotes: 39 }] }]);
+  const d = await (await eq('/sacas', c)).json();
+  assert.equal(d.envios.length, 1);
+  const e = d.envios[0];
+  assert.equal(e.numero, '078');
+  assert.equal(e.delivery.sacas, 2);
+  assert.equal(e.delivery.zonas.length, 2);
+  assert.equal(e.next.sacas, 3);
+  assert.match(e.delivery.texto, /DELIVERY/);
+  // Envio para o grupo desligado: o botão avisa.
+  assert.equal((await eq('/sacas/enviar', c, { method: 'POST', body: JSON.stringify({ envio: e.chave, grupo: 'delivery' }) })).status, 409);
+  sacas.salvarConfig(db, { ativo: true });
+  const ok = await eq('/sacas/enviar', c, { method: 'POST', body: JSON.stringify({ envio: e.chave, grupo: 'delivery' }) });
+  assert.equal(ok.status, 200);
+  // Já está na fila: não duplica.
+  assert.equal((await eq('/sacas/enviar', c, { method: 'POST', body: JSON.stringify({ envio: e.chave, grupo: 'delivery' }) })).status, 409);
+  const d2 = await (await eq('/sacas', c)).json();
+  assert.equal(d2.envios[0].delivery.mensagem.situacao, 'na_fila');
+  assert.equal(d2.envioLigado, true);
+  // Sem login: nada.
+  assert.equal((await eq('/sacas/enviar', null, { method: 'POST', body: JSON.stringify({ envio: e.chave, grupo: 'nex' }) })).status, 401);
 });
 
 test('faturamento dia a dia: soma dos dias bate com o total do mês', async () => {
