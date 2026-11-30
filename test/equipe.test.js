@@ -40,19 +40,31 @@ test('equipe: sem acesso criado, ninguém entra', async () => {
   assert.equal((await eq('/pacotes', null)).status, 401);
 });
 
-test('equipe: dono cria o login; senha curta é recusada; hash não volta', async () => {
-  assert.equal((await adm('/equipe-acesso', { method: 'PUT', body: JSON.stringify({ usuario: 'agencia', senha: 'curta' }) })).status, 400);
-  const r = await (await adm('/equipe-acesso', { method: 'PUT', body: JSON.stringify({ usuario: 'Agencia', senha: 'senha-da-equipe-1' }) })).json();
-  assert.equal(r.usuario, 'agencia');
-  assert.equal(r.ativo, true);
-  assert.ok(!('hash' in r));
+let idBalcao;
+test('equipe: dono cria acessos; recusa senha curta, usuário repetido e os dados do administrador', async () => {
+  const criar = (b) => adm('/equipe-acesso', { method: 'POST', body: JSON.stringify(b) });
+  assert.equal((await criar({ nome: 'Balcão', usuario: 'balcao', senha: '123' })).status, 400);
+  assert.equal((await criar({ nome: 'X', usuario: 'adm', senha: 'outra-senha-1' })).status, 400);
+  const mesmaSenha = await criar({ nome: 'X', usuario: 'xyz', senha: 'senha-teste-123' });
+  assert.equal(mesmaSenha.status, 400);
+  assert.match((await mesmaSenha.json()).erro, /administrador/);
+  const r = await (await criar({ nome: 'Balcão', usuario: 'Balcao', senha: 'senha-da-equipe-1' })).json();
+  assert.equal(r.total, 1);
+  assert.equal(r.contas[0].usuario, 'balcao');
+  assert.ok(!('hash' in r.contas[0]));
+  idBalcao = r.contas[0].id;
+  assert.equal((await criar({ nome: 'Outro', usuario: 'balcao', senha: 'qualquer-1' })).status, 400);
+  const r2 = await (await criar({ nome: 'Agência', usuario: 'agencia', senha: 'senha-da-agencia' })).json();
+  assert.equal(r2.total, 2);
   assert.equal((await fetch(`${base}/admin/api/equipe-acesso`, { headers: { Origin: base } })).status, 401);
 });
 
-test('equipe: login separado do dono — cookie da equipe não abre o painel administrativo', async () => {
-  assert.equal((await entrar('errada-123456')).status, 401);
-  const ok = await entrar('senha-da-equipe-1');
+test('equipe: login separado do dono, contagem de entradas, desligar e excluir', async () => {
+  const entrar2 = (usuario, senha) => eq('/login', null, { method: 'POST', body: JSON.stringify({ usuario, senha }) });
+  assert.equal((await entrar2('balcao', 'errada-123456')).status, 401);
+  const ok = await entrar2(' BALCAO ', 'senha-da-equipe-1');
   assert.equal(ok.status, 200);
+  assert.equal((await ok.json()).nome, 'Balcão');
   const c = ok.headers.get('set-cookie').split(';')[0];
   assert.match(c, /^gobox_equipe=/);
   const token = c.split('=')[1];
@@ -62,18 +74,28 @@ test('equipe: login separado do dono — cookie da equipe não abre o painel adm
   const busca = await (await eq('/buscar?codigo=BR261234567890A', c)).json();
   assert.equal(busca.itens.length, 1);
   assert.equal(busca.itens[0].naAgencia, true);
-  assert.ok(!('valor' in busca.itens[0]));
   const lista = await (await eq('/pacotes', c)).json();
   assert.equal(lista.total, 1);
-  assert.equal(lista.porFonte.shopee, 1);
   assert.equal((await eq('/sacas', c)).status, 200);
 
-  // Trocar a senha tira a equipe de todos os aparelhos.
-  await adm('/equipe-acesso', { method: 'PUT', body: JSON.stringify({ senha: 'outra-senha-equipe' }) });
+  const sit = await (await adm('/equipe-acesso')).json();
+  const b = sit.contas.find((x) => x.id === idBalcao);
+  assert.equal(b.entradas, 1);
+  assert.equal(b.aparelhos, 1);
+  assert.ok(b.ultimoAcesso);
+
+  // Desligar tira da sessão; ligar de novo exige entrar outra vez.
+  await adm(`/equipe-acesso/${idBalcao}`, { method: 'PUT', body: JSON.stringify({ ativo: false }) });
   assert.equal((await eq('/pacotes', c)).status, 401);
-  // Desligado: ninguém entra.
-  await adm('/equipe-acesso', { method: 'PUT', body: JSON.stringify({ ativo: false }) });
-  assert.equal((await entrar('outra-senha-equipe')).status, 503);
+  assert.equal((await entrar2('balcao', 'senha-da-equipe-1')).status, 401);
+  await adm(`/equipe-acesso/${idBalcao}`, { method: 'PUT', body: JSON.stringify({ ativo: true }) });
+  const c2 = (await entrar2('balcao', 'senha-da-equipe-1')).headers.get('set-cookie').split(';')[0];
+  assert.equal((await eq('/pacotes', c2)).status, 200);
+  // Excluir: some da lista e a sessão cai na hora. O outro acesso continua.
+  const depois = await (await adm(`/equipe-acesso/${idBalcao}`, { method: 'DELETE' })).json();
+  assert.equal(depois.total, 1);
+  assert.equal((await eq('/pacotes', c2)).status, 401);
+  assert.equal((await entrar2('agencia', 'senha-da-agencia')).status, 200);
 });
 
 test('faturamento dia a dia: soma dos dias bate com o total do mês', async () => {

@@ -275,35 +275,58 @@
   // Ao entrar no painel: aplica o menu salvo e os contadores.
 
   // ================= Acesso dos funcionários =================
-  let eqConfigurado = false;
-  async function carregarEq() {
-    try {
-      const d = await api('/equipe-acesso');
-      eqConfigurado = d.configurado;
-      const f = $('#eq-form');
-      f.ativo.checked = d.configurado ? d.ativo : true;
-      f.usuario.value = d.usuario || 'agencia';
-      f.senha.value = '';
-      $('#eq-senha-nota').textContent = d.configurado
-        ? 'Deixe em branco para manter a senha atual. Trocar a senha tira a equipe de todos os aparelhos.'
-        : 'Pelo menos 8 caracteres. Use uma senha diferente da sua.';
-      $('#eq-situacao').textContent = !d.configurado ? 'Ainda não criado'
-        : `${d.ativo ? 'Ligado' : 'Desligado'} · ${d.aparelhos} ${d.aparelhos === 1 ? 'aparelho conectado' : 'aparelhos conectados'}`;
-    } catch (e) { $('#eq-msg').textContent = e.message; }
+  const dataCurta = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'nunca');
+  function msgEq(texto, erro) { const m = $('#eq-msg'); m.textContent = texto; m.classList.toggle('erro', Boolean(erro)); }
+  function desenharEq(d) {
+    $('#eq-situacao').textContent = d.total ? `${d.total} ${d.total === 1 ? 'acesso criado' : 'acessos criados'} · ${d.ativos} ${d.ativos === 1 ? 'ligado' : 'ligados'}` : 'Nenhum acesso criado';
+    $('#eq-linhas').replaceChildren(...(d.contas.length ? d.contas.map((c) => {
+      const chave = el('input', { type: 'checkbox', 'aria-label': `Ligar ou desligar ${c.nome}` });
+      chave.checked = c.ativo;
+      chave.addEventListener('change', async () => {
+        try { desenharEq(await api(`/equipe-acesso/${c.id}`, { method: 'PUT', body: { ativo: chave.checked } })); msgEq(chave.checked ? `${c.nome} ligado.` : `${c.nome} desligado: saiu de todos os aparelhos.`); }
+        catch (e) { chave.checked = !chave.checked; msgEq(e.message, true); }
+      });
+      return el('tr', { class: c.ativo ? null : 'eq-desligado' },
+        el('td', {}, el('strong', {}, c.nome)),
+        el('td', {}, el('code', {}, c.usuario)),
+        el('td', {}, dataCurta(c.criadoEm)),
+        el('td', {}, dataCurta(c.ultimoAcesso), c.aparelhos ? el('small', { class: 'nota' }, ` · ${c.aparelhos} ${c.aparelhos === 1 ? 'aparelho' : 'aparelhos'}`) : null),
+        el('td', {}, num(c.entradas)),
+        el('td', {}, el('label', { class: 'fin-chave' }, chave, el('span', { class: 'fin-chave-trilho', 'aria-hidden': 'true' }))),
+        el('td', { class: 'eq-acoes' },
+          el('button', { type: 'button', class: 'botao-secundario botao-pequeno', onclick: async () => {
+            const nova = window.prompt(`Nova senha para "${c.usuario}" (mínimo 6 caracteres). Quem estiver usando esse acesso vai sair.`);
+            if (!nova) return;
+            try { desenharEq(await api(`/equipe-acesso/${c.id}`, { method: 'PUT', body: { senha: nova } })); msgEq(`Senha de ${c.nome} trocada.`); }
+            catch (e) { msgEq(e.message, true); }
+          } }, 'Trocar senha'),
+          el('button', { type: 'button', class: 'botao-secundario botao-pequeno', onclick: async () => {
+            if (!window.confirm(`Excluir o acesso "${c.nome}" (${c.usuario})? Quem estiver usando sai na hora.`)) return;
+            try { desenharEq(await api(`/equipe-acesso/${c.id}`, { method: 'DELETE' })); msgEq(`Acesso ${c.nome} excluído.`); }
+            catch (e) { msgEq(e.message, true); }
+          } }, 'Excluir')));
+    }) : [el('tr', { class: 'eq-vazio-linha' }, el('td', { colspan: '7' }, 'Nenhum acesso ainda. Crie o primeiro abaixo.'))]));
   }
+  async function carregarEq() {
+    try { desenharEq(await api('/equipe-acesso')); } catch (e) { msgEq(e.message, true); }
+  }
+  $('#eq-ver')?.addEventListener('click', () => {
+    const i = $('#eq-form [name="eq-chave"]');
+    i.type = i.type === 'password' ? 'text' : 'password';
+    $('#eq-ver').textContent = i.type === 'password' ? 'Mostrar' : 'Ocultar';
+  });
   $('#eq-form')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const f = ev.target;
-    const corpo = { usuario: f.usuario.value, ativo: f.ativo.checked };
-    if (f.senha.value) corpo.senha = f.senha.value;
-    else if (!eqConfigurado) { $('#eq-msg').textContent = 'Crie uma senha para a equipe.'; f.senha.focus(); return; }
-    $('#eq-msg').textContent = 'Salvando…';
+    const corpo = { nome: f['eq-nome'].value, usuario: f['eq-login'].value, senha: f['eq-chave'].value };
+    if (!corpo.usuario.trim()) { msgEq('Escolha um usuário.', true); f['eq-login'].focus(); return; }
+    if (corpo.senha.length < 6) { msgEq('A senha precisa ter pelo menos 6 caracteres.', true); f['eq-chave'].focus(); return; }
+    msgEq('Criando…');
     try {
-      await api('/equipe-acesso', { method: 'PUT', body: corpo });
-      f.senha.value = '';
-      $('#eq-msg').textContent = 'Salvo. Passe o usuário e a senha para a equipe pessoalmente.';
-      carregarEq();
-    } catch (e) { $('#eq-msg').textContent = e.message; }
+      desenharEq(await api('/equipe-acesso', { method: 'POST', body: corpo }));
+      msgEq(`Acesso criado. Usuário: ${corpo.usuario.trim().toLowerCase()}. Passe a senha pessoalmente.`);
+      f.reset(); f['eq-chave'].type = 'password'; $('#eq-ver').textContent = 'Mostrar';
+    } catch (e) { msgEq(e.message, true); }
   });
   window.goboxAcessoEquipe = { abrir: carregarEq, fechar() {} };
 

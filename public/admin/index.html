@@ -443,18 +443,29 @@
       <div class="cabecalho">
         <div>
           <h1>Acesso dos funcionários</h1>
-          <p class="descricao">Um login só da agência para o painel da equipe. Lá eles procuram pacotes, veem o que está na agência, as sacas de hoje e bipam etiquetas de clientes. Não aparece faturamento, folha, notas fiscais, entregadores nem integrações.</p>
+          <p class="descricao">Logins para o painel da equipe. Lá eles procuram pacotes, veem o que está na agência, as sacas de hoje e bipam etiquetas de clientes. Não aparece faturamento, folha, notas fiscais, entregadores nem integrações.</p>
         </div>
         <div class="acoes"><a href="/equipe/" class="botao-secundario botao-link" target="_blank" rel="noopener">Abrir o painel da equipe</a></div>
       </div>
-      <form id="eq-form" class="site-ajustes" novalidate autocomplete="off">
-        <section class="tabela-bloco site-bloco">
-          <div class="fin-titulo-bloco"><h2>Login da agência</h2><span class="nota" id="eq-situacao"></span></div>
-          <div class="site-linha"><label class="fin-chave"><input type="checkbox" name="ativo" aria-label="Ligar ou desligar o acesso da equipe"><span class="fin-chave-trilho" aria-hidden="true"></span></label><div><strong>Acesso da equipe ligado</strong><p class="nota">Desligado, ninguém entra no painel da equipe e quem estiver dentro sai na hora.</p></div></div>
-          <div class="site-linha eq-campos"><div><label for="eq-usuario"><strong>Usuário</strong></label><p class="nota">Letras minúsculas e números, sem espaços. Ex.: agencia</p><input id="eq-usuario" name="usuario" maxlength="30" autocomplete="off" spellcheck="false"></div></div>
-          <div class="site-linha eq-campos"><div><label for="eq-senha"><strong>Senha da equipe</strong></label><p class="nota" id="eq-senha-nota">Pelo menos 8 caracteres. Use uma senha diferente da sua.</p><input id="eq-senha" name="senha" type="password" maxlength="100" autocomplete="new-password"></div></div>
-        </section>
-        <div class="site-rodape"><p id="eq-msg" class="nota" role="status"></p><button type="submit" class="botao-principal botao-medio">Salvar acesso</button></div>
+      <section class="tabela-bloco">
+        <div class="fin-titulo-bloco"><h2>Acessos criados</h2><span class="nota" id="eq-situacao"></span></div>
+        <div class="tabela-rolagem">
+          <table class="eq-lista">
+            <thead><tr><th scope="col">Nome</th><th scope="col">Usuário</th><th scope="col">Criado em</th><th scope="col">Último acesso</th><th scope="col">Entradas</th><th scope="col">Ligado</th><th scope="col"><span class="sr-only">Ações</span></th></tr></thead>
+            <tbody id="eq-linhas"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <form id="eq-form" class="tabela-bloco eq-novo" novalidate autocomplete="off">
+        <div class="fin-titulo-bloco"><h2>Criar novo acesso</h2><span class="nota">Uma senha diferente da sua</span></div>
+        <div class="eq-novo-campos">
+          <label>Nome <span class="nota">quem vai usar</span><input name="eq-nome" maxlength="40" placeholder="Balcão" autocomplete="off"></label>
+          <label>Usuário <span class="nota">sem espaços</span><input name="eq-login" maxlength="30" placeholder="balcao" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other"></label>
+          <label>Senha <span class="nota">mínimo 6</span><span class="eq-senha-caixa"><input name="eq-chave" type="password" maxlength="100" autocomplete="new-password" data-lpignore="true" data-form-type="other"><button type="button" class="botao-texto" id="eq-ver">Mostrar</button></span></label>
+          <button type="submit" class="botao-principal botao-medio">Criar acesso</button>
+        </div>
+        <p id="eq-msg" class="nota eq-msg" role="status"></p>
       </form>
     </section>
 

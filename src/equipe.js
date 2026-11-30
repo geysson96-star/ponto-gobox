@@ -20,50 +20,105 @@ const portal = require('./portal');
 
 const COOKIE = 'gobox_equipe';
 const HORAS_SESSAO = 15 * 24; // 15 dias no computador da agência
-const CHAVE = 'equipe:acesso';
+const CHAVE = 'equipe:contas';
+const CHAVE_ANTIGA = 'equipe:acesso';
+const MAX_CONTAS = 30;
 
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const agoraIso = () => new Date().toISOString();
+function erro(msg, status = 400) { const e = new Error(msg); e.status = status; return e; }
 
 function preparar(db) {
   db.exec(`CREATE TABLE IF NOT EXISTS sessoes_equipe (token_hash TEXT PRIMARY KEY, created_at TEXT NOT NULL, expires_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS financeiro (chave TEXT PRIMARY KEY, json TEXT NOT NULL);`);
+  const cols = db.prepare('PRAGMA table_info(sessoes_equipe)').all().map((c) => c.name);
+  if (!cols.includes('conta_id')) db.exec('ALTER TABLE sessoes_equipe ADD COLUMN conta_id TEXT');
 }
-function lerAcesso(db) {
-  const r = db.prepare('SELECT json FROM financeiro WHERE chave = ?').get(CHAVE);
+function lerKV(db, chave) {
+  const r = db.prepare('SELECT json FROM financeiro WHERE chave = ?').get(chave);
   try { return r ? JSON.parse(r.json) : null; } catch { return null; }
 }
-function gravarAcesso(db, v) {
-  db.prepare('INSERT INTO financeiro (chave, json) VALUES (?, ?) ON CONFLICT(chave) DO UPDATE SET json = excluded.json').run(CHAVE, JSON.stringify(v));
+function lerContas(db) {
+  const c = lerKV(db, CHAVE);
+  if (Array.isArray(c)) return c;
+  // Versão anterior: um login só. Vira o primeiro acesso da lista.
+  const a = lerKV(db, CHAVE_ANTIGA);
+  if (a && a.hash) {
+    const contas = [{ id: crypto.randomBytes(6).toString('hex'), nome: 'Agência', usuario: a.usuario, hash: a.hash, ativo: a.ativo !== false,
+      criadoEm: a.atualizadoEm || agoraIso(), ultimoAcesso: null, entradas: 0 }];
+    gravarContas(db, contas); // grava já, para o id ficar fixo
+    return contas;
+  }
+  return [];
+}
+function gravarContas(db, contas) {
+  db.prepare('INSERT INTO financeiro (chave, json) VALUES (?, ?) ON CONFLICT(chave) DO UPDATE SET json = excluded.json').run(CHAVE, JSON.stringify(contas));
+  db.prepare('DELETE FROM financeiro WHERE chave = ?').run(CHAVE_ANTIGA);
   require('./eventos').emit('estado');
 }
-function derrubarSessoes(db) {
-  db.prepare('DELETE FROM sessoes_equipe').run();
+function derrubarSessoes(db, contaId) {
+  if (contaId) db.prepare('DELETE FROM sessoes_equipe WHERE conta_id = ? OR conta_id IS NULL').run(contaId);
+  else db.prepare('DELETE FROM sessoes_equipe').run();
   require('./eventos').emit('estado');
 }
 
 // ---------- para o painel do dono ----------
 function situacao(db) {
-  const a = lerAcesso(db);
   const agora = agoraIso();
-  const sessoes = db.prepare('SELECT COUNT(*) AS n FROM sessoes_equipe WHERE expires_at > ?').get(agora).n;
-  return { configurado: Boolean(a && a.hash), ativo: Boolean(a && a.hash && a.ativo), usuario: a ? a.usuario : '', atualizadoEm: a ? a.atualizadoEm : null, aparelhos: sessoes };
+  const abertas = new Map(db.prepare('SELECT conta_id, COUNT(*) AS n FROM sessoes_equipe WHERE expires_at > ? GROUP BY conta_id').all(agora).map((x) => [x.conta_id, x.n]));
+  const contas = lerContas(db).map((c) => ({
+    id: c.id, nome: c.nome, usuario: c.usuario, ativo: c.ativo, criadoEm: c.criadoEm,
+    ultimoAcesso: c.ultimoAcesso || null, entradas: c.entradas || 0, aparelhos: abertas.get(c.id) || 0
+  }));
+  return { contas, total: contas.length, ativos: contas.filter((c) => c.ativo).length };
 }
-function erro(msg, status = 400) { const e = new Error(msg); e.status = status; return e; }
-async function salvarAcesso(db, { usuario, senha, ativo }) {
-  const atual = lerAcesso(db) || {};
-  const u = String(usuario ?? atual.usuario ?? '').trim().toLowerCase();
-  if (!/^[a-z0-9._-]{3,30}$/.test(u)) throw erro('Usuário: de 3 a 30 letras ou números, sem espaços.');
-  const novo = { ...atual, usuario: u, ativo: ativo === undefined ? (atual.ativo ?? true) : Boolean(ativo), atualizadoEm: agoraIso() };
-  if (senha !== undefined && senha !== null && senha !== '') {
-    const s = String(senha);
-    if (s.length < 8 || s.length > 100) throw erro('A senha precisa ter pelo menos 8 caracteres.');
-    novo.hash = await bcrypt.hash(s, 12);
+async function validarSenha(senha, config) {
+  const s = String(senha || '');
+  if (s.length < 6 || s.length > 100) throw erro('A senha precisa ter pelo menos 6 caracteres.');
+  // O navegador costuma preencher sozinho com a senha do administrador: não deixa usar a mesma.
+  if (config && config.ADMIN_PASSWORD_HASH) {
+    let igual = false;
+    try { igual = await bcrypt.compare(s, config.ADMIN_PASSWORD_HASH); } catch { igual = false; }
+    if (igual) throw erro('Essa é a senha do administrador (o navegador pode ter preenchido sozinho). Digite outra senha para a equipe.');
   }
-  if (!novo.hash) throw erro('Crie uma senha para a equipe.');
-  const derrubar = novo.hash !== atual.hash || novo.usuario !== atual.usuario || !novo.ativo;
-  gravarAcesso(db, novo);
-  if (derrubar) derrubarSessoes(db);
+  return bcrypt.hash(s, 12);
+}
+function validarUsuario(u, config, contas, ignorarId) {
+  const usuario = String(u || '').trim().toLowerCase();
+  if (!/^[a-z0-9._-]{3,30}$/.test(usuario)) throw erro('Usuário: de 3 a 30 letras ou números, sem espaços nem acentos.');
+  if (config && config.ADMIN_USER && usuario === String(config.ADMIN_USER).trim().toLowerCase()) {
+    throw erro('Esse é o usuário do administrador (o navegador pode ter preenchido sozinho). Escolha outro, como "balcao".');
+  }
+  if (contas.some((c) => c.usuario === usuario && c.id !== ignorarId)) throw erro('Já existe um acesso com esse usuário.');
+  return usuario;
+}
+async function criarConta(db, config, { nome, usuario, senha }) {
+  const contas = lerContas(db);
+  if (contas.length >= MAX_CONTAS) throw erro(`Limite de ${MAX_CONTAS} acessos. Exclua algum antes de criar outro.`);
+  const u = validarUsuario(usuario, config, contas);
+  const n = String(nome || '').trim().slice(0, 40) || u;
+  const hash = await validarSenha(senha, config);
+  contas.push({ id: crypto.randomBytes(6).toString('hex'), nome: n, usuario: u, hash, ativo: true, criadoEm: agoraIso(), ultimoAcesso: null, entradas: 0 });
+  gravarContas(db, contas);
+  return situacao(db);
+}
+async function editarConta(db, config, id, { nome, senha, ativo }) {
+  const contas = lerContas(db);
+  const c = contas.find((x) => x.id === id);
+  if (!c) throw erro('Acesso não encontrado.', 404);
+  let derrubar = false;
+  if (nome !== undefined) c.nome = String(nome).trim().slice(0, 40) || c.usuario;
+  if (senha !== undefined && senha !== null && senha !== '') { c.hash = await validarSenha(senha, config); derrubar = true; }
+  if (ativo !== undefined) { c.ativo = Boolean(ativo); if (!c.ativo) derrubar = true; }
+  gravarContas(db, contas);
+  if (derrubar) derrubarSessoes(db, id);
+  return situacao(db);
+}
+function excluirConta(db, id) {
+  const contas = lerContas(db);
+  if (!contas.some((c) => c.id === id)) throw erro('Acesso não encontrado.', 404);
+  gravarContas(db, contas.filter((c) => c.id !== id));
+  derrubarSessoes(db, id);
   return situacao(db);
 }
 
@@ -79,14 +134,15 @@ function cookies(req) {
 function attrs(config, maxAge) {
   return ['Path=/', 'HttpOnly', 'SameSite=Strict', `Max-Age=${maxAge}`, ...(config.COOKIE_SECURE ? ['Secure'] : [])].join('; ');
 }
-function logado(db, req) {
-  const a = lerAcesso(db);
-  if (!a || !a.ativo || !a.hash) return false;
+function contaLogada(db, req) {
   const t = cookies(req)[COOKIE];
-  if (!t) return false;
-  const r = db.prepare('SELECT expires_at FROM sessoes_equipe WHERE token_hash = ?').get(sha256(t));
-  return Boolean(r && Date.parse(r.expires_at) > Date.now());
+  if (!t) return null;
+  const r = db.prepare('SELECT expires_at, conta_id FROM sessoes_equipe WHERE token_hash = ?').get(sha256(t));
+  if (!r || Date.parse(r.expires_at) <= Date.now()) return null;
+  const c = lerContas(db).find((x) => x.id === r.conta_id);
+  return c && c.ativo ? c : null;
 }
+const logado = (db, req) => Boolean(contaLogada(db, req));
 
 let hashFalso = null;
 function criarRotas({ db, config }) {
@@ -101,22 +157,24 @@ function criarRotas({ db, config }) {
   });
 
   r.post('/login', limiteLogin, async (req, res) => {
-    const a = lerAcesso(db);
-    if (!a || !a.hash || !a.ativo) return res.status(503).json({ erro: 'O acesso da equipe ainda não foi liberado pelo administrador.' });
+    const contas = lerContas(db).filter((c) => c.ativo && c.hash);
+    if (!contas.length) return res.status(503).json({ erro: 'O acesso da equipe ainda não foi liberado pelo administrador.' });
     const { usuario, senha } = req.body || {};
-    const userOk = String(usuario || '').trim().toLowerCase() === a.usuario;
+    const conta = contas.find((c) => c.usuario === String(usuario || '').trim().toLowerCase());
     if (!hashFalso) hashFalso = bcrypt.hashSync(crypto.randomBytes(16).toString('hex'), 12);
     let ok = false;
-    try { ok = await bcrypt.compare(String(senha || ''), userOk ? a.hash : hashFalso); } catch { ok = false; }
-    if (!userOk || !ok) return res.status(401).json({ erro: 'Usuário ou senha incorretos.' });
+    try { ok = await bcrypt.compare(String(senha || ''), conta ? conta.hash : hashFalso); } catch { ok = false; }
+    if (!conta || !ok) return res.status(401).json({ erro: 'Usuário ou senha incorretos.' });
     const token = crypto.randomBytes(32).toString('base64url');
     const agora = agoraIso();
     db.prepare('DELETE FROM sessoes_equipe WHERE expires_at < ?').run(agora);
-    db.prepare('INSERT INTO sessoes_equipe (token_hash, created_at, expires_at) VALUES (?, ?, ?)')
-      .run(sha256(token), agora, new Date(Date.now() + HORAS_SESSAO * 3600_000).toISOString());
-    require('./eventos').emit('estado');
+    db.prepare('INSERT INTO sessoes_equipe (token_hash, created_at, expires_at, conta_id) VALUES (?, ?, ?, ?)')
+      .run(sha256(token), agora, new Date(Date.now() + HORAS_SESSAO * 3600_000).toISOString(), conta.id);
+    const todas = lerContas(db);
+    const c = todas.find((x) => x.id === conta.id);
+    if (c) { c.ultimoAcesso = agora; c.entradas = (c.entradas || 0) + 1; gravarContas(db, todas); }
     res.setHeader('Set-Cookie', `${COOKIE}=${token}; ${attrs(config, HORAS_SESSAO * 3600)}`);
-    return res.json({ ok: true });
+    return res.json({ ok: true, nome: conta.nome });
   });
   r.post('/logout', (req, res) => {
     const t = cookies(req)[COOKIE];
@@ -124,7 +182,7 @@ function criarRotas({ db, config }) {
     res.setHeader('Set-Cookie', `${COOKIE}=; ${attrs(config, 0)}`);
     res.json({ ok: true });
   });
-  r.get('/me', (req, res) => res.json({ autenticado: logado(db, req) }));
+  r.get('/me', (req, res) => { const c = contaLogada(db, req); res.json({ autenticado: Boolean(c), nome: c ? c.nome : null }); });
 
   const exigir = (req, res, next) => (logado(db, req) ? next() : res.status(401).json({ erro: 'Sessão expirada. Entre novamente.' }));
   const pacote = (p) => ({
@@ -184,4 +242,4 @@ function criarRotas({ db, config }) {
   return r;
 }
 
-module.exports = { criarRotas, situacao, salvarAcesso, preparar, logado, COOKIE };
+module.exports = { criarRotas, situacao, criarConta, editarConta, excluirConta, preparar, logado, COOKIE };

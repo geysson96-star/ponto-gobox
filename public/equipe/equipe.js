@@ -36,7 +36,8 @@
     ev.preventDefault();
     $('#erro-login').textContent = '';
     try {
-      await api('/login', { method: 'POST', body: { usuario: $('#usuario').value, senha: $('#senha').value } });
+      const r = await api('/login', { method: 'POST', body: { usuario: $('#usuario').value, senha: $('#senha').value } });
+      $('#quem').textContent = r.nome || '';
       $('#senha').value = '';
       mostrarPainel();
     } catch (e) { $('#erro-login').textContent = e.message; }
@@ -151,5 +152,5 @@
   });
 
   // ---------- início ----------
-  api('/me').then((d) => (d.autenticado ? mostrarPainel() : mostrarLogin())).catch(mostrarLogin);
+  api('/me').then((d) => { if (d.autenticado) { $('#quem').textContent = d.nome || ''; mostrarPainel(); } else mostrarLogin(); }).catch(mostrarLogin);
 }());

@@ -428,6 +428,22 @@ p.fin-origem { margin: 0; }
 .dia-tabela .dia-soma th, .dia-tabela .dia-soma td { border-top: 2px solid var(--borda-clara); font-weight: 600; }
 
 /* Acesso dos funcionários */
-.eq-campos input { width: 100%; max-width: 360px; min-height: 40px; padding: 8px 12px; border: 1px solid var(--borda); border-radius: 10px; font: inherit; font-size: 14px; color: var(--texto); }
-.eq-campos { padding-left: 76px; }
-@media (max-width: 640px) { .eq-campos { padding-left: 20px; } }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#aba-acesso-equipe .tabela-bloco { margin-top: 18px; }
+.eq-lista { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 640px; }
+.eq-lista th, .eq-lista td { padding: 11px 10px; text-align: left; border-top: 1px solid var(--borda-clara); vertical-align: middle; }
+.eq-lista thead th { border-top: 0; font-size: 12px; font-weight: 600; color: var(--texto-suave); }
+.eq-lista code { font-size: 13px; background: var(--superficie); padding: 2px 8px; border-radius: 6px; }
+.eq-lista .eq-acoes { text-align: right; white-space: nowrap; }
+.eq-lista .eq-acoes button + button { margin-left: 6px; }
+.eq-lista .eq-desligado td { color: #AEAEB2; }
+.eq-vazio-linha td { color: var(--texto-suave); padding: 18px 10px; }
+.eq-novo-campos { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; padding: 16px 20px 6px; }
+.eq-novo-campos label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; flex: 1 1 180px; }
+.eq-novo-campos label .nota { font-weight: 400; font-size: 12px; }
+.eq-novo-campos input { width: 100%; min-height: 42px; padding: 8px 12px; border: 1px solid var(--borda); border-radius: 10px; font: inherit; font-size: 15px; font-weight: 400; color: var(--texto); }
+.eq-senha-caixa { position: relative; display: block; }
+.eq-senha-caixa .botao-texto { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); }
+.eq-senha-caixa input { padding-right: 84px; }
+.eq-msg { padding: 4px 20px 16px; min-height: 1.4em; }
+.eq-msg.erro { color: var(--erro-texto); }

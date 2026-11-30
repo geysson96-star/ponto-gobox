@@ -170,7 +170,7 @@ function criar({ db, config, fetchFn = fetch, log = console }) {
       financeiro: tem('financeiro') ? db.prepare('SELECT chave, json FROM financeiro').all() : [],
       settings: db.prepare('SELECT source, json FROM settings').all(),
       sessions: db.prepare('SELECT token_hash, created_at, expires_at FROM sessions WHERE expires_at > ?').all(new Date().toISOString()),
-      sessoesEquipe: tem('sessoes_equipe') ? db.prepare('SELECT token_hash, created_at, expires_at FROM sessoes_equipe WHERE expires_at > ?').all(new Date().toISOString()) : [],
+      sessoesEquipe: tem('sessoes_equipe') ? db.prepare('SELECT token_hash, created_at, expires_at, conta_id FROM sessoes_equipe WHERE expires_at > ?').all(new Date().toISOString()) : [],
       acessos: tem('acessos') ? db.prepare('SELECT dia, visitas, consultas, encontrados, visitantes FROM acessos').all() : []
     };
   }
@@ -185,8 +185,8 @@ function criar({ db, config, fetchFn = fetch, log = console }) {
       for (const r of e.settings || []) s.run(r.source, r.json);
       const se = db.prepare('INSERT OR REPLACE INTO sessions (token_hash, created_at, expires_at) VALUES (?, ?, ?)');
       for (const r of e.sessions || []) se.run(r.token_hash, r.created_at, r.expires_at);
-      const sq = db.prepare('INSERT OR REPLACE INTO sessoes_equipe (token_hash, created_at, expires_at) VALUES (?, ?, ?)');
-      for (const r of e.sessoesEquipe || []) sq.run(r.token_hash, r.created_at, r.expires_at);
+      const sq = db.prepare('INSERT OR REPLACE INTO sessoes_equipe (token_hash, created_at, expires_at, conta_id) VALUES (?, ?, ?, ?)');
+      for (const r of e.sessoesEquipe || []) sq.run(r.token_hash, r.created_at, r.expires_at, r.conta_id || null);
       // Contador de acessos: fica o maior valor (o servidor pode ter contado algo antes de restaurar).
       const a = db.prepare(`INSERT INTO acessos (dia, visitas, consultas, encontrados, visitantes) VALUES (?, ?, ?, ?, ?)
         ON CONFLICT(dia) DO UPDATE SET visitas = MAX(visitas, excluded.visitas), consultas = MAX(consultas, excluded.consultas),

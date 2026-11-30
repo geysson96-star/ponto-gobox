@@ -444,11 +444,13 @@ function createApp({ config, db, robo = null }) {
   admin.put('/site', requireAdmin, (req, res) => res.json({ ajustes: site.salvar(db, req.body || {}) }));
 
   // ---------- Acesso dos funcionários ----------
-  admin.get('/equipe-acesso', requireAdmin, (req, res) => { equipe.preparar(db); res.json(equipe.situacao(db)); });
-  admin.put('/equipe-acesso', requireAdmin, async (req, res) => {
-    try { equipe.preparar(db); res.json(await equipe.salvarAcesso(db, req.body || {})); }
-    catch (e) { res.status(e.status || 400).json({ erro: e.message }); }
-  });
+  const equipeRota = (fn) => async (req, res) => {
+    try { equipe.preparar(db); res.json(await fn(req)); } catch (e) { res.status(e.status || 400).json({ erro: e.message }); }
+  };
+  admin.get('/equipe-acesso', requireAdmin, equipeRota(() => equipe.situacao(db)));
+  admin.post('/equipe-acesso', requireAdmin, equipeRota((req) => equipe.criarConta(db, config, req.body || {})));
+  admin.put('/equipe-acesso/:id', requireAdmin, equipeRota((req) => equipe.editarConta(db, config, String(req.params.id), req.body || {})));
+  admin.delete('/equipe-acesso/:id', requireAdmin, equipeRota((req) => equipe.excluirConta(db, String(req.params.id))));
 
   // ---------- Financeiro ----------
   admin.get('/financeiro', requireAdmin, (req, res) => {
