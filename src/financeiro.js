@@ -463,8 +463,102 @@ function relatorioAno(db, ano = Number(mesAtual().slice(0, 4))) {
   return { ano, mesAtual: atual, geradoEm: new Date().toISOString(), meses };
 }
 
+
+// ---------- Dia a dia ----------
+// Para cada dia do mês: quantos pacotes entraram, quantos saíram e quanto rendeu cada empresa.
+// O ganho do dia segue as mesmas regras do mês (Shopee pela saída, em faixas; ML e Correios pela
+// chegada) e é ajustado para que a soma dos dias bata com o total do mês na aba "Mês".
+// Os dias já contados ficam guardados (os pacotes antigos são apagados depois de 60 dias).
+const cacheDias = new Map();
+function diaADia(db, mes = mesAtual()) {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) throw new Error('Mês inválido.');
+  const c = cacheDias.get(mes);
+  if (c && c.db === db && (c.versao === versaoPacotes || Date.now() - c.em < 60_000)) return c.res;
+  const res = calcularDias(db, mes);
+  cacheDias.set(mes, { db, versao: versaoPacotes, em: Date.now(), res });
+  if (cacheDias.size > 24) cacheDias.delete(cacheDias.keys().next().value);
+  return res;
+}
+function calcularDias(db, mes) {
+  const r = resumo(db, mes);
+  const { ini, fim, ultimoDia } = limitesDoMes(mes);
+  const dia = (col) => `CAST(strftime('%d', datetime(${col}, '-3 hours')) AS INTEGER)`;
+  const vazio = () => ({ entraram: { shopee: 0, ml: 0, correios: 0 }, sairam: 0, shopeeExp: 0, shopeeRet: 0, ml: { delivery: 0, pickup: 0 }, correios: 0 });
+  const dias = Array.from({ length: ultimoDia }, vazio);
+  const chegada = 'COALESCE(recebido_em, first_seen_at)';
+  for (const l of db.prepare(`SELECT source, ${dia(chegada)} AS d, COUNT(*) AS n FROM packages
+    WHERE ${chegada} >= ? AND ${chegada} < ? AND (volume IS NULL OR volume = 'shipment') GROUP BY 1, 2`).all(ini, fim)) {
+    if (dias[l.d - 1] && l.source in dias[l.d - 1].entraram) dias[l.d - 1].entraram[l.source] = l.n;
+  }
+  for (const l of db.prepare(`SELECT ${dia('saida_em')} AS d, COUNT(*) AS n FROM packages
+    WHERE saida_em >= ? AND saida_em < ? GROUP BY 1`).all(ini, fim)) if (dias[l.d - 1]) dias[l.d - 1].sairam = l.n;
+  for (const l of db.prepare(`SELECT ${dia('saida_em')} AS d, COALESCE(tipo, '') = 'retirada' AS ret, COUNT(*) AS n FROM packages
+    WHERE source = 'shopee' AND saida_em >= ? AND saida_em < ? AND (
+      (COALESCE(tipo, '') = 'retirada' AND situacao = 'retirado') OR (COALESCE(tipo, '') <> 'retirada' AND situacao IN ('enviado', 'saiu')))
+    GROUP BY 1, 2`).all(ini, fim)) if (dias[l.d - 1]) dias[l.d - 1][l.ret ? 'shopeeRet' : 'shopeeExp'] = l.n;
+  for (const l of db.prepare(`SELECT source, tipo, ${dia(chegada)} AS d, COUNT(*) AS n FROM packages
+    WHERE source IN ('ml', 'correios') AND ${chegada} >= ? AND ${chegada} < ? AND (volume IS NULL OR volume = 'shipment')
+    GROUP BY 1, 2, 3`).all(ini, fim)) {
+    const x = dias[l.d - 1];
+    if (!x) continue;
+    if (l.source === 'correios') x.correios += l.n;
+    else if (l.tipo === 'retirada') x.ml.pickup += l.n;
+    else if (l.tipo !== 'nex') x.ml.delivery += l.n;
+  }
+  // Valor bruto de cada dia (Shopee em faixas acumuladas no mês).
+  let accExp = 0; let accRet = 0;
+  const bruto = dias.map((x) => {
+    const shopee = porFaixas(accExp + x.shopeeExp) - porFaixas(accExp) + porFaixas(accRet + x.shopeeRet) - porFaixas(accRet);
+    accExp += x.shopeeExp; accRet += x.shopeeRet;
+    return { shopee, ml: x.ml.delivery * VALORES_ML.delivery + x.ml.pickup * VALORES_ML.pickup, correios: x.correios * VALOR_CORREIOS };
+  });
+  // Ajusta para bater com o total do mês (medalha, totais oficiais dos portais, ajustes manuais).
+  const alvo = { shopee: r.shopee.total, ml: r.ml.total, correios: r.correios.total };
+  const fator = {};
+  for (const k of ['shopee', 'ml', 'correios']) {
+    const soma = bruto.reduce((s, b) => s + b[k], 0);
+    fator[k] = soma > 0 ? alvo[k] / soma : 1;
+  }
+  const guardado = ler(db, `diario:${mes}`, {});
+  const hoje = mes === mesAtual() ? new Date(Date.now() + FUSO_MS).getUTCDate() : ultimoDia;
+  const lista = [];
+  const novoGuardado = { ...guardado };
+  for (let i = 0; i < ultimoDia; i += 1) {
+    const x = dias[i]; const b = bruto[i];
+    let linha = {
+      dia: i + 1,
+      entraram: x.entraram.shopee + x.entraram.ml + x.entraram.correios,
+      entraramPor: x.entraram,
+      sairam: x.sairam,
+      ganho: { shopee: centavos(b.shopee * fator.shopee), ml: centavos(b.ml * fator.ml), correios: centavos(b.correios * fator.correios) }
+    };
+    linha.total = centavos(linha.ganho.shopee + linha.ganho.ml + linha.ganho.correios);
+    // Pacotes antigos já apagados: vale o que foi guardado quando ainda existiam.
+    const g = guardado[i + 1];
+    if (g && g.entraram > linha.entraram) linha = { ...g, dia: i + 1, guardado: true };
+    else if (linha.entraram || linha.sairam || linha.total) novoGuardado[i + 1] = { entraram: linha.entraram, entraramPor: linha.entraramPor, sairam: linha.sairam, ganho: linha.ganho, total: linha.total };
+    lista.push(linha);
+  }
+  if (JSON.stringify(novoGuardado) !== JSON.stringify(guardado)) gravar(db, `diario:${mes}`, novoGuardado);
+  const passados = lista.slice(0, hoje);
+  const comMovimento = passados.filter((l) => l.entraram || l.total);
+  const somaTotal = centavos(lista.reduce((s, l) => s + l.total, 0));
+  const melhor = comMovimento.reduce((m, l) => (!m || l.total > m.total ? l : m), null);
+  return {
+    mes, ultimoDia, hoje: mes === mesAtual() ? hoje : null, dias: lista,
+    resumo: {
+      total: somaTotal, totalMes: r.total,
+      entraram: lista.reduce((s, l) => s + l.entraram, 0),
+      sairam: lista.reduce((s, l) => s + l.sairam, 0),
+      mediaDia: comMovimento.length ? centavos(somaTotal / comMovimento.length) : 0,
+      diasComMovimento: comMovimento.length,
+      melhorDia: melhor ? { dia: melhor.dia, total: melhor.total } : null
+    }
+  };
+}
+
 module.exports = {
-  relatorioAno, registrarFechamento,
+  diaADia, relatorioAno, registrarFechamento,
   resumo, salvarAjustes, salvarMedalha, salvarEstimado, salvarEstimadoMl, salvarOficialMl, salvarTotaisShopee, mesAtual, limitesDoMes,
   calcularShopee, calcularMlQuinzena, porFaixas, valorDoPacote, MEDALHAS_PADRAO
 };

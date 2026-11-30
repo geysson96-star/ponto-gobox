@@ -38,29 +38,34 @@
     </div>
     <div class="menu">
       <div class="grupo-menu">
-        <button type="button" class="item-menu" data-aba="inicio"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Visão geral</span></button>
+        <button type="button" class="item-menu" data-aba="inicio"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Início</span></button>
       </div>
-      <div class="grupo-menu" role="group" aria-labelledby="gm-operacao">
-        <span class="titulo-grupo" id="gm-operacao">Operação</span>
+      <div class="grupo-menu" role="group" aria-labelledby="gm-agencia">
+        <span class="titulo-grupo" id="gm-agencia">Agência</span>
         <button type="button" class="item-menu" data-aba="pacotes"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10"/></svg><span>Pacotes na agência</span></button>
         <button type="button" class="item-menu" data-aba="sacas"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2"/></svg><span>Chegada de sacas</span><span class="contador" id="contador-sacas" hidden></span></button>
         <button type="button" class="item-menu" data-aba="etiquetas"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg><span>Etiquetas dos clientes</span></button>
         <button type="button" class="item-menu" data-aba="fretes"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16V7h11v9M14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/></svg><span>Cotação de fretes</span></button>
       </div>
+      <div class="grupo-menu" role="group" aria-labelledby="gm-resultados">
+        <span class="titulo-grupo" id="gm-resultados">Resultados</span>
+        <button type="button" class="item-menu" data-aba="financeiro"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg><span>Faturamento</span></button>
+        <button type="button" class="item-menu" data-aba="acessos"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Uso do site</span></button>
+      </div>
       <div class="grupo-menu" role="group" aria-labelledby="gm-equipe">
         <span class="titulo-grupo" id="gm-equipe">Equipe</span>
-        <button type="button" class="item-menu" data-aba="ponto"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Controle de ponto</span></button>
+        <button type="button" class="item-menu" data-aba="ponto"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Ponto e horas</span></button>
+        <button type="button" class="item-menu" data-aba="folha"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6"/></svg><span>Folha de pagamento</span></button>
         <button type="button" class="item-menu" data-aba="motoboys"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a5 5 0 0 1 3.5 6"/></svg><span>Entregadores</span><span class="contador" id="contador-motoboys" hidden></span></button>
       </div>
-      <div class="grupo-menu" role="group" aria-labelledby="gm-financeiro">
-        <span class="titulo-grupo" id="gm-financeiro">Financeiro</span>
-        <button type="button" class="item-menu" data-aba="financeiro"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg><span>Faturamento</span></button>
-        <button type="button" class="item-menu" data-aba="contabilidade"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6"/></svg><span>Folha e notas fiscais</span></button>
+      <div class="grupo-menu" role="group" aria-labelledby="gm-fiscal">
+        <span class="titulo-grupo" id="gm-fiscal">Fiscal</span>
+        <button type="button" class="item-menu" data-aba="notas"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3"/></svg><span>Notas fiscais</span></button>
       </div>
       <div class="grupo-menu" role="group" aria-labelledby="gm-sistema">
         <span class="titulo-grupo" id="gm-sistema">Sistema</span>
-        <button type="button" class="item-menu" data-aba="acessos"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Estatísticas do site</span></button>
-        <button type="button" class="item-menu" data-aba="configuracoes"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Integrações</span></button>
+        <button type="button" class="item-menu" data-aba="acesso-equipe"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Acesso dos funcionários</span></button>
+        <button type="button" class="item-menu" data-aba="configuracoes"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Integrações e site</span></button>
       </div>
     </div>
     <div class="rodape-menu">
@@ -158,10 +163,14 @@
       <div class="cabecalho">
         <div>
           <h1>Faturamento</h1>
-          <p class="descricao">Quanto a GoBox ganhou no mês com cada empresa. Shopee conta o que saiu no mês (total expedido e retiradas); Mercado Livre e Correios, o que chegou. O que os portais não mostram entra em “Ajustes”.</p>
+          <p class="descricao">Quanto a GoBox ganhou e quantos pacotes entraram, dia a dia e no mês. Shopee conta o que saiu; Mercado Livre e Correios, o que chegou.</p>
+          <div class="segmentos" role="tablist" aria-label="Período">
+            <button type="button" class="segmento" data-fin-vista="dias" aria-current="page">Dia a dia</button>
+            <button type="button" class="segmento" data-fin-vista="mes">Mês</button>
+            <a class="segmento segmento-link" href="/admin/relatorio.html" target="_blank" rel="noopener">Ano (PDF)</a>
+          </div>
         </div>
         <div class="acoes">
-          <a href="/admin/relatorio.html" class="botao-secundario botao-link" target="_blank" rel="noopener">Relatório em PDF</a>
           <button type="button" id="fin-olho" class="botao-olho" aria-pressed="false" aria-label="Ocultar valores" title="Ocultar valores"></button>
           <label class="campo-mes" for="fin-mes">Mês
             <select id="fin-mes"></select>
@@ -169,6 +178,24 @@
         </div>
       </div>
 
+      <div id="fin-vista-dias">
+        <div class="dia-metricas" id="dia-metricas"></div>
+        <section class="tabela-bloco dia-grafico-bloco">
+          <div class="fin-titulo-bloco"><h2>Ganho por dia</h2><span class="dia-legenda"><span><i class="fin-ponto shopee"></i>Shopee</span><span><i class="fin-ponto ml"></i>Mercado Livre</span><span><i class="fin-ponto correios"></i>Correios</span></span></div>
+          <div class="dia-grafico" id="dia-grafico" role="img" aria-label="Gráfico do ganho por dia"></div>
+        </section>
+        <section class="tabela-bloco">
+          <div class="fin-titulo-bloco"><h2>Dia a dia</h2><span class="nota" id="dia-nota"></span></div>
+          <div class="tabela-rolagem">
+            <table class="dia-tabela">
+              <thead><tr><th scope="col">Dia</th><th scope="col">Entraram</th><th scope="col">Saíram</th><th scope="col">Shopee</th><th scope="col">Mercado Livre</th><th scope="col">Correios</th><th scope="col">Ganho do dia</th></tr></thead>
+              <tbody id="dia-linhas"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <div id="fin-vista-mes" hidden>
       <section class="fin-total" aria-live="polite">
         <div>
           <div class="fin-rotulo">Total do mês, as três empresas</div>
@@ -190,6 +217,7 @@
         <summary>Como cada valor é calculado</summary>
         <div id="fin-regras"></div>
       </details>
+      </div>
     </section>
 
     <!-- Aba Sacas (Mercado Livre: entrada de unidades + aviso no grupo) -->
@@ -407,6 +435,26 @@
           <div id="site-menu" class="site-menu"></div>
         </section>
         <div class="site-rodape"><p id="site-msg" class="nota" role="status"></p><button type="submit" class="botao-principal botao-medio">Salvar ajustes</button></div>
+      </form>
+    </section>
+
+    <!-- Aba Acesso dos funcionários -->
+    <section id="aba-acesso-equipe" class="aba" hidden>
+      <div class="cabecalho">
+        <div>
+          <h1>Acesso dos funcionários</h1>
+          <p class="descricao">Um login só da agência para o painel da equipe. Lá eles procuram pacotes, veem o que está na agência, as sacas de hoje e bipam etiquetas de clientes. Não aparece faturamento, folha, notas fiscais, entregadores nem integrações.</p>
+        </div>
+        <div class="acoes"><a href="/equipe/" class="botao-secundario botao-link" target="_blank" rel="noopener">Abrir o painel da equipe</a></div>
+      </div>
+      <form id="eq-form" class="site-ajustes" novalidate autocomplete="off">
+        <section class="tabela-bloco site-bloco">
+          <div class="fin-titulo-bloco"><h2>Login da agência</h2><span class="nota" id="eq-situacao"></span></div>
+          <div class="site-linha"><label class="fin-chave"><input type="checkbox" name="ativo" aria-label="Ligar ou desligar o acesso da equipe"><span class="fin-chave-trilho" aria-hidden="true"></span></label><div><strong>Acesso da equipe ligado</strong><p class="nota">Desligado, ninguém entra no painel da equipe e quem estiver dentro sai na hora.</p></div></div>
+          <div class="site-linha eq-campos"><div><label for="eq-usuario"><strong>Usuário</strong></label><p class="nota">Letras minúsculas e números, sem espaços. Ex.: agencia</p><input id="eq-usuario" name="usuario" maxlength="30" autocomplete="off" spellcheck="false"></div></div>
+          <div class="site-linha eq-campos"><div><label for="eq-senha"><strong>Senha da equipe</strong></label><p class="nota" id="eq-senha-nota">Pelo menos 8 caracteres. Use uma senha diferente da sua.</p><input id="eq-senha" name="senha" type="password" maxlength="100" autocomplete="new-password"></div></div>
+        </section>
+        <div class="site-rodape"><p id="eq-msg" class="nota" role="status"></p><button type="submit" class="botao-principal botao-medio">Salvar acesso</button></div>
       </form>
     </section>
 

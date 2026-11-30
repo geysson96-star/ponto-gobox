@@ -5,7 +5,9 @@
 const eventos = require('./eventos');
 
 const CHAVE = 'site:ajustes';
-const ABAS_MENU = ['inicio', 'pacotes', 'sacas', 'fretes', 'ponto', 'motoboys', 'financeiro', 'contabilidade', 'acessos'];
+const ABAS_MENU = ['inicio', 'pacotes', 'sacas', 'etiquetas', 'fretes', 'financeiro', 'acessos', 'ponto', 'folha', 'motoboys', 'notas'];
+// Nome antigo: "Folha e notas fiscais" virou dois itens.
+const trocaAntiga = (l) => l.flatMap((x) => (x === 'contabilidade' ? ['folha', 'notas'] : [x]));
 
 const PADRAO = {
   aviso: { ativo: false, texto: '' },
@@ -39,7 +41,7 @@ function ajustes(db) {
     abas: { ...PADRAO.abas, ...(s.abas || {}) },
     selos: bool(s.selos, PADRAO.selos),
     manutencao: bool(s.manutencao, PADRAO.manutencao),
-    menuOculto: Array.isArray(s.menuOculto) ? s.menuOculto.filter((x) => ABAS_MENU.includes(x)) : []
+    menuOculto: Array.isArray(s.menuOculto) ? [...new Set(trocaAntiga(s.menuOculto))].filter((x) => ABAS_MENU.includes(x)) : []
   };
 }
 
@@ -62,7 +64,7 @@ function salvar(db, corpo) {
   if (c.abas) a.abas = { frete: bool(c.abas.frete, a.abas.frete), entregador: bool(c.abas.entregador, a.abas.entregador) };
   a.selos = bool(c.selos, a.selos);
   a.manutencao = bool(c.manutencao, a.manutencao);
-  if (Array.isArray(c.menuOculto)) a.menuOculto = [...new Set(c.menuOculto.filter((x) => ABAS_MENU.includes(x)))];
+  if (Array.isArray(c.menuOculto)) a.menuOculto = [...new Set(trocaAntiga(c.menuOculto).filter((x) => ABAS_MENU.includes(x)))];
   garantir(db);
   db.prepare(`INSERT INTO financeiro (chave, json) VALUES (?, ?)
               ON CONFLICT(chave) DO UPDATE SET json = excluded.json`).run(CHAVE, JSON.stringify(a));

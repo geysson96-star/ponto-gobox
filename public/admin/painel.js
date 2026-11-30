@@ -82,7 +82,7 @@
       if (d.sacas.falhas) itens.push(['perigo', `${d.sacas.falhas} aviso(s) de sacas falharam no envio`, 'Chegada de sacas', 'sacas']);
       if (d.sacas.envios) itens.push(['ok', `${d.sacas.envios} envio(s) de sacas hoje${d.sacas.envioLigado ? '' : ' (aviso em modo teste)'}`, 'Chegada de sacas', 'sacas']);
       const art = { Correios: 'dos', Shopee: 'da' };
-      for (const e of d.notasParaEmitir) itens.push(['alerta', `Nota fiscal ${art[e] || 'do'} ${e} pronta para emitir`, 'Notas fiscais', 'contabilidade']);
+      for (const e of d.notasParaEmitir) itens.push(['alerta', `Nota fiscal ${art[e] || 'do'} ${e} pronta para emitir`, 'Notas fiscais', 'notas']);
       if (d.persistencia === false) itens.push(['perigo', 'Cópia de segurança no Firebase desligada: os dados se perdem se o servidor reiniciar', 'Integrações', 'configuracoes']);
       if (!itens.length) itens.push(['ok', 'Tudo em dia por aqui.', null, null]);
       $('#vg-lista').replaceChildren(...itens.map(([tipo, texto, rotulo, aba]) => el('li', { class: `vg-item ${tipo}` },
@@ -225,8 +225,8 @@
 
   // ================= Site público e menu =================
   const NOMES_MENU = {
-    inicio: 'Visão geral', pacotes: 'Pacotes na agência', sacas: 'Chegada de sacas', fretes: 'Cotação de fretes',
-    ponto: 'Controle de ponto', motoboys: 'Entregadores', financeiro: 'Faturamento', contabilidade: 'Folha e notas fiscais', acessos: 'Estatísticas do site'
+    inicio: 'Início', pacotes: 'Pacotes na agência', sacas: 'Chegada de sacas', etiquetas: 'Etiquetas dos clientes', fretes: 'Cotação de fretes',
+    financeiro: 'Faturamento', acessos: 'Uso do site', ponto: 'Ponto e horas', folha: 'Folha de pagamento', motoboys: 'Entregadores', notas: 'Notas fiscais'
   };
   function aplicarMenu(ocultos) {
     for (const b of $$('.item-menu')) b.hidden = (ocultos || []).includes(b.dataset.aba);
@@ -273,6 +273,40 @@
   });
 
   // Ao entrar no painel: aplica o menu salvo e os contadores.
+
+  // ================= Acesso dos funcionários =================
+  let eqConfigurado = false;
+  async function carregarEq() {
+    try {
+      const d = await api('/equipe-acesso');
+      eqConfigurado = d.configurado;
+      const f = $('#eq-form');
+      f.ativo.checked = d.configurado ? d.ativo : true;
+      f.usuario.value = d.usuario || 'agencia';
+      f.senha.value = '';
+      $('#eq-senha-nota').textContent = d.configurado
+        ? 'Deixe em branco para manter a senha atual. Trocar a senha tira a equipe de todos os aparelhos.'
+        : 'Pelo menos 8 caracteres. Use uma senha diferente da sua.';
+      $('#eq-situacao').textContent = !d.configurado ? 'Ainda não criado'
+        : `${d.ativo ? 'Ligado' : 'Desligado'} · ${d.aparelhos} ${d.aparelhos === 1 ? 'aparelho conectado' : 'aparelhos conectados'}`;
+    } catch (e) { $('#eq-msg').textContent = e.message; }
+  }
+  $('#eq-form')?.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const f = ev.target;
+    const corpo = { usuario: f.usuario.value, ativo: f.ativo.checked };
+    if (f.senha.value) corpo.senha = f.senha.value;
+    else if (!eqConfigurado) { $('#eq-msg').textContent = 'Crie uma senha para a equipe.'; f.senha.focus(); return; }
+    $('#eq-msg').textContent = 'Salvando…';
+    try {
+      await api('/equipe-acesso', { method: 'PUT', body: corpo });
+      f.senha.value = '';
+      $('#eq-msg').textContent = 'Salvo. Passe o usuário e a senha para a equipe pessoalmente.';
+      carregarEq();
+    } catch (e) { $('#eq-msg').textContent = e.message; }
+  });
+  window.goboxAcessoEquipe = { abrir: carregarEq, fechar() {} };
+
   window.addEventListener('gobox:painel', async () => {
     try { const { ajustes: a } = await api('/site'); aplicarMenu(a.menuOculto); } catch { /* menu completo */ }
     try { const d = await api('/visao-geral'); contador('motoboys', d.entregadores.pendente); contador('sacas', falhasSacas(d.sacas)); window.__goboxUltimaFalhaSacas = d.sacas.ultimaFalha; } catch { /* sem contadores */ }

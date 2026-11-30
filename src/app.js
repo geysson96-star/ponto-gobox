@@ -23,6 +23,7 @@ const fretes = require('./fretes');
 const portal = require('./portal');
 const entregadores = require('./entregadores');
 const site = require('./site');
+const equipe = require('./equipe');
 
 function createApp({ config, db, robo = null }) {
   const app = express();
@@ -442,6 +443,13 @@ function createApp({ config, db, robo = null }) {
   admin.get('/site', requireAdmin, (req, res) => res.json({ ajustes: site.ajustes(db) }));
   admin.put('/site', requireAdmin, (req, res) => res.json({ ajustes: site.salvar(db, req.body || {}) }));
 
+  // ---------- Acesso dos funcionários ----------
+  admin.get('/equipe-acesso', requireAdmin, (req, res) => { equipe.preparar(db); res.json(equipe.situacao(db)); });
+  admin.put('/equipe-acesso', requireAdmin, async (req, res) => {
+    try { equipe.preparar(db); res.json(await equipe.salvarAcesso(db, req.body || {})); }
+    catch (e) { res.status(e.status || 400).json({ erro: e.message }); }
+  });
+
   // ---------- Financeiro ----------
   admin.get('/financeiro', requireAdmin, (req, res) => {
     try {
@@ -449,6 +457,10 @@ function createApp({ config, db, robo = null }) {
       try { financeiro.registrarFechamento(db, r); } catch { /* fechamento é só para o relatório */ }
       res.json(r);
     } catch (e) { res.status(400).json({ erro: e.message }); }
+  });
+  admin.get('/financeiro/dias', requireAdmin, (req, res) => {
+    try { res.json(financeiro.diaADia(db, req.query.mes ? String(req.query.mes) : undefined)); }
+    catch (e) { res.status(400).json({ erro: e.message }); }
   });
   admin.get('/financeiro/relatorio', requireAdmin, (req, res) => {
     try { res.json(financeiro.relatorioAno(db, req.query.ano || undefined)); }
@@ -696,6 +708,8 @@ function createApp({ config, db, robo = null }) {
   });
 
   app.use('/admin/api', admin);
+  // Painel dos funcionários (login próprio da agência, sem dados financeiros).
+  app.use('/equipe/api', equipe.criarRotas({ db, config }));
 
   // Arquivos estáticos (página pública e painel).
   // Modo manutenção: páginas públicas mostram um aviso (painel e APIs continuam).

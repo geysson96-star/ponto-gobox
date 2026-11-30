@@ -104,8 +104,13 @@
   // ---------- Abas ----------
   // Abas que aparecem destacadas no menu como outra (Integrações reúne três telas).
   const MENU_DE = { site: 'configuracoes', importacoes: 'configuracoes' };
+  // Folha de pagamento e Notas fiscais são a mesma tela (contabilidade), abertas na parte certa.
+  const PARTE_DE = { folha: 'cc', notas: 'nf' };
   function trocarAba(aba) {
-    if (!$(`#aba-${aba}`)) aba = 'inicio';
+    if (aba === 'contabilidade') aba = 'folha';
+    const parte = PARTE_DE[aba];
+    const secao = parte ? 'contabilidade' : aba;
+    if (!$(`#aba-${secao}`)) { aba = 'inicio'; }
     const noMenu = MENU_DE[aba] || aba;
     for (const b of $$('.item-menu')) {
       if (b.dataset.aba === noMenu) b.setAttribute('aria-current', 'page');
@@ -114,19 +119,23 @@
     for (const b of $$('[data-ir]')) {
       if (b.dataset.ir === aba) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     }
-    for (const s of $$('.aba')) s.hidden = s.id !== `aba-${aba}`;
+    for (const s of $$('.aba')) s.hidden = s.id !== `aba-${parte ? 'contabilidade' : aba}`;
     if (location.hash.slice(1) !== aba) history.replaceState(null, '', `#${aba}`);
     window.scrollTo(0, 0);
     if (aba === 'pacotes') { carregarRobo(); carregarFontes(); carregarPacotes(); }
     if (aba === 'importacoes') carregarImportacoes();
     if (aba === 'configuracoes') carregarConfiguracoes();
     for (const [nome, mod] of [['financeiro', 'goboxFinanceiro'], ['sacas', 'goboxSacas'], ['acessos', 'goboxAcessos'], ['fretes', 'goboxFretes'],
-      ['inicio', 'goboxInicio'], ['motoboys', 'goboxEntregadores'], ['site', 'goboxSite'], ['etiquetas', 'goboxPortal']]) {
+      ['inicio', 'goboxInicio'], ['motoboys', 'goboxEntregadores'], ['site', 'goboxSite'], ['etiquetas', 'goboxPortal'], ['acesso-equipe', 'goboxAcessoEquipe']]) {
       if (window[mod]) window[mod][aba === nome ? 'abrir' : 'fechar']();
     }
     // Ponto e Folha: carregam só quando abertas pela primeira vez (entram sozinhas, sem login).
     if (aba === 'ponto' && !$('#ponto-frame').getAttribute('src')) $('#ponto-frame').setAttribute('src', '/admin/ponto/');
-    if (aba === 'contabilidade' && !$('#contabilidade-frame').getAttribute('src')) $('#contabilidade-frame').setAttribute('src', '/admin/contabilidade/');
+    if (parte) {
+      const f = $('#contabilidade-frame');
+      if (!f.getAttribute('src')) f.setAttribute('src', `/admin/contabilidade/#${parte}`);
+      else { try { f.contentWindow.location.hash = parte; } catch { f.setAttribute('src', `/admin/contabilidade/#${parte}`); } }
+    }
   }
   window.goboxTrocarAba = trocarAba;
   for (const b of $$('[data-ir]')) b.addEventListener('click', () => trocarAba(b.dataset.ir));

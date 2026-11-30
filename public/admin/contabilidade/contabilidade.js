@@ -30,7 +30,7 @@ const hrs = h => horasTxt(Math.round((Number(h) || 0) * 60));
 const NOME = { correios: "Correios", ml: "Mercado Livre", shopee: "Shopee" };
 
 const S = {
-  aba: "cc", hoje: today(), ref: null, sel: null,
+  aba: ["cc", "nf", "rel"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "cc", hoje: today(), ref: null, sel: null,
   emps: {}, cfg: {}, escalas: {}, ponto: {}, pontoEstado: "carregando", pontoErro: "",
   salarios: {}, cc: {}, dados: null
 };
@@ -758,3 +758,9 @@ function abrirDocumento(id, usarModelo = false) {
   await carregarPonto();
   if (S.aba === "cc") renderCC();
 })();
+
+// O menu do painel abre esta tela em "Folha de pagamento" (#cc) ou "Notas fiscais" (#nf).
+window.addEventListener("hashchange", () => {
+  const h = location.hash.slice(1);
+  if (["cc", "nf", "rel"].includes(h) && h !== S.aba) { S.aba = h; try { render(); } catch { /* ainda carregando */ } }
+});

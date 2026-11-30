@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Equipe · GoBox</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="/assets/cubo.png">
+<link rel="stylesheet" href="/base.css">
+<link rel="stylesheet" href="/admin/admin.css">
+<link rel="stylesheet" href="/equipe/equipe.css">
+</head>
+<body class="admin">
+
+<section id="tela-login" class="tela-login" hidden>
+  <form id="form-login" class="cartao-login">
+    <div class="marca">
+      <img src="/assets/cubo.webp" alt="" class="marca-cubo">
+      <img src="/assets/wordmark.webp" alt="" class="marca-nome">
+    </div>
+    <h1>Painel da equipe</h1>
+    <label for="usuario">Usuário</label>
+    <input id="usuario" name="usuario" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+    <label for="senha">Senha</label>
+    <input id="senha" name="senha" type="password" autocomplete="current-password" required>
+    <p id="erro-login" class="mensagem-erro" role="alert"></p>
+    <button type="submit" class="botao-principal botao-grande">Entrar</button>
+  </form>
+</section>
+
+<div id="tela-equipe" class="eq-layout" hidden>
+  <header class="eq-topo">
+    <div class="marca">
+      <img src="/assets/cubo.webp" alt="" class="marca-cubo">
+      <img src="/assets/wordmark.webp" alt="" class="marca-nome">
+      <span class="etiqueta-admin">Equipe</span>
+    </div>
+    <nav class="segmentos eq-abas" role="tablist" aria-label="Funções da agência">
+      <button type="button" class="segmento" data-tela="buscar" aria-current="page">Procurar pacote</button>
+      <button type="button" class="segmento" data-tela="agencia">Na agência</button>
+      <button type="button" class="segmento" data-tela="sacas">Sacas de hoje</button>
+      <button type="button" class="segmento" data-tela="bipar">Bipar etiquetas</button>
+      <a class="segmento segmento-link" href="/frete" target="_blank" rel="noopener">Cotar frete</a>
+    </nav>
+    <button type="button" id="sair" class="botao-secundario">Sair</button>
+  </header>
+
+  <main class="eq-conteudo">
+    <section id="tela-buscar" class="eq-tela">
+      <h1>Procurar pacote</h1>
+      <p class="nota">Bipe ou digite o código (ou parte dele). Mostra a empresa, se está na agência e quando chegou.</p>
+      <form id="form-buscar" class="eq-busca">
+        <input id="codigo" name="codigo" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="BR2612345678901" aria-label="Código do pacote" autofocus>
+        <button type="submit" class="botao-principal botao-medio">Procurar</button>
+      </form>
+      <div id="resultado-busca" class="eq-resultados" aria-live="polite"></div>
+    </section>
+
+    <section id="tela-agencia" class="eq-tela" hidden>
+      <h1>Pacotes na agência</h1>
+      <div class="eq-filtros" id="filtros-agencia"></div>
+      <section class="tabela-bloco">
+        <div class="tabela-rolagem">
+          <table class="eq-tabela"><thead><tr><th scope="col">Código</th><th scope="col">Empresa</th><th scope="col">Tipo</th><th scope="col">Situação</th><th scope="col">Chegou</th></tr></thead><tbody id="linhas-agencia"></tbody></table>
+        </div>
+        <div class="eq-paginas" id="paginas-agencia"></div>
+      </section>
+    </section>
+
+    <section id="tela-sacas" class="eq-tela" hidden>
+      <h1>Sacas do Mercado Livre hoje</h1>
+      <p class="nota" id="sacas-nota"></p>
+      <div id="lista-sacas" class="eq-sacas"></div>
+    </section>
+
+    <section id="tela-bipar" class="eq-tela" hidden>
+      <h1>Bipar etiquetas de clientes</h1>
+      <p class="nota">Bipe a etiqueta quando o cliente entregar o pacote na agência. O sistema dá baixa e mostra quantos ainda faltam desse cliente.</p>
+      <form id="form-bipar" class="eq-busca">
+        <input id="etiqueta" name="etiqueta" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Bipe a etiqueta" aria-label="Código da etiqueta">
+        <button type="submit" class="botao-principal botao-medio">Dar baixa</button>
+      </form>
+      <ul id="lista-bipados" class="eq-bipados" aria-live="polite"></ul>
+    </section>
+  </main>
+</div>
+
+<script src="/equipe/equipe.js" defer></script>
+</body>
+</html>

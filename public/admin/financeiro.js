@@ -70,7 +70,7 @@
       sel.append(el('option', { value: v }, nomeMes(v)));
     }
     sel.value = atual;
-    sel.addEventListener('change', () => { mes = sel.value; carregar(); });
+    sel.addEventListener('change', () => { mes = sel.value; dados = null; atualizarTudo(); });
   }
 
   function qtd(fonte, item, quinzena) {
@@ -260,16 +260,129 @@
     catch (e) { window.alert(e.message); }
   }
 
+
+  // ---------- Dia a dia ----------
+  let vista = 'dias';
+  let dadosDias = null;
+  const SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  const svgEl = (tag, attrs) => { const n = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); return n; };
+  function nomeDia(mesStr, dia) {
+    const [a, m] = mesStr.split('-').map(Number);
+    return `${SEMANA[new Date(Date.UTC(a, m - 1, dia)).getUTCDay()]} ${String(dia).padStart(2, '0')}`;
+  }
+  function metrica(rotulo, valor, detalhe) {
+    return el('div', { class: 'dia-metrica' }, el('span', {}, rotulo), el('b', {}, valor), detalhe ? el('small', {}, detalhe) : null);
+  }
+  function desenharDias() {
+    const d = dadosDias;
+    const ate = d.hoje || d.ultimoDia;
+    const dias = d.dias.slice(0, ate);
+    const ref = d.hoje ? dias[ate - 1] : null;
+    const r = d.resumo;
+    $('#dia-metricas').replaceChildren(
+      ref ? metrica('Ganho hoje', val(ref.total), `${num(ref.entraram)} pacotes entraram`) : metrica('Ganho no mês', val(r.total), `${num(r.entraram)} pacotes entraram`),
+      metrica('Entraram no mês', num(r.entraram), `${num(r.sairam)} saíram`),
+      metrica('Média por dia', val(r.mediaDia), `${r.diasComMovimento} dias com movimento`),
+      metrica('Melhor dia', r.melhorDia ? val(r.melhorDia.total) : '—', r.melhorDia ? nomeDia(d.mes, r.melhorDia.dia) : ''));
+
+    // Gráfico: uma barra por dia, empilhada por empresa.
+    const W = 760; const H = 200; const base = H - 22; const topo = 10;
+    const maior = Math.max(1, ...dias.map((l) => l.total));
+    const passo = W / Math.max(dias.length, 1);
+    const larg = Math.max(4, Math.min(22, passo - 4));
+    const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', class: 'dia-svg', 'aria-hidden': 'true' });
+    for (const f of [0.5, 1]) {
+      const y = base - (base - topo) * f;
+      svg.append(svgEl('line', { x1: 0, x2: W, y1: y, y2: y, class: 'dia-grade' }));
+    }
+    svg.append(svgEl('line', { x1: 0, x2: W, y1: base, y2: base, class: 'dia-eixo' }));
+    dias.forEach((l, i) => {
+      const x = i * passo + (passo - larg) / 2;
+      let y = base;
+      const g = svgEl('g', { class: 'dia-barra', 'data-dia': l.dia });
+      for (const k of ['shopee', 'ml', 'correios']) {
+        const h = ((base - topo) * (l.ganho[k] || 0)) / maior;
+        if (h <= 0) continue;
+        y -= h;
+        g.append(svgEl('rect', { x, y, width: larg, height: h, class: `dia-${k}` }));
+      }
+      const alvo = svgEl('rect', { x: i * passo, y: 0, width: passo, height: base, class: 'dia-alvo' });
+      const t = svgEl('title', {}); t.textContent = `${nomeDia(d.mes, l.dia)}: ${oculto ? 'R$ ••••' : brl(l.total)} · ${num(l.entraram)} entraram`;
+      alvo.append(t);
+      g.append(alvo);
+      g.addEventListener('click', () => marcarDia(l.dia));
+      svg.append(g);
+      if (dias.length <= 16 || l.dia % 5 === 0 || l.dia === 1) {
+        const tx = svgEl('text', { x: i * passo + passo / 2, y: H - 6, class: 'dia-rotulo' });
+        tx.textContent = String(l.dia);
+        svg.append(tx);
+      }
+    });
+    $('#dia-grafico').replaceChildren(svg);
+    $('#dia-grafico').setAttribute('aria-label', `Ganho por dia em ${nomeMes(d.mes).toLowerCase()}`);
+
+    // Tabela: do dia mais recente para o mais antigo.
+    const linhas = dias.slice().reverse().map((l) => {
+      const e = l.entraramPor || {};
+      const sem = !l.entraram && !l.sairam && !l.total;
+      return el('tr', { 'data-dia': l.dia, class: [sem ? 'dia-vazio' : '', d.hoje === l.dia ? 'dia-hoje' : ''].join(' ').trim() || null },
+        el('th', { scope: 'row' }, nomeDia(d.mes, l.dia), d.hoje === l.dia ? el('small', {}, ' hoje') : null),
+        el('td', { title: `Shopee ${num(e.shopee)} · Mercado Livre ${num(e.ml)} · Correios ${num(e.correios)}` }, num(l.entraram)),
+        el('td', {}, num(l.sairam)),
+        el('td', {}, val(l.ganho.shopee)), el('td', {}, val(l.ganho.ml)), el('td', {}, val(l.ganho.correios)),
+        el('td', { class: 'dia-total' }, val(l.total)));
+    });
+    $('#dia-linhas').replaceChildren(...linhas, el('tr', { class: 'dia-soma' },
+      el('th', { scope: 'row' }, 'Mês'), el('td', {}, num(r.entraram)), el('td', {}, num(r.sairam)),
+      el('td', {}, val(dias.reduce((s, l) => s + l.ganho.shopee, 0))), el('td', {}, val(dias.reduce((s, l) => s + l.ganho.ml, 0))),
+      el('td', {}, val(dias.reduce((s, l) => s + l.ganho.correios, 0))), el('td', { class: 'dia-total' }, val(r.total))));
+    $('#dia-nota').textContent = 'O ganho de cada dia segue as regras do mês e soma o mesmo total da aba “Mês”.';
+  }
+  function marcarDia(dia) {
+    for (const tr of document.querySelectorAll('#dia-linhas tr')) tr.classList.toggle('dia-marcado', tr.dataset.dia === String(dia));
+    const tr = document.querySelector(`#dia-linhas tr[data-dia="${dia}"]`);
+    if (tr) tr.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  async function carregarDias() {
+    try {
+      dadosDias = await api(`/financeiro/dias${mes ? `?mes=${mes}` : ''}`);
+      if (!mes) mes = dadosDias.mes;
+      desenharDias();
+    } catch (e) {
+      $('#dia-metricas').replaceChildren(el('p', { class: 'nota erro' }, e.message));
+    }
+  }
+  function trocarVista(v) {
+    vista = v;
+    for (const b of document.querySelectorAll('[data-fin-vista]')) {
+      if (b.dataset.finVista === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    }
+    $('#fin-vista-dias').hidden = v !== 'dias';
+    $('#fin-vista-mes').hidden = v !== 'mes';
+    atualizarTudo();
+  }
+  async function atualizarTudo() {
+    if (vista === 'dias') {
+      // O seletor de meses vem do resumo do mês: carrega uma vez.
+      if (!dados) await carregar();
+      await carregarDias();
+    } else {
+      await carregar();
+    }
+  }
+  for (const b of document.querySelectorAll('[data-fin-vista]')) b.addEventListener('click', () => trocarVista(b.dataset.finVista));
+
   document.getElementById('fin-olho')?.addEventListener('click', () => {
     oculto = !oculto;
     try { localStorage.setItem('gobox-fin-oculto', oculto ? '1' : '0'); } catch { /* sem armazenamento */ }
     atualizarOlho();
     if (dados) { editando = false; desenhar(); }
+    if (dadosDias) desenharDias();
   });
   atualizarOlho();
 
   window.goboxFinanceiro = {
-    abrir() { carregar(); clearInterval(timer); timer = setInterval(() => { if (!document.hidden) carregar(); }, 30_000); },
+    abrir() { atualizarTudo(); clearInterval(timer); timer = setInterval(() => { if (!document.hidden) atualizarTudo(); }, 60_000); },
     fechar() { clearInterval(timer); timer = null; }
   };
 }());
