@@ -24,11 +24,7 @@ echo "== 2/6 Instalando o site =="
 npm ci --omit=dev
 
 echo "== 3/6 Conferindo o .env =="
-if [ ! -f .env ]; then
-  echo "Falta o arquivo .env (configurações e senhas)."
-  echo "Copie do PC com:  scp -P 8022 \$HOME\\gobox.env USUARIO@IP:gobox-consulta/.env"
-  exit 1
-fi
+[ -f .env ] || bash scripts/configurar-env-s23.sh
 chmod 600 .env
 grep -q '^EXTENSAO_CHAVE=.' .env || echo "AVISO: EXTENSAO_CHAVE vazia: o navegador não vai conseguir enviar os pacotes."
 
