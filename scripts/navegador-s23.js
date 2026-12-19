@@ -12,6 +12,11 @@
 // Uso: pm2 start scripts/navegador-s23.js --name navegador
 const fs = require('node:fs');
 const path = require('node:path');
+// O Playwright não reconhece o Android (Termux): dizemos que é um Linux ARM
+// e que não há navegador baixado por ele (usamos o Chromium do Termux).
+process.env.PLAYWRIGHT_BROWSERS_PATH = process.env.PLAYWRIGHT_BROWSERS_PATH || '0';
+process.env.PLAYWRIGHT_HOST_PLATFORM_OVERRIDE = process.env.PLAYWRIGHT_HOST_PLATFORM_OVERRIDE || 'ubuntu24.04-arm64';
+process.env.PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = '1';
 const { chromium } = require('playwright-core');
 const config = require('../src/config'); // carrega o .env
 
