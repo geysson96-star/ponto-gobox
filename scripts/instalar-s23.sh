@@ -1,0 +1,74 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Instala TUDO no celular-servidor (Galaxy S23 + Termux da F-Droid):
+# site da GoBox, túnel público, navegador invisível com a extensão,
+# atualização automática pelo GitHub e religamento quando o celular reinicia.
+#
+# Uso (no Termux):
+#   pkg install -y gh git && gh auth login
+#   gh repo clone geysson96-star/ponto-gobox ~/gobox-consulta -- -b consulta
+#   cp ~/gobox.env ~/gobox-consulta/.env      # se tiver o .env salvo
+#   bash ~/gobox-consulta/scripts/instalar-s23.sh
+set -e
+APP="$HOME/gobox-consulta"
+RAMO=consulta
+cd "$APP"
+termux-wake-lock 2>/dev/null || true
+
+echo "== 1/6 Instalando programas (demora na primeira vez) =="
+pkg update -y && pkg upgrade -y
+pkg install -y nodejs-lts git gh openssh cronie termux-services cloudflared tur-repo x11-repo
+pkg install -y chromium
+command -v pm2 >/dev/null || npm install -g pm2
+
+echo "== 2/6 Instalando o site =="
+npm ci --omit=dev
+
+echo "== 3/6 Conferindo o .env =="
+if [ ! -f .env ]; then
+  echo "Falta o arquivo .env (configurações e senhas)."
+  echo "Copie do PC com:  scp -P 8022 \$HOME\\gobox.env USUARIO@IP:gobox-consulta/.env"
+  exit 1
+fi
+chmod 600 .env
+grep -q '^EXTENSAO_CHAVE=.' .env || echo "AVISO: EXTENSAO_CHAVE vazia: o navegador não vai conseguir enviar os pacotes."
+
+echo "== 4/6 Ligando site, túnel e navegador =="
+for n in gobox-site tunel navegador; do pm2 delete "$n" >/dev/null 2>&1 || true; done
+pm2 start npm --name gobox-site -- start
+pm2 start cloudflared --name tunel -- tunnel --no-autoupdate --url http://localhost:3000
+pm2 start scripts/navegador-s23.js --name navegador
+pm2 save
+
+echo "== 5/6 Atualização automática pelo GitHub (a cada 5 min) =="
+cat > "$HOME/atualizar.sh" << EOS
+#!/data/data/com.termux/files/usr/bin/bash
+cd "\$HOME/gobox-consulta" || exit 1
+git fetch -q origin $RAMO || exit 0
+if [ "\$(git rev-parse HEAD)" != "\$(git rev-parse origin/$RAMO)" ]; then
+  git reset -q --hard origin/$RAMO
+  npm ci --omit=dev && pm2 restart gobox-site navegador
+  echo "\$(date) atualizado para \$(git rev-parse --short HEAD)" >> "\$HOME/atualizacoes.log"
+fi
+EOS
+chmod +x "$HOME/atualizar.sh"
+( crontab -l 2>/dev/null | grep -v atualizar.sh; echo "*/5 * * * * $HOME/atualizar.sh" ) | crontab -
+
+echo "== 6/6 Ligar tudo sozinho quando o celular reiniciar =="
+mkdir -p "$HOME/.termux/boot"
+cat > "$HOME/.termux/boot/start.sh" << 'EOS'
+#!/data/data/com.termux/files/usr/bin/sh
+termux-wake-lock
+sshd
+crond
+pm2 resurrect
+EOS
+chmod +x "$HOME/.termux/boot/start.sh"
+sshd 2>/dev/null || true; crond 2>/dev/null || true
+
+sleep 40
+echo
+pm2 status
+pm2 logs navegador --lines 6 --nostream --out
+echo
+echo "PRONTO. Endereço público provisório do site:"
+pm2 logs tunel --lines 60 --nostream 2>/dev/null | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -1
