@@ -73,7 +73,12 @@ async function main() {
     args: [
       '--no-sandbox',
       '--no-zygote',
+      // O Termux da Play Store não deixa o Chromium abrir processos filhos
+      // (GPU, rede, abas): roda tudo num processo só.
+      '--single-process',
+      '--in-process-gpu',
       '--disable-gpu',
+      '--disable-features=DBus,Vulkan',
       '--disable-software-rasterizer',
       '--disable-dev-shm-usage',
       `--remote-debugging-port=${PORTA_DEPURACAO}`,
