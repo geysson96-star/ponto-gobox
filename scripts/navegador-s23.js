@@ -72,6 +72,9 @@ async function main() {
     ignoreDefaultArgs: ['--disable-extensions', '--enable-automation'],
     args: [
       '--no-sandbox',
+      '--no-zygote',
+      '--disable-gpu',
+      '--disable-software-rasterizer',
       '--disable-dev-shm-usage',
       `--remote-debugging-port=${PORTA_DEPURACAO}`,
       '--remote-debugging-address=127.0.0.1',
@@ -81,6 +84,12 @@ async function main() {
   });
 
   contexto.on('close', () => { console.error('[navegador] fechou; o pm2 reinicia.'); process.exit(1); });
+  const vigiar = (p) => {
+    p.on('crash', () => console.error(`[navegador] a aba travou: ${p.url()}`));
+    p.on('close', () => console.warn(`[navegador] aba fechada: ${p.url()}`));
+  };
+  contexto.pages().forEach(vigiar);
+  contexto.on('page', vigiar);
 
   // Reaproveita as abas que já estavam abertas no perfil; abre as que faltam.
   const abertas = () => contexto.pages().map((p) => p.url());
@@ -88,7 +97,7 @@ async function main() {
     const host = new URL(url).host;
     if (abertas().some((u) => u.includes(host) && (host !== 'envios.mercadolivre.com.br' || u.includes('/logistics/')))) continue;
     const pagina = contexto.pages().find((p) => p.url() === 'about:blank') || await contexto.newPage();
-    await pagina.goto(url, { waitUntil: 'domcontentloaded', timeout: 90_000 }).catch((e) => console.warn(`[navegador] ${url}: ${e.message}`));
+    await pagina.goto(url, { waitUntil: 'commit', timeout: 90_000 }).catch((e) => console.warn(`[navegador] ${url}: ${e.message.split('\n')[0]}`));
   }
   console.log(`[navegador] rodando com ${contexto.pages().length} aba(s). Login remoto: porta ${PORTA_DEPURACAO}.`);
 
@@ -99,11 +108,11 @@ async function main() {
       const host = new URL(url).host;
       if (!abertas().some((u) => u.includes(host))) {
         const p = await contexto.newPage();
-        await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 90_000 }).catch(() => {});
+        await p.goto(url, { waitUntil: 'commit', timeout: 90_000 }).catch(() => {});
       }
     }
     console.log(`[navegador] ${new Date().toLocaleString('pt-BR')} · abas: ${abertas().map((u) => new URL(u).host).join(', ')}`);
-  }, 15 * 60_000);
+  }, 3 * 60_000);
 }
 
 main().catch((e) => { console.error('[navegador] falhou ao abrir:', e.message); process.exit(1); });
