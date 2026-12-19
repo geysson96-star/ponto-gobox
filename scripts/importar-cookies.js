@@ -26,7 +26,10 @@ function converter(c) {
     secure: Boolean(c.secure) || sameSite === 'None',
     sameSite
   };
-  if (!c.session && c.expirationDate) ck.expires = Math.floor(Number(c.expirationDate));
+  // Cookies "de sessão" sumiriam quando o navegador do servidor reinicia:
+  // guardamos por 30 dias (o próprio portal invalida quando quiser).
+  const trintaDias = Math.floor(Date.now() / 1000) + 30 * 86400;
+  ck.expires = (!c.session && c.expirationDate) ? Math.floor(Number(c.expirationDate)) : trintaDias;
   return ck;
 }
 
