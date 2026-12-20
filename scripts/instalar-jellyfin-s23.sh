@@ -31,7 +31,10 @@ mkdir -p ~/bin
 cat > ~/bin/jellyfin-s23.sh <<'EOS'
 #!/data/data/com.termux/files/usr/bin/bash
 # Pastas de mídia do celular e de qualquer HD/pendrive ligado (/storage/<id>) ficam visíveis dentro do Debian.
-exec proot-distro login debian --shared-tmp --bind /storage:/storage --bind /sdcard:/sdcard -- \
+# O Android não deixa o .NET vigiar arquivos por inotify: usa leitura periódica no lugar.
+exec proot-distro login debian --shared-tmp --bind /storage:/storage \
+  --env DOTNET_USE_POLLING_FILE_WATCHER=1 --env DOTNET_hostBuilder__reloadConfigOnChange=false \
+  --env DOTNET_GCHeapHardLimit=0x30000000 -- \
   /usr/bin/jellyfin --datadir /var/lib/jellyfin --cachedir /var/cache/jellyfin --logdir /var/log/jellyfin \
   --webdir /usr/share/jellyfin/web --ffmpeg /usr/lib/jellyfin-ffmpeg/ffmpeg
 EOS
