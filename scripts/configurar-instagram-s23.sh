@@ -29,8 +29,8 @@ command -v proot >/dev/null || pkg install -y proot >/dev/null
 mkdir -p "$HOME/bin"
 if [ ! -x "$HOME/bin/ngrok" ]; then
   echo "Baixando o ngrok..."
-  curl -sL -o /tmp/ngrok.tgz https://bin.equinox.io/c/bNyj1mQVY4c/ngrok-v3-stable-linux-arm64.tgz
-  tar -xzf /tmp/ngrok.tgz -C "$HOME/bin" && rm -f /tmp/ngrok.tgz && chmod +x "$HOME/bin/ngrok"
+  curl -sL -o "$HOME/ngrok.tgz" https://bin.equinox.io/c/bNyj1mQVY4c/ngrok-v3-stable-linux-arm64.tgz
+  tar -xzf "$HOME/ngrok.tgz" -C "$HOME/bin" && rm -f "$HOME/ngrok.tgz" && chmod +x "$HOME/bin/ngrok"
 fi
 mkdir -p "$HOME/.config/ngrok"
 [ -n "$NGT" ] && "$HOME/bin/ngrok" config add-authtoken "$NGT" --config "$HOME/.config/ngrok/ngrok.yml" >/dev/null && unset NGT

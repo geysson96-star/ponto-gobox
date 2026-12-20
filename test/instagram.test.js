@@ -58,7 +58,7 @@ test('instagram: pedido de atendente pausa e erro de envio fica registrado', asy
 });
 
 test('instagram: verificação da Meta, assinatura e renovação do token', async () => {
-  process.env.IG_TOKEN = 'TK'; process.env.IG_VERIFY_TOKEN = 'v1'; process.env.IG_APP_SECRET = 's';
+  process.env.IG_TOKEN = 'IGTK'; process.env.IG_VERIFY_TOKEN = 'v1'; process.env.IG_APP_SECRET = 's';
   const { ig } = montar();
   assert.equal(ig.verificar({ 'hub.mode': 'subscribe', 'hub.verify_token': 'v1', 'hub.challenge': '42' }), '42');
   assert.equal(ig.verificar({ 'hub.mode': 'subscribe', 'hub.verify_token': 'x', 'hub.challenge': '42' }), null);

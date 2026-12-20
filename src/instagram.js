@@ -31,7 +31,10 @@ function criar({ db, dataDir, atendimento = require('./atendimento'), fetchFn = 
 
   async function enviar(cliente, texto) {
     const corpo = JSON.stringify({ recipient: { id: cliente }, message: { text: texto.slice(0, 990) } });
-    const urls = [`https://graph.instagram.com/v23.0/${conta()}/messages`, `https://graph.facebook.com/v23.0/${conta()}/messages`, 'https://graph.facebook.com/v23.0/me/messages'];
+    // Token do Facebook ("EAA…", login unificado) vai pelo graph.facebook.com; token do Instagram ("IG…") pelo graph.instagram.com.
+    const fb = [`https://graph.facebook.com/v23.0/${conta()}/messages`, 'https://graph.facebook.com/v23.0/me/messages'];
+    const ig = [`https://graph.instagram.com/v23.0/${conta()}/messages`];
+    const urls = /^EAA/.test(token()) ? [...fb, ...ig] : [...ig, ...fb];
     let ultimoErro = '';
     for (const u of urls) {
       const r = await fetchFn(u, { method: 'POST', headers: { Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' }, body: corpo, signal: AbortSignal.timeout(20_000) });
@@ -103,7 +106,8 @@ function criar({ db, dataDir, atendimento = require('./atendimento'), fetchFn = 
 
   // Renova o token (vale 60 dias) uma vez por dia.
   async function renovar() {
-    if (!configurado() || agora() - est.renovadoEm < 23 * 3600_000) return false;
+    // Só o token do Instagram ("IG…") vence em 60 dias e se renova assim; o do Facebook ("EAA…") de página não vence.
+    if (!configurado() || !/^IG/.test(token()) || agora() - est.renovadoEm < 23 * 3600_000) return false;
     try {
       const r = await fetchFn(`https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(token())}`, { signal: AbortSignal.timeout(20_000) });
       const j = await r.json().catch(() => ({}));
