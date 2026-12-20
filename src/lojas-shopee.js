@@ -175,10 +175,22 @@ function criar({ dataDir, fetchFn = fetch, agora = () => Date.now(), central = n
     for (const loja of Object.values(est.lojas)) {
       if (!ehCentral(loja) && !configurado()) continue;
       const tinhaErro = Boolean(loja.erro);
-      try { total += await cicloLoja(loja); loja.erro = null; }
-      catch (e) {
-        loja.erro = e.message; console.error('[lojas-shopee]', loja.nome || loja.id, e.message);
-        if (e.desconectada && !tinhaErro) avisarDono(`Shopee deslogou — ${loja.nome || loja.id}`, 'Entre de novo pelo VNC (login por SMS) para o reimpulsionar voltar a rodar.');
+      const nome = loja.nome || loja.id;
+      try {
+        total += await cicloLoja(loja);
+        // Com o reimpulsionar desligado o ciclo não fala com a Shopee: confere a conexão mesmo assim.
+        if (ehCentral(loja) && !(loja.auto && loja.fila.length)) await central.status(loja.sessao);
+        loja.erro = null;
+        if (tinhaErro) { loja.avisadoEm = null; avisarDono(`Loja voltou a funcionar — ${nome}`, 'A loja da Shopee está conectada de novo e o reimpulsionar voltou a rodar.', 'white_check_mark'); }
+      } catch (e) {
+        loja.erro = e.message; console.error('[lojas-shopee]', nome, e.message);
+        // Avisa na hora em que quebra e repete a cada 6 h enquanto continuar com problema.
+        if (!tinhaErro || !loja.avisadoEm || agora() - loja.avisadoEm > 6 * 3600_000) {
+          loja.avisadoEm = agora();
+          const titulo = e.desconectada ? `Shopee desconectou — ${nome}` : `Loja com problema — ${nome}`;
+          const texto = e.desconectada ? `${e.message}\nO reimpulsionar está parado até você entrar de novo.` : `${e.message}\nO reimpulsionar está parado; o S23 tenta de novo a cada 10 minutos.`;
+          avisarDono(titulo, texto, 'warning', '4');
+        }
       }
     }
     gravar();
@@ -187,11 +199,11 @@ function criar({ dataDir, fetchFn = fetch, agora = () => Date.now(), central = n
 
   // ---------- painel ----------
   // ---------- Vendas: aviso no celular quando sai pedido novo (6.2) ----------
-  function avisarDono(titulo, texto) {
+  function avisarDono(titulo, texto, tag = 'moneybag', prioridade = '3') {
     let topico = '';
     try { topico = dataDir ? JSON.parse(fs.readFileSync(path.join(dataDir, 'monitor.json'), 'utf8')).topico || '' : ''; } catch { /* sem monitor */ }
     if (!topico) return;
-    fetchFn(`https://ntfy.sh/${encodeURIComponent(topico)}`, { method: 'POST', headers: { Title: `=?UTF-8?B?${Buffer.from(titulo).toString('base64')}?=`, Tags: 'moneybag' }, body: texto }).catch(() => {});
+    fetchFn(`https://ntfy.sh/${encodeURIComponent(topico)}`, { method: 'POST', headers: { Title: `=?UTF-8?B?${Buffer.from(titulo).toString('base64')}?=`, Tags: tag, Priority: prioridade }, body: texto }).catch(() => {});
   }
   const reais = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 

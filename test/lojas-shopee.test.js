@@ -136,3 +136,24 @@ test('loja pela Central do Vendedor: entra sozinha com todos os anúncios e reve
   const an = await lj.anuncios('777');
   assert.equal(an.length, 7);
 });
+
+test('loja da Central: avisa quando desconecta, lembra a cada 6 h e avisa quando volta', async () => {
+  const fs2 = require('fs'); const os2 = require('os'); const path2 = require('path');
+  const { criar } = require('../src/lojas-shopee');
+  const dir = fs2.mkdtempSync(path2.join(os2.tmpdir(), 'lj-'));
+  fs2.writeFileSync(path2.join(dir, 'monitor.json'), JSON.stringify({ topico: 'teste' }));
+  let t = 1_000_000; let fora = false; const avisos = [];
+  const fetchFn = async (url, op) => { avisos.push(Buffer.from(op.headers.Title.slice(10, -2), 'base64').toString()); return { json: async () => ({}) }; };
+  const central = {
+    identificar: async () => ({ shopId: '9', nome: 'Loja X' }),
+    produtos: async () => { if (fora) throw Object.assign(new Error('saiu'), { desconectada: true }); return [{ id: 1 }]; },
+    impulsionados: async () => new Map([[1, { restaSeg: 100 }]]),
+    impulsionar: async () => ({ ok: [], falhas: [] }), status: async () => ({}), adicionandoAgora: () => false
+  };
+  const lj = criar({ dataDir: dir, agora: () => t, central, fetchFn });
+  await lj.ciclo(); assert.equal(avisos.length, 0);
+  fora = true; await lj.ciclo(); assert.match(avisos[0], /desconectou/);
+  t += 3600_000; await lj.ciclo(); assert.equal(avisos.length, 1);
+  t += 6 * 3600_000; await lj.ciclo(); assert.equal(avisos.length, 2);
+  fora = false; await lj.ciclo(); assert.match(avisos[2], /voltou/);
+});
