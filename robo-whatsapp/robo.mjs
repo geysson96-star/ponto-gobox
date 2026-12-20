@@ -10,6 +10,7 @@
 // Conecta pelo WhatsApp Web: na primeira vez mostra um QR Code (pm2 logs robo).
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import makeWASocket, { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, Browsers, ALL_WA_PATCH_NAMES } from 'baileys';
@@ -215,6 +216,27 @@ async function iniciar() {
 }
 
 if (!CHAVE) { console.error('Falta EXTENSAO_CHAVE no .env do site.'); process.exit(1); }
+
+// Envio manual só de dentro do celular (127.0.0.1), com a mesma chave do site:
+// POST /enviar {"grupo":"delivery"|"nex"|"<nome do grupo>","texto":"..."}. Usado para testes.
+http.createServer((req, res) => {
+  const responder = (st, obj) => { res.writeHead(st, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
+  if (req.method !== 'POST' || req.url !== '/enviar' || req.headers.authorization !== `Bearer ${CHAVE}`) return responder(404, { erro: 'não encontrado' });
+  let b = '';
+  req.on('data', (c) => { b += c; if (b.length > 5000) req.destroy(); });
+  req.on('end', async () => {
+    try {
+      const { grupo, texto } = JSON.parse(b || '{}');
+      if (!conectado) return responder(503, { erro: 'WhatsApp desconectado' });
+      const nome = GRUPOS[grupo] || grupo;
+      const jid = await jidDoGrupo(nome);
+      if (!jid || !String(texto || '').trim()) return responder(400, { erro: `grupo "${nome}" não encontrado ou texto vazio` });
+      await sock.sendMessage(jid, { text: String(texto).slice(0, 2000) });
+      log(`[manual] mensagem enviada para "${nome}"`);
+      responder(200, { ok: true, grupo: nome });
+    } catch (e) { responder(500, { erro: e.message }); }
+  });
+}).listen(Number(process.env.ROBO_PORTA || 3901), '127.0.0.1');
 iniciar();
 setInterval(cicloSacas, 15_000);
 log(`Robô iniciado. Atendimento ${ATENDER ? 'LIGADO (só números fora da agenda)' : 'desligado'} · grupos: ${GRUPOS.delivery} / ${GRUPOS.nex}`);
