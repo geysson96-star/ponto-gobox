@@ -76,7 +76,7 @@
     $('#tela-painel').hidden = false;
     // Volta para a aba que estava aberta (o endereço guarda a aba, ex.: /admin/#fretes).
     const salva = location.hash.slice(1);
-    trocarAba(salva && $(`#aba-${salva}`) ? salva : 'inicio');
+    trocarAba(salva && ($(`#aba-${salva}`) || $(`button.item-menu[data-aba="${salva}"]`)) ? salva : 'inicio');
     window.dispatchEvent(new Event('gobox:painel'));
   }
 
@@ -139,7 +139,14 @@
   }
   window.goboxTrocarAba = trocarAba;
   for (const b of $$('[data-ir]')) b.addEventListener('click', () => trocarAba(b.dataset.ir));
-  for (const b of $$('button.item-menu')) b.addEventListener('click', () => trocarAba(b.dataset.aba));
+  for (const b of $$('button.item-menu')) b.addEventListener('click', () => { trocarAba(b.dataset.aba); fecharMenu(); });
+  // Celular: o menu abre e fecha pelo botão ☰; a barra de baixo tem os atalhos mais usados.
+  function fecharMenu() { const l = $('.lateral'); if (l) { l.classList.remove('aberto'); const b = $('#abrir-menu'); if (b) b.setAttribute('aria-expanded', 'false'); } }
+  for (const b of $$('#abrir-menu, #barra-menu')) b.addEventListener('click', () => {
+    const l = $('.lateral'); const aberto = l.classList.toggle('aberto');
+    $('#abrir-menu').setAttribute('aria-expanded', String(aberto));
+    if (aberto) window.scrollTo(0, 0);
+  });
 
   // ---------- Fontes ----------
   async function carregarFontes() {

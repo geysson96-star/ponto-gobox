@@ -25,6 +25,19 @@
     $('#login').hidden = true; $('#painel').hidden = false;
     const problemas = [];
 
+    // Números do dia (toque num valor em reais para esconder/mostrar).
+    const n = d.negocio || {};
+    const brl = (v) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const hoje = $('#hoje'); hoje.innerHTML = '';
+    const caixa = (t, v, det, cls = '', link) => { const c = el(link ? 'a' : 'div', 'cartao ' + cls); if (link) { c.href = link; c.style.textDecoration = 'none'; c.style.color = 'inherit'; } c.append(el('div', 'titulo', esc(t)), el('div', 'valor', v), el('div', 'detalhe', det || '')); hoje.append(c); return c; };
+    caixa('Ganho hoje', brl(n.ganhoHoje), `${n.entraramHoje ?? 0} pacotes entraram · média ${brl(n.mediaDia)}/dia`, 'destaque dinheiro', '/admin/#financeiro');
+    caixa('No mês', brl(n.totalMes), n.liquidoMes != null && n.liquidoMes !== n.totalMes ? `Fica para a GoBox: ${brl(n.liquidoMes)}` : `${n.pacotesMes ?? 0} pacotes`, 'dinheiro', '/admin/#financeiro');
+    caixa('Na agência', String(n.naAgencia ?? '—'), 'pacotes agora', '', '/admin/#pacotes');
+    const r0 = n.rota || {};
+    caixa('Rota de hoje', `${r0.entregues ?? 0}/${r0.levados ?? 0}`, `entregues/levados · ${r0.saiuMl ?? 0} saíram pelo ML`, '', '/admin/#entregas');
+    if (localStorage.getItem('gobox-oculto') === '1') hoje.classList.add('oculto');
+    for (const c of hoje.querySelectorAll('.dinheiro .valor')) c.addEventListener('click', (ev) => { ev.preventDefault(); hoje.classList.toggle('oculto'); localStorage.setItem('gobox-oculto', hoje.classList.contains('oculto') ? '1' : '0'); });
+
     const fontes = $('#fontes'); fontes.innerHTML = '';
     for (const f of d.fontes) {
       const [cls, txt] = SIT[f.situacao] || ['alerta', f.situacao];

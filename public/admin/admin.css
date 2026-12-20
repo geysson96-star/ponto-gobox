@@ -466,3 +466,18 @@ p.fin-origem { margin: 0; }
 #etg-total { display: flex; gap: 24px; }
 .etg-sub { margin: 4px 0 10px; font-size: 14px; color: var(--texto-2); }
 a.item-menu { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+
+/* Celular: menu que abre e fecha + barra de atalhos embaixo */
+.botao-menu, .barra-baixo { display: none; }
+@media (max-width: 720px) {
+  .lateral { position: sticky; top: 0; z-index: 30; padding: 10px 12px; gap: 12px; }
+  .lateral .marca { display: flex; align-items: center; gap: 8px; }
+  .botao-menu { display: inline-flex; margin-left: auto; height: 40px; padding: 0 14px; border: 1px solid var(--borda); border-radius: 12px; background: var(--branco); font: inherit; font-weight: 600; color: var(--azul); }
+  .lateral:not(.aberto) .menu, .lateral:not(.aberto) .rodape-menu { display: none; }
+  .lateral.aberto { max-height: 100vh; overflow-y: auto; }
+  .principal { padding-bottom: 90px; }
+  .barra-baixo { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: var(--branco); border-top: 1px solid var(--borda-clara); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); }
+  .barra-baixo button { display: flex; flex-direction: column; align-items: center; gap: 3px; border: none; background: none; font: inherit; font-size: 11px; color: var(--texto-suave); padding: 4px 0; }
+  .barra-baixo svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .barra-baixo button[aria-current="page"] { color: var(--azul); font-weight: 600; }
+}

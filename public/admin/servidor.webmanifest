@@ -1,6 +1,6 @@
 {
-  "name": "Servidor GoBox",
-  "short_name": "Servidor",
+  "name": "GoBox",
+  "short_name": "GoBox",
   "start_url": "/admin/servidor.html",
   "display": "standalone",
   "background_color": "#0B1020",

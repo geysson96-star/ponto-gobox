@@ -432,6 +432,17 @@ function createApp({ config, db, robo = null }) {
     }));
     const sac = sacas.resumo(db);
     s.sacas = { envios: sac.envios.length, falhas: sac.avisos.filter((a) => a.situacao === 'falhou').length };
+    // Números do dia para a tela inicial do celular.
+    const negocio = {};
+    try {
+      const d = financeiro.diaADia(db);
+      const hoje = d.hoje ? d.dias[d.hoje - 1] : null;
+      Object.assign(negocio, { ganhoHoje: hoje ? hoje.total : 0, entraramHoje: hoje ? hoje.entraram : 0, mediaDia: d.resumo.mediaDia });
+    } catch { /* sem dia a dia */ }
+    try { const f = financeiro.resumo(db); Object.assign(negocio, { mes: f.mes, totalMes: f.total, liquidoMes: f.liquido, pacotesMes: f.pacotes }); } catch { /* sem resumo */ }
+    try { negocio.naAgencia = db.prepare('SELECT COUNT(*) n FROM packages WHERE active = 1').get().n; } catch { /* sem pacotes */ }
+    try { const c = entregas.conferencia(db, entregas.hoje()); negocio.rota = { levados: c.pegos, entregues: c.entregues, emRota: c.emRota, saiuMl: c.automatico.sairamParaRota }; } catch { /* sem entregas */ }
+    s.negocio = negocio;
     res.json(s);
   });
 
