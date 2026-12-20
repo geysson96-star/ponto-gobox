@@ -39,3 +39,29 @@ test('rotas ML: paga só entregue, uma vez, domingo vale mais; falha que volta �
   assert.equal(ml.relatorioSemanal(db, dir, Date.parse('2026-12-20T09:05:00-03:00'), f), true);
   assert.match(env[1], /sem baixa/);
 });
+
+test('rotas ML: edição à mão do dia, insucessos informados pelo motorista e custo no mês', () => {
+  const db = new DatabaseSync(':memory:');
+  ml.registrar(db, { dia: '2026-12-21', rotas: [rota('500', 'Ana', 'close', [['10', 'delivered'], ['11', 'delivered'], ['12', 'failed']])] }, T('2026-12-21', 21));
+  // Motorista informa 1 insucesso: confere com o ML.
+  ml.informarInsucessos(db, '2026-12-21', 'Ana', 1);
+  let c = ml.conferencia(db, '2026-12-21', T('2026-12-22', 9));
+  assert.equal(c.rotas[0].confere, true);
+  ml.informarInsucessos(db, '2026-12-21', 'Ana', 2);
+  c = ml.conferencia(db, '2026-12-21', T('2026-12-22', 9));
+  assert.equal(c.rotas[0].confere, false);
+  // Edição: na verdade foram 3 entregues naquele dia.
+  ml.editarDia(db, { dia: '2026-12-21', motorista: 'Ana', entregues: 3, falhas: 0, nota: 'baixa manual' });
+  let r = ml.resumo(db, '2026-12-21', T('2026-12-22', 9));
+  const a = r.motoristas[0];
+  assert.equal(a.entregues, 3); assert.equal(a.valor, 4.5); assert.equal(a.dias['2026-12-21'].editado, 'baixa manual');
+  assert.deepEqual(ml.totalMes(db, '2026-12'), { entregues: 3, valor: 4.5 });
+  ml.editarDia(db, { dia: '2026-12-21', motorista: 'Ana', limpar: true });
+  r = ml.resumo(db, '2026-12-21', T('2026-12-22', 9));
+  assert.equal(r.motoristas[0].entregues, 2);
+  // Nome do link liga ao motorista do ML pelo primeiro nome.
+  assert.equal(ml.motoristaDoNome(db, 'ana'), 'Ana');
+  // Desligar a função tira o motorista do link.
+  ml.salvarConfigMl(db, { ativo: false });
+  assert.equal(ml.paraMotorista(db, 'Ana', T('2026-12-21', 20)), null);
+});

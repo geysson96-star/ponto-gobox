@@ -9,8 +9,8 @@
 <title>Minha rota · GoBox</title>
 <link rel="icon" href="/assets/cubo.png">
 <link rel="stylesheet" href="/base.css">
-<link rel="stylesheet" href="/rota-app/rota.css?v=1">
-<script src="/rota-app/rota.js?v=1" defer></script>
+<link rel="stylesheet" href="/rota-app/rota.css?v=2">
+<script src="/rota-app/rota.js?v=2" defer></script>
 </head>
 <body>
 <header class="rt-topo">
@@ -22,6 +22,17 @@
   <p id="erro" class="rt-aviso erro" hidden></p>
 
   <section class="rt-semana" id="semana" aria-live="polite"></section>
+
+  <section class="rt-bloco rt-ml" id="ml" hidden>
+    <h1>Hoje no Mercado Livre</h1>
+    <p class="rt-nota" id="ml-numeros"></p>
+    <form id="ml-form" class="rt-form" autocomplete="off">
+      <label for="ml-qtd" class="rt-ml-label">Quantos insucessos (não entregues) você teve hoje?</label>
+      <input id="ml-qtd" type="number" inputmode="numeric" min="0" max="300" placeholder="0">
+      <button type="submit" class="rt-btn primario">Enviar</button>
+    </form>
+    <p class="rt-nota" id="ml-conf"></p>
+  </section>
 
   <section class="rt-bloco">
     <h1>Peguei para a rota</h1>

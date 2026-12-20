@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="/assets/cubo.png">
 <link rel="stylesheet" href="/base.css">
-<link rel="stylesheet" href="/admin/admin.css?v=20261220ml">
+<link rel="stylesheet" href="/admin/admin.css?v=20261220ml2">
 </head>
 <body class="admin">
 
@@ -283,16 +283,19 @@
         <div class="etg-rodape"><span class="nota">Em cada dia: entregues/levados.</span><span id="etg-total"></span></div>
       </section>
       <section class="tabela-bloco">
-        <div class="fin-titulo-bloco"><h2>Mercado Livre · relatório para pagar</h2><span class="nota" id="etg-ml-leitura"></span></div>
-        <div class="etg-corpo etg-ml-chaves">
-          <label class="etg-chave"><input type="checkbox" id="etg-ml-ligado"> Relatório no celular (sábado 21:45 e domingo 9h)</label>
-          <label class="etg-chave"><input type="checkbox" id="etg-ml-aviso"> Resumo de cada dia às 21:30</label>
+        <div class="fin-titulo-bloco"><h2>Mercado Livre · motoristas</h2><span class="nota" id="etg-ml-leitura"></span></div>
+        <div class="etg-ml-chaves">
+          <label class="fin-chave" for="etg-ml-ativo"><input type="checkbox" id="etg-ml-ativo"><span class="fin-chave-trilho" aria-hidden="true"></span>Ler as rotas do Mercado Livre</label>
+          <label class="fin-chave" for="etg-ml-ligado"><input type="checkbox" id="etg-ml-ligado"><span class="fin-chave-trilho" aria-hidden="true"></span>Relatório no celular (sáb 21:45 · dom 9h)</label>
+          <label class="fin-chave" for="etg-ml-aviso"><input type="checkbox" id="etg-ml-aviso"><span class="fin-chave-trilho" aria-hidden="true"></span>Resumo de cada dia (21:30)</label>
         </div>
-        <p class="nota etg-corpo">Lido sozinho do Monitoramento de entregas do ML. Não paga nada sozinho: é o relatório para você pagar. Conta só pacote entregue, uma vez só (se falhou e voltou para rota, conta para quem entregou). Valores: os mesmos de cima.</p>
-        <div class="tabela-rolagem"><table class="etg-tabela" id="etg-ml"></table></div>
-        <div class="etg-rodape"><span class="nota">Em cada dia: entregues/levados (falhas).</span><strong id="etg-ml-total"></strong></div>
-        <div class="fin-titulo-bloco"><h3>Conferência do ML</h3><input type="date" id="etg-ml-dia" aria-label="Dia da conferência do ML"></div>
-        <div id="etg-ml-conf" class="etg-corpo"></div>
+        <div id="etg-ml-corpo">
+          <p class="nota etg-corpo">Tudo vem sozinho do Monitoramento de entregas do ML. Só conta pacote entregue, uma vez só. O motorista informa no link dele só a quantidade de insucessos, e aqui você vê se bate. Toque em um dia para corrigir.</p>
+          <div id="etg-ml" class="etg-ml-cartoes"></div>
+          <div class="etg-ml-total"><span>Total da semana</span><strong id="etg-ml-total"></strong></div>
+          <div class="fin-titulo-bloco"><h3>Conferência do dia</h3><input type="date" id="etg-ml-dia" aria-label="Dia da conferência do ML"></div>
+          <div id="etg-ml-conf" class="etg-corpo"></div>
+        </div>
       </section>
       <section class="tabela-bloco">
         <div class="fin-titulo-bloco"><h2>Conferência do dia</h2><input type="date" id="etg-dia" aria-label="Dia da conferência"></div>
@@ -597,9 +600,9 @@
 
 <script src="/voltar-deck.js?v=1" defer></script>
 <script src="/admin/admin.js?v=20261219b" defer></script>
-<script src="/admin/financeiro.js?v=20261219c" defer></script>
+<script src="/admin/financeiro.js?v=20261220ml" defer></script>
 <script src="/admin/sacas.js?v=20261220" defer></script>
-<script src="/admin/entregas.js?v=20261220d" defer></script>
+<script src="/admin/entregas.js?v=20261220e" defer></script>
 <script src="/admin/acessos.js?v=20261219b" defer></script>
 <script src="/admin/painel.js?v=20261219b" defer></script>
 <script src="/admin/fretes.js?v=20261219b" defer></script>

@@ -52,3 +52,8 @@ body { background: var(--superficie); }
 .rt-item > div:first-child { min-width: 0; }
 html, body { overflow-x: hidden; }
 .rt { grid-template-columns: minmax(0, 1fr); }
+
+.rt-ml { border: 2px solid #FFD100; }
+.rt-ml-label { width: 100%; font-weight: 600; font-size: 15px; }
+.rt-ml .rt-form { flex-wrap: wrap; }
+.rt-ml input[type=number] { max-width: 120px; font-size: 20px; text-align: center; }

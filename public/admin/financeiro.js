@@ -286,7 +286,22 @@
     $('#fin-liquido').replaceChildren(
       el('label', { class: 'fin-chave', for: 'fin-desc-ent' }, input, el('span', { class: 'fin-chave-trilho', 'aria-hidden': 'true' }), 'Descontar o pagamento dos entregadores'),
       el('div', { class: 'liq-num menos' }, el('span', {}, `Entregadores: ${num(e.entregues)} pacotes entregues`), el('b', {}, `− ${val(e.valor)}`)),
-      el('div', { class: 'liq-num' }, el('span', {}, e.descontar ? 'Fica para a GoBox' : 'Faturamento (sem descontar)'), el('b', {}, val(d.liquido ?? d.total))));
+      ...chaveMl(d),
+      el('div', { class: 'liq-num' }, el('span', {}, (e.descontar || (d.mlEntregas && d.mlEntregas.descontar)) ? 'Fica para a GoBox' : 'Faturamento (sem descontar)'), el('b', {}, val(d.liquido ?? d.total))));
+  }
+  // Mercado Livre sem o custo das entregas (motoristas lidos do Monitoramento de entregas do ML).
+  function chaveMl(d) {
+    const m = d.mlEntregas; if (!m) return [];
+    const input = el('input', { type: 'checkbox', id: 'fin-desc-ml', onchange: async (ev) => {
+      try { dados = await api(`/financeiro/${d.mes}/descontar-entregas`, { method: 'PUT', body: { ligado: ev.target.checked, tipo: 'ml' } }); desenhar(); }
+      catch (x) { window.alert(x.message); }
+    } });
+    input.checked = Boolean(m.descontar);
+    return [
+      el('label', { class: 'fin-chave', for: 'fin-desc-ml' }, input, el('span', { class: 'fin-chave-trilho', 'aria-hidden': 'true' }), 'Mercado Livre sem o custo das entregas'),
+      el('div', { class: 'liq-num menos' }, el('span', {}, `Mercado Livre ${val(d.ml.total)} · motoristas: ${num(m.entregues)} entregues`), el('b', {}, `− ${val(m.valor)}`)),
+      m.descontar ? el('div', { class: 'liq-num' }, el('span', {}, 'Mercado Livre líquido'), el('b', {}, val(m.liquido))) : null
+    ];
   }
 
   async function carregar() {

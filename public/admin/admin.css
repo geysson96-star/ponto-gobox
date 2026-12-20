@@ -519,3 +519,23 @@ a.item-menu { display: flex; align-items: center; gap: 12px; text-decoration: no
 .etg-chave { display: flex; align-items: center; gap: 6px; font-weight: 600; }
 .etg-chave input { width: 18px; height: 18px; }
 .etg-alerta { color: #B42318; font-weight: 700; }
+
+/* Mercado Livre · motoristas */
+.etg-ml-chaves { display: flex; flex-wrap: wrap; gap: 12px 22px; margin: 4px 0 12px; }
+.etg-ml-cartoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.etg-ml-cartao { border: 1px solid var(--borda); border-radius: 16px; padding: 14px; background: var(--branco); box-shadow: 0 2px 10px rgba(16,24,40,.05); display: grid; gap: 10px; }
+.etg-ml-cartao header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.etg-ml-cartao header strong { display: block; font-size: 16px; color: var(--azul, #001866); }
+.etg-ml-valor { text-align: right; } .etg-ml-valor small { display: block; color: var(--suave, #667085); font-size: 12px; }
+.etg-ml-valor b { font-size: 22px; color: var(--azul, #001866); }
+.etg-ml-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; background: #F2F4F7; font-size: 13px; font-weight: 600; color: #344054; border: 0; }
+.chip.ok { background: #ECFDF3; color: #067647; } .chip.atencao { background: #FFFAEB; color: #B54708; } .chip.erro { background: #FEF3F2; color: #B42318; }
+.chip.botao { cursor: pointer; background: #EEF2FF; color: #001866; }
+.etg-ml-dias { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.etg-ml-dia { display: grid; gap: 2px; justify-items: center; padding: 6px 2px; border: 1px solid var(--borda); border-radius: 10px; background: #fff; cursor: pointer; font: inherit; }
+.etg-ml-dia small { font-size: 11px; color: var(--suave, #667085); } .etg-ml-dia b { font-size: 17px; } .etg-ml-dia .nota { font-size: 10px; }
+.etg-ml-dia.editado { border-color: #F2A900; background: #FFFAEB; } .etg-ml-dia.futuro { opacity: .35; cursor: default; }
+.etg-ml-total { display: flex; justify-content: space-between; align-items: center; margin: 12px 0; padding: 12px 16px; border-radius: 14px; background: #001866; color: #fff; }
+.etg-ml-total strong { font-size: 22px; }
+.etg-ml-conf-linha { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--borda); }

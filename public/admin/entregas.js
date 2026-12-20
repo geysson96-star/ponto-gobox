@@ -103,34 +103,64 @@
         (x) => el('li', {}, el('code', {}, x.codigo), ` · ${x.entregador}${x.naAgencia === true ? ' · de volta na agência' : x.naAgencia === false ? ' · não consta na agência' : ''}`), 'Nenhum pacote voltou.'));
   }
   // ---------- Mercado Livre (Monitoramento de entregas) ----------
+  const dm = (x) => x.split('-').reverse().slice(0, 2).join('/');
   async function carregarMl() {
     try {
       const d = await api(`/entregas/ml${semana ? `?semana=${semana}` : ''}`);
+      $('#etg-ml-ativo').checked = d.ml.ativo; $('#etg-ml-ligado').checked = d.ml.relatorio; $('#etg-ml-aviso').checked = d.ml.aviso;
+      $('#etg-ml-ligado').disabled = !d.ml.ativo; $('#etg-ml-aviso').disabled = !d.ml.ativo;
+      $('#etg-ml-corpo').hidden = !d.ml.ativo;
+      $('#etg-ml-leitura').textContent = d.ultimaLeitura ? `lido às ${new Date(d.ultimaLeitura).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} de ${new Date(d.ultimaLeitura).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}` : 'ainda sem leitura';
+      if (!d.ml.ativo) return;
       const dias = Array.from({ length: 7 }, (_, i) => somarDias(d.semana.inicio, i));
-      $('#etg-ml-leitura').textContent = d.ultimaLeitura ? `última leitura ${new Date(d.ultimaLeitura).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : 'ainda sem leitura';
-      const cab = el('tr', {}, el('th', {}, 'Motorista'), ...dias.map((x) => el('th', {}, `${DS[new Date(x + 'T12:00:00Z').getUTCDay()]} ${br(x)}`)),
-        el('th', {}, 'Entregues'), el('th', {}, 'Falhas'), el('th', {}, 'Sem baixa'), el('th', {}, 'Valor'), el('th', {}, 'Ajuste'), el('th', {}, 'A pagar'));
-      $('#etg-ml-ligado').checked = d.ml.relatorio; $('#etg-ml-aviso').checked = d.ml.aviso;
-      const linhas = d.motoristas.map((m) => el('tr', {}, el('td', {}, el('strong', {}, m.motorista)),
-        ...dias.map((x) => { const v = m.dias[x]; return el('td', {}, v && v.levou ? `${v.entregues}/${v.levou}${v.falhas ? ` (${v.falhas})` : ''}` : '–'); }),
-        el('td', {}, m.entregues), el('td', {}, m.falhas), el('td', { class: m.semBaixa ? 'etg-alerta' : '' }, m.semBaixa || '–'), el('td', {}, brl(m.valor)),
-        el('td', {}, el('button', { type: 'button', class: 'botao-texto', title: m.notaAjuste || 'Somar ou descontar um valor nesta semana', onclick: () => ajustarMl(d.semana.inicio, m) }, m.ajuste ? `${m.ajuste > 0 ? '+' : ''}${brl(m.ajuste)}` : 'Ajustar')),
-        el('td', {}, el('strong', {}, brl(m.aPagar)))));
-      $('#etg-ml').replaceChildren(el('thead', {}, cab), el('tbody', {}, ...(linhas.length ? linhas : [el('tr', {}, el('td', { colspan: 14 }, 'Nenhuma rota do Mercado Livre nesta semana ainda.'))])));
-      $('#etg-ml-total').textContent = `Total da semana: ${brl(d.total)}`;
-      if (!$('#etg-ml-dia').value) $('#etg-ml-dia').value = somarDias(d.hoje, -1) < d.semana.inicio ? d.hoje : somarDias(d.hoje, -1);
+      const cartoes = d.motoristas.map((m) => el('article', { class: 'etg-ml-cartao' },
+        el('header', {}, el('div', {}, el('strong', {}, m.motorista), el('span', { class: 'nota' }, m.placa || '')),
+          el('div', { class: 'etg-ml-valor' }, el('small', {}, 'a pagar'), el('b', {}, brl(m.aPagar)))),
+        el('div', { class: 'etg-ml-chips' },
+          el('span', { class: 'chip ok' }, `${m.entregues} entregues`),
+          el('span', { class: `chip ${m.falhas ? 'atencao' : ''}` }, `${m.falhas} insucessos`),
+          m.semBaixa ? el('span', { class: 'chip erro' }, `${m.semBaixa} sem baixa`) : null,
+          el('button', { type: 'button', class: 'chip botao', title: m.notaAjuste || 'Somar ou descontar um valor na semana', onclick: () => ajustarMl(d.semana.inicio, m) }, m.ajuste ? `ajuste ${m.ajuste > 0 ? '+' : ''}${brl(m.ajuste)}` : '+ ajuste')),
+        el('div', { class: 'etg-ml-dias' }, ...dias.map((x) => {
+          const v = m.dias[x] || { levou: 0, entregues: 0, falhas: 0 };
+          const futuro = x > d.hoje;
+          const inf = v.informados;
+          return el('button', { type: 'button', class: `etg-ml-dia${v.editado ? ' editado' : ''}${futuro ? ' futuro' : ''}`, disabled: futuro, title: v.editado ? `Editado à mão${typeof v.editado === 'string' ? `: ${v.editado}` : ''} (ML: ${v.auto.entregues} entregues)` : 'Tocar para corrigir', onclick: () => editarDiaMl(x, m.motorista, v) },
+            el('small', {}, `${DS[new Date(x + 'T12:00:00Z').getUTCDay()]} ${dm(x)}`),
+            el('b', {}, v.levou || v.editado ? String(v.entregues) : '–'),
+            el('span', { class: 'nota' }, v.falhas || (inf !== null && inf !== undefined) ? `${v.falhas} ins.${inf !== null && inf !== undefined ? (inf === v.falhas ? ' ✓' : ` ≠ ${inf}`) : ''}` : ''));
+        }))));
+      $('#etg-ml').replaceChildren(...(cartoes.length ? cartoes : [el('p', { class: 'nota' }, 'Nenhuma rota do Mercado Livre nesta semana ainda.')]));
+      $('#etg-ml-total').textContent = brl(d.total);
+      if (!$('#etg-ml-dia').value) $('#etg-ml-dia').value = d.hoje >= d.semana.inicio && d.hoje <= d.semana.fim ? d.hoje : d.semana.fim;
       carregarMlConf();
     } catch (e) { aviso(e.message); }
+  }
+  async function editarDiaMl(dia, motorista, v) {
+    const e = prompt(`${motorista} · ${dm(dia)}\nQuantos ENTREGUES? (vazio = voltar ao automático do ML)`, String(v.entregues));
+    if (e === null) return;
+    try {
+      if (e.trim() === '') { await api('/entregas/ml/dia', { method: 'PUT', body: { dia, motorista, limpar: true } }); return carregarMl(); }
+      const f = prompt('Quantos INSUCESSOS?', String(v.falhas)); if (f === null) return;
+      const nota = prompt('Motivo da correção (opcional):', typeof v.editado === 'string' ? v.editado : '') || '';
+      await api('/entregas/ml/dia', { method: 'PUT', body: { dia, motorista, entregues: Number(e), falhas: Number(f), nota } });
+      carregarMl();
+    } catch (x) { aviso(x.message); }
   }
   async function carregarMlConf() {
     try {
       const c = await api(`/entregas/ml/conferencia?dia=${$('#etg-ml-dia').value}`);
       const bloco = (t, itens, fmt, vazio) => el('div', { class: 'etg-grupo' }, el('h4', {}, `${t} (${itens.length})`),
         itens.length ? el('ul', {}, ...itens.map(fmt)) : el('p', { class: 'nota' }, vazio));
+      const linhas = c.rotas.map((r) => el('div', { class: 'etg-ml-conf-linha' },
+        el('strong', {}, r.motorista),
+        el('span', {}, `${r.entregues} entregues · ${r.falhas} insucessos no ML${r.status === 'close' ? '' : ' · rota aberta'}`),
+        el('span', { class: `chip ${r.confere === null ? '' : r.confere ? 'ok' : 'erro'}` }, r.informados === null ? 'motorista não informou' : r.confere ? `informou ${r.informados} ✓` : `informou ${r.informados} ≠ ML ${r.falhas}`),
+        r.editado ? el('span', { class: 'chip' }, `editado: ${r.editado.entregues} entregues`) : null));
       $('#etg-ml-conf').replaceChildren(
-        el('p', {}, c.rotas.length ? c.rotas.map((r) => `${r.motorista}: ${r.entregues} entregues, ${r.falhas} falhas${r.pendentes ? `, ${r.pendentes} pendentes` : ''}${r.status === 'close' ? '' : ' · rota aberta'}`).join(' · ') : 'Nenhuma rota neste dia.'),
+        ...(linhas.length ? linhas : [el('p', { class: 'nota' }, 'Nenhuma rota neste dia.')]),
         bloco('Sem baixa (cobrar do motorista)', c.semBaixa, (x) => el('li', {}, el('code', {}, `#${x.unidade}`), ` · ${x.motorista}`), 'Todos os pacotes tiveram baixa.'),
-        bloco('Falhas e o que aconteceu depois', c.falhas, (x) => el('li', {}, el('code', {}, `#${x.unidade}`), ` · ${x.motorista} · ${x.destino}`), 'Nenhuma falha.'));
+        bloco('Insucessos: de quem e o que aconteceu', c.falhas, (x) => el('li', {}, el('code', {}, `#${x.unidade}`), ` · ${x.motorista} · ${x.destino}`), 'Nenhum insucesso.'));
     } catch (e) { aviso(e.message); }
   }
   $('#etg-ml-dia').addEventListener('change', carregarMlConf);
@@ -140,9 +170,9 @@
     const nota = prompt('Motivo do ajuste (opcional):', m.notaAjuste || '') || '';
     try { await api('/entregas/ml/ajuste', { method: 'PUT', body: { semana: sem, motorista: m.motorista, valor: Number(String(v).replace(',', '.')) || 0, nota } }); carregarMl(); } catch (e) { aviso(e.message); }
   }
-  for (const id of ['#etg-ml-ligado', '#etg-ml-aviso']) {
+  for (const id of ['#etg-ml-ativo', '#etg-ml-ligado', '#etg-ml-aviso']) {
     $(id).addEventListener('change', async () => {
-      try { await api('/entregas/ml/config', { method: 'PUT', body: { relatorio: $('#etg-ml-ligado').checked, aviso: $('#etg-ml-aviso').checked } }); carregarMl(); } catch (e) { aviso(e.message); }
+      try { await api('/entregas/ml/config', { method: 'PUT', body: { ativo: $('#etg-ml-ativo').checked, relatorio: $('#etg-ml-ligado').checked, aviso: $('#etg-ml-aviso').checked } }); carregarMl(); } catch (e) { aviso(e.message); }
     });
   }
 

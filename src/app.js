@@ -387,7 +387,20 @@ function createApp({ config, db, robo = null }) {
     res.set('X-Robots-Tag', 'noindex');
     res.sendFile(path.join(publicDir, 'rota-app', 'index.html'));
   });
-  app.get('/api/rota/:token', rotaLimiter, rotaJson((req) => entregas.painelEntregador(db, String(req.params.token))));
+  app.get('/api/rota/:token', rotaLimiter, rotaJson((req) => {
+    const d = entregas.painelEntregador(db, String(req.params.token));
+    try { d.ml = require('./rotas-ml').paraMotorista(db, d.nome); } catch { d.ml = null; }
+    return d;
+  }));
+  // O motorista informa só a quantidade de insucessos do dia (o resto vem do ML).
+  app.post('/api/rota/:token/insucessos', rotaLimiter, auth.sameOrigin, rotaJson((req) => {
+    const p = entregas.pessoaDoToken(db, String(req.params.token));
+    const ml = require('./rotas-ml');
+    const info = ml.paraMotorista(db, p.nome);
+    if (!info) throw Object.assign(new Error('Seu nome ainda não apareceu nas rotas do Mercado Livre de hoje.'), { status: 409 });
+    ml.informarInsucessos(db, info.dia, info.motorista, (req.body || {}).quantidade);
+    const d = entregas.painelEntregador(db, String(req.params.token)); d.ml = ml.paraMotorista(db, p.nome); return d;
+  }));
   app.post('/api/rota/:token/pegar', rotaLimiter, auth.sameOrigin, rotaJson((req) => entregas.pegar(db, String(req.params.token), req.body || {})));
   app.post('/api/rota/:token/marcar', rotaLimiter, auth.sameOrigin, rotaJson((req) => entregas.marcar(db, String(req.params.token), req.body || {})));
   app.delete('/api/rota/:token/pacote/:codigo', rotaLimiter, auth.sameOrigin, rotaJson((req) => entregas.remover(db, String(req.params.token), String(req.params.codigo))));
@@ -606,6 +619,7 @@ function createApp({ config, db, robo = null }) {
   admin.get('/entregas', requireAdmin, entregasRota((req) => entregas.resumo(db, req.query.semana ? String(req.query.semana) : null)));
   admin.get('/entregas/ml', requireAdmin, entregasRota((req) => require('./rotas-ml').resumo(db, req.query.semana ? String(req.query.semana) : null)));
   admin.put('/entregas/ml/config', requireAdmin, entregasRota((req) => require('./rotas-ml').salvarConfigMl(db, req.body || {})));
+  admin.put('/entregas/ml/dia', requireAdmin, entregasRota((req) => require('./rotas-ml').editarDia(db, req.body || {})));
   admin.put('/entregas/ml/ajuste', requireAdmin, entregasRota((req) => require('./rotas-ml').ajustar(db, req.body || {})));
   admin.get('/entregas/ml/conferencia', requireAdmin, entregasRota((req) => require('./rotas-ml').conferencia(db, String(req.query.dia || ''))));
   admin.get('/entregas/conferencia', requireAdmin, entregasRota((req) => entregas.conferencia(db, String(req.query.dia || entregas.hoje()))));
@@ -676,7 +690,7 @@ function createApp({ config, db, robo = null }) {
   admin.put('/financeiro/:mes/descontar-entregas', requireAdmin, (req, res) => {
     try {
       financeiro.resumo(db, req.params.mes);
-      financeiro.salvarDescontoEntregas(db, Boolean(req.body && req.body.ligado));
+      financeiro.salvarDescontoEntregas(db, Boolean(req.body && req.body.ligado), req.body && req.body.tipo === 'ml' ? 'ml' : 'entregadores');
       res.json(financeiro.resumo(db, req.params.mes));
     } catch (e) { res.status(400).json({ erro: e.message }); }
   });

@@ -23,6 +23,12 @@ function garantir(db) {
     PRIMARY KEY (unidade, route_id))`);
   db.exec('CREATE INDEX IF NOT EXISTS ml_unidades_dia ON ml_unidades (dia)');
   db.exec('CREATE TABLE IF NOT EXISTS ml_config (chave TEXT PRIMARY KEY, json TEXT NOT NULL)');
+  // Edição à mão de um motorista num dia (substitui o que veio do ML naquele dia).
+  db.exec(`CREATE TABLE IF NOT EXISTS ml_edicoes (dia TEXT NOT NULL, motorista TEXT NOT NULL, entregues INTEGER NOT NULL,
+    falhas INTEGER NOT NULL, nota TEXT, atualizado TEXT, PRIMARY KEY (dia, motorista))`);
+  // Insucessos informados pelo próprio motorista no link dele (só a quantidade).
+  db.exec(`CREATE TABLE IF NOT EXISTS ml_informados (dia TEXT NOT NULL, motorista TEXT NOT NULL, insucessos INTEGER NOT NULL,
+    em TEXT, PRIMARY KEY (dia, motorista))`);
   db.exec(`CREATE TABLE IF NOT EXISTS ml_ajustes (semana TEXT NOT NULL, motorista TEXT NOT NULL, valor REAL NOT NULL, nota TEXT,
     atualizado TEXT, PRIMARY KEY (semana, motorista))`);
 }
@@ -32,15 +38,66 @@ function garantir(db) {
 function configMl(db) {
   garantir(db);
   let c = {}; try { c = JSON.parse((db.prepare("SELECT json FROM ml_config WHERE chave='config'").get() || {}).json || '{}'); } catch { /* padrão */ }
-  return { relatorio: c.relatorio !== false, aviso: c.aviso === true };
+  return { ativo: c.ativo !== false, relatorio: c.relatorio !== false, aviso: c.aviso === true };
 }
 function salvarConfigMl(db, b = {}) {
   const c = configMl(db);
   if (typeof b.relatorio === 'boolean') c.relatorio = b.relatorio;
+  if (typeof b.ativo === 'boolean') c.ativo = b.ativo;
   if (typeof b.aviso === 'boolean') c.aviso = b.aviso;
   db.prepare("INSERT INTO ml_config (chave, json) VALUES ('config', ?) ON CONFLICT(chave) DO UPDATE SET json=excluded.json").run(JSON.stringify(c));
   return c;
 }
+function edicao(db, dia, motorista) {
+  garantir(db);
+  return db.prepare('SELECT entregues, falhas, nota FROM ml_edicoes WHERE dia=? AND motorista=?').get(dia, motorista) || null;
+}
+// Edita (ou volta ao automático, com limpar=true) o que um motorista fez num dia.
+function editarDia(db, b = {}) {
+  garantir(db);
+  const dia = String(b.dia || ''); const motorista = txt(b.motorista, 80);
+  if (!RE_DIA.test(dia) || !motorista) throw Object.assign(new Error('Dia ou motorista inválido.'), { status: 400 });
+  if (b.limpar) { db.prepare('DELETE FROM ml_edicoes WHERE dia=? AND motorista=?').run(dia, motorista); return { ok: true }; }
+  const ent = Math.trunc(Number(b.entregues)); const fal = Math.trunc(Number(b.falhas));
+  if (!(ent >= 0 && ent <= 999) || !(fal >= 0 && fal <= 999)) throw Object.assign(new Error('Quantidade inválida.'), { status: 400 });
+  db.prepare(`INSERT INTO ml_edicoes (dia, motorista, entregues, falhas, nota, atualizado) VALUES (?,?,?,?,?,?)
+    ON CONFLICT(dia, motorista) DO UPDATE SET entregues=excluded.entregues, falhas=excluded.falhas, nota=excluded.nota, atualizado=excluded.atualizado`)
+    .run(dia, motorista, ent, fal, txt(b.nota, 120), new Date().toISOString());
+  return { ok: true };
+}
+// O motorista informa só quantos insucessos teve no dia (pelo link dele).
+function informarInsucessos(db, dia, motorista, qtd, agora = Date.now()) {
+  garantir(db);
+  const n = Math.trunc(Number(qtd));
+  if (!RE_DIA.test(dia || '') || !motorista || !(n >= 0 && n <= 300)) throw Object.assign(new Error('Quantidade inválida.'), { status: 400 });
+  db.prepare(`INSERT INTO ml_informados (dia, motorista, insucessos, em) VALUES (?,?,?,?)
+    ON CONFLICT(dia, motorista) DO UPDATE SET insucessos=excluded.insucessos, em=excluded.em`).run(dia, txt(motorista, 80), n, new Date(agora).toISOString());
+  return { ok: true, insucessos: n };
+}
+function informado(db, dia, motorista) {
+  garantir(db);
+  const r = db.prepare('SELECT insucessos, em FROM ml_informados WHERE dia=? AND motorista=?').get(dia, motorista);
+  return r || null;
+}
+// Liga o entregador do link ao motorista do ML pelo nome (primeiro nome igual, sem acento).
+function motoristaDoNome(db, nome) {
+  garantir(db);
+  const base = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const n = base(nome); if (!n) return null;
+  const nomes = db.prepare('SELECT DISTINCT motorista FROM ml_rotas ORDER BY atualizado DESC').all().map((r) => r.motorista);
+  return nomes.find((m) => base(m) === n) || nomes.find((m) => base(m).split(' ')[0] === n.split(' ')[0]) || null;
+}
+
+// O que o link do motorista mostra do ML hoje (se a função estiver ligada e o nome bater).
+function paraMotorista(db, nome, agora = Date.now()) {
+  if (!configMl(db).ativo) return null;
+  const mot = motoristaDoNome(db, nome); if (!mot) return null;
+  const dia = entregas.hoje(agora);
+  const r = db.prepare('SELECT SUM(entregues) e, SUM(falhas) f, SUM(pendentes) p, COUNT(*) n FROM ml_rotas WHERE dia=? AND motorista=?').get(dia, mot);
+  const inf = informado(db, dia, mot);
+  return { motorista: mot, dia, rotas: r.n || 0, entregues: r.e || 0, falhas: r.f || 0, pendentes: r.p || 0, informados: inf ? inf.insucessos : null };
+}
+
 // Ajuste manual por motorista na semana (+ ou −), com observação. Valor 0 apaga.
 function ajustar(db, b = {}) {
   garantir(db);
@@ -73,8 +130,12 @@ function registrar(db, corpo, agora = Date.now()) {
     if (!/^\d+$/.test(id)) continue;
     // A rota mantém o dia em que apareceu pela primeira vez.
     const ja = db.prepare('SELECT dia FROM ml_rotas WHERE route_id = ?').get(id);
+    // Sem os totais do ML, conta pelas unidades.
+    const us = Array.isArray(r.unidades) ? r.unidades : [];
+    const conta = (st) => us.filter((u) => u.status === st).length;
+    const num = (v, alt) => (v === undefined || v === null ? alt : Number(v) || 0);
     upRota.run(id, ja ? ja.dia : dia, txt(r.driverId, 30), txt(r.driverName, 80) || 'Motorista', txt(r.licensePlate, 12),
-      txt(r.status, 20), Number(r.delivered) || 0, Number(r.pending) || 0, Number(r.failed) || 0, em);
+      txt(r.status, 20), num(r.delivered, conta('delivered')), num(r.pending, us.length - conta('delivered') - conta('failed')), num(r.failed, conta('failed')), em);
     for (const u of Array.isArray(r.unidades) ? r.unidades.slice(0, 600) : []) {
       const uid = txt(u.id, 30);
       if (!/^\d+$/.test(uid)) continue;
@@ -125,6 +186,18 @@ function resumo(db, semanaIni, agora = Date.now()) {
       else if (fechada) x.semBaixa += 1;
     }
   }
+  // Edições à mão substituem o automático naquele dia; insucessos informados ficam ao lado para conferir.
+  for (const x of porMotorista.values()) {
+    for (const d of dias) {
+      const v = x.dias[d];
+      v.informados = (informado(db, d, x.motorista) || {}).insucessos ?? null;
+      const ed = edicao(db, d, x.motorista);
+      if (!ed) continue;
+      x.entregues += ed.entregues - v.entregues; x.falhas += ed.falhas - v.falhas;
+      x.valor += (ed.entregues - v.entregues) * entregas.valorDoDia(cfg, d);
+      v.auto = { entregues: v.entregues, falhas: v.falhas }; v.entregues = ed.entregues; v.falhas = ed.falhas; v.editado = ed.nota || true;
+    }
+  }
   const ajustes = new Map(db.prepare('SELECT motorista, valor, nota FROM ml_ajustes WHERE semana = ?').all(ini).map((a) => [a.motorista, a]));
   const lista = [...porMotorista.values()].map((x) => {
     const a = ajustes.get(x.motorista);
@@ -136,6 +209,24 @@ function resumo(db, semanaIni, agora = Date.now()) {
     total: Math.round(lista.reduce((a, x) => a + x.aPagar, 0) * 100) / 100,
     ultimaLeitura: (db.prepare('SELECT MAX(atualizado) AS em FROM ml_rotas').get() || {}).em || null
   };
+}
+
+// Custo das entregas do ML no mês (para o faturamento): pacotes entregues pagos uma vez + ajustes.
+function totalMes(db, mes) {
+  garantir(db);
+  const cfg = entregas.config(db);
+  let entregues = 0; let valor = 0;
+  for (const p of entregasPagas(db, `${mes}-31`).values()) {
+    if (!p.dia.startsWith(mes)) continue;
+    const ed = edicao(db, p.dia, p.motorista);
+    if (ed) continue; // dia editado à mão: conta o valor editado (somado abaixo)
+    entregues += 1; valor += entregas.valorDoDia(cfg, p.dia);
+  }
+  for (const e of db.prepare("SELECT dia, entregues FROM ml_edicoes WHERE dia LIKE ?").all(`${mes}-%`)) {
+    entregues += e.entregues; valor += e.entregues * entregas.valorDoDia(cfg, e.dia);
+  }
+  for (const a of db.prepare('SELECT valor FROM ml_ajustes WHERE semana LIKE ?').all(`${mes}-%`)) valor += a.valor;
+  return { entregues, valor: Math.round(valor * 100) / 100 };
 }
 
 // Conferência de um dia (normalmente o de ontem): falhas e o que aconteceu com elas, e pacotes sem baixa.
@@ -162,7 +253,19 @@ function conferencia(db, dia, agora = Date.now()) {
       } else if (u.status !== 'delivered' && fechada) semBaixa.push({ unidade: u.unidade, motorista: r.motorista, status: u.status });
     }
   }
-  return { dia, rotas: rotas.map((r) => ({ motorista: r.motorista, status: r.status, entregues: r.entregues, pendentes: r.pendentes, falhas: r.falhas })), falhas, semBaixa, abertas };
+  // Conferência dos insucessos: o que o motorista informou x o que o ML registrou como falha.
+  const porMot = new Map();
+  for (const r of rotas) {
+    const x = porMot.get(r.motorista) || { motorista: r.motorista, status: r.status, entregues: 0, pendentes: 0, falhas: 0 };
+    x.entregues += r.entregues; x.pendentes += r.pendentes; x.falhas += r.falhas; if (r.status !== 'close') x.status = r.status;
+    porMot.set(r.motorista, x);
+  }
+  const lista = [...porMot.values()].map((x) => {
+    const inf = informado(db, dia, x.motorista); const ed = edicao(db, dia, x.motorista);
+    const informados = inf ? inf.insucessos : null;
+    return { ...x, informados, confere: informados === null ? null : informados === x.falhas, editado: ed ? { entregues: ed.entregues, falhas: ed.falhas, nota: ed.nota || '' } : null };
+  });
+  return { dia, rotas: lista, falhas, semBaixa, abertas };
 }
 
 // Aviso no celular (ntfy) uma vez por dia, às 21:30: resumo das rotas e pacotes sem baixa.
@@ -170,7 +273,7 @@ function avisoDiario(db, dataDir, agora = Date.now(), fetchFn = fetch) {
   const local = new Date(agora - 3 * 3600_000);
   const hm = local.getUTCHours() * 60 + local.getUTCMinutes();
   if (hm < 21 * 60 + 30) return false;
-  const cm = configMl(db); if (!cm.aviso) return false;
+  const cm = configMl(db); if (!cm.ativo || !cm.aviso) return false;
   const dia = entregas.hoje(agora);
   const marca = path.join(dataDir, 'rotas-ml-aviso.txt');
   try { if (fs.readFileSync(marca, 'utf8').trim() === dia) return false; } catch { /* primeiro */ }
@@ -204,7 +307,7 @@ function textoRelatorio(r, conf) {
   return l.join('\n');
 }
 function relatorioSemanal(db, dataDir, agora = Date.now(), fetchFn = fetch) {
-  if (!configMl(db).relatorio) return false;
+  const cfgMl = configMl(db); if (!cfgMl.ativo || !cfgMl.relatorio) return false;
   const local = new Date(agora - 3 * 3600_000); const dow = local.getUTCDay(); const hm = local.getUTCHours() * 60 + local.getUTCMinutes();
   const hoje = entregas.hoje(agora);
   let sabado; let tipo;
@@ -226,4 +329,4 @@ function relatorioSemanal(db, dataDir, agora = Date.now(), fetchFn = fetch) {
   return true;
 }
 
-module.exports = { relatorioSemanal, textoRelatorio, garantir, registrar, resumo, conferencia, avisoDiario, configMl, salvarConfigMl, ajustar };
+module.exports = { paraMotorista, editarDia, informarInsucessos, informado, motoristaDoNome, totalMes, edicao, relatorioSemanal, textoRelatorio, garantir, registrar, resumo, conferencia, avisoDiario, configMl, salvarConfigMl, ajustar };

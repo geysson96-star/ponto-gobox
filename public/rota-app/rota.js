@@ -25,7 +25,15 @@
   let toastT;
   const toast = (msg) => { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3000); };
 
+  function mostrarMl(m) {
+    $('#ml').hidden = !m;
+    if (!m) return;
+    $('#ml-numeros').textContent = m.rotas ? `Pelo Mercado Livre: ${m.entregues} entregue(s), ${m.falhas} insucesso(s)${m.pendentes ? `, ${m.pendentes} pendente(s)` : ''}.` : 'Sua rota de hoje ainda não apareceu no Mercado Livre.';
+    if (document.activeElement !== $('#ml-qtd') && m.informados !== null) $('#ml-qtd').value = m.informados;
+    $('#ml-conf').textContent = m.informados === null ? '' : m.informados === m.falhas ? `✓ Você informou ${m.informados}: confere com o Mercado Livre.` : `Você informou ${m.informados}, o Mercado Livre mostra ${m.falhas}. A GoBox vai conferir.`;
+  }
   function mostrar(d) {
+    mostrarMl(d.ml);
     $('#nome').textContent = d.nome;
     $('#erro').hidden = true;
     const s = d.semana;
@@ -43,6 +51,12 @@
     if (!d.dias.some((x) => x.dia === d.hoje)) blocos.unshift(el('section', { class: 'rt-bloco' }, el('h2', {}, 'Hoje'), el('p', { class: 'rt-vazio' }, 'Nenhum pacote ainda. Bipe acima o que você levou.')));
     $('#dias').replaceChildren(...blocos);
   }
+  $('#ml-form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const q = $('#ml-qtd').value;
+    if (q === '') { toast('Digite a quantidade (0 se não teve).'); return; }
+    try { mostrar(await api('/insucessos', { method: 'POST', body: { quantidade: Number(q) } })); toast('Enviado. Obrigado!'); } catch (e) { toast(e.message); }
+  });
   function item(x, dia, deHoje) {
     const marcar = (status) => async () => {
       try { mostrar(await api('/marcar', { method: 'POST', body: { codigo: x.codigo, status, dia } })); }

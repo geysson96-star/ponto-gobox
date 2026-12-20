@@ -320,5 +320,5 @@ function totalMes(db, mes) {
 module.exports = {
   config, salvarConfig, pessoas, criarPessoa, editarPessoa, novoLink, excluirPessoa,
   pegar, marcar, remover, painelEntregador, conferencia, resumo, marcarPago, totalMes,
-  hoje, inicioSemana, diasDaSemana, valorDoDia, normalizar
+  hoje, inicioSemana, diasDaSemana, valorDoDia, normalizar, pessoaDoToken
 };

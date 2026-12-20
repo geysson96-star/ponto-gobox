@@ -106,14 +106,15 @@ function configuracao(db) {
   const incluirEstimadoMl = c.incluirEstimadoMl !== false; // ligado por padrão
   const incluirEstimadoShopee = c.incluirEstimadoShopee !== false;
   const descontarEntregas = c.descontarEntregas === true; // desligado por padrão
-  return { medalhas, medalhaPorMes, incluirEstimadoMl, incluirEstimadoShopee, descontarEntregas };
+  const descontarEntregasMl = c.descontarEntregasMl === true; // ML sem o custo dos motoristas (desligado por padrão)
+  return { medalhas, medalhaPorMes, incluirEstimadoMl, incluirEstimadoShopee, descontarEntregas, descontarEntregasMl };
 }
 // Liga ou desliga o desconto do pagamento dos entregadores (lucro líquido).
-function salvarDescontoEntregas(db, ligado) {
+function salvarDescontoEntregas(db, ligado, tipo = 'entregadores') {
   const c = ler(db, 'config', {});
-  c.descontarEntregas = Boolean(ligado);
+  if (tipo === 'ml') c.descontarEntregasMl = Boolean(ligado); else c.descontarEntregas = Boolean(ligado);
   gravar(db, 'config', c);
-  return c.descontarEntregas;
+  return Boolean(ligado);
 }
 // Liga ou desliga o recebimento estimado (Mercado Livre ou Shopee) na conta.
 function salvarEstimado(db, fonte, ligado) {
@@ -420,9 +421,14 @@ function resumo(db, mes = mesAtual()) {
   let ent = { entregues: 0, valorPacote: 0, valor: 0 };
   try { ent = require('./entregas').totalMes(db, mes); } catch { /* sem registros */ }
   const entregadores = { ...ent, descontar: cfg.descontarEntregas };
+  // Custo das entregas do Mercado Livre (motoristas, pelo Monitoramento de entregas): só para ver o líquido.
+  let custoMl = { entregues: 0, valor: 0 };
+  try { custoMl = require('./rotas-ml').totalMes(db, mes); } catch { /* sem rotas */ }
+  const mlEntregas = { ...custoMl, descontar: cfg.descontarEntregasMl, liquido: centavos(ml.total - custoMl.valor) };
   return {
     mes, ultimoDia, mesAtual: mesAtual(), quinzenaAtual: new Date(Date.now() + FUSO_MS).getUTCDate() <= 15 ? 'q1' : 'q2',
-    total, pacotes, entregadores, liquido: centavos(total - (cfg.descontarEntregas ? ent.valor : 0)),
+    total, pacotes, entregadores, mlEntregas,
+    liquido: centavos(total - (cfg.descontarEntregas ? ent.valor : 0) - (cfg.descontarEntregasMl ? custoMl.valor : 0)),
     quantidades: q, automatico: auto, ajustes,
     shopee: { ...shopee, medalha: medalhaId, portal: portalShopee ? { lidoEm: portalShopee.lidoEm, devolucoes: portalShopee.devolucoes !== null && portalShopee.devolucoes !== undefined } : null },
     ml, correios,
