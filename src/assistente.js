@@ -191,7 +191,31 @@ async function perguntar(db, { pergunta, historico }, opcoes = {}) {
 // aqui vira WAV e fica guardado por 5 minutos para o navegador tocar pelo próprio site.
 const VOZES = ['Kore', 'Aoede', 'Leda', 'Zephyr', 'Puck', 'Charon', 'Fenrir', 'Orus'];
 const audios = new Map();
+// Tira o chiado do fim (e do começo) da fala: corta o trecho final só com ruído baixo e faz
+// um fade-out curto, para o áudio terminar em silêncio.
+function limparPcm(pcm, taxa = 24000) {
+  let b = pcm.length % 2 ? pcm.subarray(0, pcm.length - 1) : pcm;
+  const n = b.length / 2;
+  const amostra = (i) => b.readInt16LE(i * 2);
+  const janela = Math.round(taxa * 0.02); // 20 ms
+  const forte = (ini) => { let m = 0; for (let i = ini; i < Math.min(n, ini + janela); i += 1) m = Math.max(m, Math.abs(amostra(i))); return m > 900; };
+  let fim = n; while (fim > janela && !forte(fim - janela)) fim -= janela;
+  let ini = 0; while (ini < fim - janela && !forte(ini)) ini += janela;
+  fim = Math.min(n, fim + Math.round(taxa * 0.08)); // mantém 80 ms depois da última sílaba
+  const out = Buffer.from(b.subarray(ini * 2, fim * 2));
+  const m = out.length / 2;
+  const fade = Math.min(m, Math.round(taxa * 0.06));
+  for (let i = 0; i < fade; i += 1) {
+    const k = m - fade + i;
+    out.writeInt16LE(Math.round(out.readInt16LE(k * 2) * (1 - (i + 1) / fade)), k * 2);
+  }
+  const entrada = Math.min(m, Math.round(taxa * 0.01));
+  for (let i = 0; i < entrada; i += 1) out.writeInt16LE(Math.round(out.readInt16LE(i * 2) * (i / entrada)), i * 2);
+  return out;
+}
+
 function wav(pcm, taxa = 24000) {
+  pcm = limparPcm(pcm, taxa);
   const h = Buffer.alloc(44);
   h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVE', 8); h.write('fmt ', 12);
   h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(taxa, 24);
