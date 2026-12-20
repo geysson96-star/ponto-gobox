@@ -12,7 +12,7 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import makeWASocket, { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, Browsers } from 'baileys';
+import makeWASocket, { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, Browsers, ALL_WA_PATCH_NAMES } from 'baileys';
 import qrcode from 'qrcode-terminal';
 import pino from 'pino';
 
@@ -23,6 +23,9 @@ const SITE = `http://127.0.0.1:${config.PORT}`;
 const CHAVE = process.env.EXTENSAO_CHAVE || '';
 const SESSAO = path.join(config.DATA_DIR, 'robo-whatsapp-sessao');
 const ESTADO_ARQ = path.join(config.DATA_DIR, 'robo-whatsapp.json');
+// Contatos salvos na agenda do WhatsApp: o atendimento NUNCA responde quem está aqui.
+const CONTATOS_ARQ = path.join(config.DATA_DIR, 'robo-whatsapp-contatos.json');
+const MIN_CONTATOS = 20; // abaixo disso a agenda não carregou: o atendimento fica calado
 const GRUPOS = {
   delivery: process.env.ROBO_GRUPO_DELIVERY || 'Delivery - GoBox',
   nex: process.env.ROBO_GRUPO_NEX || 'Gobox_Entregadores'
@@ -35,6 +38,18 @@ const JUNTAR_MS = 7000; // espera o cliente terminar de digitar várias mensagen
 const log = (...a) => console.log(new Date().toLocaleTimeString('pt-BR', { timeZone: 'America/Bahia' }), ...a);
 let estado = { conversas: {} };
 try { estado = { conversas: {}, ...JSON.parse(fs.readFileSync(ESTADO_ARQ, 'utf8')) }; } catch { /* primeira vez */ }
+let contatos = new Set();
+try { contatos = new Set(JSON.parse(fs.readFileSync(CONTATOS_ARQ, 'utf8'))); } catch { /* ainda não carregou */ }
+let gravarContatosT = null;
+function guardarContatos(lista) {
+  let novos = 0;
+  for (const c of lista || []) {
+    if (!c || !c.name) continue; // só quem tem nome salvo na agenda
+    for (const j of [c.id, c.lid, c.phoneNumber, c.jid]) if (j && !contatos.has(j)) { contatos.add(j); novos += 1; }
+  }
+  if (novos) { clearTimeout(gravarContatosT); gravarContatosT = setTimeout(() => { fs.writeFile(CONTATOS_ARQ, JSON.stringify([...contatos]), () => {}); log(`[contatos] agenda: ${contatos.size} números/ids salvos`); }, 3000); }
+}
+const ehContato = (...ids) => ids.some((j) => j && contatos.has(j));
 let gravarT = null;
 function gravar() { clearTimeout(gravarT); gravarT = setTimeout(() => fs.writeFile(ESTADO_ARQ, JSON.stringify(estado), () => {}), 2000); }
 function conversa(jid) {
@@ -146,6 +161,16 @@ async function iniciar() {
     }
     if (connection === 'open') {
       conectado = true; log('Conectado ao WhatsApp.'); gruposCache.em = 0;
+      if (contatos.size < MIN_CONTATOS) {
+        // A agenda só vem inteira no primeiro pareamento: pede de novo, do zero.
+        setTimeout(async () => {
+          try {
+            await state.keys.set({ 'app-state-sync-version': Object.fromEntries(ALL_WA_PATCH_NAMES.map((n) => [n, null])) });
+            await sock.resyncAppState(ALL_WA_PATCH_NAMES, true);
+            log(`[contatos] agenda recarregada: ${contatos.size} números/ids`);
+          } catch (e) { log('[contatos] não consegui recarregar a agenda:', e.message); }
+        }, 5000);
+      } else log(`[contatos] agenda: ${contatos.size} números/ids salvos`);
       // Confere os grupos dos avisos (sem mandar nada).
       setTimeout(async () => {
         for (const [tipo, nome] of Object.entries(GRUPOS)) {
@@ -166,6 +191,9 @@ async function iniciar() {
       setTimeout(iniciar, 5000);
     }
   });
+  sock.ev.on('contacts.upsert', guardarContatos);
+  sock.ev.on('contacts.update', guardarContatos);
+  sock.ev.on('messaging-history.set', ({ contacts: cs }) => guardarContatos(cs));
   sock.ev.on('messages.upsert', ({ messages, type }) => {
     if (type !== 'notify') return;
     for (const m of messages) {
@@ -174,6 +202,8 @@ async function iniciar() {
       if (m.key.fromMe && enviadasPeloRobo.has(m.key.id)) continue;
       if (m.key.fromMe) { conversa(jid).humanoAte = Math.max(conversa(jid).humanoAte, Date.now() + SILENCIO_HUMANO_MS); gravar(); continue; }
       if (!ATENDER) continue;
+      if (contatos.size < MIN_CONTATOS) continue; // agenda não carregada: não arrisca responder conhecidos
+      if (ehContato(jid, m.key.remoteJidAlt, m.key.senderPn, m.key.participantAlt)) continue; // contato salvo: é pessoal
       const t = textoDa(m).trim();
       if (!t) continue;
       const p = pendentes.get(jid) || { textos: [], nome: m.pushName || '' };
@@ -187,4 +217,4 @@ async function iniciar() {
 if (!CHAVE) { console.error('Falta EXTENSAO_CHAVE no .env do site.'); process.exit(1); }
 iniciar();
 setInterval(cicloSacas, 15_000);
-log(`Robô iniciado. Atendimento ${ATENDER ? 'LIGADO' : 'desligado'} · grupos: ${GRUPOS.delivery} / ${GRUPOS.nex}`);
+log(`Robô iniciado. Atendimento ${ATENDER ? 'LIGADO (só números fora da agenda)' : 'desligado'} · grupos: ${GRUPOS.delivery} / ${GRUPOS.nex}`);
