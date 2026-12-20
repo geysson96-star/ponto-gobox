@@ -1,33 +1,39 @@
 'use strict';
-// Repassa /filmes para o Jellyfin do S23 (porta 8096, BaseUrl "/filmes"), assim filmes e músicas
-// ficam no mesmo endereço fixo do site. Inclui WebSocket (o Jellyfin usa para o controle remoto).
+// Repassa /filmes/* para o Jellyfin do S23 (127.0.0.1:8096), inclusive WebSocket.
+// O Jellyfin fica com "URL base" = /filmes, então o caminho vai inteiro, sem cortar.
 const http = require('node:http');
 const net = require('node:net');
 
-const ALVO = { host: '127.0.0.1', port: Number(process.env.JELLYFIN_PORTA || 8096) };
+const ALVO_HOST = '127.0.0.1';
+const ALVO_PORTA = Number(process.env.JELLYFIN_PORTA || 8096);
 
 function httpProxy(req, res) {
-  const caminho = '/filmes' + (req.url === '/' ? '/' : req.url);
-  const cab = { ...req.headers, host: `${ALVO.host}:${ALVO.port}`, 'x-forwarded-proto': req.headers['x-forwarded-proto'] || req.protocol || 'https' };
-  const p = http.request({ ...ALVO, method: req.method, path: caminho, headers: cab }, (r) => {
+  // A configuração inicial (criar o administrador) só pela rede de casa: http://IP-DO-S23:8096/filmes
+  if (/\/startup/i.test(req.originalUrl) && req.headers['x-forwarded-for']) {
+    return res.status(403).type('text').send('A primeira configuração do servidor de filmes só pode ser feita pelo Wi-Fi de casa.');
+  }
+  const cabecalhos = { ...req.headers, host: `${ALVO_HOST}:${ALVO_PORTA}`, 'x-forwarded-proto': req.headers['x-forwarded-proto'] || req.protocol || 'http', 'x-forwarded-host': req.headers.host || '' };
+  const p = http.request({ host: ALVO_HOST, port: ALVO_PORTA, method: req.method, path: req.originalUrl, headers: cabecalhos }, (r) => {
     res.writeHead(r.statusCode || 502, r.headers);
     r.pipe(res);
   });
-  p.on('error', () => { if (!res.headersSent) res.status(502).type('text').send('Filmes e músicas fora do ar no momento.'); else res.end(); });
+  p.on('error', () => { if (!res.headersSent) res.status(502).type('text').send('Servidor de filmes fora do ar.'); else res.end(); });
   req.pipe(p);
 }
 
-function upgrade(req, socket, cabeca) {
-  if (!req.url.startsWith('/filmes')) return false;
-  const s = net.connect(ALVO.port, ALVO.host, () => {
+function upgrade(req, socket, head) {
+  const alvo = net.connect(ALVO_PORTA, ALVO_HOST, () => {
     const linhas = [`${req.method} ${req.url} HTTP/${req.httpVersion}`];
-    for (let i = 0; i < req.rawHeaders.length; i += 2) linhas.push(`${req.rawHeaders[i]}: ${req.rawHeaders[i + 1]}`);
-    s.write(linhas.join('\r\n') + '\r\n\r\n');
-    if (cabeca && cabeca.length) s.write(cabeca);
-    s.pipe(socket); socket.pipe(s);
+    for (let i = 0; i < req.rawHeaders.length; i += 2) {
+      const k = req.rawHeaders[i];
+      linhas.push(`${k}: ${k.toLowerCase() === 'host' ? `${ALVO_HOST}:${ALVO_PORTA}` : req.rawHeaders[i + 1]}`);
+    }
+    alvo.write(linhas.join('\r\n') + '\r\n\r\n');
+    if (head && head.length) alvo.write(head);
+    socket.pipe(alvo).pipe(socket);
   });
-  s.on('error', () => socket.destroy()); socket.on('error', () => s.destroy());
-  return true;
+  alvo.on('error', () => socket.destroy());
+  socket.on('error', () => alvo.destroy());
 }
 
 module.exports = { http: httpProxy, upgrade };
