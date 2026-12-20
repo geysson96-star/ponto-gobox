@@ -479,6 +479,7 @@ function createApp({ config, db, robo = null }) {
     const ref = String(req.query.quinzena || '');
     return { ...contabilidade.resumoNotas(db), salarios: contabilidade.salarios(db), quinzena: ref, contracheques: ref ? contabilidade.contracheques(db, ref) : {} };
   }));
+  admin.get('/contabilidade/totais', requireAdmin, contab((req) => contabilidade.totaisMes(db, String(req.query.mes || contabilidade.hoje().slice(0, 7)))));
   admin.put('/contabilidade/salarios/:fid', requireAdmin, contab((req) => ({ salario: contabilidade.salvarSalario(db, String(req.params.fid), req.body || {}) })));
   admin.put('/contabilidade/contracheques/:ref/:fid', requireAdmin, contab((req) => ({ contracheque: contabilidade.salvarContracheque(db, String(req.params.ref), String(req.params.fid), req.body || {}) })));
   admin.put('/contabilidade/modelos/:empresa', requireAdmin, contab((req) => ({ modelo: contabilidade.salvarModelo(db, String(req.params.empresa), req.body || {}) })));

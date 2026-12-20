@@ -149,20 +149,40 @@ async function carregarPonto() {
 
 /* ---------------- cálculo do contracheque ---------------- */
 function slip(fid) {
-  if (!S.cc[fid]) S.cc[fid] = { base: null, he50: null, he100: null, m50: 1.5, m100: 2, linhas: [], pagoEm: null };
+  if (!S.cc[fid]) S.cc[fid] = { base: null, he50: null, he100: null, m50: 1.5, m100: 2, faltas: null, linhas: [], pagoEm: null };
+  if (!("faltas" in S.cc[fid])) S.cc[fid].faltas = null;
   return S.cc[fid];
+}
+// Horas por semana na escala do Ponto (jornada padrão de cada dia).
+function horasSemana(fid) {
+  const e = S.emps[fid];
+  if (!e || !P || !P.semanaDe) return 0;
+  const w = P.semanaDe(e);
+  return Object.values(w).reduce((a, m) => a + (Number(m) || 0), 0) / 60;
+}
+// Carga mensal: a que foi digitada, ou a da escala (horas semanais × 5, como 44h → 220h e 40h → 200h).
+function cargaDe(fid) {
+  const sal = S.salarios[fid] || {};
+  if (sal.cargaManual && sal.carga) return sal.carga;
+  const h = horasSemana(fid);
+  return h ? Math.round(h * 5) : (sal.carga || 220);
 }
 function calc(fid) {
   const sal = S.salarios[fid] || { salario: 0, carga: 220 };
   const s = slip(fid), p = S.ponto[fid];
   const he50 = s.he50 ?? (p ? p.he50 : 0), he100 = s.he100 ?? (p ? p.he100 : 0);
-  const vh = sal.salario / (sal.carga || 220);
+  const carga = cargaDe(fid);
+  const vh = sal.salario / (carga || 220);
   const base = s.base ?? sal.salario / 2;
   const v50 = cent(he50 * vh * s.m50), v100 = cent(he100 * vh * s.m100);
+  // Faltas e atrasos: horas devidas no ponto × valor da hora (ou o valor digitado).
+  const faltasAuto = p ? cent((p.deb || 0) / 60 * vh) : 0;
+  const vFaltas = s.faltas ?? faltasAuto;
   const prov = s.linhas.filter(l => l.tipo === "p").reduce((a, l) => a + (+l.valor || 0), 0);
-  const desc = s.linhas.filter(l => l.tipo === "d").reduce((a, l) => a + (+l.valor || 0), 0);
+  const outros = s.linhas.filter(l => l.tipo === "d").reduce((a, l) => a + (+l.valor || 0), 0);
+  const desc = cent(outros + vFaltas);
   const bruto = cent(cent(base) + v50 + v100 + prov);
-  return { sal, s, p, he50, he100, vh, base: cent(base), v50, v100, prov: cent(prov), desc: cent(desc), bruto, liq: cent(bruto - desc) };
+  return { sal, s, p, carga, he50, he100, vh, base: cent(base), v50, v100, vFaltas: cent(vFaltas), faltasAuto, prov: cent(prov), desc, bruto, liq: cent(bruto - desc) };
 }
 const empsDaQuinzena = () => Object.values(S.emps)
   .filter(e => e.ativo !== false || S.cc[e.id] || (S.ponto[e.id] && S.ponto[e.id].dias))
@@ -178,7 +198,10 @@ function salvarDepois(chave, fn) {
   }, 500);
 }
 const salvarSlip = fid => salvarDepois("cc" + fid, () => api(`/contabilidade/contracheques/${S.ref}/${encodeURIComponent(fid)}`, { method: "PUT", body: slip(fid) }));
-const salvarSal = fid => salvarDepois("sal" + fid, () => api(`/contabilidade/salarios/${encodeURIComponent(fid)}`, { method: "PUT", body: S.salarios[fid] }));
+const salvarSal = fid => salvarDepois("sal" + fid, () => {
+  const a = S.salarios[fid] || {};
+  return api(`/contabilidade/salarios/${encodeURIComponent(fid)}`, { method: "PUT", body: { salario: a.salario || 0, carga: a.cargaManual ? a.carga : null } });
+});
 
 /* ---------------- tela ---------------- */
 function render() {
@@ -262,7 +285,7 @@ function renderEditor() {
     <div class="bloco-h"><h2>${esc(e.nome || "")}</h2><span class="salvo" id="salvo"></span></div>
     <div class="campos">
       <label class="campo">Salário base mensal<input id="f-sal" type="number" step="0.01" min="0" value="${c.sal.salario || ""}" placeholder="Ex.: 1800"><span class="dica">Vale para as próximas quinzenas</span></label>
-      <label class="campo">Carga mensal (horas)<input id="f-carga" type="number" min="1" value="${c.sal.carga || 220}"><span class="dica">Valor da hora: ${brl(c.vh)}</span></label>
+      <label class="campo">Carga mensal (horas)<input id="f-carga" type="number" min="1" value="${c.carga}"><span class="dica">${c.sal.cargaManual ? `Digitada · <button type="button" id="b-carga">usar a da escala</button>` : `Pela escala do Ponto (${hrs(horasSemana(fid))}/semana)`} · hora ${brl(c.vh)}</span></label>
       <label class="campo">Valor da quinzena<input id="f-base" type="number" step="0.01" min="0" value="${c.base.toFixed(2)}"><span class="dica">${s.base == null ? "Metade do salário" : `Alterado só nesta quinzena · <button type="button" id="b-base">voltar à metade</button>`}</span></label>
     </div>
     <div class="campos" style="margin-top:12px">
@@ -271,6 +294,9 @@ function renderEditor() {
       <label class="campo">Horas extras 100%<input id="f-he100" type="number" step="0.25" min="0" value="${c.he100}"><span class="dica">${s.he100 == null ? "Domingos e feriados" : `Alterado · <button type="button" data-volta="he100">usar o do ponto</button>`}</span></label>
     </div>
     ${pontoTxt}
+    <div class="campos" style="margin-top:12px">
+      <label class="campo">Desconto de faltas e atrasos<input id="f-faltas" type="number" step="0.01" min="0" value="${c.vFaltas.toFixed(2)}"><span class="dica">${s.faltas == null ? (p ? `Pelo ponto: ${horasTxt(p.deb)} devidas${p.faltas ? ` (${p.faltas} falta${p.faltas > 1 ? "s" : ""})` : ""}` : "Digite o valor") : `Alterado · <button type="button" data-volta="faltas">usar o do ponto</button>`}</span></label>
+    </div>
     <div class="linhas">${s.linhas.map((l, i) => `
       <div class="lin">
         <input type="text" aria-label="Descrição" data-i="${i}" data-k="desc" value="${esc(l.desc)}" placeholder="Descrição" maxlength="60">
@@ -279,10 +305,7 @@ function renderEditor() {
         <button class="btn sm fantasma" data-del="${i}" aria-label="Remover">✕</button>
       </div>`).join("")}</div>
     <div class="atalhos">
-      <button class="atalho" data-add="p|">+ Provento</button><button class="atalho" data-add="d|">− Desconto</button>
-      <button class="atalho" data-add="p|Bônus">Bônus</button><button class="atalho" data-add="d|Vale-transporte">Vale-transporte</button>
-      <button class="atalho" data-add="d|Adiantamento">Adiantamento</button><button class="atalho" data-add="d|Falta">Falta</button>
-      <button class="atalho" data-add="d|INSS">INSS</button>
+      <button class="atalho" data-add="d|Vale / adiantamento">+ Vale / adiantamento</button>
     </div>
     <div class="pago">
       <label class="campo" style="flex-direction:row;align-items:center;gap:8px">Pago em<input id="f-pago" type="date" value="${s.pagoEm || ""}"></label>
@@ -290,9 +313,11 @@ function renderEditor() {
     </div>`;
 
   const mudou = (fn, sal = false) => ev => { fn(ev.target.value); sal ? salvarSal(fid) : salvarSlip(fid); atualizarCC(); };
-  const salAtual = () => (S.salarios[fid] = S.salarios[fid] || { salario: 0, carga: 220 });
+  const salAtual = () => (S.salarios[fid] = S.salarios[fid] || { salario: 0, carga: null, cargaManual: false });
   $("#f-sal").onchange = mudou(v => { salAtual().salario = cent(v); }, true);
-  $("#f-carga").onchange = mudou(v => { salAtual().carga = Math.max(1, Math.round(+v || 220)); }, true);
+  $("#f-carga").onchange = mudou(v => { const a = salAtual(); a.carga = Math.max(1, Math.round(+v || 220)); a.cargaManual = true; }, true);
+  const bc = $("#b-carga"); if (bc) bc.onclick = () => { const a = salAtual(); a.carga = null; a.cargaManual = false; salvarSal(fid); renderEditor(); atualizarCC(); };
+  $("#f-faltas").onchange = mudou(v => { s.faltas = cent(v); });
   $("#f-base").onchange = mudou(v => { s.base = cent(v); });
   $("#f-he50").onchange = mudou(v => { s.he50 = cent(v); });
   $("#f-he100").onchange = mudou(v => { s.he100 = cent(v); });
@@ -320,8 +345,9 @@ function renderEditor() {
     let mudou = false;
     if (S.pontoEstado === "ok" && s.he50 == null) { s.he50 = c.he50; mudou = true; }
     if (S.pontoEstado === "ok" && s.he100 == null) { s.he100 = c.he100; mudou = true; }
+    if (S.pontoEstado === "ok" && s.faltas == null) { s.faltas = c.vFaltas; mudou = true; }
     if (!s.pagoEm) { s.pagoEm = today(); mudou = true; }
-    if (mudou) { salvarSlip(fid); renderEditor(); atualizarCC(); toast("Quinzena fechada: marcada como paga e horas extras guardadas."); }
+    if (mudou) { salvarSlip(fid); renderEditor(); atualizarCC(); toast("Quinzena fechada: marcada como paga, horas extras e faltas guardadas."); }
     imprimir(reciboDuasViasHTML(fid));
   };
 }
@@ -340,6 +366,7 @@ function reciboHTML(fid, via) {
     [`Horas extras ${Math.round((s.m50 - 1) * 100)}% (dias normais)`, `${hrs(c.he50)} × ${brl(vh50)}`, c.v50, null],
     [`Horas extras ${Math.round((s.m100 - 1) * 100)}% (domingos e feriados)`, `${hrs(c.he100)} × ${brl(vh100)}`, c.v100, null],
     ...s.linhas.filter(x => x.tipo === "p").map(x => [x.desc || "Provento", "", +x.valor || 0, null]),
+    ...(c.vFaltas || (c.p && c.p.deb) ? [["Faltas e atrasos", c.p && c.p.deb ? horasTxt(c.p.deb) : "", null, c.vFaltas]] : []),
     ...s.linhas.filter(x => x.tipo === "d").map(x => [x.desc || "Desconto", "", null, +x.valor || 0])
   ];
   return `<article class="recibo" aria-label="Recibo de pagamento">
@@ -529,111 +556,40 @@ const CONF = { alta: ["Confiança alta", "p-ok"], media: ["Confiança média", "
 const SIT = { a_emitir: ["Emitir", "p-erro"], aguardando: ["Aguardando pagamento", "p-info"], pode_cair: ["Pode cair a qualquer dia", "p-alerta"], atrasada: ["Passou do previsto", "p-erro"], paga: ["Paga", "p-ok"] };
 let histAberto = false;
 
-function renderNF() {
-  const v = $("#vista"), d = S.dados;
-  if (!d) { v.innerHTML = `<div class="vazio">Carregando…</div>`; return; }
-  const abertas = d.notas.filter(n => !n.pagamento).sort((a, b) => (a.emissao || "9").localeCompare(b.emissao || "9"));
-  const pagas = d.notas.filter(n => n.pagamento).sort((a, b) => b.pagamento.localeCompare(a.pagamento));
-  const pend = d.empresas.flatMap(e => e.pendentes.map(p => ({ ...p, empresa: e.id, empresaNome: e.nome })));
-  const prox = d.empresas.filter(e => e.proxima).map(e => ({ ...e.proxima, empresa: e.id }));
-  const aReceber = abertas.filter(n => n.emissao).reduce((a, n) => a + n.valor, 0);
+// Notas fiscais: só o valor total de cada empresa no mês, para passar à contadora.
+let nfMes = null;
+async function renderNF() {
+  const v = $("#vista");
+  if (!nfMes) { const d = keyToDate(S.hoje); d.setDate(1); d.setMonth(d.getMonth() - 1); nfMes = dayKey(d).slice(0, 7); }
+  v.innerHTML = `<div class="vazio">Carregando…</div>`;
+  let t;
+  try { t = await api(`/contabilidade/totais?mes=${nfMes}`); } catch (e) { v.innerHTML = `<div class="aviso erro">${esc(e.message)}</div>`; return; }
+  if (S.aba !== "nf") return;
+  const [a, m] = nfMes.split("-").map(Number);
+  const nomeMes = `${MESES[m - 1]} de ${a}`;
+  const texto = [`GoBox · Notas de ${nomeMes}`, ""].concat(t.empresas.map(e => e.partes.length > 1
+    ? `${e.nome}: ${brl(e.total)} (${e.partes.map(p => `${p.rotulo.split(" ")[0]} quinz. ${p.valor != null ? brl(p.valor) : "—"}`).join(" + ")})`
+    : `${e.nome}: ${brl(e.total)}`), ["", `Total: ${brl(t.total)}`]).join("\n");
   v.innerHTML = `
-    <p class="muted" style="margin:0 0 14px;max-width:760px">O dia do pagamento é previsto pelo histórico de cada empresa: testo três padrões (dias corridos depois da nota, dias úteis e dia fixo do mês) e uso o mais regular, com mais peso para os pagamentos recentes. Enquanto houver menos de 3 pagamentos registrados, vale o prazo da regra da empresa. Cada pagamento que você registra refaz a conta.</p>
-    <div class="cartoes">${d.empresas.map(cartaoEmpresa).join("")}</div>
-
-    ${pend.length ? `<div class="secao"><h2>Para emitir</h2><p>Períodos que já fecharam e ainda não têm nota. O valor vem do Financeiro e pode ser alterado.</p>
-    <div class="tabela"><table><thead><tr><th>Empresa</th><th>Período</th><th class="num">Valor</th><th class="num">Qtd.</th><th>Nº da nota</th><th>Emissão</th><th>Pagamento previsto</th><th></th></tr></thead><tbody>
-    ${pend.map((p, i) => `<tr>
-      <td class="nowrap"><span class="bola ${p.empresa}"></span>${esc(p.empresaNome)}</td><td>${esc(p.rotulo)}</td>
-      <td><input type="number" step="0.01" min="0" id="pv-${i}" value="${p.valor ?? ""}" aria-label="Valor"></td>
-      <td><input type="number" min="0" id="pq-${i}" value="${p.quantidade ?? ""}" aria-label="Quantidade" style="width:90px"></td>
-      <td><input type="text" id="pn-${i}" aria-label="Número da nota" placeholder="—"></td>
-      <td><input type="date" id="pe-${i}" aria-label="Data de emissão" max="${S.hoje}"></td>
-      <td class="prev">${p.seEmitirHoje ? `<b>${brw(p.seEmitirHoje.data)}</b><small>se emitir hoje · entre ${br(p.seEmitirHoje.cedo)} e ${br(p.seEmitirHoje.tarde)}</small>` : `<small>Sem histórico nem regra</small>`}</td>
-      <td class="nowrap"><button class="btn sm" data-registrar="${i}" title="Para uma nota que você já emitiu">Já emiti</button> <button class="btn sm primario" data-preparar="${i}">Preparar nota</button></td></tr>`).join("")}
-    </tbody></table></div></div>` : ""}
-
-    <div class="secao"><h2>Em aberto${aReceber ? ` · ${brl(aReceber)} a receber` : ""}</h2>
-    ${abertas.length ? `<div class="tabela"><table><thead><tr><th>Empresa</th><th>Período</th><th>Nº da nota</th><th class="num">Valor</th><th>Emissão</th><th>Pagamento previsto</th><th>Situação</th><th></th></tr></thead><tbody>
-    ${abertas.map(n => { const [st, cl] = SIT[n.situacao]; return `<tr>
-      <td class="nowrap"><span class="bola ${n.empresa}"></span>${NOME[n.empresa]}</td><td class="nowrap">${esc(n.rotulo)}</td>
-      <td><input type="text" data-n="${n.id}" data-k="numero" value="${esc(n.numero)}" aria-label="Número da nota" placeholder="—"></td>
-      <td><input type="number" step="0.01" min="0" data-n="${n.id}" data-k="valor" value="${n.valor}" aria-label="Valor"></td>
-      <td><input type="date" data-n="${n.id}" data-k="emissao" value="${n.emissao || ""}" aria-label="Data de emissão"></td>
-      <td class="prev nowrap">${n.previsao ? `<b>${brw(n.previsao.data)}</b><small>entre ${br(n.previsao.cedo)} e ${br(n.previsao.tarde)}</small>` : n.emissao ? `<small>Sem histórico nem regra</small>` : `<small>Depois da emissão</small>`}</td>
-      <td><span class="pill ${cl}">${st}</span></td>
-      <td class="nowrap"><button class="btn sm" data-doc="${n.id}">Documento${n.documento ? " ✓" : ""}</button>
-        ${n.emissao ? `<button class="btn sm" data-recebi="${n.id}">Recebi hoje</button>` : `<button class="btn sm primario" data-emiti="${n.id}">Emiti hoje</button>`}
-        <button class="btn sm fantasma" data-apagar="${n.id}" aria-label="Excluir nota">✕</button></td></tr>`; }).join("")}
-    </tbody></table></div>` : `<div class="bloco vazio">Nenhuma nota em aberto.</div>`}</div>
-
-    ${prox.length ? `<div class="secao"><h2>Períodos em andamento</h2><div class="tabela"><table><thead><tr><th>Empresa</th><th>Período</th><th class="num">Até agora</th><th>Emitir a partir de</th><th>Pagamento previsto</th></tr></thead><tbody>
-    ${prox.map(p => `<tr><td class="nowrap"><span class="bola ${p.empresa}"></span>${NOME[p.empresa]}</td><td>${esc(p.rotulo)}</td><td class="num">${p.valor != null ? brl(p.valor) : "—"}</td><td>${br(p.liberadaEm)}</td>
-      <td class="prev">${p.seEmitirNoDia ? `<b>${brw(p.seEmitirNoDia.data)}</b><small>se emitir em ${br(p.liberadaEm)}</small>` : "—"}</td></tr>`).join("")}
-    </tbody></table></div></div>` : ""}
-
-    <details class="bloco secao" id="hist" ${histAberto ? "open" : ""}><summary>Histórico de pagamentos (${pagas.length})</summary>
-      ${pagas.length ? `<div class="tabela"><table><thead><tr><th>Empresa</th><th>Período</th><th class="num">Valor</th><th>Emissão</th><th>Pagamento</th><th class="num">Prazo</th><th></th></tr></thead><tbody>
-      ${pagas.map(n => `<tr><td class="nowrap"><span class="bola ${n.empresa}"></span>${NOME[n.empresa]}</td><td>${esc(n.rotulo)}</td><td class="num">${brl(n.valor)}</td>
-        <td><input type="date" data-n="${n.id}" data-k="emissao" value="${n.emissao}" aria-label="Emissão"></td>
-        <td><input type="date" data-n="${n.id}" data-k="pagamento" value="${n.pagamento}" aria-label="Pagamento"></td>
-        <td class="num">${n.prazo} dias</td><td class="nowrap"><button class="btn sm" data-doc="${n.id}">Documento${n.documento ? " ✓" : ""}</button> <button class="btn sm fantasma" data-apagar="${n.id}" aria-label="Excluir">✕</button></td></tr>`).join("")}
-      </tbody></table></div>` : `<p class="muted">Ainda não há pagamentos registrados. Cadastre abaixo as notas dos últimos meses para a previsão aprender o ritmo de cada empresa.</p>`}
-      <form id="f-antiga" class="linha" style="margin-top:14px">
-        <label class="campo">Empresa<select id="a-emp">${d.empresas.map(e => `<option value="${e.id}">${e.nome}</option>`).join("")}</select></label>
-        <label class="campo">Mês<input id="a-mes" type="month" required value="${S.hoje.slice(0, 7)}"></label>
-        <label class="campo" id="a-q-wrap" hidden>Quinzena<select id="a-q"><option value="1">1ª</option><option value="2">2ª</option></select></label>
-        <label class="campo">Valor<input id="a-val" type="number" step="0.01" min="0" required style="width:120px"></label>
-        <label class="campo">Emissão<input id="a-emi" type="date" required></label>
-        <label class="campo">Pagamento<input id="a-pag" type="date"></label>
-        <button class="btn primario" type="submit">Adicionar nota</button>
-      </form>
-    </details>
-    <dialog id="dlg" class="dlg"></dialog>`;
-
-  // ações
-  $$("[data-modelo]").forEach(b => b.onclick = () => abrirModelo(b.dataset.modelo));
-  $$("[data-preparar]").forEach(b => b.onclick = () => acao(async () => {
-    const i = +b.dataset.preparar, p = pend[i];
-    const { nota } = await api("/contabilidade/notas", { method: "POST", body: { empresa: p.empresa, ref: p.ref, valor: Number($(`#pv-${i}`).value) || 0, quantidade: $(`#pq-${i}`).value } });
-    await recarregarNotas(); abrirDocumento(nota.id);
-  }));
-  $$("[data-registrar]").forEach(b => b.onclick = () => acao(async () => {
-    const i = +b.dataset.registrar, p = pend[i], emissao = $(`#pe-${i}`).value;
-    if (!emissao) { $(`#pe-${i}`).focus(); throw new Error("Informe a data de emissão da nota."); }
-    await api("/contabilidade/notas", { method: "POST", body: { empresa: p.empresa, ref: p.ref, valor: Number($(`#pv-${i}`).value) || 0, quantidade: $(`#pq-${i}`).value, numero: $(`#pn-${i}`).value, emissao } });
-    await recarregarNotas();
-    const n = S.dados.notas.find(x => x.empresa === p.empresa && x.ref === p.ref);
-    toast(n && n.previsao ? `Nota registrada. Pagamento previsto: ${brw(n.previsao.data)}` : "Nota registrada");
-  }));
-  $$("[data-n]").forEach(i => i.onchange = () => acao(async () => {
-    const k = i.dataset.k, val = k === "valor" ? Number(i.value) || 0 : (i.value || null);
-    await api(`/contabilidade/notas/${i.dataset.n}`, { method: "PUT", body: { [k]: k === "numero" ? (i.value || "") : val } });
-    await recarregarNotas();
-  }));
-  $$("[data-emiti]").forEach(b => b.onclick = () => acao(async () => {
-    await api(`/contabilidade/notas/${b.dataset.emiti}`, { method: "PUT", body: { emissao: today() } });
-    await recarregarNotas();
-    const n = S.dados.notas.find(x => x.id === b.dataset.emiti);
-    toast(n && n.previsao ? `Emissão registrada. Pagamento previsto: ${brw(n.previsao.data)}` : "Emissão registrada");
-  }));
-  $$("[data-recebi]").forEach(b => b.onclick = () => acao(async () => {
-    await api(`/contabilidade/notas/${b.dataset.recebi}`, { method: "PUT", body: { pagamento: today() } });
-    await recarregarNotas(); toast("Pagamento registrado. A previsão foi recalculada.");
-  }));
-  $$("[data-apagar]").forEach(b => b.onclick = () => {
-    if (!b.dataset.armado) { b.dataset.armado = 1; b.textContent = "Excluir?"; b.classList.remove("fantasma"); b.style.color = "var(--bad)"; return; }
-    acao(async () => { await api(`/contabilidade/notas/${b.dataset.apagar}`, { method: "DELETE" }); await recarregarNotas(); toast("Nota excluída"); });
-  });
-  $$("[data-doc]").forEach(b => b.onclick = () => abrirDocumento(b.dataset.doc));
-  $("#hist").ontoggle = ev => { histAberto = ev.target.open; };
-  const ae = $("#a-emp"), aq = $("#a-q-wrap");
-  ae.onchange = () => { aq.hidden = ae.value !== "ml"; };
-  $("#f-antiga").onsubmit = ev => { ev.preventDefault(); acao(async () => {
-    const emp = ae.value, mes = $("#a-mes").value, ref = emp === "ml" ? `${mes}-Q${$("#a-q").value}` : mes;
-    await api("/contabilidade/notas", { method: "POST", body: { empresa: emp, ref, valor: Number($("#a-val").value) || 0, emissao: $("#a-emi").value, pagamento: $("#a-pag").value || null } });
-    histAberto = true; await recarregarNotas(); toast("Nota adicionada");
-  }); };
+    <div class="barra-cc">
+      <div class="navq">
+        <button class="btn sm" data-m="-1" aria-label="Mês anterior">‹</button>
+        <strong style="text-transform:capitalize">${nomeMes}</strong>
+        <button class="btn sm" data-m="1" aria-label="Próximo mês">›</button>
+      </div>
+      <button class="btn primario" id="nf-copiar">Copiar para a contadora</button>
+    </div>
+    <div class="cartoes">${t.empresas.map(e => `
+      <div class="bloco cartao">
+        <div class="linha" style="justify-content:space-between"><b><span class="bola ${e.id}"></span>${esc(e.nome)}</b><span class="muted">${e.ciclo === "quinzenal" ? "quinzenal" : "mensal"}</span></div>
+        <div style="font-size:28px;font-weight:700;margin:10px 0 4px">${brl(e.total)}</div>
+        ${e.partes.map(p => `<div class="muted" style="font-size:13px">${e.partes.length > 1 ? esc(p.rotulo) + ": " + (p.valor != null ? brl(p.valor) : "—") + " · " : ""}${p.origem === "nota" ? `nota${p.numero ? " nº " + esc(p.numero) : ""}` : "apurado no Financeiro"}</div>`).join("")}
+      </div>`).join("")}
+    </div>
+    <div class="bloco" style="margin-top:14px;display:flex;justify-content:space-between;align-items:center"><span>Total do mês</span><b style="font-size:22px">${brl(t.total)}</b></div>
+    <p class="muted" style="margin-top:12px">Quando a nota do período já foi registrada, vale o valor dela; senão, o valor apurado pelo Financeiro.</p>`;
+  $$("[data-m]").forEach(b => b.onclick = () => { const d = keyToDate(nfMes + "-01"); d.setMonth(d.getMonth() + Number(b.dataset.m)); nfMes = dayKey(d).slice(0, 7); renderNF(); });
+  $("#nf-copiar").onclick = () => copiar(texto);
 }
 async function acao(fn) { try { await fn(); } catch (e) { toast(e.message, true); } }
 async function recarregarNotas() { await carregarDados(); if (S.aba === "nf") renderNF(); }

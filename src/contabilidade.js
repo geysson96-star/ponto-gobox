@@ -244,9 +244,11 @@ function salarios(db) { return ler(db, 'contab:salarios', {}); }
 function salvarSalario(db, fid, b) {
   if (!RE_FID.test(fid)) throw new Error('Funcionário inválido.');
   const s = salarios(db);
-  const carga = Number(b.carga ?? 220);
-  if (!(carga >= 1 && carga <= 400)) throw new Error('Carga horária inválida.');
-  s[fid] = { salario: dinheiro(b.salario), carga: Math.round(carga) };
+  // carga vazia = calculada pela escala do funcionário no Ponto (horas semanais × 5).
+  const vazia = b.carga === null || b.carga === undefined || b.carga === '';
+  const carga = vazia ? null : Number(b.carga);
+  if (!vazia && !(carga >= 1 && carga <= 400)) throw new Error('Carga horária inválida.');
+  s[fid] = { salario: dinheiro(b.salario), carga: vazia ? null : Math.round(carga), cargaManual: !vazia };
   gravar(db, 'contab:salarios', s);
   return s[fid];
 }
@@ -268,6 +270,8 @@ function salvarContracheque(db, ref, fid, b) {
   cc[fid] = {
     base: b.base === null || b.base === undefined || b.base === '' ? null : dinheiro(b.base),
     he50: horas(b.he50), he100: horas(b.he100), m50: mult(b.m50, 1.5), m100: mult(b.m100, 2),
+    // Desconto de faltas e atrasos: vazio = calculado pelas horas devidas no Ponto.
+    faltas: b.faltas === null || b.faltas === undefined || b.faltas === '' ? null : dinheiro(b.faltas),
     linhas, pagoEm: dia(b.pagoEm)
   };
   gravar(db, `contab:cc:${ref}`, cc);
@@ -381,6 +385,25 @@ function resumoNotas(db, agora = Date.now()) {
   return { hoje: h, empresas, notas: comPrevisao };
 }
 
+// Total de cada empresa no mês, para passar à contadora. Vale o valor da nota
+// registrada; sem nota, o valor apurado pelo Financeiro.
+function totaisMes(db, mes) {
+  if (!RE_MES.test(String(mes || ''))) throw new Error('Mês inválido.');
+  const lista = notas(db);
+  const item = (empresa, ref) => {
+    const n = lista.find((x) => x.empresa === empresa && x.ref === ref);
+    const f = doFinanceiro(db, empresa, ref);
+    const valor = n ? n.valor : f.valor;
+    return { ref, rotulo: rotulo(ref), valor: valor == null ? null : Math.round(valor * 100) / 100, origem: n ? 'nota' : 'financeiro', numero: n ? n.numero : '' };
+  };
+  const empresas = EMPRESAS.map((e) => {
+    const partes = e.ciclo === 'quinzenal' ? [item(e.id, `${mes}-Q1`), item(e.id, `${mes}-Q2`)] : [item(e.id, mes)];
+    const total = Math.round(partes.reduce((a, p) => a + (p.valor || 0), 0) * 100) / 100;
+    return { id: e.id, nome: e.nome, ciclo: e.ciclo, partes, total };
+  });
+  return { mes, rotulo: rotulo(mes), empresas, total: Math.round(empresas.reduce((a, e) => a + e.total, 0) * 100) / 100 };
+}
+
 // Notas de out/2026 já emitidas (NFS-e 76, 77 e 78): entram uma vez só, sem duplicar.
 const NOTAS_INICIAIS = [
   { empresa: 'correios', ref: '2026-10', numero: '76', valor: 1004.30, emissao: '2026-11-03' },
@@ -405,5 +428,5 @@ module.exports = {
   EMPRESAS, hoje, limites, rotulo, periodoDe, periodoAnterior,
   modelo, projetar, acerto, pagas,
   salarios, salvarSalario, contracheques, salvarContracheque, modelos, salvarModelo,
-  notas, criarNota, editarNota, apagarNota, resumoNotas, registrarNotasIniciais
+  notas, criarNota, editarNota, apagarNota, resumoNotas, totaisMes, registrarNotasIniciais
 };
