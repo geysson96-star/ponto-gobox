@@ -437,7 +437,11 @@ function createApp({ config, db, robo = null }) {
   });
   admin.post('/assistente/perguntar', requireAdmin, assistenteLimiter, async (req, res) => {
     try { res.json(await assistente.perguntar(db, req.body || {}, { fontes: () => allSourceStatus(db) })); }
-    catch (e) { res.status(e.status || 500).json({ erro: e.message }); }
+    catch (e) {
+      console.error('[assistente]', e && e.message);
+      const rede = e && (e.name === 'TimeoutError' || /fetch failed|ENOTFOUND|ECONN/i.test(e.message || ''));
+      res.status(e.status || 502).json({ erro: rede ? 'O servidor não conseguiu falar com o Gemini (internet do celular?). Tente de novo.' : e.message });
+    }
   });
   admin.get('/assistente/memoria', requireAdmin, (req, res) => res.json({ memoria: assistente.memoria(db), diario: assistente.diario(db).slice(-100).reverse(), configurado: Boolean(process.env.GEMINI_API_KEY) }));
   admin.post('/assistente/memoria', requireAdmin, (req, res) => {

@@ -11,7 +11,7 @@
     const r = await fetch('/admin/api' + caminho, o);
     const d = await r.json().catch(() => ({}));
     if (r.status === 401) { mostrarLogin(); throw new Error('Entre de novo.'); }
-    if (!r.ok) throw new Error(d.erro || 'Sem conexão com o servidor.');
+    if (!r.ok) throw new Error(d.erro || `O servidor respondeu com erro ${r.status}. Tente de novo em instantes.`);
     return d;
   }
   const quando = (iso) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -71,7 +71,7 @@
       await falar(r.resposta);
       estado('Toque no microfone e fale');
       if ($('#continuo').checked && Reconhecer) setTimeout(ouvir, 300);
-    } catch (e) { espera.remove(); msg('assistente', e.message); estado('Toque no microfone e fale'); }
+    } catch (e) { espera.remove(); msg('assistente', /fetch|network/i.test(e.message) ? 'Sem internet ou o endereço do servidor mudou. Abra o link mais recente.' : e.message); estado('Toque no microfone e fale'); }
     finally { ocupado = false; }
   }
 
