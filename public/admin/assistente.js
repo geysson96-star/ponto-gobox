@@ -112,7 +112,6 @@
     saudacoes[voz] = URL.createObjectURL(b);
   }
   // Deixa a saudação da voz escolhida pronta assim que a página abre.
-  setTimeout(() => { try { const v = $('#voz').value; if (v !== 'celular') prepararSaudacao(v).catch(() => {}); } catch { /* */ } }, 3000);
   async function saudar() {
     const voz = $('#voz').value;
     if (voz === 'celular' || !$('#falar').checked) return;
@@ -135,8 +134,7 @@
     if (audioAtual) { audioAtual.pause(); audioAtual = null; }
     if ('speechSynthesis' in window) speechSynthesis.cancel();
     falando = false; ocupado = false;
-    await saudar();
-    ouvir();
+    ouvir(); // sem saudação falada: só o bipe normal do microfone
   };
   // O serviço do app ouviu "GoBox, …" com a tela aberta: pergunta por aqui.
   window.GoBoxAppComando = (texto) => { if (!ocupado) perguntar(String(texto || '').trim()); };
