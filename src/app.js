@@ -223,6 +223,17 @@ function createApp({ config, db, robo = null }) {
     res.json(sacas.registrar(db, lista));
   });
 
+  // Diagnóstico: formato (sem dados de clientes) das respostas do Monitoramento de entregas do ML.
+  app.post('/api/extensao/diagnostico', extensaoLimiter, exigirChaveExtensao, express.json({ limit: '256kb' }), (req, res) => {
+    const a = req.body && req.body.amostra;
+    if (!a || typeof a.caminho !== 'string') return res.status(400).json({ erro: 'Amostra inválida.' });
+    const fs = require('node:fs'); const arq = path.join(config.DATA_DIR, 'diagnostico-ml.json');
+    let lista = []; try { lista = JSON.parse(fs.readFileSync(arq, 'utf8')); } catch { /* novo */ }
+    lista = lista.filter((x) => x.caminho !== a.caminho).concat([{ caminho: a.caminho.slice(0, 300), em: a.em, corpo: a.corpo }]).slice(-30);
+    fs.writeFileSync(arq, JSON.stringify(lista, null, 1));
+    res.json({ ok: true });
+  });
+
   // n8n: pega o próximo aviso pronto para o grupo e depois confirma se saiu.
   // Usa a mesma chave da extensão.
   app.post('/api/sacas/proximo', extensaoLimiter, exigirChaveExtensao, (req, res) => {

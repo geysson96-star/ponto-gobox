@@ -121,7 +121,18 @@ async function enviarSacas(envios) {
   }
 }
 
+async function enviarDiagnostico(amostra) {
+  const { servidor, chave } = await config();
+  if (!chave) return;
+  try {
+    await fetch(`${servidor}/api/extensao/diagnostico`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${chave}` }, body: JSON.stringify({ amostra })
+    });
+  } catch { /* sem site */ }
+}
+
 chrome.runtime.onMessage.addListener((msg) => {
+  if (msg && msg.tipo === 'gobox-diagnostico' && msg.amostra) enviarDiagnostico(msg.amostra);
   if (msg && msg.tipo === 'gobox-sincronizar' && NOMES[msg.fonte]) enviar(msg);
   if (msg && msg.tipo === 'gobox-sacas' && Array.isArray(msg.envios)) enviarSacas(msg.envios.slice(0, 60));
 });

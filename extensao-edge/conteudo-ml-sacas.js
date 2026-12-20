@@ -294,5 +294,9 @@
     const resto = amostrasSacas.filter((a) => a.caminho !== caminho);
     resto.push({ caminho, em: new Date().toISOString(), corpo: limpar(corpo) });
     await chrome.storage.local.set({ amostrasSacas: resto.slice(-20) });
+    // Monitoramento de entregas (rotas dos motoristas): manda o formato ao site para o Claude montar a leitura.
+    if (/monitor|route|driver|carrier|tracking|progress/i.test(caminho)) {
+      try { chrome.runtime.sendMessage({ tipo: 'gobox-diagnostico', amostra: { caminho, em: new Date().toISOString(), corpo: limpar(corpo) } }); } catch { /* recarregada */ }
+    }
   });
 }());
