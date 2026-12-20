@@ -226,7 +226,8 @@ function createApp({ config, db, robo = null }) {
   // Rotas dos motoristas (Monitoramento de entregas do ML), lidas pela extensão no S23.
   const rotasMl = require('./rotas-ml');
   app.post('/api/extensao/rotas', extensaoLimiter, exigirChaveExtensao, express.json({ limit: '512kb' }), (req, res) => {
-    try { res.json(rotasMl.registrar(db, req.body || {})); } catch (e) { res.status(e.status || 500).json({ erro: e.message }); }
+    try { const r = rotasMl.registrar(db, req.body || {}); console.log(`[rotas-ml] ${r.rotas} rota(s), ${r.unidades} pacote(s)`); res.json(r); }
+    catch (e) { console.error('[rotas-ml] erro', e.message); res.status(e.status || 500).json({ erro: e.message }); }
   });
   setInterval(() => { try { rotasMl.avisoDiario(db, config.DATA_DIR); } catch (e) { console.error('[rotas-ml] aviso', e.message); } }, 5 * 60_000).unref();
 
