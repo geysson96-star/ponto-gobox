@@ -10,12 +10,16 @@ pede() { local var="$1" texto="$2" segredo="$3" v; if [ -n "$segredo" ]; then re
 grava() { local k="$1" v="$2"; [ -z "$v" ] && return; touch "$ENV"; grep -v "^$k=" "$ENV" > "$ENV.tmp" || true; echo "$k=$v" >> "$ENV.tmp"; mv "$ENV.tmp" "$ENV"; chmod 600 "$ENV"; }
 
 echo; echo "=== Robô do Instagram da GoBox no S23 ==="; echo
-pede IGT "Cole o token de acesso do Instagram (painel da Meta) e Enter" s
+# Sem perguntas quando os valores já vêm de fora (ex.: arquivos enviados do PC pelo ADB).
+if [ -z "$SEM_PERGUNTAS" ]; then
+  pede IGT "Cole o token de acesso do Instagram (painel da Meta) e Enter" s
+  pede VT "Verify token do webhook (o do arquivo instagram-verify-token.txt do PC; Enter para pular)"
+  pede SEG "App Secret do app da Meta (opcional, deixa mais seguro; Enter para pular)" s
+  pede NGT "Authtoken do ngrok (dashboard.ngrok.com › Your Authtoken; Enter se já configurou antes)" s
+  pede DOM "Domínio do ngrok (Enter = $DOMINIO_PADRAO)"
+fi
+DOM=${DOM:-$DOMINIO_PADRAO}
 [ -n "$IGT" ] || { echo "Token vazio. Nada mudou."; exit 1; }
-pede VT "Verify token do webhook (o do arquivo instagram-verify-token.txt do PC; Enter para pular)"
-pede SEG "App Secret do app da Meta (opcional, deixa mais seguro; Enter para pular)" s
-pede NGT "Authtoken do ngrok (dashboard.ngrok.com › Your Authtoken; Enter se já configurou antes)" s
-pede DOM "Domínio do ngrok (Enter = $DOMINIO_PADRAO)"; DOM=${DOM:-$DOMINIO_PADRAO}
 
 grava IG_TOKEN "$IGT"; grava IG_VERIFY_TOKEN "$VT"; grava IG_APP_SECRET "$SEG"; grava SITE_PUBLICO_IG "https://$DOM"
 unset IGT SEG
