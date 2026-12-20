@@ -1,0 +1,26 @@
+.lj-corpo { max-width: 900px; margin: 0 auto; padding: 16px 16px 120px; background: #fff; }
+.lj-topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.lj-topo h1 { margin: 0; color: var(--azul); }
+.lj-sub { margin: 4px 0 0; font-size: 13px; color: var(--suave); }
+.lj-aviso { padding: 12px 14px; border-radius: 14px; background: #FFF4E0; color: #8A4B00; font-size: 14px; }
+.lj-lista { display: grid; gap: 12px; }
+.lj-card { display: flex; align-items: center; gap: 14px; padding: 16px; border: 1px solid var(--borda); border-radius: 18px; background: #fff; box-shadow: 0 4px 14px rgba(16,24,40,.06); cursor: pointer; text-align: left; font: inherit; width: 100%; }
+.lj-card .lj-ic { width: 48px; height: 48px; border-radius: 14px; background: #EE4D2D; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 20px; flex: none; }
+.lj-card b { display: block; color: var(--texto); font-size: 16px; }
+.lj-card .lj-st { font-size: 13px; color: var(--suave); }
+.lj-card .lj-st.erro { color: var(--erro); }
+.lj-vazio { padding: 28px; border: 2px dashed var(--borda); border-radius: 18px; text-align: center; color: var(--suave); }
+.lj-loja-topo { display: flex; align-items: center; gap: 12px; margin: 6px 0 12px; }
+.lj-loja-topo h2 { margin: 0; color: var(--azul); }
+.lj-auto { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-radius: 14px; background: #F5F6FA; margin-bottom: 10px; }
+.lj-chave { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.lj-chave input { width: 20px; height: 20px; }
+.lj-acoes { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.lj-acoes input { flex: 1; min-width: 160px; padding: 10px 12px; border: 1px solid var(--borda); border-radius: 12px; font: inherit; }
+.lj-anuncios { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 8px; }
+.lj-item label { display: flex; align-items: center; gap: 12px; padding: 10px; border: 1px solid var(--borda); border-radius: 14px; cursor: pointer; }
+.lj-item input { width: 20px; height: 20px; flex: none; }
+.lj-item img { width: 48px; height: 48px; border-radius: 10px; object-fit: cover; flex: none; background: #F2F4F7; }
+.lj-item .lj-nome { flex: 1; font-size: 14px; line-height: 1.3; }
+.lj-item .lj-boost { font-size: 12px; font-weight: 700; color: #B54708; white-space: nowrap; }
+.lj-item.marcado label { border-color: var(--azul); background: #F3F5FC; }

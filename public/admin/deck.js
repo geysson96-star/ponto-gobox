@@ -96,7 +96,13 @@
     } },
     { id: 'alertas', nome: 'Alertas', icone: 'sino', cor: 'grafite', estado: (d) => deServico(d, 'monitor') },
     { id: 'claude', nome: 'Pedir ao Claude', icone: 'lapis', cor: 'marinho', acao: 'pedir', info: (d) => (d.pedidosPendentes ? `${d.pedidosPendentes} na fila` : 'sem pedidos') },
-    { id: 'loja', nome: 'Loja Shopee', icone: 'loja', cor: 'shopee', breve: true, estado: () => ['', 'em breve'] }
+    { id: 'loja', nome: 'Lojas Shopee', icone: 'loja', cor: 'shopee', link: '/admin/lojas.html', estado: (d) => {
+      const l = d.lojasShopee; if (!l || !l.configurado) return ['alerta', 'falta ligar o app'];
+      if (!l.lojas.length) return ['alerta', 'nenhuma loja'];
+      if (l.lojas.some((x) => x.erro)) return ['erro', 'loja com erro'];
+      const auto = l.lojas.filter((x) => x.auto).length;
+      return ['ok', `${l.lojas.length} loja(s) · ${auto} no automático`];
+    } }
   ];
 
   function ordenar(lista) {

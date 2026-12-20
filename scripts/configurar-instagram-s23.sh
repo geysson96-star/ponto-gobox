@@ -38,7 +38,7 @@ mkdir -p "$HOME/.config/ngrok"
 cat > "$HOME/.config/ngrok/gobox-politica.yml" <<'P'
 on_http_request:
   - expressions:
-      - "!req.url.path.startsWith('/webhook')"
+      - "!req.url.path.startsWith('/webhook') && !req.url.path.startsWith('/shopee/')"
     actions:
       - type: deny
         config:

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#001866">
+<meta name="robots" content="noindex, nofollow">
+<title>Lojas Shopee · GoBox</title>
+<link rel="icon" href="/assets/cubo.png">
+<link rel="stylesheet" href="/admin/servidor.css?v=3">
+<link rel="stylesheet" href="/admin/deck.css?v=11">
+<link rel="stylesheet" href="/admin/lojas.css?v=1">
+<script src="/voltar-deck.js?v=1" defer></script>
+<script src="/admin/lojas.js?v=1" defer></script>
+</head>
+<body class="lj-corpo">
+<header class="lj-topo">
+  <div><h1>Lojas Shopee</h1><p class="lj-sub">Reimpulsionar sozinho: 5 anúncios por loja a cada 4 horas, revezando a fila.</p></div>
+  <button type="button" id="lj-adicionar" class="botao">+ Adicionar loja</button>
+</header>
+<p id="lj-aviso" class="lj-aviso" hidden></p>
+<section id="lj-lista" class="lj-lista" aria-live="polite"></section>
+
+<section id="lj-loja" class="lj-loja" hidden>
+  <div class="lj-loja-topo">
+    <button type="button" id="lj-voltar" class="botao secundario">‹ Lojas</button>
+    <h2 id="lj-nome"></h2>
+  </div>
+  <div class="lj-auto">
+    <label class="lj-chave"><input type="checkbox" id="lj-auto"> <span>Reimpulsionar sozinho</span></label>
+    <span id="lj-fila-info" class="lj-sub"></span>
+  </div>
+  <div class="lj-acoes">
+    <input id="lj-busca" type="search" placeholder="Buscar anúncio" aria-label="Buscar anúncio">
+    <button type="button" id="lj-salvar" class="botao">Salvar fila</button>
+    <button type="button" id="lj-agora" class="botao secundario">Impulsionar marcados agora</button>
+  </div>
+  <p class="lj-sub">Marque os anúncios que entram na fila. Os que estão impulsionados agora aparecem com ⚡ e o tempo que falta.</p>
+  <ul id="lj-anuncios" class="lj-anuncios"></ul>
+</section>
+</body>
+</html>

@@ -257,6 +257,22 @@ function createApp({ config, db, robo = null }) {
   setInterval(() => instagram.renovar().catch(() => {}), 3600_000).unref();
   setTimeout(() => instagram.renovar().catch(() => {}), 60_000).unref();
 
+  // Lojas da Shopee (API oficial): retorno da autorização da loja. Passa pelo ngrok fixo (/shopee/...).
+  const lojasShopee = require('./lojas-shopee').criar({ dataDir: config.DATA_DIR });
+  app.locals.lojasShopee = lojasShopee;
+  app.get('/shopee/callback', async (req, res) => {
+    try {
+      if (!req.query.code || !req.query.shop_id) return res.status(400).send('Autorização incompleta.');
+      const l = await lojasShopee.concluirConexao(String(req.query.code), String(req.query.shop_id));
+      res.type('html').send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Loja conectada</title><body style="font-family:system-ui;padding:32px;text-align:center"><h1>✅ Loja conectada</h1><p>${String(l.nome).replace(/[<>&"]/g, '')} já aparece no GoBox Deck, em Lojas Shopee.</p><p>Pode fechar esta página.</p></body>`);
+    } catch (e) {
+      console.error('[lojas-shopee] conectar', e.message);
+      res.status(502).type('text').send('Não deu para conectar a loja: ' + e.message);
+    }
+  });
+  setInterval(() => lojasShopee.ciclo().catch(() => {}), 10 * 60_000).unref();
+  setTimeout(() => lojasShopee.ciclo().catch(() => {}), 90_000).unref();
+
   // Verificação de funcionamento (usada pela hospedagem e pelo "manter acordado").
   // pontoSeguro: true quando o Ponto entra com token temporário (sem a senha ir ao navegador).
   app.get('/saude', (req, res) => { res.set('Cache-Control', 'no-store'); res.json({ ok: true, pontoSeguro: pontoAcesso.seguro }); });
@@ -464,6 +480,7 @@ function createApp({ config, db, robo = null }) {
     try { const c = entregas.conferencia(db, entregas.hoje()); negocio.rota = { levados: c.pegos, entregues: c.entregues, emRota: c.emRota, saiuMl: c.automatico.sairamParaRota }; } catch { /* sem entregas */ }
     s.negocio = negocio;
     try { s.instagram = app.locals.instagram.situacao(); } catch { s.instagram = null; }
+    try { s.lojasShopee = { configurado: app.locals.lojasShopee.configurado(), lojas: app.locals.lojasShopee.lojas() }; } catch { s.lojasShopee = null; }
     try { s.pedidosPendentes = require('./pedidos').listar(config.DATA_DIR).filter((p) => p.status === 'pendente' || p.status === 'fazendo').length; } catch { s.pedidosPendentes = 0; }
     try {
       const st = JSON.parse(require('fs').readFileSync(require('path').join(config.DATA_DIR, 'robo-whatsapp-status.json'), 'utf8'));
@@ -486,6 +503,20 @@ function createApp({ config, db, robo = null }) {
       res.status(e.status || 502).json({ erro: rede ? 'O servidor não conseguiu falar com o Gemini (internet do celular?). Tente de novo.' : e.message });
     }
   });
+  // Lojas da Shopee (tela /admin/lojas.html)
+  const lj = () => app.locals.lojasShopee;
+  const retornoShopee = () => process.env.SHOPEE_RETORNO || `${String(process.env.SITE_PUBLICO_IG || 'https://rice-outplayed-flanked.ngrok-free.dev').replace(/\/$/, '')}/shopee/callback`;
+  const erroJson = (res, e) => res.status(e.status || (e.codigo ? 502 : 500)).json({ erro: e.message });
+  admin.get('/lojas', requireAdmin, (req, res) => res.json({ configurado: lj().configurado(), lojas: lj().lojas() }));
+  admin.get('/lojas/conectar', requireAdmin, (req, res) => {
+    if (!lj().configurado()) return res.status(409).json({ erro: 'Falta configurar o app da Shopee (Partner ID e Partner Key) no S23.' });
+    res.json({ url: lj().linkConectar(retornoShopee()) });
+  });
+  admin.get('/lojas/:id/anuncios', requireAdmin, async (req, res) => { try { res.json({ anuncios: await lj().anuncios(req.params.id) }); } catch (e) { erroJson(res, e); } });
+  admin.post('/lojas/:id/fila', requireAdmin, jsonPequeno, (req, res) => { try { res.json({ loja: lj().salvarFila(req.params.id, req.body || {}) }); } catch (e) { erroJson(res, e); } });
+  admin.post('/lojas/:id/impulsionar', requireAdmin, jsonPequeno, async (req, res) => { try { res.json({ impulsionados: await lj().impulsionarAgora(req.params.id, (req.body || {}).itens) }); } catch (e) { erroJson(res, e); } });
+  admin.delete('/lojas/:id', requireAdmin, (req, res) => { lj().remover(req.params.id); res.json({ ok: true }); });
+
   // Pedidos para o Claude (tecla do GoBox Deck)
   const pedidos = require('./pedidos');
   admin.get('/pedidos', requireAdmin, (req, res) => res.json({ pedidos: pedidos.listar(config.DATA_DIR).slice().reverse() }));
