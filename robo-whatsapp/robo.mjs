@@ -77,6 +77,9 @@ async function avisarCelular(titulo, texto) {
 
 let sock = null;
 let conectado = false;
+// Situação da conexão, lida pelo site (tela Deck): conectado ou não, desde quando.
+const STATUS_ARQ = path.join(config.DATA_DIR, 'robo-whatsapp-status.json');
+function gravarStatus(extra) { try { fs.writeFileSync(STATUS_ARQ, JSON.stringify({ conectado, em: new Date().toISOString(), contatos: contatos.size, ...extra })); } catch { /* sem disco */ } }
 let gruposCache = { em: 0, porNome: new Map() };
 async function jidDoGrupo(nome) {
   if (Date.now() - gruposCache.em > 10 * 60_000 || !gruposCache.porNome.size) {
@@ -156,12 +159,13 @@ async function iniciar() {
   sock.ev.on('creds.update', saveCreds);
   sock.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
     if (qr) {
+      gravarStatus({ precisaQr: true });
       log('Escaneie com o WhatsApp da GoBox: Configurações > Aparelhos conectados > Conectar aparelho');
       qrcode.generate(qr, { small: true });
       avisarCelular('Robô do WhatsApp', 'Precisa conectar: no PC rode "pm2 logs robo" e escaneie o QR Code com o WhatsApp da GoBox.');
     }
     if (connection === 'open') {
-      conectado = true; log('Conectado ao WhatsApp.'); gruposCache.em = 0;
+      conectado = true; log('Conectado ao WhatsApp.'); gruposCache.em = 0; gravarStatus();
       if (contatos.size < MIN_CONTATOS) {
         // A agenda só vem inteira no primeiro pareamento: pede de novo, do zero.
         setTimeout(async () => {
@@ -182,7 +186,7 @@ async function iniciar() {
       }, 3000);
     }
     if (connection === 'close') {
-      conectado = false;
+      conectado = false; gravarStatus();
       const cod = lastDisconnect && lastDisconnect.error && lastDisconnect.error.output ? lastDisconnect.error.output.statusCode : 0;
       if (cod === DisconnectReason.loggedOut) {
         log('O WhatsApp desconectou este aparelho. Apagando a sessão; vai pedir QR de novo.');

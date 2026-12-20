@@ -3,7 +3,7 @@
   "short_name": "Go Box",
   "start_url": "/admin/assistente.html",
   "display": "fullscreen",
-  "background_color": "#0B1020",
+  "background_color": "#FFFFFF",
   "theme_color": "#001866",
   "icons": [{ "src": "/assets/cubo.png", "sizes": "512x512", "type": "image/png" }]
 }

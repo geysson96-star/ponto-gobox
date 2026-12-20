@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#001866">
+<meta name="robots" content="noindex, nofollow">
+<title>GoBox Deck</title>
+<link rel="manifest" href="/admin/deck.webmanifest">
+<link rel="icon" href="/assets/cubo.png">
+<link rel="apple-touch-icon" href="/assets/cubo.png">
+<link rel="stylesheet" href="/admin/servidor.css?v=3">
+<link rel="stylesheet" href="/admin/deck.css?v=1">
+<script src="/admin/deck.js?v=1" defer></script>
+</head>
+<body class="deck-corpo">
+<header class="deck-topo">
+  <div><h1>GoBox Deck</h1><p id="resumo" class="deck-resumo">Carregando…</p></div>
+  <div class="deck-acoes">
+    <button type="button" id="atualizar" class="redondo" aria-label="Atualizar">⟳</button>
+    <button type="button" id="editar" class="redondo" aria-label="Editar botões" aria-pressed="false">✎</button>
+  </div>
+</header>
+
+<form id="login" class="cartao" hidden>
+  <h2>Entrar</h2>
+  <input id="usuario" autocomplete="username" placeholder="Usuário" required>
+  <input id="senha" type="password" autocomplete="current-password" placeholder="Senha" required>
+  <p id="erro-login" class="erro"></p>
+  <button class="botao">Entrar</button>
+</form>
+
+<main id="deck" hidden>
+  <p id="dica-editar" class="deck-dica" hidden>Toque num botão para esconder ou mostrar. Segure e arraste para mudar a ordem. Toque em ✎ para terminar.</p>
+  <section aria-labelledby="t-status"><h2 id="t-status" class="deck-secao">Status</h2><div class="deck-grade" id="grade-status"></div></section>
+  <section aria-labelledby="t-apps"><h2 id="t-apps" class="deck-secao">Apps e funções</h2><div class="deck-grade" id="grade-apps"></div></section>
+  <form id="novo" class="cartao deck-novo" hidden>
+    <h2>Novo botão</h2>
+    <input id="novo-icone" maxlength="4" placeholder="Ícone (emoji)" required>
+    <input id="novo-nome" maxlength="24" placeholder="Nome" required>
+    <input id="novo-link" placeholder="Endereço (https://… ou /admin/…)" required>
+    <div class="deck-novo-botoes"><button type="button" id="novo-cancelar" class="botao secundario">Cancelar</button><button class="botao">Adicionar</button></div>
+  </form>
+</main>
+</body>
+</html>

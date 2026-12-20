@@ -443,6 +443,10 @@ function createApp({ config, db, robo = null }) {
     try { negocio.naAgencia = db.prepare('SELECT COUNT(*) n FROM packages WHERE active = 1').get().n; } catch { /* sem pacotes */ }
     try { const c = entregas.conferencia(db, entregas.hoje()); negocio.rota = { levados: c.pegos, entregues: c.entregues, emRota: c.emRota, saiuMl: c.automatico.sairamParaRota }; } catch { /* sem entregas */ }
     s.negocio = negocio;
+    try {
+      const st = JSON.parse(require('fs').readFileSync(require('path').join(config.DATA_DIR, 'robo-whatsapp-status.json'), 'utf8'));
+      s.whatsapp = { conectado: !!st.conectado, em: st.em, precisaQr: !!st.precisaQr };
+    } catch { s.whatsapp = null; }
     res.json(s);
   });
 

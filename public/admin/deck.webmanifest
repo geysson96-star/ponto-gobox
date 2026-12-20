@@ -1,0 +1,9 @@
+{
+  "name": "GoBox Deck",
+  "short_name": "Deck",
+  "start_url": "/admin/deck.html",
+  "display": "fullscreen",
+  "background_color": "#FFFFFF",
+  "theme_color": "#001866",
+  "icons": [{ "src": "/assets/cubo.png", "sizes": "512x512", "type": "image/png" }]
+}
