@@ -92,6 +92,11 @@ let server;
     console.log('Robô desligado (ROBO_ATIVO=false).');
   }
   });
+  // WebSocket do Jellyfin (/filmes) passa direto.
+  server.on('upgrade', (req, socket, head) => {
+    if (String(req.url || '').startsWith('/filmes') && app.locals.proxyJellyfin) app.locals.proxyJellyfin.upgrade(req, socket, head);
+    else socket.destroy();
+  });
 })();
 
 async function shutdown() {

@@ -83,7 +83,11 @@
       if (ig.erro) return ['erro', 'falhou'];
       return ['ok', ig.ultima ? `respondeu há ${ha(ig.ultima)}` : 'esperando mensagem'];
     } },
-    { id: 'ip', nome: 'Link público', icone: 'antena', cor: 'azul', acao: 'copiar', estado: (d) => (d.enderecoPublico && deServico(d, 'tunel')[0] === 'ok' ? ['ok', 'tocar copia'] : ['erro', 'fora do ar']) },
+    { id: 'ip', nome: 'Link público', icone: 'antena', cor: 'azul', acao: 'copiar', estado: (d) => {
+      if (!d.enderecoPublico) return ['erro', 'fora do ar'];
+      const fixo = /ngrok/.test(d.enderecoPublico);
+      return deServico(d, fixo ? 'ngrok' : 'tunel')[0] === 'ok' ? ['ok', fixo ? 'fixo · tocar copia' : 'tocar copia'] : ['erro', 'fora do ar'];
+    } },
     { id: 'shopee', nome: 'Shopee SPX', icone: 'sacola', cor: 'shopee', estado: (d) => deFonte(d, /shopee/i) },
     { id: 'ml', nome: 'Mercado Livre', icone: 'caixa', cor: 'ml', estado: (d) => deFonte(d, /^ml$|places|mercado/i) },
     { id: 'correios', nome: 'Correios', icone: 'carta', cor: 'correios', estado: (d) => deFonte(d, /correios/i) },

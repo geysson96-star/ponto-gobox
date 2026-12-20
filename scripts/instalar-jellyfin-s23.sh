@@ -42,6 +42,7 @@ chmod +x ~/bin/jellyfin-s23.sh
 pm2 delete jellyfin >/dev/null 2>&1 || true
 pm2 start ~/bin/jellyfin-s23.sh --name jellyfin --interpreter bash
 # Link pela internet: túnel próprio do Cloudflare para a porta 8096.
+# (antigo) túnel próprio; com SITE_FIXO o Jellyfin fica em /filmes do site
 cat > ~/bin/tunel-jellyfin.sh <<'EOS'
 #!/data/data/com.termux/files/usr/bin/bash
 exec cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8096

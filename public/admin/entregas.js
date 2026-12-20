@@ -39,7 +39,10 @@
       desenhar();
     } catch (e) { aviso(e.message); }
   }
-  function linkDe(p) { return p.token ? `${location.origin}/rota/${p.token}` : ''; }
+  // Link pessoal do entregador sempre no endereço fixo (não no endereço em que o painel foi aberto).
+  let origemFixa = location.origin;
+  fetch('/api/endereco').then((r) => r.json()).then((j) => { if (j && j.fixo) { origemFixa = j.fixo; if (dados) desenhar(); } }).catch(() => {});
+  function linkDe(p) { return p.token ? `${origemFixa}/rota/${p.token}` : ''; }
 
   function desenhar() {
     const d = dados;

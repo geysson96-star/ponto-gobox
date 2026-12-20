@@ -138,7 +138,7 @@
           <tr class="tot"><td>Total</td>${EMP.map((e) => `<td>${num(porEmp[e.id].pacotes)}</td><td>${brl(porEmp[e.id].valor)}</td>`).join('')}<td>${brl(tot.valor)}</td></tr></tbody>
         </table></div>
       </section>
-      <footer class="rodape"><span>GoBox · Tobias Barreto/SE</span><span>gobox-consulta.onrender.com</span></footer>`;
+      <footer class="rodape"><span>GoBox · Tobias Barreto/SE</span><span>${(window.GoBoxEndereco || location.host).replace(/^https?:\/\//, '')}</span></footer>`;
 
     $('#g-valor').append(barrasEmpilhadas(d.meses, 'valor', (v) => brl0(v).replace(/\s/g, ' '), brl));
     $('#g-pacotes').append(barrasEmpilhadas(d.meses, 'pacotes', (v) => num(v), (v) => `${num(v)} pacotes`));
@@ -160,6 +160,7 @@
   async function carregar(ano) {
     $('#folha').innerHTML = '<p class="carregando">Montando o relatório…</p>';
     try {
+      try { const e = await (await fetch('/api/endereco')).json(); if (e.fixo) window.GoBoxEndereco = e.fixo; } catch { /* sem endereço fixo */ }
       const r = await fetch(`/admin/api/financeiro/relatorio?ano=${encodeURIComponent(ano)}`, { credentials: 'same-origin' });
       if (r.status === 401) { location.href = '/admin/'; return; }
       const d = await r.json();

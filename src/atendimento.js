@@ -48,7 +48,7 @@ async function responder(db, { mensagem, historico, nome }, opcoes = {}) {
   const chave = process.env.GEMINI_API_KEY;
   if (!chave) throw Object.assign(new Error('Sem chave do Gemini.'), { status: 503 });
   const pub = site.publico(db);
-  const baseUrl = String(process.env.SITE_PUBLICO || 'https://gobox-consulta.onrender.com').replace(/\/$/, '');
+  const baseUrl = String(process.env.SITE_FIXO || process.env.SITE_PUBLICO || 'https://gobox-consulta.onrender.com').replace(/\/$/, '');
   const codigos = codigosDo([msg, ...(Array.isArray(historico) ? historico.slice(-4).map((h) => h.texto) : [])].join(' '));
   const info = {
     agora: new Date().toLocaleString('pt-BR', { timeZone: 'America/Bahia', weekday: 'long', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }),

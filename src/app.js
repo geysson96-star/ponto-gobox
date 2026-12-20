@@ -30,6 +30,11 @@ function createApp({ config, db, robo = null }) {
   const app = express();
   app.disable('x-powered-by');
   if (config.TRUST_PROXY) app.set('trust proxy', 1);
+  // Filmes e músicas (Jellyfin do S23) no mesmo endereço fixo do site: /filmes.
+  // Antes de tudo: o Jellyfin tem login e segurança próprios, e vídeo não deve ser recompactado.
+  const jellyfin = require('./proxy-jellyfin');
+  app.use('/filmes', jellyfin.http);
+  app.locals.proxyJellyfin = jellyfin;
   // Compacta páginas, estilos, scripts e respostas (chegam bem menores no celular).
   app.use(compression());
   // Diagnóstico: registra pedidos que demoraram mais de 1,5 s (só caminho, sem dados).
@@ -279,6 +284,9 @@ function createApp({ config, db, robo = null }) {
 
   // Verificação de funcionamento (usada pela hospedagem e pelo "manter acordado").
   // pontoSeguro: true quando o Ponto entra com token temporário (sem a senha ir ao navegador).
+  // Endereço fixo do site (links de entregador, relatórios, robôs).
+  app.get('/api/endereco', (req, res) => res.json({ fixo: String(process.env.SITE_FIXO || process.env.SITE_PUBLICO || '').replace(/\/$/, '') || null }));
+
   app.get('/saude', (req, res) => { res.set('Cache-Control', 'no-store'); res.json({ ok: true, pontoSeguro: pontoAcesso.seguro }); });
 
   // Horário da última atualização bem-sucedida (qualquer empresa), para a página pública.
@@ -536,7 +544,11 @@ function createApp({ config, db, robo = null }) {
     return url;
   }
   admin.get('/midia', requireAdmin, (req, res) => res.json({ link: linkMidia() || null }));
-  admin.get('/midia/ir', requireAdmin, (req, res) => { const u = linkMidia(); if (!u) return res.status(503).send('Servidor de filmes fora do ar.'); res.redirect(u); });
+  admin.get('/midia/ir', requireAdmin, (req, res) => {
+    // Endereço fixo: /filmes no próprio site. Sem ele, cai no túnel do Jellyfin (muda a cada reinício).
+    if (process.env.SITE_FIXO) return res.redirect('/filmes/');
+    const u = linkMidia(); if (!u) return res.status(503).send('Servidor de filmes fora do ar.'); res.redirect(u);
+  });
 
   // Pedidos para o Claude (tecla do GoBox Deck)
   const pedidos = require('./pedidos');

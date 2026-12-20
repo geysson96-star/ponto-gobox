@@ -1,0 +1,35 @@
+'use strict';
+// Repassa /filmes/* para o Jellyfin do S23 (127.0.0.1:8096), inclusive WebSocket.
+// O Jellyfin fica com "URL base" = /filmes, então o caminho vai inteiro, sem cortar.
+const http = require('node:http');
+const net = require('node:net');
+
+const ALVO_HOST = '127.0.0.1';
+const ALVO_PORTA = Number(process.env.JELLYFIN_PORTA || 8096);
+
+function httpProxy(req, res) {
+  const cabecalhos = { ...req.headers, host: `${ALVO_HOST}:${ALVO_PORTA}`, 'x-forwarded-proto': req.headers['x-forwarded-proto'] || req.protocol || 'http', 'x-forwarded-host': req.headers.host || '' };
+  const p = http.request({ host: ALVO_HOST, port: ALVO_PORTA, method: req.method, path: req.originalUrl, headers: cabecalhos }, (r) => {
+    res.writeHead(r.statusCode || 502, r.headers);
+    r.pipe(res);
+  });
+  p.on('error', () => { if (!res.headersSent) res.status(502).type('text').send('Servidor de filmes fora do ar.'); else res.end(); });
+  req.pipe(p);
+}
+
+function upgrade(req, socket, head) {
+  const alvo = net.connect(ALVO_PORTA, ALVO_HOST, () => {
+    const linhas = [`${req.method} ${req.url} HTTP/${req.httpVersion}`];
+    for (let i = 0; i < req.rawHeaders.length; i += 2) {
+      const k = req.rawHeaders[i];
+      linhas.push(`${k}: ${k.toLowerCase() === 'host' ? `${ALVO_HOST}:${ALVO_PORTA}` : req.rawHeaders[i + 1]}`);
+    }
+    alvo.write(linhas.join('\r\n') + '\r\n\r\n');
+    if (head && head.length) alvo.write(head);
+    socket.pipe(alvo).pipe(socket);
+  });
+  alvo.on('error', () => socket.destroy());
+  socket.on('error', () => alvo.destroy());
+}
+
+module.exports = { http: httpProxy, upgrade };
