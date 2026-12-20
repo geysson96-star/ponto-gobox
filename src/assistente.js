@@ -1,0 +1,182 @@
+'use strict';
+// Assistente da GoBox: responde perguntas sobre a empresa com os dados reais do site
+// (faturamento, projeção, análise, entregas, sacas, pacotes na agência, notas) e com a
+// "memória da empresa": um diário que se escreve sozinho com o que o administrador muda
+// no painel, mais o que ele pedir para lembrar ("lembre que...").
+//
+// O texto é gerado pelo Gemini (GEMINI_API_KEY no .env do servidor). A chave nunca vai
+// para o navegador. Tudo fica na tabela "financeiro" (chaves "assist:*"), salva no Firebase.
+
+const crypto = require('node:crypto');
+const eventos = require('./eventos');
+
+const CHAVE_MEMORIA = 'assist:memoria';
+const CHAVE_DIARIO = 'assist:diario';
+const MAX_MEMORIA = 500;
+const MAX_DIARIO = 400;
+const FUSO = 'America/Bahia';
+
+function garantir(db) { db.exec('CREATE TABLE IF NOT EXISTS financeiro (chave TEXT PRIMARY KEY, json TEXT NOT NULL)'); }
+function ler(db, chave, padrao) {
+  garantir(db);
+  const r = db.prepare('SELECT json FROM financeiro WHERE chave = ?').get(chave);
+  if (!r) return padrao;
+  try { return JSON.parse(r.json); } catch { return padrao; }
+}
+function gravar(db, chave, valor) {
+  garantir(db);
+  db.prepare(`INSERT INTO financeiro (chave, json) VALUES (?, ?)
+              ON CONFLICT(chave) DO UPDATE SET json = excluded.json`).run(chave, JSON.stringify(valor));
+  eventos.emit('estado');
+}
+const texto = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim().slice(0, max);
+const quando = (iso) => new Date(iso).toLocaleString('pt-BR', { timeZone: FUSO, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+// ---------- memória (o que o dono pediu para lembrar) ----------
+function memoria(db) { return ler(db, CHAVE_MEMORIA, []); }
+function lembrar(db, t, origem = 'voce') {
+  const fato = texto(t, 500);
+  if (fato.length < 3) throw Object.assign(new Error('Escreva o que devo lembrar.'), { status: 400 });
+  const lista = memoria(db);
+  if (lista.some((x) => x.texto.toLowerCase() === fato.toLowerCase())) return lista;
+  lista.push({ id: crypto.randomUUID(), texto: fato, em: new Date().toISOString(), origem });
+  gravar(db, CHAVE_MEMORIA, lista.slice(-MAX_MEMORIA));
+  return memoria(db);
+}
+function esquecer(db, id) {
+  const lista = memoria(db);
+  const nova = lista.filter((x) => x.id !== id);
+  if (nova.length === lista.length) throw Object.assign(new Error('Item não encontrado.'), { status: 404 });
+  gravar(db, CHAVE_MEMORIA, nova);
+  return nova;
+}
+
+// ---------- diário (o que foi mudado no painel, escrito sozinho) ----------
+function diario(db) { return ler(db, CHAVE_DIARIO, []); }
+function registrar(db, t, agora = Date.now()) {
+  const linha = texto(t, 200);
+  if (!linha) return;
+  const lista = diario(db);
+  const ult = lista[lista.length - 1];
+  // A mesma ação repetida em sequência (ex.: digitar vários valores) vira uma linha só.
+  if (ult && ult.texto === linha && agora - Date.parse(ult.em) < 10 * 60_000) { ult.em = new Date(agora).toISOString(); ult.vezes = (ult.vezes || 1) + 1; }
+  else lista.push({ texto: linha, em: new Date(agora).toISOString() });
+  gravar(db, CHAVE_DIARIO, lista.slice(-MAX_DIARIO));
+}
+// Descrição legível de cada alteração do painel (sem guardar valores sensíveis).
+const ACOES = [
+  [/^\/financeiro\/(\d{4}-\d{2})\/ajustes/, (m) => `Ajustou as contagens do faturamento de ${m[1]}`],
+  [/^\/financeiro\/(\d{4}-\d{2})\/descontar-entregas/, (m, b) => `${b && b.ligado ? 'Ligou' : 'Desligou'} o desconto dos entregadores no faturamento (${m[1]})`],
+  [/^\/financeiro\/(\d{4}-\d{2})\/estimado/, (m) => `Mudou o recebimento estimado no faturamento de ${m[1]}`],
+  [/^\/financeiro\/(\d{4}-\d{2})\/medalha/, (m, b) => `Mudou a medalha da Shopee de ${m[1]}${b && b.medalha ? ` para ${texto(b.medalha, 20)}` : ''}`],
+  [/^\/entregas\/config/, (m, b) => `Mudou o valor por pacote dos entregadores${b && b.valorPacote ? ` (seg–sáb R$ ${texto(b.valorPacote, 10)})` : ''}${b && b.valorDomingo ? ` (domingo R$ ${texto(b.valorDomingo, 10)})` : ''}`],
+  [/^\/entregas\/pessoas\/[^/]+\/link/, () => 'Gerou um link novo para um entregador'],
+  [/^\/entregas\/pessoas$/, (m, b) => `Cadastrou o entregador ${texto(b && b.nome, 60)}`],
+  [/^\/entregas\/pessoas\//, () => 'Alterou um entregador da rota'],
+  [/^\/entregas\/pago/, (m, b) => `${b && b.pago ? 'Marcou como pago' : 'Desfez o pagamento de'} um entregador na semana de ${texto(b && b.semana, 10)}`],
+  [/^\/contabilidade\/salarios/, () => 'Alterou o salário ou a carga horária de um funcionário'],
+  [/^\/contabilidade\/contracheques\/([^/]+)/, (m) => `Editou um contracheque da quinzena ${m[1]}`],
+  [/^\/contabilidade\/notas/, () => 'Registrou ou alterou uma nota fiscal'],
+  [/^\/contabilidade\/modelos/, () => 'Alterou o modelo de emissão de nota de uma empresa'],
+  [/^\/sacas\/config/, () => 'Mudou a configuração dos avisos de sacas'],
+  [/^\/sacas\//, () => 'Reenviou um aviso de saca'],
+  [/^\/entregadores\/config/, () => 'Mudou os serviços e valores da página de entregadores'],
+  [/^\/entregadores\//, () => 'Atualizou um cadastro de entregador'],
+  [/^\/fretes/, () => 'Mudou a cotação de fretes'],
+  [/^\/site/, () => 'Mudou os ajustes do site'],
+  [/^\/equipe|^\/acesso-equipe/, () => 'Mudou o acesso dos funcionários'],
+  [/^\/assistente/, () => null],
+  [/^\/(login|logout)/, () => null]
+];
+function descrever(caminho, corpo) {
+  for (const [re, fn] of ACOES) { const m = re.exec(caminho); if (m) return fn(m, corpo || {}); }
+  return `Alteração no painel (${caminho.split('/').filter(Boolean).slice(0, 2).join(' › ')})`;
+}
+// Middleware do painel: registra no diário cada alteração que deu certo.
+function middlewareDiario(db) {
+  return (req, res, next) => {
+    if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+    res.on('finish', () => {
+      if (res.statusCode >= 400) return;
+      try { const d = descrever(req.path, req.body); if (d) registrar(db, d); } catch { /* diário é opcional */ }
+    });
+    return next();
+  };
+}
+
+// ---------- contexto com os dados do site ----------
+function contexto(db, fontes) {
+  const partes = {};
+  const tentar = (nome, fn) => { try { partes[nome] = fn(); } catch (e) { partes[nome] = { erro: e.message }; } };
+  const financeiro = require('./financeiro');
+  const entregas = require('./entregas');
+  tentar('agora', () => quando(Date.now()));
+  tentar('faturamentoMesAtual', () => {
+    const r = financeiro.resumo(db);
+    return { mes: r.mes, total: r.total, pacotes: r.pacotes, shopee: r.shopee.total, mercadoLivre: r.ml.total, correios: r.correios.total,
+      quinzenasMl: { q1: r.ml.q1.total, q2: r.ml.q2.total }, entregadores: r.entregadores, liquidoDepoisDosEntregadores: r.liquido };
+  });
+  tentar('analise12Meses', () => {
+    const a = financeiro.analise(db);
+    return { meses: a.meses.map((m) => ({ mes: m.mes, total: m.total, empresas: m.empresas, mediaDia: m.mediaDia, emAndamento: m.emAndamento, projecaoFimDoMes: m.projecao })),
+      mediaPorDiaDaSemana: a.semana.map((w) => ({ dia: w.nome, media: w.media, dias: w.dias })),
+      melhorDiaDaSemana: a.melhorDia && a.melhorDia.nome, piorDiaDaSemana: a.piorDia && a.piorDia.nome,
+      melhorMes: a.melhorMes && a.melhorMes.mes, piorMes: a.piorMes && a.piorMes.mes, mudancasUltimoMes: a.mudancas, participacao12Meses: a.participacao };
+  });
+  tentar('diaADiaMesAtual', () => financeiro.diaADia(db).dias.filter((d) => d.total || d.entraram).map((d) => ({ dia: d.dia, ganho: d.total, entraram: d.entraram, sairam: d.sairam })));
+  tentar('entregasSemana', () => {
+    const s = entregas.resumo(db);
+    return { semana: s.semana, valores: s.config, porEntregador: s.linhas.map((l) => ({ nome: l.nome, levou: l.levou, entregues: l.entregues, voltaram: l.voltaram, emRota: l.emRota, aPagar: l.aPagar, pagoEm: l.pagoEm })),
+      total: s.total, conferenciaHoje: { ...s.conferencia, semEntregador: s.conferencia.semEntregador.length, naoEncontrados: s.conferencia.naoEncontrados.length, voltaram: s.conferencia.voltaram.length } };
+  });
+  tentar('pacotesNaAgencia', () => Object.fromEntries(db.prepare('SELECT source, COUNT(*) n FROM packages WHERE active = 1 GROUP BY source').all().map((r) => [r.source, r.n])));
+  tentar('portais', () => (fontes ? fontes() : []).map((f) => ({ nome: f.name, situacao: f.state, ultimaLeitura: f.lastSuccessAt })));
+  tentar('sacasHoje', () => {
+    const s = require('./sacas').resumo(db);
+    return { envios: s.envios.length, avisos: s.avisos.map((a) => ({ situacao: a.situacao, criadoEm: a.criadoEm })), envioDeMensagensLigado: Boolean(s.config.ativo) };
+  });
+  tentar('notasFiscaisMesPassado', () => {
+    const c = require('./contabilidade');
+    const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1);
+    return c.totaisMes(db, d.toISOString().slice(0, 7));
+  });
+  return partes;
+}
+
+// ---------- conversa ----------
+const INSTRUCOES = `Você é o assistente pessoal do Geysson, dono da GoBox (agência de pacotes em Tobias Barreto/SE: ponto Shopee SPX, Mercado Livre Places/Delivery e Correios).
+Responda sempre em português do Brasil, curto e direto, como numa conversa por voz: frases simples, sem tabelas e sem markdown, valores em reais por extenso quando ajudar (ex.: "mil e duzentos reais").
+Use SOMENTE os dados do bloco DADOS e a MEMÓRIA abaixo para falar da empresa. Se um dado não estiver lá, diga que ainda não tem essa informação; nunca invente números.
+Projeções são estimativas: deixe claro quando for projeção.
+Se ele pedir para você lembrar de algo (ex.: "lembra que...", "anota que..."), confirme e escreva no fim da resposta uma linha exatamente assim: [[LEMBRAR: o fato, em uma frase]].
+Para perguntas que não são da empresa, responda normalmente com seu conhecimento geral.`;
+
+async function perguntar(db, { pergunta, historico }, opcoes = {}) {
+  const q = texto(pergunta, 2000);
+  if (!q) throw Object.assign(new Error('Faça uma pergunta.'), { status: 400 });
+  const chave = process.env.GEMINI_API_KEY;
+  if (!chave) throw Object.assign(new Error('O assistente ainda não tem a chave do Gemini. Rode no celular: bash scripts/configurar-assistente-s23.sh'), { status: 503 });
+  const modelo = process.env.GEMINI_MODELO || 'gemini-2.5-flash';
+  const base = process.env.GEMINI_URL || 'https://generativelanguage.googleapis.com';
+  const mem = memoria(db).map((m) => `- ${m.texto} (${quando(m.em)})`).join('\n') || '(vazia)';
+  const dia = diario(db).slice(-80).map((d) => `- ${quando(d.em)}: ${d.texto}${d.vezes ? ` (${d.vezes}x)` : ''}`).join('\n') || '(vazio)';
+  const dados = JSON.stringify(contexto(db, opcoes.fontes));
+  const sistema = `${INSTRUCOES}\n\nMEMÓRIA (o que o Geysson pediu para lembrar):\n${mem}\n\nDIÁRIO (alterações recentes no painel):\n${dia}\n\nDADOS (atualizados agora, valores em R$):\n${dados}`;
+  const hist = (Array.isArray(historico) ? historico : []).slice(-12)
+    .map((h) => ({ role: h.de === 'assistente' ? 'model' : 'user', parts: [{ text: texto(h.texto, 2000) }] }))
+    .filter((h) => h.parts[0].text);
+  const corpo = { systemInstruction: { parts: [{ text: sistema }] }, contents: [...hist, { role: 'user', parts: [{ text: q }] }], generationConfig: { temperature: 0.4, maxOutputTokens: 1024 } };
+  const r = await (opcoes.fetch || fetch)(`${base}/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chave }, body: JSON.stringify(corpo), signal: AbortSignal.timeout(45_000)
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(`O Gemini recusou a pergunta (${r.status}${d.error && d.error.message ? `: ${String(d.error.message).slice(0, 120)}` : ''}).`), { status: 502 });
+  let resposta = ((d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || []).map((p) => p.text || '').join('').trim();
+  if (!resposta) throw Object.assign(new Error('O Gemini não respondeu. Tente de novo.'), { status: 502 });
+  const lembrados = [];
+  resposta = resposta.replace(/\[\[LEMBRAR:\s*([^\]]+)\]\]/g, (_, fato) => { lembrados.push(fato.trim()); return ''; }).trim();
+  for (const f of lembrados) { try { lembrar(db, f, 'conversa'); } catch { /* fato vazio */ } }
+  return { resposta, lembrados };
+}
+
+module.exports = { memoria, lembrar, esquecer, diario, registrar, descrever, middlewareDiario, contexto, perguntar };

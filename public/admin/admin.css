@@ -465,3 +465,4 @@ p.fin-origem { margin: 0; }
 .etg-rodape .nota { margin-right: auto; }
 #etg-total { display: flex; gap: 24px; }
 .etg-sub { margin: 4px 0 10px; font-size: 14px; color: var(--texto-2); }
+a.item-menu { display: flex; align-items: center; gap: 12px; text-decoration: none; }

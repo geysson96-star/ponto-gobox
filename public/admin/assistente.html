@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#001866">
+<meta name="robots" content="noindex, nofollow">
+<title>Assistente · GoBox</title>
+<link rel="manifest" href="/admin/assistente.webmanifest">
+<link rel="icon" href="/assets/cubo.png">
+<link rel="apple-touch-icon" href="/assets/cubo.png">
+<link rel="stylesheet" href="/admin/servidor.css">
+<link rel="stylesheet" href="/admin/assistente.css?v=1">
+<script src="/admin/assistente.js?v=1" defer></script>
+</head>
+<body>
+<header class="topo">
+  <div><h1>Assistente GoBox</h1><p id="estado" class="resumo">Toque no microfone e fale</p></div>
+  <button id="abrir-memoria" class="redondo" aria-label="Memória da empresa">☰</button>
+</header>
+
+<form id="login" class="cartao" hidden>
+  <h2>Entrar</h2>
+  <input id="usuario" autocomplete="username" placeholder="Usuário" required>
+  <input id="senha" type="password" autocomplete="current-password" placeholder="Senha" required>
+  <p id="erro-login" class="erro"></p>
+  <button class="botao">Entrar</button>
+</form>
+
+<main id="chat" hidden>
+  <p id="aviso" class="as-aviso" hidden></p>
+  <div id="mensagens" class="as-mensagens" aria-live="polite"></div>
+  <div class="as-sugestoes" id="sugestoes">
+    <button type="button" class="botao pequeno">Quanto faturei este mês?</button>
+    <button type="button" class="botao pequeno">Qual o melhor dia da semana?</button>
+    <button type="button" class="botao pequeno">Quanto pago aos entregadores no sábado?</button>
+    <button type="button" class="botao pequeno">Como fecha o mês, pela projeção?</button>
+  </div>
+  <form id="form" class="as-form" autocomplete="off">
+    <button type="button" id="mic" class="as-mic" aria-label="Falar">🎤</button>
+    <input id="pergunta" placeholder="Pergunte ou diga “lembra que…”" aria-label="Pergunta">
+    <button class="botao" aria-label="Enviar">➤</button>
+  </form>
+  <label class="as-chave"><input type="checkbox" id="falar" checked> Responder em voz alta</label>
+  <label class="as-chave"><input type="checkbox" id="continuo"> Conversa contínua (ouve de novo depois de responder)</label>
+</main>
+
+<dialog id="memoria" class="as-dialogo">
+  <h2>Memória da empresa</h2>
+  <p class="info">O que você pediu para lembrar. Fale “lembra que…” na conversa ou escreva aqui.</p>
+  <form id="form-memoria" class="as-form"><input id="novo-fato" placeholder="Ex.: a Dani folga às segundas"><button class="botao pequeno">Guardar</button></form>
+  <ul id="lista-memoria" class="as-lista"></ul>
+  <h2>Diário do painel</h2>
+  <p class="info">Escrito sozinho a cada alteração que você faz no painel.</p>
+  <ul id="lista-diario" class="as-lista diario"></ul>
+  <button type="button" id="fechar-memoria" class="botao">Fechar</button>
+</dialog>
+</body>
+</html>

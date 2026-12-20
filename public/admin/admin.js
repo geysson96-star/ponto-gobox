@@ -139,7 +139,7 @@
   }
   window.goboxTrocarAba = trocarAba;
   for (const b of $$('[data-ir]')) b.addEventListener('click', () => trocarAba(b.dataset.ir));
-  for (const b of $$('.item-menu')) b.addEventListener('click', () => trocarAba(b.dataset.aba));
+  for (const b of $$('button.item-menu')) b.addEventListener('click', () => trocarAba(b.dataset.aba));
 
   // ---------- Fontes ----------
   async function carregarFontes() {

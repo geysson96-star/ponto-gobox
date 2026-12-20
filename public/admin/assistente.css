@@ -1,0 +1,25 @@
+body { display: flex; flex-direction: column; min-height: 100dvh; }
+#chat { display: flex; flex-direction: column; flex: 1; gap: 10px; }
+#chat[hidden] { display: none !important; }
+.as-mensagens { flex: 1; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding-bottom: 6px; }
+.as-msg { max-width: 86%; padding: 12px 14px; border-radius: 16px; line-height: 1.45; font-size: 15px; white-space: pre-wrap; word-wrap: break-word; }
+.as-msg.voce { align-self: flex-end; background: var(--azul); color: #fff; border-bottom-right-radius: 4px; }
+.as-msg.assistente { align-self: flex-start; background: var(--cartao); border: 1px solid var(--borda); border-bottom-left-radius: 4px; }
+.as-msg.pensando { color: var(--suave); }
+.as-msg small { display: block; margin-top: 6px; color: var(--ok); font-size: 12px; }
+.as-sugestoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.as-sugestoes .botao { background: var(--cartao); border: 1px solid var(--borda); font-weight: 500; }
+.as-form { display: flex; gap: 8px; align-items: center; }
+.as-form input { flex: 1; min-width: 0; height: 50px; border-radius: 14px; border: 1px solid var(--borda); background: var(--cartao); color: var(--texto); padding: 0 14px; font-size: 16px; }
+.as-mic { width: 64px; height: 64px; flex: none; border-radius: 50%; border: none; background: var(--azul); color: #fff; font-size: 26px; }
+.as-mic.ouvindo { background: var(--erro); box-shadow: 0 0 0 8px rgba(255, 77, 79, .25); }
+.as-chave { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--suave); }
+.as-aviso { margin: 0; padding: 12px; border-radius: 12px; background: #3a2a0b; color: #F5D08A; font-size: 14px; }
+.as-dialogo { width: min(560px, 94vw); max-height: 86dvh; border: 1px solid var(--borda); border-radius: 18px; background: var(--fundo); color: var(--texto); padding: 18px; }
+.as-dialogo::backdrop { background: rgba(0, 0, 0, .6); }
+.as-dialogo .info { color: var(--suave); font-size: 13px; margin: 0 0 10px; }
+.as-lista { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 6px; }
+.as-lista li { display: flex; justify-content: space-between; gap: 10px; padding: 10px 12px; background: var(--cartao); border-radius: 10px; font-size: 14px; }
+.as-lista li small { color: var(--suave); white-space: nowrap; }
+.as-lista button { background: none; border: none; color: var(--suave); font-size: 16px; }
+.as-lista.diario li { font-size: 13px; }

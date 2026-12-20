@@ -22,6 +22,7 @@ const sacas = require('./sacas');
 const fretes = require('./fretes');
 const entregadores = require('./entregadores');
 const entregas = require('./entregas');
+const assistente = require('./assistente');
 const site = require('./site');
 const equipe = require('./equipe');
 
@@ -354,6 +355,8 @@ function createApp({ config, db, robo = null }) {
   const admin = express.Router();
   admin.use(auth.sameOrigin);
   admin.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+  // Diário do assistente: cada alteração que deu certo no painel vira uma linha.
+  admin.use((req, res, next) => (auth.isAuthenticated(db, req) ? assistente.middlewareDiario(db)(req, res, next) : next()));
 
   const loginLimiter = rateLimit({
     windowMs: 15 * 60_000,
@@ -427,6 +430,23 @@ function createApp({ config, db, robo = null }) {
   });
 
   // ---------- Entregadores ----------
+  // ---------- Assistente (conversa por texto ou voz, memória da empresa) ----------
+  const assistenteLimiter = rateLimit({
+    windowMs: 60_000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false,
+    handler: (req, res) => res.status(429).json({ erro: 'Muitas perguntas seguidas. Aguarde um minuto.' })
+  });
+  admin.post('/assistente/perguntar', requireAdmin, assistenteLimiter, async (req, res) => {
+    try { res.json(await assistente.perguntar(db, req.body || {}, { fontes: () => allSourceStatus(db) })); }
+    catch (e) { res.status(e.status || 500).json({ erro: e.message }); }
+  });
+  admin.get('/assistente/memoria', requireAdmin, (req, res) => res.json({ memoria: assistente.memoria(db), diario: assistente.diario(db).slice(-100).reverse(), configurado: Boolean(process.env.GEMINI_API_KEY) }));
+  admin.post('/assistente/memoria', requireAdmin, (req, res) => {
+    try { res.json({ memoria: assistente.lembrar(db, (req.body || {}).texto) }); } catch (e) { res.status(e.status || 400).json({ erro: e.message }); }
+  });
+  admin.delete('/assistente/memoria/:id', requireAdmin, (req, res) => {
+    try { res.json({ memoria: assistente.esquecer(db, String(req.params.id)) }); } catch (e) { res.status(e.status || 400).json({ erro: e.message }); }
+  });
+
   // ---------- Entregas Delivery (rota, conferência e pagamento semanal) ----------
   const entregasRota = (fn) => (req, res) => {
     try { res.json(fn(req)); } catch (e) { res.status(e.status || 400).json({ erro: e.message }); }
