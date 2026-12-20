@@ -36,7 +36,7 @@
     estrela: '<path d="m12 3 2.7 5.6 6.3.9-4.5 4.3 1 6.2L12 17l-5.5 3 1-6.2L3 9.5l6.3-.9z"/>',
     lapis: '<path d="M4 20h4L20 8l-4-4L4 16z"/>'
   };
-  const svg = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n] || I.estrela}</svg>`;
+  const svg = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n] || I.estrela}</svg>`;
 
   function ha(iso) {
     if (!iso) return 'nunca';
@@ -129,6 +129,7 @@
       mais.addEventListener('click', novoBotao); extra.push(mais);
     }
     grade.replaceChildren(...ordenar([...TECLAS, ...meus]).map(tecla), ...extra);
+    ajustar();
     const r = $('#deck-resumo');
     if (r && dados) {
       const vis = TECLAS.filter((t) => t.estado && !t.breve && !prefs.ocultos.includes(t.id));
@@ -138,6 +139,29 @@
       r.className = 'deck-resumo ' + (caiu.length ? 'erro' : aten ? 'alerta' : 'ok');
     }
   }
+  // Teclas sempre quadradas e centralizadas: acha o número de colunas que deixa a tecla
+  // maior possível no espaço da tela. Poucas teclas = teclas grandes; muitas = menores.
+  function ajustar() {
+    const n = [...grade.children].filter((e) => getComputedStyle(e).display !== 'none').length;
+    if (!n) return;
+    const gap = innerWidth < 480 ? 10 : 14;
+    const W = grade.clientWidth;
+    const topo = grade.getBoundingClientRect().top;
+    const H = Math.max(200, innerHeight - topo - 44);
+    let melhor = { s: 0, c: 1 };
+    for (let c = 1; c <= Math.min(n, 8); c += 1) {
+      const r = Math.ceil(n / c);
+      const t = Math.floor(Math.min((W - gap * (c - 1)) / c, (H - gap * (r - 1)) / r));
+      if (t > melhor.s) melhor = { s: t, c };
+    }
+    const tam = Math.min(melhor.s, 220);
+    grade.style.setProperty('--tam', tam + 'px');
+    grade.style.gridTemplateColumns = `repeat(${melhor.c}, ${tam}px)`;
+    grade.style.gridAutoRows = tam + 'px';
+    grade.style.gap = gap + 'px';
+  }
+  addEventListener('resize', () => ajustar());
+
   function alternar(id) {
     prefs.ocultos = prefs.ocultos.includes(id) ? prefs.ocultos.filter((x) => x !== id) : [...prefs.ocultos, id];
     if (id.startsWith('meu-') && prefs.ocultos.includes(id) && confirm('Apagar este botão? (Cancelar só esconde)')) {

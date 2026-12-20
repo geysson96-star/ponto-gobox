@@ -106,18 +106,25 @@
   }
   // Saudação ("Pode perguntar") na voz escolhida; o áudio fica guardado para ser instantâneo.
   const saudacoes = {};
+  async function prepararSaudacao(voz) {
+    const r = await api('/assistente/voz', { method: 'POST', body: { texto: 'Pode perguntar.', voz } });
+    const b = await (await fetch(`/admin/api/assistente/audio/${encodeURIComponent(r.id)}`, { credentials: 'same-origin' })).blob();
+    saudacoes[voz] = URL.createObjectURL(b);
+  }
+  // Deixa a saudação da voz escolhida pronta assim que a página abre.
+  setTimeout(() => { try { const v = $('#voz').value; if (v !== 'celular') prepararSaudacao(v).catch(() => {}); } catch { /* */ } }, 3000);
   async function saudar() {
     const voz = $('#voz').value;
     if (voz === 'celular' || !$('#falar').checked) return;
     try {
       if (!saudacoes[voz]) {
-        const r = await api('/assistente/voz', { method: 'POST', body: { texto: 'Pode perguntar.', voz } });
-        const b = await (await fetch(`/admin/api/assistente/audio/${encodeURIComponent(r.id)}`, { credentials: 'same-origin' })).blob();
-        saudacoes[voz] = URL.createObjectURL(b);
+        // Primeira vez com esta voz: busca o áudio (no máximo 6 s); depois fica guardado.
+        const pronto = await Promise.race([prepararSaudacao(voz).then(() => true), new Promise((r) => setTimeout(() => r(false), 6000))]);
+        if (!pronto) return;
       }
       await new Promise((ok) => {
         const a = new Audio(saudacoes[voz]); a.onended = ok; a.onerror = ok;
-        if (window.GoBoxDeck) window.GoBoxDeck.conectarAudio(a);
+        setTimeout(ok, 3500); // nunca trava a tecla esperando o áudio
         modo('falando'); a.play().catch(ok);
       });
     } catch { /* sem saudação */ } finally { modo(null); }

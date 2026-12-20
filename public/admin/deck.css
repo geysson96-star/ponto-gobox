@@ -67,3 +67,23 @@ body:has(.deck) { padding: 10px 10px 12px; }
 @media (min-width: 620px) { #chat .deck { max-width: 900px; margin: 0 auto; } }
 .as-ultima { position: fixed; left: 12px; right: 12px; bottom: 34px; z-index: 8; margin: 0; padding: 14px 16px; border-radius: 18px; background: #fff; color: var(--azul); font-size: 15px; font-weight: 500; line-height: 1.45; text-align: left; min-height: 0; max-height: 40vh; overflow: auto; box-shadow: 0 12px 34px rgba(0,24,102,.22); border: 1px solid var(--borda); }
 .as-escuta { display: none; }
+
+/* ---------- Deck minimalista (teclas quadradas, ajuste automático) ---------- */
+#chat .deck-grade { display: grid; justify-content: center; align-content: center; grid-auto-rows: auto; flex: 1; }
+#chat .tecla, .tecla { aspect-ratio: 1; width: var(--tam, auto); height: var(--tam, auto); min-height: 0; border-radius: 22%; gap: 0; padding: 10%; justify-content: space-between; align-items: flex-start; background: var(--c2); box-shadow: 0 1px 2px rgba(16, 24, 40, .08), 0 6px 16px rgba(16, 24, 40, .10); }
+.tecla::before { display: none; }
+.tecla svg { width: 34%; max-width: none; filter: none; }
+.tecla .rotulo { font-size: clamp(9px, calc(var(--tam, 90px) * .115), 15px); font-weight: 600; letter-spacing: 0; text-transform: none; text-shadow: none; align-self: stretch; text-align: left; }
+.tecla .sub { font-size: clamp(8px, calc(var(--tam, 90px) * .095), 12px); opacity: .78; align-self: stretch; text-align: left; min-height: 0; }
+.tecla > span:not(.rotulo):not(.sub) { display: none; }
+.tecla .luz { top: 10%; right: 10%; width: clamp(7px, calc(var(--tam, 90px) * .08), 11px); height: clamp(7px, calc(var(--tam, 90px) * .08), 11px); box-shadow: 0 0 0 2px rgba(255,255,255,.85); }
+.tecla .luz.ok { background: #34D17A; } .tecla .luz.alerta { background: #FFC233; }
+.tecla.caiu { --c2: #D92D20; }
+.tecla.breve { filter: saturate(.25); opacity: .5; }
+/* Paleta sóbria, com o azul-marinho e o laranja da GoBox à frente */
+.c-laranja { --c2: #FF3B1F; } .c-azul { --c2: #2457D6; } .c-marinho { --c2: #0B1F6B; }
+.c-verde { --c2: #12A150; } .c-roxo { --c2: #6941C6; } .c-magenta { --c2: #A23BB5; }
+.c-ciano { --c2: #0E8AB0; } .c-rosa { --c2: #D6336C; } .c-ambar { --c2: #E59500; }
+.c-teal { --c2: #0F8A7E; } .c-grafite { --c2: #344054; }
+.c-shopee { --c2: #EE4D2D; } .c-ml { --c2: #E8A200; } .c-correios { --c2: #0B4EA2; }
+.c-vazia { background: transparent; }
