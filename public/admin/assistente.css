@@ -30,3 +30,19 @@ body.modo-alexa .as-mic { animation: pulsar 2.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { body.modo-alexa .as-mic { animation: none; } }
 .as-voz { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--suave); }
 .as-voz select { flex: 1; min-width: 0; height: 40px; border-radius: 10px; border: 1px solid var(--borda); background: var(--cartao); color: var(--texto); padding: 0 8px; font-size: 14px; }
+
+/* Jarvis: círculo central, última resposta e ícones */
+.as-orbe { align-self: center; width: 150px; height: 150px; margin: 8px auto 4px; border: none; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #6d8dff, #2a3fbf 55%, #0e1640); box-shadow: 0 0 40px rgba(61, 107, 255, .35); display: grid; place-items: center; cursor: pointer; transition: transform .2s; }
+.as-orbe span { width: 46px; height: 46px; border-radius: 50%; background: rgba(255,255,255,.85); box-shadow: 0 0 22px rgba(255,255,255,.7); }
+body.ouvindo .as-orbe { animation: respirar 1.6s ease-in-out infinite; background: radial-gradient(circle at 35% 30%, #ff9a9b, #d23a3c 55%, #40101a); box-shadow: 0 0 50px rgba(255, 77, 79, .45); }
+body.pensando .as-orbe { animation: girar 1.2s linear infinite; }
+body.falando .as-orbe { animation: respirar .7s ease-in-out infinite; background: radial-gradient(circle at 35% 30%, #7df0b0, #1f9a5a 55%, #0b3220); box-shadow: 0 0 50px rgba(47, 191, 113, .45); }
+body.modo-alexa:not(.ouvindo):not(.falando):not(.pensando) .as-orbe { animation: respirar 3.5s ease-in-out infinite; }
+@keyframes respirar { 50% { transform: scale(1.06); } }
+@keyframes girar { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .as-orbe { animation: none !important; } }
+.as-ultima { text-align: center; color: var(--texto); font-size: 16px; line-height: 1.45; margin: 4px 6px 10px; min-height: 2.9em; }
+.as-icones { margin-bottom: 6px; }
+.as-conversa summary { cursor: pointer; color: var(--suave); font-size: 13px; padding: 6px 2px; }
+.as-conversa .as-mensagens { max-height: 40vh; }
+#mic { display: none; }

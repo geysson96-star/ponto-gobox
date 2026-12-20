@@ -23,6 +23,29 @@
     return d;
   }
   function estado(t) { $('#estado').textContent = t; }
+  function modo(m) { document.body.classList.remove('ouvindo', 'pensando', 'falando'); if (m) document.body.classList.add(m); }
+  function ultima(t) { $('#ultima').textContent = t; }
+  // Comandos de voz que abrem telas, sem passar pelo Gemini.
+  const TELAS = [
+    [/entreg|motoboy|rota/, '/admin/#entregas', 'Abrindo as entregas'],
+    [/fatura|financ|ganh|lucro/, '/admin/#financeiro', 'Abrindo o faturamento'],
+    [/saca/, '/admin/#sacas', 'Abrindo as sacas'],
+    [/pacote|agência|agencia/, '/admin/#pacotes', 'Abrindo os pacotes'],
+    [/ponto|hora/, '/admin/#ponto', 'Abrindo o ponto'],
+    [/nota|contador/, '/admin/#notas', 'Abrindo as notas'],
+    [/consulta|site/, '/', 'Abrindo a consulta'],
+    [/hoje|resumo|servidor/, '/admin/servidor.html', 'Abrindo o resumo de hoje'],
+    [/painel/, '/admin/', 'Abrindo o painel']
+  ];
+  function navegar(texto) {
+    const m = /^(?:abr[ae]r?|abre|mostr[ae]r?|ir para|vai para|v[aá] para|entrar? (?:em|no|na))\s+(?:o |a |os |as |no |na |nos |nas )?(.+)/i.exec(texto.trim());
+    if (!m) return false;
+    const alvo = TELAS.find(([re]) => re.test(m[1].toLowerCase()));
+    if (!alvo) return false;
+    ultima(alvo[2] + '…');
+    falar(alvo[2]).finally(() => { location.href = alvo[1]; });
+    return true;
+  }
 
   // ---------- voz ----------
   const Reconhecer = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -37,13 +60,14 @@
       falando = true; pararDeOuvir();
       try {
         const r = await api('/assistente/voz', { method: 'POST', body: { texto, voz } });
+        modo('falando');
         await new Promise((ok, falhou) => {
           if (audioAtual) audioAtual.pause();
           audioAtual = new Audio(`/admin/api/assistente/audio/${encodeURIComponent(r.id)}`);
           audioAtual.onended = ok; audioAtual.onerror = falhou;
           audioAtual.play().catch(falhou);
         });
-        falando = false;
+        falando = false; modo(null);
         return;
       } catch { falando = false; /* cai na voz do celular */ }
     }
@@ -53,7 +77,8 @@
     if (!('speechSynthesis' in window)) return Promise.resolve();
     falando = true; pararDeOuvir();
     return new Promise((ok0) => {
-      const ok = () => { falando = false; ok0(); };
+      modo('falando');
+      const ok = () => { falando = false; modo(null); ok0(); };
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(texto.replace(/[*_#]/g, ''));
       u.lang = 'pt-BR';
@@ -69,7 +94,7 @@
     speechSynthesis && speechSynthesis.cancel(); if (audioAtual) audioAtual.pause();
     rec = new Reconhecer(); rec.lang = 'pt-BR'; rec.interimResults = true; rec.maxAlternatives = 1;
     let final = '';
-    rec.onstart = () => { ouvindo = true; $('#mic').classList.add('ouvindo'); estado('Ouvindo…'); };
+    rec.onstart = () => { ouvindo = true; $('#mic').classList.add('ouvindo'); estado('Ouvindo…'); modo('ouvindo'); ultima('Pode falar…'); };
     rec.onresult = (ev) => {
       let parcial = '';
       for (const r of ev.results) { if (r.isFinal) final = r[0].transcript; else parcial += r[0].transcript; }
@@ -77,8 +102,8 @@
     };
     rec.onerror = (ev) => { estado(ev.error === 'not-allowed' ? 'Permita o microfone para este site.' : 'Não entendi. Tente de novo.'); };
     rec.onend = async () => {
-      ouvindo = false; $('#mic').classList.remove('ouvindo');
-      if (final.trim()) await perguntar(final.trim()); else estado(alexa ? 'Diga “Box” e a pergunta' : 'Toque no microfone e fale');
+      ouvindo = false; $('#mic').classList.remove('ouvindo'); if (document.body.classList.contains('ouvindo')) modo(null);
+      if (final.trim()) await perguntar(final.trim()); else estado(alexa ? 'Diga “Olá, GoBox” e a pergunta' : 'Toque no círculo e fale');
       if (alexa) ouvirSempre();
     };
     rec.start();
@@ -105,16 +130,16 @@
     recAlexa.onresult = (ev) => {
       const t = ev.results[ev.results.length - 1][0].transcript.trim();
       if (!t) return;
-      if (aguardandoComando) { aguardandoComando = false; comando(t); return; }
+      if (aguardandoComando) { aguardandoComando = false; modo(null); comando(t); return; }
       const m = ACORDAR.exec(t);
       if (!m) return;
       const resto = t.slice(m.index + m[0].length).trim();
       if (resto.length > 2) comando(resto);
-      else { aguardandoComando = true; bip(); estado('Pode falar…'); setTimeout(() => { if (aguardandoComando) { aguardandoComando = false; estado('Diga “Box” e a pergunta'); } }, 8000); }
+      else { aguardandoComando = true; bip(); estado('Pode falar…'); modo('ouvindo'); ultima('Pode falar…'); setTimeout(() => { if (aguardandoComando) { aguardandoComando = false; modo(null); estado('Diga “Olá, GoBox” e a pergunta'); } }, 8000); }
     };
     recAlexa.onerror = (ev) => { if (ev.error === 'not-allowed') { desligarAlexa(); estado('Permita o microfone para este site.'); } };
     recAlexa.onend = () => { recAlexa = null; if (alexa && !falando && !ocupado) setTimeout(ouvirSempre, 400); };
-    try { recAlexa.start(); estado('Diga “Box” e a pergunta'); } catch { recAlexa = null; setTimeout(ouvirSempre, 1500); }
+    try { recAlexa.start(); estado('Diga “Olá, GoBox” e a pergunta'); } catch { recAlexa = null; setTimeout(ouvirSempre, 1500); }
   }
   function pararDeOuvir() { if (recAlexa) { const r = recAlexa; recAlexa = null; r.onend = null; try { r.abort(); } catch { /* já parou */ } } }
   async function comando(t) {
@@ -125,35 +150,37 @@
   function ligarAlexa() {
     if (!Reconhecer) { estado('Este navegador não reconhece voz. Use o Chrome.'); return; }
     alexa = true; document.body.classList.add('modo-alexa');
-    $('#alexa').classList.add('ligado'); $('#alexa').textContent = 'Modo Alexa ligado · toque para desligar';
+    $('#alexa').classList.add('ligado'); $('#alexa').textContent = 'Escuta contínua ligada · toque para desligar';
     $('#falar').checked = true; $('#continuo').checked = false;
     manterTelaLigada(); ouvirSempre();
   }
   function desligarAlexa() {
     alexa = false; aguardandoComando = false; pararDeOuvir(); document.body.classList.remove('modo-alexa');
-    $('#alexa').classList.remove('ligado'); $('#alexa').textContent = 'Ligar modo Alexa (diga “Box…”)';
+    $('#alexa').classList.remove('ligado'); $('#alexa').textContent = 'Ligar escuta contínua (diga “Olá, GoBox”)';
     if (travaTela) { travaTela.release().catch(() => {}); travaTela = null; }
-    estado('Toque no microfone e fale');
+    estado('Toque no círculo e fale');
     try { localStorage.setItem('gobox-alexa', '0'); } catch { /* sem armazenamento */ }
   }
 
   async function perguntar(texto) {
     if (ocupado || !texto) return;
+    if (navegar(texto)) return;
     ocupado = true; $('#pergunta').value = ''; $('#sugestoes').hidden = true;
     msg('voce', texto);
     const espera = msg('assistente pensando', 'Pensando…');
-    estado('Pensando…');
+    estado('Pensando…'); modo('pensando'); ultima('…');
     try {
       const r = await api('/assistente/perguntar', { method: 'POST', body: { pergunta: texto, historico } });
       espera.remove();
       msg('assistente', r.resposta, r.lembrados && r.lembrados.length ? `Guardei na memória: ${r.lembrados.join(' · ')}` : null);
+      ultima(r.resposta);
       historico.push({ de: 'voce', texto }, { de: 'assistente', texto: r.resposta });
       estado('Respondendo…');
       await falar(r.resposta);
-      estado(alexa ? 'Diga “Box” e a pergunta' : 'Toque no microfone e fale');
+      estado(alexa ? 'Diga “Olá, GoBox” e a pergunta' : 'Toque no círculo e fale');
       if (!alexa && $('#continuo').checked && Reconhecer) setTimeout(ouvir, 300);
-    } catch (e) { espera.remove(); msg('assistente', /fetch|network/i.test(e.message) ? 'Sem internet ou o endereço do servidor mudou. Abra o link mais recente.' : e.message); estado('Toque no microfone e fale'); }
-    finally { ocupado = false; }
+    } catch (e) { espera.remove(); modo(null); ultima('Não consegui responder agora.'); msg('assistente', /fetch|network/i.test(e.message) ? 'Sem internet ou o endereço do servidor mudou. Abra o link mais recente.' : e.message); estado('Toque no círculo e fale'); }
+    finally { ocupado = false; if (!falando) modo(null); }
   }
 
   // ---------- memória ----------
@@ -201,6 +228,7 @@
     $('#falar').checked = antes; b.disabled = false; b.textContent = 'Ouvir';
   });
   $('#mic').addEventListener('click', () => { if (alexa) { pararDeOuvir(); } ouvir(); });
+  $('#orbe').addEventListener('click', () => { if (falando) { if (audioAtual) audioAtual.pause(); if ('speechSynthesis' in window) speechSynthesis.cancel(); falando = false; modo(null); return; } if (alexa) { pararDeOuvir(); } ouvir(); });
   $('#alexa').addEventListener('click', () => {
     if (alexa) desligarAlexa();
     else { ligarAlexa(); try { localStorage.setItem('gobox-alexa', '1'); } catch { /* sem armazenamento */ } }

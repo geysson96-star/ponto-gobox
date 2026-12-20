@@ -5,17 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#001866">
 <meta name="robots" content="noindex, nofollow">
-<title>Assistente · GoBox</title>
+<title>Box · GoBox</title>
 <link rel="manifest" href="/admin/assistente.webmanifest">
 <link rel="icon" href="/assets/cubo.png">
 <link rel="apple-touch-icon" href="/assets/cubo.png">
 <link rel="stylesheet" href="/admin/servidor.css">
-<link rel="stylesheet" href="/admin/assistente.css?v=3">
-<script src="/admin/assistente.js?v=4" defer></script>
+<link rel="stylesheet" href="/admin/assistente.css?v=4">
+<script src="/admin/assistente.js?v=5" defer></script>
 </head>
 <body>
 <header class="topo">
-  <div><h1>Assistente GoBox</h1><p id="estado" class="resumo">Toque no microfone e fale</p></div>
+  <div><h1>Box</h1><p id="estado" class="resumo">Toque no círculo e fale</p></div>
   <button id="abrir-memoria" class="redondo" aria-label="Memória da empresa">☰</button>
 </header>
 
@@ -29,6 +29,20 @@
 
 <main id="chat" hidden>
   <p id="aviso" class="as-aviso" hidden></p>
+  <button type="button" id="orbe" class="as-orbe" aria-label="Falar com o Box"><span></span></button>
+  <p id="ultima" class="as-ultima" aria-live="polite">Diga “Olá, GoBox” ou toque no círculo.</p>
+  <nav class="atalhos as-icones" aria-label="Atalhos">
+    <a href="/admin/#entregas"><span>🛵</span>Entregadores</a>
+    <a href="/admin/#financeiro"><span>📊</span>Faturamento</a>
+    <a href="/admin/#sacas"><span>👜</span>Sacas</a>
+    <a href="/admin/#pacotes"><span>📦</span>Pacotes</a>
+    <a href="/admin/#ponto"><span>⏱️</span>Ponto</a>
+    <a href="/admin/#notas"><span>🧾</span>Notas</a>
+    <a href="/admin/servidor.html"><span>📱</span>Hoje</a>
+    <a href="/"><span>🔎</span>Consulta</a>
+    <a href="/admin/"><span>☰</span>Painel</a>
+  </nav>
+  <details class="as-conversa"><summary>Conversa</summary>
   <div id="mensagens" class="as-mensagens" aria-live="polite"></div>
   <div class="as-sugestoes" id="sugestoes">
     <button type="button" class="botao pequeno">Quanto faturei este mês?</button>
@@ -36,12 +50,13 @@
     <button type="button" class="botao pequeno">Quanto pago aos entregadores no sábado?</button>
     <button type="button" class="botao pequeno">Como fecha o mês, pela projeção?</button>
   </div>
+  </details>
   <form id="form" class="as-form" autocomplete="off">
     <button type="button" id="mic" class="as-mic" aria-label="Falar">🎤</button>
     <input id="pergunta" placeholder="Pergunte ou diga “lembra que…”" aria-label="Pergunta">
     <button class="botao" aria-label="Enviar">➤</button>
   </form>
-  <button type="button" id="alexa" class="botao as-alexa">Ligar modo Alexa (diga “Box…”)</button>
+  <button type="button" id="alexa" class="botao as-alexa">Ligar escuta contínua (diga “Olá, GoBox”)</button>
   <label class="as-chave"><input type="checkbox" id="falar" checked> Responder em voz alta</label>
   <div class="as-voz">
     <label for="voz">Voz</label>

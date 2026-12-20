@@ -1,8 +1,8 @@
 {
-  "name": "Assistente GoBox",
-  "short_name": "Assistente",
+  "name": "Box · GoBox",
+  "short_name": "Box",
   "start_url": "/admin/assistente.html",
-  "display": "standalone",
+  "display": "fullscreen",
   "background_color": "#0B1020",
   "theme_color": "#001866",
   "icons": [{ "src": "/assets/cubo.png", "sizes": "512x512", "type": "image/png" }]
