@@ -105,10 +105,10 @@
     if (ouvindo) { window.GoBoxApp.parar(); return; }
     speechSynthesis && speechSynthesis.cancel(); if (audioAtual) audioAtual.pause();
     window.GoBoxAppVoz = async (tipo, texto) => {
-      if (tipo === 'ouvindo') { ouvindo = true; estado('Ouvindo…'); modo('ouvindo'); ultima('Pode falar…'); }
+      if (tipo === 'ouvindo') { ouvindo = true; $('#mic').classList.add('ouvindo'); estado('Ouvindo…'); modo('ouvindo'); ultima('Pode falar…'); }
       else if (tipo === 'parcial') $('#pergunta').value = texto;
-      else if (tipo === 'final') { ouvindo = false; modo(null); if (texto.trim()) await perguntar(texto.trim()); else estado('Não entendi. Tente de novo.'); }
-      else { ouvindo = false; modo(null); estado('Toque na tecla GoBox e fale'); }
+      else if (tipo === 'final') { ouvindo = false; $('#mic').classList.remove('ouvindo'); modo(null); if (texto.trim()) await perguntar(texto.trim()); else estado('Não entendi. Tente de novo.'); }
+      else { ouvindo = false; $('#mic').classList.remove('ouvindo'); modo(null); estado('Toque no microfone e fale'); }
     };
     window.GoBoxApp.ouvir();
   }
@@ -128,7 +128,7 @@
     rec.onerror = (ev) => { estado(ev.error === 'not-allowed' ? 'Permita o microfone para este site.' : 'Não entendi. Tente de novo.'); };
     rec.onend = async () => {
       ouvindo = false; $('#mic').classList.remove('ouvindo'); if (document.body.classList.contains('ouvindo')) modo(null);
-      if (final.trim()) await perguntar(final.trim()); else estado(alexa ? 'Diga “Olá, GoBox” e a pergunta' : 'Toque na tecla GoBox e fale');
+      if (final.trim()) await perguntar(final.trim()); else estado(alexa ? 'Diga “Olá, GoBox” e a pergunta' : 'Toque no microfone e fale');
       if (alexa) ouvirSempre();
     };
     rec.start();
@@ -183,7 +183,7 @@
     alexa = false; aguardandoComando = false; pararDeOuvir(); document.body.classList.remove('modo-alexa');
     $('#alexa').classList.remove('ligado'); $('#alexa').textContent = 'Ligar escuta contínua (diga “Olá, GoBox”)';
     if (travaTela) { travaTela.release().catch(() => {}); travaTela = null; }
-    estado('Toque na tecla GoBox e fale');
+    estado('Toque no microfone e fale');
     try { localStorage.setItem('gobox-alexa', '0'); } catch { /* sem armazenamento */ }
   }
 
@@ -202,9 +202,9 @@
       historico.push({ de: 'voce', texto }, { de: 'assistente', texto: r.resposta });
       estado('Respondendo…');
       await falar(r.resposta);
-      estado(alexa ? 'Diga “Olá, GoBox” e a pergunta' : 'Toque na tecla GoBox e fale');
+      estado(alexa ? 'Diga “Olá, GoBox” e a pergunta' : 'Toque no microfone e fale');
       if (!alexa && $('#continuo').checked && Reconhecer) setTimeout(ouvir, 300);
-    } catch (e) { espera.remove(); modo(null); ultima('Não consegui responder agora.'); msg('assistente', /fetch|network/i.test(e.message) ? 'Sem internet ou o endereço do servidor mudou. Abra o link mais recente.' : e.message); estado('Toque na tecla GoBox e fale'); }
+    } catch (e) { espera.remove(); modo(null); ultima('Não consegui responder agora.'); msg('assistente', /fetch|network/i.test(e.message) ? 'Sem internet ou o endereço do servidor mudou. Abra o link mais recente.' : e.message); estado('Toque no microfone e fale'); }
     finally { ocupado = false; if (!falando) modo(null); }
   }
 
@@ -240,13 +240,13 @@
         const ver = () => {
           try {
             const e = window.GoBoxApp.estadoEscuta(); const off = e === 'desligada';
-            ee.textContent = off ? 'Escuta desligada · toque para ligar' : 'Escuta: ' + e; ee.hidden = false; ee.classList.toggle('desligada', off);
+            ee.textContent = 'Escuta contínua: ' + e; ee.hidden = off;
           } catch { ee.hidden = true; }
         };
         ee.addEventListener('click', () => { try { if (window.GoBoxApp.estadoEscuta() === 'desligada') { window.GoBoxApp.ligarEscuta(true); pintar(); ver(); } } catch { /* app antigo */ } });
         ver(); setInterval(ver, 2000);
       } else if (!Reconhecer) { $('#mic').hidden = true; $('#alexa').hidden = true; }
-      else { let antes = false; try { antes = localStorage.getItem('gobox-alexa') === '1'; } catch { /* sem armazenamento */ } if (antes) ligarAlexa(); }
+      
     } catch { /* login aparece */ }
   }
   $('#login').addEventListener('submit', async (ev) => {

@@ -11,7 +11,7 @@ body { display: flex; flex-direction: column; min-height: 100dvh; }
 .as-sugestoes .botao { background: var(--cartao); border: 1px solid var(--borda); font-weight: 500; }
 .as-form { display: flex; gap: 8px; align-items: center; }
 .as-form input { flex: 1; min-width: 0; height: 50px; border-radius: 14px; border: 1px solid var(--borda); background: var(--cartao); color: var(--texto); padding: 0 14px; font-size: 16px; }
-.as-mic { width: 64px; height: 64px; flex: none; border-radius: 50%; border: none; background: var(--azul); color: #fff; font-size: 26px; }
+.as-mic { width: 52px; height: 52px; flex: none; border-radius: 50%; border: none; background: var(--laranja); display: grid; place-items: center; box-shadow: 0 6px 16px rgba(255,31,6,.3); color: #fff; font-size: 26px; }
 .as-mic.ouvindo { background: var(--erro); box-shadow: 0 0 0 8px rgba(255, 77, 79, .25); }
 .as-chave { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--suave); }
 .as-aviso { margin: 0; padding: 12px; border-radius: 12px; background: #FFF4E0; color: #8A4B00; font-size: 14px; }
@@ -45,10 +45,12 @@ body.modo-alexa:not(.ouvindo):not(.falando):not(.pensando) .as-orbe { animation:
 .as-icones { margin-bottom: 6px; }
 .as-conversa summary { cursor: pointer; color: var(--suave); font-size: 13px; padding: 6px 2px; }
 .as-conversa .as-mensagens { max-height: 40vh; }
-#mic { display: none; }
+
 
 .as-alexa { color: var(--azul); background: #fff; }
 .as-orbe span { background: #fff; }
 .as-ultima { color: var(--azul); font-weight: 500; }
 .as-dialogo { background: #fff; }
 .as-form input, .as-voz select { background: #fff; }
+.as-mic svg { width: 24px; height: 24px; }
+.as-mic.ouvindo { background: var(--azul); box-shadow: 0 0 0 8px rgba(0,24,102,.15); }
