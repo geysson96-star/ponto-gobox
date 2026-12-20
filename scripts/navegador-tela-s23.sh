@@ -31,6 +31,7 @@ exec chromium-browser \
   --load-extension="$EXT" \
   --no-first-run --no-default-browser-check \
   --disable-dev-shm-usage \
+  --remote-debugging-address=127.0.0.1 --remote-debugging-port=9222 \
   --window-position=0,0 --window-size=1366,800 \
   --lang=pt-BR \
   https://sp.spx.shopee.com.br/order-management/drop-off \
