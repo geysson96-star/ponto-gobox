@@ -1,6 +1,7 @@
 'use strict';
 // Diagnóstico: conecta no navegador do S23 (127.0.0.1:9222), abre o Monitoramento de entregas do ML
 // e lista as respostas de rede (caminho + chaves), sem dados de clientes.
+process.env.PLAYWRIGHT_BROWSERS_PATH = process.env.PLAYWRIGHT_BROWSERS_PATH || '0';
 process.env.PLAYWRIGHT_HOST_PLATFORM_OVERRIDE = process.env.PLAYWRIGHT_HOST_PLATFORM_OVERRIDE || 'ubuntu24.04-arm64';
 process.env.PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = '1';
 const { chromium } = require('playwright-core');
