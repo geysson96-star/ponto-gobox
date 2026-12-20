@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#001866">
+<title>Minha rota · GoBox</title>
+<link rel="icon" href="/assets/cubo.png">
+<link rel="stylesheet" href="/base.css">
+<link rel="stylesheet" href="/rota-app/rota.css?v=1">
+<script src="/rota-app/rota.js?v=1" defer></script>
+</head>
+<body>
+<header class="rt-topo">
+  <strong class="rt-marca">GoBox</strong>
+  <div><span class="rt-ola">Minha rota</span><strong id="nome">…</strong></div>
+</header>
+
+<main class="rt">
+  <p id="erro" class="rt-aviso erro" hidden></p>
+
+  <section class="rt-semana" id="semana" aria-live="polite"></section>
+
+  <section class="rt-bloco">
+    <h1>Peguei para a rota</h1>
+    <p class="rt-nota">Bipe ou digite o código de cada pacote que você levou da saca Delivery.</p>
+    <form id="form" class="rt-form" autocomplete="off">
+      <input id="codigo" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="Código do pacote" aria-label="Código do pacote">
+      <button type="submit" class="rt-btn primario">Adicionar</button>
+    </form>
+    <button type="button" id="camera" class="rt-btn camera" hidden>Ler com a câmera</button>
+    <div id="leitor" class="rt-leitor" hidden>
+      <video id="video" playsinline muted></video>
+      <button type="button" id="fechar-camera" class="rt-btn">Fechar câmera</button>
+    </div>
+    <ul id="avisos" class="rt-avisos" aria-live="polite"></ul>
+  </section>
+
+  <section id="dias"></section>
+</main>
+<div id="toast" class="rt-toast" role="status" hidden></div>
+</body>
+</html>

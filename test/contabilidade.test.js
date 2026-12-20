@@ -77,7 +77,9 @@ test('Contabilidade: notas, contracheques, salários e modelos ficam salvos', ()
   assert.throws(() => c.salvarModelo(db, 'shopee', { regra: { tipo: 'diaDoMes', valor: 40 } }), /Prazo/);
 
   c.salvarSalario(db, 'abc123', { salario: 1800, carga: 220 });
-  assert.deepEqual(c.salarios(db).abc123, { salario: 1800, carga: 220 });
+  assert.deepEqual(c.salarios(db).abc123, { salario: 1800, carga: 220, cargaManual: true });
+  c.salvarSalario(db, 'pela-escala', { salario: 1500, carga: null });
+  assert.deepEqual(c.salarios(db)['pela-escala'], { salario: 1500, carga: null, cargaManual: false });
   c.salvarContracheque(db, '2026-11-Q1', 'abc123', { he50: 4.5, linhas: [{ tipo: 'd', desc: 'Vale-transporte', valor: 54 }] });
   const cc = c.contracheques(db, '2026-11-Q1').abc123;
   assert.equal(cc.he50, 4.5);

@@ -566,7 +566,7 @@ async function renderNF() {
   try { t = await api(`/contabilidade/totais?mes=${nfMes}`); } catch (e) { v.innerHTML = `<div class="aviso erro">${esc(e.message)}</div>`; return; }
   if (S.aba !== "nf") return;
   const [a, m] = nfMes.split("-").map(Number);
-  const nomeMes = `${MESES[m - 1]} de ${a}`;
+  const nomeMes = `${MESES[m - 1][0].toUpperCase()}${MESES[m - 1].slice(1)} de ${a}`;
   const texto = [`GoBox · Notas de ${nomeMes}`, ""].concat(t.empresas.map(e => e.partes.length > 1
     ? `${e.nome}: ${brl(e.total)} (${e.partes.map(p => `${p.rotulo.split(" ")[0]} quinz. ${p.valor != null ? brl(p.valor) : "—"}`).join(" + ")})`
     : `${e.nome}: ${brl(e.total)}`), ["", `Total: ${brl(t.total)}`]).join("\n");
@@ -574,7 +574,7 @@ async function renderNF() {
     <div class="barra-cc">
       <div class="navq">
         <button class="btn sm" data-m="-1" aria-label="Mês anterior">‹</button>
-        <strong style="text-transform:capitalize">${nomeMes}</strong>
+        <strong>${nomeMes}</strong>
         <button class="btn sm" data-m="1" aria-label="Próximo mês">›</button>
       </div>
       <button class="btn primario" id="nf-copiar">Copiar para a contadora</button>

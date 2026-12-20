@@ -1,0 +1,121 @@
+'use strict';
+// Página do entregador: o link pessoal (/rota/<token>) é a única "senha".
+(function () {
+  const $ = (s) => document.querySelector(s);
+  const token = location.pathname.split('/').filter(Boolean)[1] || '';
+  const api = async (caminho, opcoes = {}) => {
+    const o = { cache: 'no-store', credentials: 'same-origin', ...opcoes, headers: {} };
+    if (o.body) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(o.body); }
+    const r = await fetch(`/api/rota/${encodeURIComponent(token)}${caminho}`, o);
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.erro || 'Sem conexão. Tente de novo.');
+    return d;
+  };
+  const brl = (v) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const br = (d) => d.split('-').reverse().slice(0, 2).join('/');
+  const DS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+  const nomeDia = (d) => { const [a, m, dd] = d.split('-').map(Number); return DS[new Date(a, m - 1, dd).getDay()]; };
+  const hora = (iso) => iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+  const el = (tag, attrs = {}, ...filhos) => {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) { if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v != null) e.setAttribute(k, v); }
+    for (const f of filhos.flat()) if (f != null) e.append(f);
+    return e;
+  };
+  let toastT;
+  const toast = (msg) => { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3000); };
+
+  function mostrar(d) {
+    $('#nome').textContent = d.nome;
+    $('#erro').hidden = true;
+    const s = d.semana;
+    $('#semana').replaceChildren(
+      el('div', { class: 'rt-num' }, el('b', {}, String(s.levou)), el('span', {}, 'levou na semana')),
+      el('div', { class: 'rt-num' }, el('b', {}, String(s.entregues)), el('span', {}, 'entregues')),
+      el('div', { class: 'rt-num destaque' }, el('b', {}, brl(s.aReceber)), el('span', {}, `a receber (${brl(d.valorPacote)}/pacote)`)),
+      el('div', { class: 'rt-periodo' }, `Semana de ${br(s.inicio)} a ${br(s.fim)}${s.voltaram ? ` · ${s.voltaram} voltaram` : ''}${s.emRota ? ` · ${s.emRota} ainda em rota` : ''}`)
+    );
+    const blocos = d.dias.slice().reverse().map((dia) => el('section', { class: 'rt-bloco' },
+      el('div', { class: 'rt-dia-h' }, el('h2', {}, dia.dia === d.hoje ? 'Hoje' : `${nomeDia(dia.dia)}, ${br(dia.dia)}`),
+        el('span', {}, `${dia.entregues} entregue(s) · ${dia.voltaram} voltou · ${dia.emRota} em rota`)),
+      dia.itens.length ? el('ul', { class: 'rt-lista' }, dia.itens.slice().reverse().map((x) => item(x, dia.dia, dia.dia === d.hoje)))
+        : el('p', { class: 'rt-vazio' }, 'Nenhum pacote ainda.')));
+    if (!d.dias.some((x) => x.dia === d.hoje)) blocos.unshift(el('section', { class: 'rt-bloco' }, el('h2', {}, 'Hoje'), el('p', { class: 'rt-vazio' }, 'Nenhum pacote ainda. Bipe acima o que você levou.')));
+    $('#dias').replaceChildren(...blocos);
+  }
+  function item(x, dia, deHoje) {
+    const marcar = (status) => async () => {
+      try { mostrar(await api('/marcar', { method: 'POST', body: { codigo: x.codigo, status, dia } })); }
+      catch (e) { toast(e.message); }
+    };
+    const sit = x.status === 'entregue' ? `Entregue ${hora(x.em)}` : x.status === 'voltou' ? `Voltou ${hora(x.em)}` : `Em rota desde ${hora(x.saiu)}`;
+    const acoes = x.status === 'rota'
+      ? [el('button', { type: 'button', class: 'ok', onclick: marcar('entregue') }, 'Entregue'), el('button', { type: 'button', class: 'volta', onclick: marcar('voltou') }, 'Voltou'),
+        deHoje ? el('button', { type: 'button', class: 'mini', 'aria-label': 'Tirar da rota', onclick: async () => {
+          if (!confirm(`Tirar ${x.codigo} da sua rota?`)) return;
+          try { mostrar(await api(`/pacote/${encodeURIComponent(x.codigo)}`, { method: 'DELETE' })); } catch (e) { toast(e.message); }
+        } }, '✕') : null]
+      : [el('button', { type: 'button', class: 'mini', onclick: marcar('rota') }, 'Desfazer')];
+    return el('li', { class: `rt-item ${x.status}` }, el('div', {}, el('code', {}, x.codigo), el('small', {}, sit)), el('div', { class: 'rt-acoes' }, acoes));
+  }
+
+  const TEXTO = { ok: 'Adicionado', nao_encontrado: 'Adicionado, mas ainda não aparece no sistema (a GoBox confere)', repetido: 'Já estava na sua rota', com_outro: 'Está na rota de' };
+  async function enviar(codigos) {
+    try {
+      const r = await api('/pegar', { method: 'POST', body: { codigos } });
+      for (const x of r.resultado) {
+        const cls = x.situacao === 'ok' ? '' : x.situacao === 'com_outro' ? 'erro' : 'alerta';
+        $('#avisos').prepend(el('li', { class: cls }, `${x.codigo}: ${TEXTO[x.situacao]}${x.com ? ` ${x.com}` : ''}`));
+      }
+      while ($('#avisos').children.length > 5) $('#avisos').lastChild.remove();
+      if (navigator.vibrate) navigator.vibrate(60);
+      mostrar(r.painel);
+    } catch (e) { toast(e.message); }
+  }
+  $('#form').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const v = $('#codigo').value.trim();
+    if (!v) return;
+    $('#codigo').value = '';
+    enviar(v.split(/[\s,;]+/).filter(Boolean));
+    $('#codigo').focus();
+  });
+
+  // Leitura pela câmera (Chrome no Android tem leitor de código de barras embutido).
+  let stream = null; let lendo = false; const vistos = new Map();
+  if ('BarcodeDetector' in window && navigator.mediaDevices) {
+    $('#camera').hidden = false;
+    $('#camera').addEventListener('click', async () => {
+      try {
+        const det = new window.BarcodeDetector();
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        const v = $('#video'); v.srcObject = stream; await v.play();
+        $('#leitor').hidden = false; $('#camera').hidden = true; lendo = true;
+        const passo = async () => {
+          if (!lendo) return;
+          try {
+            for (const c of await det.detect(v)) {
+              const cod = String(c.rawValue || '').trim();
+              if (cod && Date.now() - (vistos.get(cod) || 0) > 5000) { vistos.set(cod, Date.now()); enviar([cod]); }
+            }
+          } catch { /* quadro sem código */ }
+          setTimeout(passo, 350);
+        };
+        passo();
+      } catch { toast('Não consegui abrir a câmera. Digite o código.'); }
+    });
+    $('#fechar-camera').addEventListener('click', fecharCamera);
+  }
+  function fecharCamera() {
+    lendo = false;
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+    stream = null; $('#leitor').hidden = true; $('#camera').hidden = false;
+  }
+
+  async function carregar() {
+    try { mostrar(await api('')); }
+    catch (e) { $('#erro').textContent = e.message; $('#erro').hidden = false; $('#nome').textContent = ''; }
+  }
+  carregar();
+  setInterval(() => { if (!document.hidden) carregar(); }, 60_000);
+}());

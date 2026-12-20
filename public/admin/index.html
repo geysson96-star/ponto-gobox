@@ -56,6 +56,7 @@
         <button type="button" class="item-menu" data-aba="ponto"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Ponto e horas</span></button>
         <button type="button" class="item-menu" data-aba="folha"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6"/></svg><span>Folha de pagamento</span></button>
         <button type="button" class="item-menu" data-aba="motoboys"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a5 5 0 0 1 3.5 6"/></svg><span>Entregadores</span><span class="contador" id="contador-motoboys" hidden></span></button>
+        <button type="button" class="item-menu" data-aba="entregas"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7"/><path d="M8 14l2.5 2.5L16 11"/></svg><span>Entregas da rota</span></button>
       </div>
       <div class="grupo-menu" role="group" aria-labelledby="gm-fiscal">
         <span class="titulo-grupo" id="gm-fiscal">Fiscal</span>
@@ -166,6 +167,7 @@
           <div class="segmentos" role="tablist" aria-label="Período">
             <button type="button" class="segmento" data-fin-vista="dias" aria-current="page">Dia a dia</button>
             <button type="button" class="segmento" data-fin-vista="mes">Mês</button>
+            <button type="button" class="segmento" data-fin-vista="analise">Análise</button>
             <a class="segmento segmento-link" href="/admin/relatorio.html" target="_blank" rel="noopener">Ano (PDF)</a>
           </div>
         </div>
@@ -194,6 +196,32 @@
         </section>
       </div>
 
+      <div id="fin-vista-analise" hidden>
+        <div class="an-destaques" id="an-destaques"></div>
+        <div class="an-grade">
+          <section class="tabela-bloco">
+            <div class="fin-titulo-bloco"><h2>De onde vem o faturamento</h2><span class="nota">últimos 12 meses</span></div>
+            <div class="an-corpo" id="an-rosca" role="img"></div>
+          </section>
+          <section class="tabela-bloco">
+            <div class="fin-titulo-bloco"><h2>Média por dia da semana</h2><span class="nota" id="an-semana-nota"></span></div>
+            <div class="an-corpo" id="an-semana" role="img"></div>
+          </section>
+        </div>
+        <section class="tabela-bloco">
+          <div class="fin-titulo-bloco"><h2>Faturamento por mês</h2><span class="nota">o mês atual mostra a projeção até o fim do mês</span></div>
+          <div class="an-corpo" id="an-meses" role="img"></div>
+        </section>
+        <section class="tabela-bloco">
+          <div class="fin-titulo-bloco"><h2>O que mudou</h2><span class="nota" id="an-mudou-nota"></span></div>
+          <div class="an-corpo" id="an-mudou"></div>
+        </section>
+        <details class="tabela-bloco">
+          <summary class="an-resumo">Tabela dos meses</summary>
+          <div class="tabela-rolagem"><table class="dia-tabela" id="an-tabela"></table></div>
+        </details>
+      </div>
+
       <div id="fin-vista-mes" hidden>
       <section class="fin-total" aria-live="polite">
         <div>
@@ -203,7 +231,10 @@
         </div>
         <div class="fin-partes" id="fin-partes"></div>
         <div class="fin-barra" id="fin-barra"></div>
+        <div class="fin-rosca" id="fin-rosca" role="img"></div>
       </section>
+
+      <section class="tabela-bloco fin-liquido" id="fin-liquido" aria-live="polite"></section>
 
       <div class="fin-cartoes" id="fin-cartoes"></div>
 
@@ -220,6 +251,39 @@
     </section>
 
     <!-- Aba Sacas (Mercado Livre: entrada de unidades + aviso no grupo) -->
+    <!-- Aba Entregas da rota: link de cada entregador, conferência e pagamento semanal -->
+    <section id="aba-entregas" class="aba" hidden>
+      <div class="cabecalho">
+        <div>
+          <h1>Entregas da rota</h1>
+          <p class="descricao">Cada entregador tem um link pessoal. Nele ele bipa os pacotes que pegou na saca Delivery e marca se entregou ou se voltou. Aqui você confere com o que deu entrada no sistema e vê quanto pagar na semana (domingo a sábado). Só os entregues contam.</p>
+        </div>
+        <div class="acoes">
+          <div class="campo"><label for="etg-valor">Valor por pacote entregue</label><input type="number" id="etg-valor" class="etg-valor-campo" step="0.05" min="0"></div>
+        </div>
+      </div>
+      <p id="etg-aviso" class="aviso-geral" role="status" hidden></p>
+      <section class="tabela-bloco">
+        <div class="fin-titulo-bloco"><h2>Semana</h2>
+          <div class="etg-nav"><button type="button" class="botao-secundario" id="etg-ant" aria-label="Semana anterior">‹</button><strong id="etg-periodo"></strong><button type="button" class="botao-secundario" id="etg-prox" aria-label="Próxima semana">›</button></div>
+        </div>
+        <div class="tabela-rolagem"><table class="etg-tabela" id="etg-semana"></table></div>
+        <div class="etg-rodape"><span class="nota">Em cada dia: entregues/levados.</span><span id="etg-total"></span></div>
+      </section>
+      <section class="tabela-bloco">
+        <div class="fin-titulo-bloco"><h2>Conferência do dia</h2><input type="date" id="etg-dia" aria-label="Dia da conferência"></div>
+        <div id="etg-conf" class="etg-corpo"></div>
+      </section>
+      <section class="tabela-bloco">
+        <div class="fin-titulo-bloco"><h2>Entregadores e links</h2><span class="nota">Mande o link pelo WhatsApp. Se vazar, gere outro: o antigo para de funcionar.</span></div>
+        <form id="etg-nova" class="etg-corpo etg-nova" autocomplete="off">
+          <input type="text" id="etg-nome" maxlength="60" placeholder="Nome do entregador" aria-label="Nome do entregador">
+          <button type="submit" class="botao-principal botao-medio">Adicionar e gerar link</button>
+        </form>
+        <div id="etg-pessoas" class="etg-corpo"></div>
+      </section>
+    </section>
+
     <section id="aba-sacas" class="aba" hidden>
       <div class="cabecalho">
         <div>
@@ -510,6 +574,7 @@
 <script src="/admin/admin.js" defer></script>
 <script src="/admin/financeiro.js" defer></script>
 <script src="/admin/sacas.js" defer></script>
+<script src="/admin/entregas.js" defer></script>
 <script src="/admin/acessos.js" defer></script>
 <script src="/admin/painel.js" defer></script>
 <script src="/admin/fretes.js" defer></script>

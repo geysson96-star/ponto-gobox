@@ -394,3 +394,73 @@ p.fin-origem { margin: 0; }
 .eq-senha-caixa input { padding-right: 84px; }
 .eq-msg { padding: 4px 20px 16px; min-height: 1.4em; }
 .eq-msg.erro { color: var(--erro-texto); }
+/* Entregas da rota */
+.etg-nav { display: flex; align-items: center; gap: 10px; }
+.etg-corpo { padding: 16px 20px 20px; }
+.etg-tabela { width: 100%; border-collapse: collapse; font-size: 14px; }
+.etg-tabela th, .etg-tabela td { padding: 10px 12px; border-bottom: 1px solid var(--borda-clara); text-align: right; white-space: nowrap; }
+.etg-tabela th:first-child, .etg-tabela td:first-child { text-align: left; }
+.etg-tabela thead th { font-size: 12px; color: var(--texto-suave); font-weight: 600; }
+.etg-tabela td small { display: block; color: var(--texto-suave); font-size: 11px; }
+.etg-tabela .etg-pagar { font-weight: 700; color: var(--azul); }
+.etg-rodape { display: flex; justify-content: flex-end; gap: 24px; padding: 14px 20px; font-size: 15px; }
+.etg-nova { display: flex; gap: 10px; flex-wrap: wrap; border-bottom: 1px solid var(--borda-clara); }
+.etg-nova input { flex: 1; min-width: 200px; height: 44px; padding: 0 12px; border: 1px solid var(--borda); border-radius: 10px; }
+.etg-pessoa { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 0; border-bottom: 1px solid var(--borda-clara); }
+.etg-pessoa:last-child { border-bottom: 0; }
+.etg-pessoa strong { min-width: 140px; }
+.etg-pessoa code { flex: 1; min-width: 200px; font-size: 12px; color: var(--texto-suave); word-break: break-all; }
+.etg-numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.etg-numeros div { background: var(--superficie); border-radius: 14px; padding: 12px; }
+.etg-numeros b { display: block; font-size: 24px; color: var(--azul); }
+.etg-numeros span { font-size: 12px; color: var(--texto-suave); }
+.etg-grupo { margin-top: 14px; }
+.etg-grupo h3 { margin: 0 0 8px; font-size: 15px; }
+.etg-grupo ul { margin: 0; padding-left: 18px; font-size: 14px; columns: 2 240px; }
+.etg-grupo code { font-family: var(--mono); }
+/* Faturamento: rosca, análise e lucro líquido (cores das empresas validadas p/ daltonismo) */
+.fin-barra .ml, .fin-ponto.ml { background: #C99A00; }
+.fin-barra { display: none; }
+.fin-rosca { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 18px 28px; }
+.rosca-svg { width: 170px; height: 170px; flex: none; }
+.rosca-svg .rosca-centro-v { font-size: 15px; font-weight: 700; fill: var(--azul); }
+.rosca-svg .rosca-centro-r { font-size: 9px; fill: var(--texto-suave); }
+.rosca-leg { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; min-width: 220px; flex: 1; }
+.rosca-leg li { display: grid; grid-template-columns: 12px 1fr auto auto; gap: 10px; align-items: center; font-size: 14px; color: var(--texto); }
+.rosca-leg i { width: 12px; height: 12px; border-radius: 4px; }
+.rosca-leg b { font-weight: 700; }
+.rosca-leg small { color: var(--texto-suave); min-width: 46px; text-align: right; }
+.fin-valores-ocultos .rosca-leg b, .fin-valores-ocultos .rosca-centro-v { filter: blur(6px); }
+.fin-liquido { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; padding: 16px 20px; margin-top: 14px; }
+.fin-liquido .liq-num span { display: block; font-size: 12px; color: var(--texto-suave); }
+.fin-liquido .liq-num b { font-size: 20px; color: var(--azul); }
+.fin-liquido .liq-num.menos b { color: var(--erro-texto); }
+.fin-valores-ocultos .fin-liquido .liq-num b { filter: blur(6px); }
+.an-destaques { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.an-card { background: var(--branco); border: 1px solid var(--borda-clara); border-radius: 18px; padding: 16px; }
+.an-card span { display: block; font-size: 12px; color: var(--texto-suave); }
+.an-card b { display: block; font-size: 20px; color: var(--azul); margin: 4px 0 2px; }
+.an-card small { color: var(--texto-2); font-size: 13px; }
+.an-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; margin-bottom: 14px; }
+.an-grade > .tabela-bloco, #fin-vista-analise > .tabela-bloco { margin-bottom: 14px; }
+.an-corpo { padding: 16px 20px 18px; }
+.an-svg { width: 100%; height: auto; display: block; overflow: visible; }
+.an-svg .barra { fill: #B9C2DC; }
+.an-svg .barra.destaque { fill: var(--azul); }
+.an-svg .barra.projecao { fill: none; stroke: var(--azul); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.an-svg .alvo:hover + .barra, .an-svg g:hover .barra { opacity: .8; }
+.an-svg .grade { stroke: var(--borda-clara); stroke-width: 1; }
+.an-svg .rot { font-size: 11px; fill: var(--texto-suave); text-anchor: middle; }
+.an-svg .val { font-size: 11px; fill: var(--texto); font-weight: 600; text-anchor: middle; }
+.an-svg .alvo { fill: transparent; }
+.fin-valores-ocultos .an-svg .val, .fin-valores-ocultos .an-card b { filter: blur(6px); }
+.an-mudou { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.an-mudou li { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; font-size: 14px; }
+.an-mudou .sobe { color: var(--ok-texto); font-weight: 700; }
+.an-mudou .desce { color: var(--erro-texto); font-weight: 700; }
+.an-resumo { padding: 16px 20px; cursor: pointer; font-weight: 600; }
+.rosca-leg { max-width: 460px; }
+.fin-liquido { margin-bottom: 14px; }
+.etg-valor-campo { width: 120px; }
+.etg-rodape .nota { margin-right: auto; }
+#etg-total { display: flex; gap: 24px; }

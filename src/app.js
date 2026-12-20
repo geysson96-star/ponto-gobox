@@ -21,6 +21,7 @@ const contabilidade = require('./contabilidade');
 const sacas = require('./sacas');
 const fretes = require('./fretes');
 const entregadores = require('./entregadores');
+const entregas = require('./entregas');
 const site = require('./site');
 const equipe = require('./equipe');
 
@@ -295,6 +296,26 @@ function createApp({ config, db, robo = null }) {
     });
   });
 
+  // ---------------- Rota dos entregadores (link pessoal) ----------------
+  const rotaLimiter = rateLimit({
+    windowMs: 60_000, limit: 120, standardHeaders: 'draft-7', legacyHeaders: false,
+    handler: (req, res) => res.status(429).json({ erro: 'Muitas tentativas seguidas. Aguarde um minuto.' })
+  });
+  const rotaJson = (fn) => (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try { res.json(fn(req)); } catch (e) { res.status(e.status || 400).json({ erro: e.message }); }
+  };
+  app.get('/rota/:token', rotaLimiter, (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.set('Referrer-Policy', 'no-referrer');
+    res.set('X-Robots-Tag', 'noindex');
+    res.sendFile(path.join(publicDir, 'rota-app', 'index.html'));
+  });
+  app.get('/api/rota/:token', rotaLimiter, rotaJson((req) => entregas.painelEntregador(db, String(req.params.token))));
+  app.post('/api/rota/:token/pegar', rotaLimiter, auth.sameOrigin, rotaJson((req) => entregas.pegar(db, String(req.params.token), req.body || {})));
+  app.post('/api/rota/:token/marcar', rotaLimiter, auth.sameOrigin, rotaJson((req) => entregas.marcar(db, String(req.params.token), req.body || {})));
+  app.delete('/api/rota/:token/pacote/:codigo', rotaLimiter, auth.sameOrigin, rotaJson((req) => entregas.remover(db, String(req.params.token), String(req.params.codigo))));
+
   // ---------------- Cotação de fretes (parceria Azul Cargo) ----------------
   // O cliente vê só o preço final; custo, margem e transporte ficam no servidor.
   const fretesLimiter = rateLimit({
@@ -406,6 +427,19 @@ function createApp({ config, db, robo = null }) {
   });
 
   // ---------- Entregadores ----------
+  // ---------- Entregas Delivery (rota, conferência e pagamento semanal) ----------
+  const entregasRota = (fn) => (req, res) => {
+    try { res.json(fn(req)); } catch (e) { res.status(e.status || 400).json({ erro: e.message }); }
+  };
+  admin.get('/entregas', requireAdmin, entregasRota((req) => entregas.resumo(db, req.query.semana ? String(req.query.semana) : null)));
+  admin.get('/entregas/conferencia', requireAdmin, entregasRota((req) => entregas.conferencia(db, String(req.query.dia || entregas.hoje()))));
+  admin.put('/entregas/config', requireAdmin, entregasRota((req) => entregas.salvarConfig(db, req.body || {})));
+  admin.post('/entregas/pessoas', requireAdmin, entregasRota((req) => entregas.criarPessoa(db, req.body || {})));
+  admin.put('/entregas/pessoas/:id', requireAdmin, entregasRota((req) => entregas.editarPessoa(db, String(req.params.id), req.body || {})));
+  admin.post('/entregas/pessoas/:id/link', requireAdmin, entregasRota((req) => entregas.novoLink(db, String(req.params.id))));
+  admin.delete('/entregas/pessoas/:id', requireAdmin, entregasRota((req) => entregas.excluirPessoa(db, String(req.params.id))));
+  admin.put('/entregas/pago', requireAdmin, entregasRota((req) => entregas.marcarPago(db, String((req.body || {}).semana || ''), String((req.body || {}).id || ''), Boolean((req.body || {}).pago))));
+
   admin.get('/entregadores', requireAdmin, (req, res) => res.json(entregadores.resumo(db)));
   admin.put('/entregadores/config', requireAdmin, (req, res) => {
     try { res.json({ config: entregadores.salvarConfig(db, req.body || {}) }); } catch (e) { res.status(400).json({ erro: e.message }); }
@@ -462,6 +496,16 @@ function createApp({ config, db, robo = null }) {
       financeiro.salvarEstimado(db, String((req.body && req.body.fonte) || ''), Boolean(req.body && req.body.ligado));
       res.json(financeiro.resumo(db, req.params.mes));
     } catch (e) { res.status(400).json({ erro: e.message }); }
+  });
+  admin.put('/financeiro/:mes/descontar-entregas', requireAdmin, (req, res) => {
+    try {
+      financeiro.resumo(db, req.params.mes);
+      financeiro.salvarDescontoEntregas(db, Boolean(req.body && req.body.ligado));
+      res.json(financeiro.resumo(db, req.params.mes));
+    } catch (e) { res.status(400).json({ erro: e.message }); }
+  });
+  admin.get('/financeiro/analise', requireAdmin, (req, res) => {
+    try { res.json(financeiro.analise(db)); } catch (e) { res.status(400).json({ erro: e.message }); }
   });
   admin.put('/financeiro/:mes/medalha', requireAdmin, (req, res) => {
     try {

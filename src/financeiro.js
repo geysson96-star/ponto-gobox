@@ -105,7 +105,15 @@ function configuracao(db) {
   const medalhaPorMes = c.medalhaPorMes || {};
   const incluirEstimadoMl = c.incluirEstimadoMl !== false; // ligado por padrão
   const incluirEstimadoShopee = c.incluirEstimadoShopee !== false;
-  return { medalhas, medalhaPorMes, incluirEstimadoMl, incluirEstimadoShopee };
+  const descontarEntregas = c.descontarEntregas === true; // desligado por padrão
+  return { medalhas, medalhaPorMes, incluirEstimadoMl, incluirEstimadoShopee, descontarEntregas };
+}
+// Liga ou desliga o desconto do pagamento dos entregadores (lucro líquido).
+function salvarDescontoEntregas(db, ligado) {
+  const c = ler(db, 'config', {});
+  c.descontarEntregas = Boolean(ligado);
+  gravar(db, 'config', c);
+  return c.descontarEntregas;
 }
 // Liga ou desliga o recebimento estimado (Mercado Livre ou Shopee) na conta.
 function salvarEstimado(db, fonte, ligado) {
@@ -407,9 +415,14 @@ function resumo(db, mes = mesAtual()) {
     + ['q1', 'q2'].reduce((s, k) => s + q.ml[k].delivery + q.ml[k].pickup + q.ml[k].falhas, 0)
     + q.correios.pacotes;
   const { ultimoDia } = limitesDoMes(mes);
+  const total = centavos(shopee.total + ml.total + correios.total);
+  // Pagamento dos entregadores (R$ por pacote entregue): separado do que é lucro.
+  let ent = { entregues: 0, valorPacote: 0, valor: 0 };
+  try { ent = require('./entregas').totalMes(db, mes); } catch { /* sem registros */ }
+  const entregadores = { ...ent, descontar: cfg.descontarEntregas };
   return {
     mes, ultimoDia, mesAtual: mesAtual(), quinzenaAtual: new Date(Date.now() + FUSO_MS).getUTCDate() <= 15 ? 'q1' : 'q2',
-    total: centavos(shopee.total + ml.total + correios.total), pacotes,
+    total, pacotes, entregadores, liquido: centavos(total - (cfg.descontarEntregas ? ent.valor : 0)),
     quantidades: q, automatico: auto, ajustes,
     shopee: { ...shopee, medalha: medalhaId, portal: portalShopee ? { lidoEm: portalShopee.lidoEm, devolucoes: portalShopee.devolucoes !== null && portalShopee.devolucoes !== undefined } : null },
     ml, correios,
@@ -557,8 +570,81 @@ function calcularDias(db, mes) {
   };
 }
 
+// ---------- Análise ----------
+// Junta o dia a dia guardado ("diario:AAAA-MM") e os fechamentos ("fechamento:AAAA-MM")
+// dos últimos 12 meses: média por dia da semana, ranking dos meses e o que mudou de
+// um mês para o outro em cada empresa.
+const NOMES_DIA = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+const NOMES_EMPRESA = { shopee: 'Shopee', ml: 'Mercado Livre', correios: 'Correios' };
+function mesesAtras(mes, n) {
+  const [a, m] = mes.split('-').map(Number);
+  const d = new Date(Date.UTC(a, m - 1 - n, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+function analise(db, agora = Date.now()) {
+  const atual = mesAtual(agora);
+  // Atualiza o guardado do mês atual e do anterior antes de ler.
+  for (const m of [mesesAtras(atual, 1), atual]) { try { diaADia(db, m); } catch { /* sem dados */ } }
+  const hojeDia = new Date(agora + FUSO_MS).getUTCDate();
+  const semana = Array.from({ length: 7 }, (_, i) => ({ dia: i, nome: NOMES_DIA[i], total: 0, dias: 0, pacotes: 0 }));
+  const meses = [];
+  for (let i = 11; i >= 0; i -= 1) {
+    const mes = mesesAtras(atual, i);
+    const guardado = ler(db, `diario:${mes}`, {});
+    const [a, m] = mes.split('-').map(Number);
+    let somaDias = 0; let diasMov = 0;
+    const porEmpresa = { shopee: 0, ml: 0, correios: 0 };
+    for (const [d, l] of Object.entries(guardado)) {
+      if (mes === atual && Number(d) >= hojeDia) continue; // hoje ainda está acontecendo
+      const w = new Date(Date.UTC(a, m - 1, Number(d))).getUTCDay();
+      if (!(l.total || l.entraram)) continue;
+      semana[w].total += l.total || 0; semana[w].dias += 1; semana[w].pacotes += l.entraram || 0;
+      somaDias += l.total || 0; diasMov += 1;
+      for (const k of Object.keys(porEmpresa)) porEmpresa[k] += (l.ganho && l.ganho[k]) || 0;
+    }
+    let fech = ler(db, `fechamento:${mes}`, null);
+    if (mes === atual) { try { fech = linhaDoMes(resumo(db, mes)); } catch { /* usa o guardado */ } }
+    const total = fech ? fech.total : centavos(somaDias);
+    if (!total && !diasMov) continue;
+    const empresas = fech ? { shopee: fech.shopee.valor, ml: fech.ml.valor, correios: fech.correios.valor }
+      : { shopee: centavos(porEmpresa.shopee), ml: centavos(porEmpresa.ml), correios: centavos(porEmpresa.correios) };
+    const ultimo = new Date(Date.UTC(a, m, 0)).getUTCDate();
+    meses.push({
+      mes, total: centavos(total), pacotes: fech ? fech.pacotes : null, empresas,
+      diasComMovimento: diasMov, mediaDia: diasMov ? centavos(somaDias / diasMov) : 0,
+      emAndamento: mes === atual,
+      projecao: mes === atual && diasMov ? centavos(total / Math.max(1, hojeDia - 1) * ultimo) : null
+    });
+  }
+  for (const w of semana) { w.media = w.dias ? centavos(w.total / w.dias) : 0; w.total = centavos(w.total); }
+  const comDados = semana.filter((w) => w.dias);
+  const melhorDia = comDados.reduce((x, w) => (!x || w.media > x.media ? w : x), null);
+  const piorDia = comDados.reduce((x, w) => (!x || w.media < x.media ? w : x), null);
+  const fechados = meses.filter((m) => !m.emAndamento);
+  const melhorMes = fechados.reduce((x, m) => (!x || m.total > x.total ? m : x), null);
+  const piorMes = fechados.reduce((x, m) => (!x || m.total < x.total ? m : x), null);
+  // O que mudou: último mês fechado contra o anterior, por empresa.
+  const mudancas = [];
+  if (fechados.length >= 2) {
+    const [ant, ult] = fechados.slice(-2);
+    for (const k of ['shopee', 'ml', 'correios']) {
+      const de = ant.empresas[k] || 0; const para = ult.empresas[k] || 0;
+      const dif = centavos(para - de);
+      if (Math.abs(dif) < 1) continue;
+      mudancas.push({ empresa: k, nome: NOMES_EMPRESA[k], de, para, diferenca: dif, percentual: de ? Math.round((dif / de) * 1000) / 10 : null, mes: ult.mes, mesAnterior: ant.mes });
+    }
+    mudancas.sort((x, y) => Math.abs(y.diferenca) - Math.abs(x.diferenca));
+  }
+  // Participação de cada empresa nos últimos 12 meses.
+  const participacao = { shopee: 0, ml: 0, correios: 0 };
+  for (const m of meses) for (const k of Object.keys(participacao)) participacao[k] += m.empresas[k] || 0;
+  for (const k of Object.keys(participacao)) participacao[k] = centavos(participacao[k]);
+  return { mesAtual: atual, semana, meses, melhorDia, piorDia, melhorMes, piorMes, mudancas, participacao, geradoEm: new Date(agora).toISOString() };
+}
+
 module.exports = {
+  analise,
   diaADia, relatorioAno, registrarFechamento,
-  resumo, salvarAjustes, salvarMedalha, salvarEstimado, salvarEstimadoMl, salvarOficialMl, salvarTotaisShopee, mesAtual, limitesDoMes,
+  resumo, salvarAjustes, salvarMedalha, salvarEstimado, salvarDescontoEntregas, salvarEstimadoMl, salvarOficialMl, salvarTotaisShopee, mesAtual, limitesDoMes,
   calcularShopee, calcularMlQuinzena, porFaixas, valorDoPacote, MEDALHAS_PADRAO
 };

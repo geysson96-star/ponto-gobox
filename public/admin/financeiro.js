@@ -43,6 +43,42 @@
   }
 
   const NOME = { shopee: 'Shopee SPX', ml: 'Mercado Livre', correios: 'Correios' };
+  const COR = { shopee: '#EE4D2D', ml: '#C99A00', correios: '#0B4EA2' };
+  const svgNovo = (tag, attrs) => { const n = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, v); return n; };
+  const pct = (v, t) => (t ? `${Math.round((v / t) * 1000) / 10}%`.replace('.', ',') : '0%');
+  // Rosca (estilo app de banco): fatias por empresa com fresta branca, total no meio e legenda com valor e %.
+  function rosca(partes, rotuloCentro) {
+    const total = partes.reduce((a, [, v]) => a + (v || 0), 0);
+    const R = 70; const r = 48; const cx = 85; const cy = 85;
+    const svg = svgNovo('svg', { viewBox: '0 0 170 170', class: 'rosca-svg', 'aria-hidden': 'true' });
+    if (!total) svg.append(svgNovo('circle', { cx, cy, r: (R + r) / 2, fill: 'none', stroke: '#E5E5EA', 'stroke-width': R - r }));
+    let ang = -Math.PI / 2;
+    const ponto = (raio, a) => [cx + raio * Math.cos(a), cy + raio * Math.sin(a)];
+    for (const [k, v] of partes) {
+      if (!v) continue;
+      const fatia = (v / total) * Math.PI * 2;
+      const fim = ang + fatia - (partes.filter(([, x]) => x).length > 1 ? 0.03 : 0); // fresta entre fatias
+      const grande = fim - ang > Math.PI ? 1 : 0;
+      let d;
+      if (fatia >= Math.PI * 2 - 0.001) d = `M ${cx} ${cy - R} A ${R} ${R} 0 1 1 ${cx - 0.01} ${cy - R} L ${cx - 0.01} ${cy - r} A ${r} ${r} 0 1 0 ${cx} ${cy - r} Z`;
+      else {
+        const [x1, y1] = ponto(R, ang); const [x2, y2] = ponto(R, fim); const [x3, y3] = ponto(r, fim); const [x4, y4] = ponto(r, ang);
+        d = `M ${x1} ${y1} A ${R} ${R} 0 ${grande} 1 ${x2} ${y2} L ${x3} ${y3} A ${r} ${r} 0 ${grande} 0 ${x4} ${y4} Z`;
+      }
+      const path = svgNovo('path', { d, fill: COR[k] });
+      const t = svgNovo('title'); t.textContent = `${NOME[k]}: ${oculto ? 'R$ ••••' : brl(v)} (${pct(v, total)})`; path.append(t);
+      svg.append(path);
+      ang += fatia;
+    }
+    const tv = svgNovo('text', { x: cx, y: cy + 2, 'text-anchor': 'middle', class: 'rosca-centro-v' }); tv.textContent = oculto ? 'R$ ••••' : brl(total).replace(',00', '');
+    const tr = svgNovo('text', { x: cx, y: cy + 16, 'text-anchor': 'middle', class: 'rosca-centro-r' }); tr.textContent = rotuloCentro || 'total';
+    svg.append(tv, tr);
+    const leg = el('ul', { class: 'rosca-leg' }, partes.map(([k, v]) => {
+      const i = el('i'); i.style.background = COR[k];
+      return el('li', {}, i, el('span', {}, NOME[k]), el('b', {}, val(v)), el('small', {}, pct(v, total)));
+    }));
+    return [svg, leg];
+  }
   const ITENS = {
     shopee: [['expedidos', 'Total expedido', 'Drop-off: Total Outbounded no mês. Faixas por quantidade.'],
       ['retiradas', 'Retiradas do comprador', 'Self-collection: Total de recebidos no mês. Mesmas faixas, contadas à parte.'],
@@ -209,6 +245,10 @@
     $('#fin-meta').textContent = `${num(d.pacotes)} pacotes em ${nomeMes(d.mes).toLowerCase()}`;
     const partes = [['shopee', d.shopee.total], ['ml', d.ml.total], ['correios', d.correios.total]];
     $('#fin-partes').replaceChildren(...partes.map(([k, v]) => el('span', {}, NOME[k], el('b', {}, val(v)))));
+    const ros = $('#fin-rosca');
+    ros.replaceChildren(...rosca(partes, 'no mês'));
+    ros.setAttribute('aria-label', `Divisão do faturamento: ${partes.map(([k, v]) => `${NOME[k]} ${pct(v, d.total)}`).join(', ')}`);
+    desenharLiquido();
     $('#fin-barra').replaceChildren(...partes.map(([k, v]) => {
       const i = el('i', { class: k, title: NOME[k] }); i.style.width = `${d.total ? (v / d.total) * 100 : 0}%`; return i;
     }));
@@ -233,6 +273,20 @@
       el('p', {}, el('strong', {}, 'Mercado Livre. '), `Delivery ${brl(v.ml.delivery)}, Pick Up ${brl(v.ml.pickup)}, falhas ${brl(v.ml.falhas)}, NEx ${brl(v.ml.nex)} por rota. Fecha por quinzena. O painel usa o acumulado oficial da tela “Recebimento estimado” (lido pela extensão) e soma o estimado do que chegou depois da última atualização. Sem o oficial, conta os pacotes que chegaram.`),
       el('p', {}, el('strong', {}, 'Correios. '), `${brl(v.correios)} por pacote.`),
       el('p', { class: 'nota' }, 'Ajuste soma ou subtrai da contagem automática. Use para lançar o que o portal não mostra, ou para igualar ao número oficial da empresa.'));
+  }
+
+  // Pagamento dos entregadores: chave para descontar do faturamento e ver o que sobra.
+  function desenharLiquido() {
+    const d = dados; const e = d.entregadores || { entregues: 0, valor: 0, valorPacote: 0, descontar: false };
+    const input = el('input', { type: 'checkbox', id: 'fin-desc-ent', onchange: async (ev) => {
+      try { dados = await api(`/financeiro/${d.mes}/descontar-entregas`, { method: 'PUT', body: { ligado: ev.target.checked } }); desenhar(); }
+      catch (x) { window.alert(x.message); }
+    } });
+    input.checked = Boolean(e.descontar);
+    $('#fin-liquido').replaceChildren(
+      el('label', { class: 'fin-chave', for: 'fin-desc-ent' }, input, el('span', { class: 'fin-chave-trilho', 'aria-hidden': 'true' }), 'Descontar o pagamento dos entregadores'),
+      el('div', { class: 'liq-num menos' }, el('span', {}, `Entregadores: ${num(e.entregues)} entregues × ${brl(e.valorPacote)}`), el('b', {}, `− ${val(e.valor)}`)),
+      el('div', { class: 'liq-num' }, el('span', {}, e.descontar ? 'Fica para a GoBox' : 'Faturamento (sem descontar)'), el('b', {}, val(d.liquido ?? d.total))));
   }
 
   async function carregar() {
@@ -352,6 +406,71 @@
       $('#dia-metricas').replaceChildren(el('p', { class: 'nota erro' }, e.message));
     }
   }
+  // ---------- Análise ----------
+  let dadosAn = null;
+  const MES_CURTO = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const mesCurto = (m) => { const [a, n] = m.split('-').map(Number); return `${MES_CURTO[n - 1]}/${String(a).slice(2)}`; };
+  const brlCurto = (v) => (oculto ? '••' : v >= 1000 ? `${(v / 1000).toFixed(1).replace('.', ',')} mil` : brl(v).replace(',00', ''));
+  function card(rotulo, valor, detalhe) { return el('div', { class: 'an-card' }, el('span', {}, rotulo), el('b', {}, valor), detalhe ? el('small', {}, detalhe) : null); }
+  // Barras verticais simples: uma cor, o destaque em azul forte, rótulo de valor só no destaque.
+  function barras(itens, { altura = 190, largura = 640, destaque, projecao } = {}) {
+    const W = largura; const H = altura; const base = H - 24; const topo = 18;
+    const maior = Math.max(1, ...itens.map((x) => Math.max(x.valor, x.projecao || 0)));
+    const passo = W / Math.max(itens.length, 1); const larg = Math.min(44, passo * 0.62);
+    const svg = svgNovo('svg', { viewBox: `0 0 ${W} ${H}`, class: 'an-svg', 'aria-hidden': 'true' });
+    svg.append(svgNovo('line', { x1: 0, x2: W, y1: base, y2: base, class: 'grade' }));
+    itens.forEach((x, i) => {
+      const cx = i * passo + passo / 2; const g = svgNovo('g');
+      const h = ((base - topo) * x.valor) / maior;
+      if (projecao && x.projecao > x.valor) {
+        const hp = ((base - topo) * x.projecao) / maior;
+        g.append(svgNovo('rect', { x: cx - larg / 2, y: base - hp, width: larg, height: hp, rx: 4, class: 'barra projecao' }));
+      }
+      g.append(svgNovo('rect', { x: cx - larg / 2, y: base - Math.max(h, 1), width: larg, height: Math.max(h, 1), rx: 4, class: `barra${x.chave === destaque ? ' destaque' : ''}` }));
+      const alvo = svgNovo('rect', { x: i * passo, y: 0, width: passo, height: base, class: 'alvo' });
+      const t = svgNovo('title'); t.textContent = x.dica; alvo.append(t); g.append(alvo);
+      const rt = svgNovo('text', { x: cx, y: H - 6, class: 'rot' }); rt.textContent = x.rotulo; g.append(rt);
+      if (x.chave === destaque) { const vt = svgNovo('text', { x: cx, y: base - Math.max(h, x.projecao && projecao ? ((base - topo) * x.projecao) / maior : 0) - 6, class: 'val' }); vt.textContent = brlCurto(x.valor); g.append(vt); }
+      svg.append(g);
+    });
+    return svg;
+  }
+  function desenharAnalise() {
+    const a = dadosAn;
+    const nomeMesLongo = (m) => nomeMes(m).toLowerCase();
+    const mesAt = a.meses.find((m) => m.emAndamento);
+    $('#an-destaques').replaceChildren(
+      card('Melhor dia da semana', a.melhorDia ? a.melhorDia.nome : '—', a.melhorDia ? `média de ${val(a.melhorDia.media)} por dia` : 'ainda sem dados'),
+      card('Dia mais fraco', a.piorDia ? a.piorDia.nome : '—', a.piorDia ? `média de ${val(a.piorDia.media)} por dia` : ''),
+      card('Melhor mês', a.melhorMes ? mesCurto(a.melhorMes.mes) : '—', a.melhorMes ? val(a.melhorMes.total) : 'precisa de um mês fechado'),
+      card('Este mês deve fechar em', mesAt && mesAt.projecao ? val(mesAt.projecao) : '—', mesAt ? `até agora ${val(mesAt.total)} · média ${val(mesAt.mediaDia)}/dia` : ''));
+    const p = a.participacao; const partes = [['shopee', p.shopee], ['ml', p.ml], ['correios', p.correios]];
+    $('#an-rosca').replaceChildren(el('div', { class: 'fin-rosca' }, ...rosca(partes, '12 meses')));
+    $('#an-rosca').setAttribute('aria-label', `Participação nos últimos 12 meses: ${partes.map(([k, v]) => `${NOME[k]} ${pct(v, p.shopee + p.ml + p.correios)}`).join(', ')}`);
+    const sem = a.semana.map((w) => ({ chave: w.dia, valor: w.media, rotulo: w.nome.slice(0, 3), dica: `${w.nome}: média ${oculto ? 'R$ ••••' : brl(w.media)} em ${w.dias} dia(s)` }));
+    $('#an-semana').replaceChildren(barras(sem, { largura: 380, altura: 200, destaque: a.melhorDia ? a.melhorDia.dia : null }));
+    $('#an-semana').setAttribute('aria-label', `Média por dia da semana. Melhor: ${a.melhorDia ? a.melhorDia.nome : 'sem dados'}`);
+    $('#an-semana-nota').textContent = `${a.semana.reduce((s, w) => s + w.dias, 0)} dias com movimento`;
+    const ms = a.meses.map((m) => ({ chave: m.mes, valor: m.total, projecao: m.projecao, rotulo: mesCurto(m.mes), dica: `${nomeMes(m.mes)}: ${oculto ? 'R$ ••••' : brl(m.total)}${m.projecao ? ` · projeção ${oculto ? 'R$ ••••' : brl(m.projecao)}` : ''}` }));
+    $('#an-meses').replaceChildren(ms.length ? barras(ms, { altura: 210, destaque: a.melhorMes ? a.melhorMes.mes : null, projecao: true }) : el('p', { class: 'nota' }, 'Ainda sem meses registrados.'));
+    $('#an-meses').setAttribute('aria-label', 'Faturamento dos últimos 12 meses');
+    if (a.mudancas.length) {
+      const m0 = a.mudancas[0];
+      $('#an-mudou-nota').textContent = `${mesCurto(m0.mes)} contra ${mesCurto(m0.mesAnterior)}`;
+      $('#an-mudou').replaceChildren(el('ul', { class: 'an-mudou' }, a.mudancas.map((m) => el('li', {},
+        el('strong', {}, m.nome), el('span', { class: m.diferenca >= 0 ? 'sobe' : 'desce' }, `${m.diferenca >= 0 ? '▲ subiu' : '▼ caiu'} ${val(Math.abs(m.diferenca))}${m.percentual !== null ? ` (${Math.abs(m.percentual).toString().replace('.', ',')}%)` : ''}`),
+        el('span', { class: 'nota' }, `de ${val(m.de)} para ${val(m.para)}`)))));
+    } else { $('#an-mudou-nota').textContent = ''; $('#an-mudou').replaceChildren(el('p', { class: 'nota' }, 'Aparece quando houver dois meses fechados para comparar.')); }
+    $('#an-tabela').replaceChildren(
+      el('thead', {}, el('tr', {}, ['Mês', 'Shopee', 'Mercado Livre', 'Correios', 'Total', 'Média/dia'].map((h) => el('th', { scope: 'col' }, h)))),
+      el('tbody', {}, a.meses.slice().reverse().map((m) => el('tr', {}, el('th', { scope: 'row' }, nomeMesLongo(m.mes), m.emAndamento ? el('small', {}, ' em andamento') : null),
+        el('td', {}, val(m.empresas.shopee)), el('td', {}, val(m.empresas.ml)), el('td', {}, val(m.empresas.correios)), el('td', { class: 'dia-total' }, val(m.total)), el('td', {}, val(m.mediaDia))))));
+  }
+  async function carregarAnalise() {
+    try { dadosAn = await api('/financeiro/analise'); desenharAnalise(); }
+    catch (e) { $('#an-destaques').replaceChildren(el('p', { class: 'nota erro' }, e.message)); }
+  }
+
   function trocarVista(v) {
     vista = v;
     for (const b of document.querySelectorAll('[data-fin-vista]')) {
@@ -359,6 +478,7 @@
     }
     $('#fin-vista-dias').hidden = v !== 'dias';
     $('#fin-vista-mes').hidden = v !== 'mes';
+    $('#fin-vista-analise').hidden = v !== 'analise';
     atualizarTudo();
   }
   async function atualizarTudo() {
@@ -366,6 +486,9 @@
       // O seletor de meses vem do resumo do mês: carrega uma vez.
       if (!dados) await carregar();
       await carregarDias();
+    } else if (vista === 'analise') {
+      if (!dados) await carregar();
+      await carregarAnalise();
     } else {
       await carregar();
     }
@@ -378,6 +501,7 @@
     atualizarOlho();
     if (dados) { editando = false; desenhar(); }
     if (dadosDias) desenharDias();
+    if (dadosAn) desenharAnalise();
   });
   atualizarOlho();
 
