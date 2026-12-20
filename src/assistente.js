@@ -186,4 +186,47 @@ async function perguntar(db, { pergunta, historico }, opcoes = {}) {
   return { resposta, lembrados };
 }
 
-module.exports = { memoria, lembrar, esquecer, diario, registrar, descrever, middlewareDiario, contexto, perguntar };
+// ---------- voz (Gemini TTS) ----------
+// Gera a fala da resposta com uma voz neural do Gemini. O áudio volta como PCM 16 bits;
+// aqui vira WAV e fica guardado por 5 minutos para o navegador tocar pelo próprio site.
+const VOZES = ['Kore', 'Aoede', 'Leda', 'Zephyr', 'Puck', 'Charon', 'Fenrir', 'Orus'];
+const audios = new Map();
+function wav(pcm, taxa = 24000) {
+  const h = Buffer.alloc(44);
+  h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVE', 8); h.write('fmt ', 12);
+  h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(taxa, 24);
+  h.writeUInt32LE(taxa * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([h, pcm]);
+}
+async function falar({ texto: t, voz }, opcoes = {}) {
+  const frase = texto(t, 1500).replace(/[*_#`]/g, '');
+  if (!frase) throw Object.assign(new Error('Nada para falar.'), { status: 400 });
+  const chave = process.env.GEMINI_API_KEY;
+  if (!chave) throw Object.assign(new Error('Sem chave do Gemini.'), { status: 503 });
+  const nomeVoz = VOZES.includes(voz) ? voz : 'Kore';
+  const base = process.env.GEMINI_URL || 'https://generativelanguage.googleapis.com';
+  const modelos = [...new Set([process.env.GEMINI_MODELO_VOZ, 'gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts', 'gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts'].filter(Boolean))];
+  const corpo = {
+    contents: [{ parts: [{ text: `Leia em português do Brasil, com voz natural, simpática e no ritmo de uma conversa: ${frase}` }] }],
+    generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: nomeVoz } } } }
+  };
+  let r; let d = {};
+  for (const modelo of modelos) {
+    r = await (opcoes.fetch || fetch)(`${base}/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chave }, body: JSON.stringify(corpo), signal: AbortSignal.timeout(40_000)
+    });
+    d = await r.json().catch(() => ({}));
+    if (r.status !== 404 && r.status !== 400) break;
+  }
+  if (!r.ok) throw Object.assign(new Error(`A voz do Gemini não respondeu (${r.status}).`), { status: 502 });
+  const parte = ((d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || []).find((p) => p.inlineData);
+  if (!parte) throw Object.assign(new Error('O Gemini não devolveu áudio.'), { status: 502 });
+  const taxa = Number((/rate=(\d+)/.exec(parte.inlineData.mimeType || '') || [])[1]) || 24000;
+  const id = crypto.randomBytes(9).toString('hex');
+  audios.set(id, { buf: wav(Buffer.from(parte.inlineData.data, 'base64'), taxa), em: Date.now() });
+  for (const [k, v] of audios) if (Date.now() - v.em > 5 * 60_000) audios.delete(k);
+  return { id, voz: nomeVoz };
+}
+function audio(id) { const a = audios.get(String(id)); return a ? a.buf : null; }
+
+module.exports = { VOZES, falar, audio, memoria, lembrar, esquecer, diario, registrar, descrever, middlewareDiario, contexto, perguntar };

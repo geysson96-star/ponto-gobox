@@ -27,8 +27,30 @@
   // ---------- voz ----------
   const Reconhecer = window.SpeechRecognition || window.webkitSpeechRecognition;
   let rec = null; let ouvindo = false;
-  function falar(texto) {
-    if (!$('#falar').checked || !('speechSynthesis' in window)) return Promise.resolve();
+  // Voz do Gemini (natural): o servidor gera o áudio e o navegador toca pelo próprio site.
+  // Se falhar, usa a voz do celular.
+  let audioAtual = null;
+  async function falar(texto) {
+    if (!$('#falar').checked) return;
+    const voz = $('#voz').value;
+    if (voz !== 'celular') {
+      falando = true; pararDeOuvir();
+      try {
+        const r = await api('/assistente/voz', { method: 'POST', body: { texto, voz } });
+        await new Promise((ok, falhou) => {
+          if (audioAtual) audioAtual.pause();
+          audioAtual = new Audio(`/admin/api/assistente/audio/${encodeURIComponent(r.id)}`);
+          audioAtual.onended = ok; audioAtual.onerror = falhou;
+          audioAtual.play().catch(falhou);
+        });
+        falando = false;
+        return;
+      } catch { falando = false; /* cai na voz do celular */ }
+    }
+    return falarCelular(texto);
+  }
+  function falarCelular(texto) {
+    if (!('speechSynthesis' in window)) return Promise.resolve();
     falando = true; pararDeOuvir();
     return new Promise((ok0) => {
       const ok = () => { falando = false; ok0(); };
@@ -44,7 +66,7 @@
   function ouvir() {
     if (!Reconhecer) { estado('Este navegador não reconhece voz. Use o Chrome no celular ou digite.'); return; }
     if (ouvindo) { rec.stop(); return; }
-    speechSynthesis && speechSynthesis.cancel();
+    speechSynthesis && speechSynthesis.cancel(); if (audioAtual) audioAtual.pause();
     rec = new Reconhecer(); rec.lang = 'pt-BR'; rec.interimResults = true; rec.maxAlternatives = 1;
     let final = '';
     rec.onstart = () => { ouvindo = true; $('#mic').classList.add('ouvindo'); estado('Ouvindo…'); };
@@ -170,6 +192,14 @@
     } catch (e) { $('#erro-login').textContent = e.message; }
   });
   $('#form').addEventListener('submit', (ev) => { ev.preventDefault(); perguntar($('#pergunta').value.trim()); });
+  try { const v = localStorage.getItem('gobox-voz'); if (v && $(`#voz option[value="${v}"]`)) $('#voz').value = v; } catch { /* sem armazenamento */ }
+  $('#voz').addEventListener('change', () => { try { localStorage.setItem('gobox-voz', $('#voz').value); } catch { /* sem armazenamento */ } });
+  $('#ouvir-voz').addEventListener('click', async () => {
+    const b = $('#ouvir-voz'); b.disabled = true; b.textContent = '…';
+    const antes = $('#falar').checked; $('#falar').checked = true;
+    await falar('Oi, Geysson! Eu sou o assistente da GoBox. Essa é a minha voz.');
+    $('#falar').checked = antes; b.disabled = false; b.textContent = 'Ouvir';
+  });
   $('#mic').addEventListener('click', () => { if (alexa) { pararDeOuvir(); } ouvir(); });
   $('#alexa').addEventListener('click', () => {
     if (alexa) desligarAlexa();

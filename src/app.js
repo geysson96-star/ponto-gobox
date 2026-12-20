@@ -460,6 +460,15 @@ function createApp({ config, db, robo = null }) {
       res.status(e.status || 502).json({ erro: rede ? 'O servidor não conseguiu falar com o Gemini (internet do celular?). Tente de novo.' : e.message });
     }
   });
+  admin.post('/assistente/voz', requireAdmin, assistenteLimiter, async (req, res) => {
+    try { res.json(await assistente.falar(req.body || {})); }
+    catch (e) { console.error('[assistente] voz:', e && e.message); res.status(e.status || 502).json({ erro: e.message }); }
+  });
+  admin.get('/assistente/audio/:id', requireAdmin, (req, res) => {
+    const b = assistente.audio(req.params.id);
+    if (!b) return res.status(404).end();
+    res.set('Content-Type', 'audio/wav'); res.set('Cache-Control', 'no-store'); res.send(b);
+  });
   admin.get('/assistente/memoria', requireAdmin, (req, res) => res.json({ memoria: assistente.memoria(db), diario: assistente.diario(db).slice(-100).reverse(), configurado: Boolean(process.env.GEMINI_API_KEY) }));
   admin.post('/assistente/memoria', requireAdmin, (req, res) => {
     try { res.json({ memoria: assistente.lembrar(db, (req.body || {}).texto) }); } catch (e) { res.status(e.status || 400).json({ erro: e.message }); }

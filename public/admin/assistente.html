@@ -10,8 +10,8 @@
 <link rel="icon" href="/assets/cubo.png">
 <link rel="apple-touch-icon" href="/assets/cubo.png">
 <link rel="stylesheet" href="/admin/servidor.css">
-<link rel="stylesheet" href="/admin/assistente.css?v=2">
-<script src="/admin/assistente.js?v=3" defer></script>
+<link rel="stylesheet" href="/admin/assistente.css?v=3">
+<script src="/admin/assistente.js?v=4" defer></script>
 </head>
 <body>
 <header class="topo">
@@ -43,6 +43,21 @@
   </form>
   <button type="button" id="alexa" class="botao as-alexa">Ligar modo Alexa (diga “Box…”)</button>
   <label class="as-chave"><input type="checkbox" id="falar" checked> Responder em voz alta</label>
+  <div class="as-voz">
+    <label for="voz">Voz</label>
+    <select id="voz">
+      <option value="Kore">Kore — feminina, firme</option>
+      <option value="Aoede">Aoede — feminina, leve</option>
+      <option value="Leda">Leda — feminina, jovem</option>
+      <option value="Zephyr">Zephyr — feminina, clara</option>
+      <option value="Puck">Puck — masculina, animada</option>
+      <option value="Charon">Charon — masculina, grave</option>
+      <option value="Fenrir">Fenrir — masculina, enérgica</option>
+      <option value="Orus">Orus — masculina, calma</option>
+      <option value="celular">Voz do celular (mais rápida)</option>
+    </select>
+    <button type="button" id="ouvir-voz" class="botao pequeno">Ouvir</button>
+  </div>
   <label class="as-chave"><input type="checkbox" id="continuo"> Conversa contínua (ouve de novo depois de responder)</label>
 </main>
 

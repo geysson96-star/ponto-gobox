@@ -29,3 +29,22 @@ test('assistente: diário, memória e pergunta com os dados do site', async () =
   delete process.env.GEMINI_API_KEY;
   await assert.rejects(a.perguntar(db, { pergunta: 'oi' }), /chave do Gemini/);
 });
+
+test('voz: gera WAV com a voz pedida e pula modelo desligado', async () => {
+  process.env.GEMINI_API_KEY = 'teste';
+  const urls = [];
+  const pcm = Buffer.alloc(4800).toString('base64');
+  const f = async (url, o) => {
+    urls.push(url);
+    if (/3\.8-flash-tts/.test(url)) return { ok: false, status: 404, json: async () => ({}) };
+    const corpo = JSON.parse(o.body);
+    assert.equal(corpo.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName, 'Puck');
+    return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/L16;codec=pcm;rate=24000', data: pcm } }] } }] }) };
+  };
+  const r = await a.falar({ texto: 'Olá', voz: 'Puck' }, { fetch: f });
+  const b = a.audio(r.id);
+  assert.equal(b.slice(0, 4).toString(), 'RIFF');
+  assert.equal(b.length, 44 + 4800);
+  assert.equal(urls.length, 2);
+  delete process.env.GEMINI_API_KEY;
+});

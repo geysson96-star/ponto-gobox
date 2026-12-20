@@ -28,3 +28,5 @@ body { display: flex; flex-direction: column; min-height: 100dvh; }
 body.modo-alexa .as-mic { animation: pulsar 2.4s ease-in-out infinite; }
 @keyframes pulsar { 50% { box-shadow: 0 0 0 10px rgba(61, 107, 255, .25); } }
 @media (prefers-reduced-motion: reduce) { body.modo-alexa .as-mic { animation: none; } }
+.as-voz { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--suave); }
+.as-voz select { flex: 1; min-width: 0; height: 40px; border-radius: 10px; border: 1px solid var(--borda); background: var(--cartao); color: var(--texto); padding: 0 8px; font-size: 14px; }
