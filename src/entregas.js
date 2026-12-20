@@ -81,7 +81,7 @@ function criarPessoa(db, b) {
   if (nome.length < 2) throw erro('Digite o nome do entregador.');
   const lista = pessoas(db);
   if (lista.length >= 60) throw erro('Limite de entregadores atingido.');
-  const p = { id: crypto.randomUUID(), nome, token: novoToken(), ativo: true, cadastroId: texto(b.cadastroId, 64) || null, criadoEm: new Date().toISOString() };
+  const p = { id: crypto.randomUUID(), nome, token: novoToken(), ativo: true, cadastroId: texto(b.cadastroId, 64) || null, ml: texto(b.ml, 80) || null, criadoEm: new Date().toISOString() };
   lista.push(p);
   gravar(db, CHAVE_PESSOAS, lista);
   return p;
@@ -320,5 +320,5 @@ function totalMes(db, mes) {
 module.exports = {
   config, salvarConfig, pessoas, criarPessoa, editarPessoa, novoLink, excluirPessoa,
   pegar, marcar, remover, painelEntregador, conferencia, resumo, marcarPago, totalMes,
-  hoje, inicioSemana, diasDaSemana, valorDoDia, normalizar, pessoaDoToken
+  hoje, inicioSemana, diasDaSemana, valorDoDia, normalizar, pessoaDoToken, pessoas
 };

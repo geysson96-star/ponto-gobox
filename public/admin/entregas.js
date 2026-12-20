@@ -182,14 +182,14 @@
 
   function desenharPessoas(lista) {
     $('#etg-pessoas').replaceChildren(...(lista.length ? lista.map((p) => el('div', { class: 'etg-pessoa' },
-      el('strong', {}, p.nome, p.ativo ? '' : ' (pausado)'),
+      el('strong', {}, p.nome, p.ativo ? '' : ' (pausado)', p.ml ? el('span', { class: 'chip ok', title: `No Mercado Livre: ${p.ml}` }, 'ML') : ''),
       el('code', {}, linkDe(p)),
       el('button', { type: 'button', class: 'botao-secundario', onclick: () => copiar(linkDe(p), p.nome) }, 'Copiar link'),
-      el('a', { class: 'botao-secundario', href: `https://wa.me/?text=${encodeURIComponent(`Oi, ${p.nome}! Este é o seu link da rota GoBox. Bipe os pacotes que você levar e marque entregue ou voltou: ${linkDe(p)}`)}`, target: '_blank', rel: 'noopener' }, 'WhatsApp'),
+      el('a', { class: 'botao-secundario', href: `https://wa.me/?text=${encodeURIComponent(p.ml ? `Oi, ${p.nome}! Este é o seu link da GoBox. Nele você vê quanto entregou e quanto vai receber na semana (vem sozinho do Mercado Livre). No fim do dia, coloque só a quantidade de insucessos: ${linkDe(p)}` : `Oi, ${p.nome}! Este é o seu link da rota GoBox. Bipe os pacotes que você levar e marque entregue ou voltou: ${linkDe(p)}`)}`, target: '_blank', rel: 'noopener' }, 'WhatsApp'),
       el('button', { type: 'button', class: 'botao-texto', onclick: () => acao(() => api(`/entregas/pessoas/${p.id}`, { method: 'PUT', body: { ativo: !p.ativo } })) }, p.ativo ? 'Pausar' : 'Reativar'),
       el('button', { type: 'button', class: 'botao-texto', onclick: () => { if (confirm(`Gerar um link novo para ${p.nome}? O antigo para de funcionar.`)) acao(() => api(`/entregas/pessoas/${p.id}/link`, { method: 'POST' })); } }, 'Novo link'),
       el('button', { type: 'button', class: 'botao-texto', onclick: () => { if (confirm(`Excluir ${p.nome}? O que ele já registrou continua nas semanas.`)) acao(() => api(`/entregas/pessoas/${p.id}`, { method: 'DELETE' })); } }, 'Excluir')))
-      : [el('p', { class: 'nota' }, 'Nenhum entregador ainda. Adicione acima e mande o link para ele.')]));
+      : [el('p', { class: 'nota' }, 'Os motoristas do Mercado Livre aparecem aqui sozinhos, com o link pronto. Adicione acima só quem não está no ML.')]));
   }
   async function copiar(txt, nome) {
     try { await navigator.clipboard.writeText(txt); aviso(`Link de ${nome} copiado.`); } catch { prompt('Copie o link:', txt); }

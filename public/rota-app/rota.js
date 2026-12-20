@@ -32,8 +32,24 @@
     if (document.activeElement !== $('#ml-qtd') && m.informados !== null) $('#ml-qtd').value = m.informados;
     $('#ml-conf').textContent = m.informados === null ? '' : m.informados === m.falhas ? `✓ Você informou ${m.informados}: confere com o Mercado Livre.` : `Você informou ${m.informados}, o Mercado Livre mostra ${m.falhas}. A GoBox vai conferir.`;
   }
+  // Motorista do Mercado Livre: tudo vem sozinho do ML; ele só informa os insucessos.
+  function mostrarSemanaMl(d) {
+    const s = d.ml.semana;
+    $('#semana').replaceChildren(
+      el('div', { class: 'rt-num' }, el('b', {}, String(s.entregues)), el('span', {}, 'entregues na semana')),
+      el('div', { class: 'rt-num' }, el('b', {}, String(s.falhas)), el('span', {}, 'insucessos')),
+      el('div', { class: 'rt-num destaque' }, el('b', {}, brl(s.aReceber)), el('span', {}, `a receber (${brl(s.valores.segSab)} seg–sáb · ${brl(s.valores.domingo)} dom)`)),
+      el('div', { class: 'rt-periodo' }, `Semana de ${br(s.inicio)} a ${br(s.fim)} · lido do Mercado Livre`));
+    $('#dias').replaceChildren(el('section', { class: 'rt-bloco' }, el('h2', {}, 'Dia a dia'),
+      s.dias.length ? el('ul', { class: 'rt-lista' }, s.dias.slice().reverse().map((x) => el('li', { class: 'rt-item entregue' },
+        el('div', {}, el('strong', {}, x.dia === d.hoje ? 'Hoje' : `${nomeDia(x.dia)}, ${br(x.dia)}`), el('small', {}, `${x.entregues} entregue(s)${x.falhas ? ` · ${x.falhas} insucesso(s)` : ''}`)),
+        el('div', { class: 'rt-acoes' }, el('b', {}, brl(x.valor))))))
+        : el('p', { class: 'rt-vazio' }, 'Nenhuma rota nesta semana ainda.')));
+  }
   function mostrar(d) {
     mostrarMl(d.ml);
+    $('#bipar').hidden = Boolean(d.ml);
+    if (d.ml) { $('#nome').textContent = d.nome; $('#erro').hidden = true; return mostrarSemanaMl(d); }
     $('#nome').textContent = d.nome;
     $('#erro').hidden = true;
     const s = d.semana;

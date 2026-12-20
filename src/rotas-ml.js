@@ -89,13 +89,20 @@ function motoristaDoNome(db, nome) {
 }
 
 // O que o link do motorista mostra do ML hoje (se a função estiver ligada e o nome bater).
-function paraMotorista(db, nome, agora = Date.now()) {
+function paraMotorista(db, pessoa, agora = Date.now()) {
   if (!configMl(db).ativo) return null;
-  const mot = motoristaDoNome(db, nome); if (!mot) return null;
+  const p = typeof pessoa === 'string' ? { nome: pessoa } : pessoa || {};
+  const mot = p.ml || motoristaDoNome(db, p.nome); if (!mot) return null;
   const dia = entregas.hoje(agora);
   const r = db.prepare('SELECT SUM(entregues) e, SUM(falhas) f, SUM(pendentes) p, COUNT(*) n FROM ml_rotas WHERE dia=? AND motorista=?').get(dia, mot);
   const inf = informado(db, dia, mot);
-  return { motorista: mot, dia, rotas: r.n || 0, entregues: r.e || 0, falhas: r.f || 0, pendentes: r.p || 0, informados: inf ? inf.insucessos : null };
+  // Semana dele (domingo a sábado): o que entregou por dia e quanto tem a receber.
+  const sem = resumo(db, dia, agora);
+  const meu = sem.motoristas.find((m) => m.motorista === mot);
+  const semana = { inicio: sem.semana.inicio, fim: sem.semana.fim, entregues: meu ? meu.entregues : 0, falhas: meu ? meu.falhas : 0,
+    aReceber: meu ? meu.aPagar : 0, valores: { segSab: sem.config.valorPacote, domingo: sem.config.valorDomingo },
+    dias: meu ? Object.entries(meu.dias).filter(([d, v]) => d <= dia && (v.levou || v.editado)).map(([d, v]) => ({ dia: d, entregues: v.entregues, falhas: v.falhas, valor: Math.round(v.entregues * entregas.valorDoDia(sem.config, d) * 100) / 100 })) : [] };
+  return { motorista: mot, dia, rotas: r.n || 0, entregues: r.e || 0, falhas: r.f || 0, pendentes: r.p || 0, informados: inf ? inf.insucessos : null, semana };
 }
 
 // Ajuste manual por motorista na semana (+ ou −), com observação. Valor 0 apaga.
@@ -144,7 +151,31 @@ function registrar(db, corpo, agora = Date.now()) {
       upUni.run(uid, id, ja ? ja.dia : dia, st, em); unidades += 1;
     }
   }
+  try { sincronizarPessoas(db); } catch { /* links: tenta na próxima leitura */ }
   return { rotas: rotas.length, unidades };
+}
+
+// Cada motorista que aparece no Monitoramento do ML ganha um link sozinho (Entregas da rota).
+// Quem você excluiu não volta. O link mostra o que ele fez na semana e pede só os insucessos.
+function sincronizarPessoas(db) {
+  const lista = entregas.pessoas(db);
+  const recentes = db.prepare("SELECT DISTINCT motorista FROM ml_rotas WHERE dia >= date('now','-30 day')").all().map((r) => r.motorista);
+  const criados = [];
+  for (const m of recentes) {
+    if (!m || m === 'Motorista') continue;
+    if (lista.some((p) => p.ml === m)) continue;
+    const pelaNome = lista.find((p) => !p.excluido && !p.ml && motoristaDoNome(db, p.nome) === m);
+    if (pelaNome) { pelaNome.ml = m; continue; }
+    const curto = m.split(' ').slice(0, 2).join(' ');
+    criados.push(entregas.criarPessoa(db, { nome: curto, ml: m }));
+  }
+  // grava o vínculo dos que já existiam
+  if (lista.some((p) => p.ml)) {
+    const atual = entregas.pessoas(db);
+    for (const p of lista) { const a = atual.find((x) => x.id === p.id); if (a && p.ml && !a.ml) a.ml = p.ml; }
+    db.prepare('INSERT INTO financeiro (chave, json) VALUES (?, ?) ON CONFLICT(chave) DO UPDATE SET json=excluded.json').run('entregas:pessoas', JSON.stringify(atual));
+  }
+  return criados;
 }
 
 // Para cada unidade: em qual rota/dia foi entregue (a primeira entrega vale).
@@ -345,4 +376,4 @@ function relatorioSemanal(db, dataDir, agora = Date.now(), fetchFn = fetch) {
   return true;
 }
 
-module.exports = { paraMotorista, editarDia, informarInsucessos, informado, motoristaDoNome, totalMes, edicao, relatorioSemanal, textoRelatorio, garantir, registrar, resumo, conferencia, avisoDiario, configMl, salvarConfigMl, ajustar };
+module.exports = { sincronizarPessoas, paraMotorista, editarDia, informarInsucessos, informado, motoristaDoNome, totalMes, edicao, relatorioSemanal, textoRelatorio, garantir, registrar, resumo, conferencia, avisoDiario, configMl, salvarConfigMl, ajustar };

@@ -392,17 +392,17 @@ function createApp({ config, db, robo = null }) {
   });
   app.get('/api/rota/:token', rotaLimiter, rotaJson((req) => {
     const d = entregas.painelEntregador(db, String(req.params.token));
-    try { d.ml = require('./rotas-ml').paraMotorista(db, d.nome); } catch { d.ml = null; }
+    try { d.ml = require('./rotas-ml').paraMotorista(db, entregas.pessoaDoToken(db, String(req.params.token))); } catch { d.ml = null; }
     return d;
   }));
   // O motorista informa só a quantidade de insucessos do dia (o resto vem do ML).
   app.post('/api/rota/:token/insucessos', rotaLimiter, auth.sameOrigin, rotaJson((req) => {
     const p = entregas.pessoaDoToken(db, String(req.params.token));
     const ml = require('./rotas-ml');
-    const info = ml.paraMotorista(db, p.nome);
+    const info = ml.paraMotorista(db, p);
     if (!info) throw Object.assign(new Error('Seu nome ainda não apareceu nas rotas do Mercado Livre de hoje.'), { status: 409 });
     ml.informarInsucessos(db, info.dia, info.motorista, (req.body || {}).quantidade);
-    const d = entregas.painelEntregador(db, String(req.params.token)); d.ml = ml.paraMotorista(db, p.nome); return d;
+    const d = entregas.painelEntregador(db, String(req.params.token)); d.ml = ml.paraMotorista(db, p); return d;
   }));
   app.post('/api/rota/:token/pegar', rotaLimiter, auth.sameOrigin, rotaJson((req) => entregas.pegar(db, String(req.params.token), req.body || {})));
   app.post('/api/rota/:token/marcar', rotaLimiter, auth.sameOrigin, rotaJson((req) => entregas.marcar(db, String(req.params.token), req.body || {})));

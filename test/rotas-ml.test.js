@@ -68,3 +68,15 @@ test('rotas ML: edição à mão do dia, insucessos informados pelo motorista e 
   ml.salvarConfigMl(db, { ativo: false });
   assert.equal(ml.paraMotorista(db, 'Ana', T('2026-12-21', 20)), null);
 });
+
+test('rotas ML: motorista do ML ganha link sozinho e o link mostra a semana dele', () => {
+  const db = new DatabaseSync(':memory:');
+  const entregas = require('../src/entregas');
+  ml.registrar(db, { dia: entregas.hoje(), rotas: [rota('900', 'Carlos Souza Lima', 'close', [['1', 'delivered'], ['2', 'delivered'], ['3', 'failed']])] });
+  const p = entregas.pessoas(db).find((x) => x.ml === 'Carlos Souza Lima');
+  assert.ok(p && p.token, 'link criado sozinho'); assert.equal(p.nome, 'Carlos Souza');
+  ml.registrar(db, { dia: entregas.hoje(), rotas: [rota('900', 'Carlos Souza Lima', 'close', [['1', 'delivered'], ['2', 'delivered'], ['3', 'failed']])] });
+  assert.equal(entregas.pessoas(db).filter((x) => x.ml === 'Carlos Souza Lima').length, 1, 'não duplica');
+  const info = ml.paraMotorista(db, p);
+  assert.equal(info.semana.entregues, 2); assert.ok(info.semana.aReceber > 0); assert.equal(info.semana.dias.length, 1);
+});
