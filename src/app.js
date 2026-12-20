@@ -444,6 +444,7 @@ function createApp({ config, db, robo = null }) {
     try { negocio.naAgencia = db.prepare("SELECT COUNT(*) n FROM packages WHERE active = 1 AND COALESCE(situacao, 'na_agencia') = 'na_agencia'").get().n; } catch { /* sem pacotes */ }
     try { const c = entregas.conferencia(db, entregas.hoje()); negocio.rota = { levados: c.pegos, entregues: c.entregues, emRota: c.emRota, saiuMl: c.automatico.sairamParaRota }; } catch { /* sem entregas */ }
     s.negocio = negocio;
+    try { s.pedidosPendentes = require('./pedidos').listar(config.DATA_DIR).filter((p) => p.status === 'pendente' || p.status === 'fazendo').length; } catch { s.pedidosPendentes = 0; }
     try {
       const st = JSON.parse(require('fs').readFileSync(require('path').join(config.DATA_DIR, 'robo-whatsapp-status.json'), 'utf8'));
       s.whatsapp = { conectado: !!st.conectado, em: st.em, precisaQr: !!st.precisaQr };
@@ -464,6 +465,17 @@ function createApp({ config, db, robo = null }) {
       const rede = e && (e.name === 'TimeoutError' || /fetch failed|ENOTFOUND|ECONN/i.test(e.message || ''));
       res.status(e.status || 502).json({ erro: rede ? 'O servidor não conseguiu falar com o Gemini (internet do celular?). Tente de novo.' : e.message });
     }
+  });
+  // Pedidos para o Claude (tecla do GoBox Deck)
+  const pedidos = require('./pedidos');
+  admin.get('/pedidos', requireAdmin, (req, res) => res.json({ pedidos: pedidos.listar(config.DATA_DIR).slice().reverse() }));
+  admin.post('/pedidos', requireAdmin, (req, res) => {
+    try { res.json({ pedido: pedidos.criar(config.DATA_DIR, req.body && req.body.texto, req.body && req.body.origem) }); }
+    catch (e) { res.status(e.status || 500).json({ erro: e.message }); }
+  });
+  admin.post('/pedidos/:id', requireAdmin, (req, res) => {
+    try { res.json({ pedido: pedidos.atualizar(config.DATA_DIR, req.params.id, req.body || {}) }); }
+    catch (e) { res.status(e.status || 500).json({ erro: e.message }); }
   });
   admin.post('/assistente/voz', requireAdmin, assistenteLimiter, async (req, res) => {
     try { res.json(await assistente.falar(req.body || {})); }

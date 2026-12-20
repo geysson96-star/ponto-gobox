@@ -280,11 +280,13 @@ function registrar(db, lista, { agora = Date.now() } = {}) {
   return resumo;
 }
 
-const ESPERA_PACOTES_MIN = 5; // chegada do Delivery espera o total de pacotes (zonas) por até 5 min
+// Os avisos do Delivery (lançada, a caminho e chegada) esperam o total de pacotes por até 5 min:
+// o portal costuma mostrar as sacas antes da quantidade de pacotes.
+const ESPERA_PACOTES_MIN = 5;
 function pronto(dados, a, agora) {
   const e = dados.envios[a.envio];
   if (a.situacao !== 'pendente' || !e) return false;
-  if (a.tipo === 'chegada' && a.grupo === 'delivery' && !a.generico && !a.manual
+  if (a.grupo === 'delivery' && !a.generico && !a.manual
     && (e.pacotes === null || e.pacotes === undefined)
     && agora - Date.parse(a.criadoEm) < min(ESPERA_PACOTES_MIN)) return false;
   return true;

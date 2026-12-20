@@ -88,6 +88,7 @@
       return [b.carregando ? 'ok' : 'alerta', `${b.nivel}%${t}`];
     } },
     { id: 'alertas', nome: 'Alertas', icone: 'sino', cor: 'grafite', estado: (d) => deServico(d, 'monitor') },
+    { id: 'claude', nome: 'Pedir ao Claude', icone: 'lapis', cor: 'marinho', acao: 'pedir', info: (d) => (d.pedidosPendentes ? `${d.pedidosPendentes} na fila` : 'sem pedidos') },
     { id: 'loja', nome: 'Loja Shopee', icone: 'loja', cor: 'shopee', breve: true, estado: () => ['', 'em breve'] }
   ];
 
@@ -115,6 +116,7 @@
       if (navigator.vibrate) navigator.vibrate(10);
       if (editando) { ev.preventDefault(); alternar(t.id); return; }
       if (t.acao === 'falar') { if (window.GoBoxFalar) window.GoBoxFalar(); else { const o = $('#orbe'); if (o) o.click(); } }
+      if (t.acao === 'pedir' && window.GoBoxPedir) window.GoBoxPedir();
       if (t.acao === 'copiar' && dados && dados.enderecoPublico) { if (navigator.clipboard) navigator.clipboard.writeText(dados.enderecoPublico); aviso('Link copiado'); }
     });
     arrastavel(e);

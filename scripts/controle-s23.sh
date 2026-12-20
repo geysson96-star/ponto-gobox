@@ -33,5 +33,15 @@ while true; do
       done
     fi
   fi
+  # Pedidos para o Claude (tecla do GoBox Deck): copia a fila para o repositório privado
+  # sempre que muda, e avisa no celular quando chega pedido novo.
+  D=$(grep '^DATA_DIR=' "$APP/.env" 2>/dev/null | cut -d= -f2-); D=${D:-data}; case "$D" in /*) ;; *) D="$APP/$D";; esac
+  if [ -f "$D/pedidos-claude.json" ] && ! cmp -s "$D/pedidos-claude.json" "$DIR/pedidos.json"; then
+    antes=$(grep -c '"pendente"' "$DIR/pedidos.json" 2>/dev/null || echo 0)
+    cp "$D/pedidos-claude.json" "$DIR/pedidos.json"
+    git add pedidos.json && git commit -qm "pedidos para o Claude" && { git push -q origin HEAD:s23-controle || { git pull -q --rebase origin s23-controle && git push -q origin HEAD:s23-controle; }; }
+    agora=$(grep -c '"pendente"' "$DIR/pedidos.json")
+    [ "$agora" -gt "$antes" ] && avisar "Pedido novo para o Claude no GoBox Deck"
+  fi
   sleep 30
 done

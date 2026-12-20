@@ -11,9 +11,10 @@
 <link rel="apple-touch-icon" href="/assets/cubo.png">
 <link rel="stylesheet" href="/admin/servidor.css?v=3">
 <link rel="stylesheet" href="/admin/assistente.css?v=7">
-<link rel="stylesheet" href="/admin/deck.css?v=10">
-<script src="/admin/deck.js?v=6" defer></script>
+<link rel="stylesheet" href="/admin/deck.css?v=11">
+<script src="/admin/deck.js?v=7" defer></script>
 <script src="/admin/assistente.js?v=19" defer></script>
+<script src="/admin/pedir.js?v=1" defer></script>
 </head>
 <body>
 <p id="estado" class="sr-only" aria-live="polite"></p>
@@ -53,6 +54,19 @@
   </form>
 </main>
 
+<dialog id="pedir" class="as-dialogo pedir">
+  <h2>Pedir ao Claude</h2>
+  <p class="pedir-dica">Escreva ou fale o que você quer mudar ou criar. O pedido vai para a fila do Claude e a resposta aparece aqui.</p>
+  <textarea id="pedir-texto" rows="4" maxlength="2000" placeholder="Ex.: muda a cor da tecla de entregas para azul"></textarea>
+  <div class="pedir-botoes">
+    <button type="button" id="pedir-falar" class="pedir-mic" aria-label="Falar o pedido"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <button type="button" id="pedir-fechar" class="botao secundario">Fechar</button>
+    <button type="button" id="pedir-enviar" class="botao">Enviar</button>
+  </div>
+  <p id="pedir-aviso" class="pedir-aviso" aria-live="polite"></p>
+  <h3>Pedidos</h3>
+  <ul id="pedir-lista" class="pedir-lista"></ul>
+</dialog>
 <dialog id="memoria" class="as-dialogo">
   <h2>Voz e escuta</h2>
   <div class="as-ajustes">
