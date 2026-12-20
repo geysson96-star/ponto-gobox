@@ -283,8 +283,9 @@
         rotas.push({ routeId: r.routeId, driverId: r.driverId, driverName: r.driverName, licensePlate: r.licensePlate,
           status: r.status, delivered: r.delivered, pending: r.pending, failed: r.failed, unidades });
       }
-      if (rotas.length) chrome.runtime.sendMessage({ tipo: 'gobox-rotas', dia: hoje(), rotas });
-    } catch { /* sessão ou rede: tenta na próxima */ }
+      console.log('[gobox rotas] lidas', rotas.length);
+      if (rotas.length) await chrome.runtime.sendMessage({ tipo: 'gobox-rotas', dia: hoje(), rotas });
+    } catch (e) { console.warn('[gobox rotas]', e && e.message); }
   }
   setTimeout(lerRotas, 20_000);
   setInterval(lerRotas, 10 * 60_000);
