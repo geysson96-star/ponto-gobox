@@ -1,0 +1,16 @@
+'use strict';
+// Diagnóstico: lê o status guardado pela extensão GoBox (service worker) no navegador do S23.
+process.env.PLAYWRIGHT_BROWSERS_PATH = process.env.PLAYWRIGHT_BROWSERS_PATH || '0';
+process.env.PLAYWRIGHT_HOST_PLATFORM_OVERRIDE = process.env.PLAYWRIGHT_HOST_PLATFORM_OVERRIDE || 'ubuntu24.04-arm64';
+process.env.PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = '1';
+const { chromium } = require('playwright-core');
+(async () => {
+  const b = await chromium.connectOverCDP('http://127.0.0.1:9222');
+  const sws = b.contexts()[0].serviceWorkers();
+  console.log('service workers:', sws.map((w) => w.url()));
+  for (const w of sws) {
+    const r = await w.evaluate(async () => { const s = await chrome.storage.local.get(['status', 'servidor']); return { status: s.status, servidor: s.servidor, versao: chrome.runtime.getManifest().version }; }).catch((e) => 'erro: ' + e.message);
+    console.log(JSON.stringify(r).slice(0, 2000));
+  }
+  await b.close().catch(() => {});
+})().catch((e) => { console.error('erro', e.message); process.exit(1); });
