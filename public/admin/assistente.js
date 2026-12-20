@@ -49,6 +49,8 @@
 
   // ---------- voz ----------
   const Reconhecer = window.SpeechRecognition || window.webkitSpeechRecognition;
+  // Dentro do app GoBox (APK do S23) a voz vem do Android, pela ponte GoBoxApp.
+  const APP = !!(window.GoBoxApp && window.GoBoxApp.noApp && window.GoBoxApp.noApp());
   let rec = null; let ouvindo = false;
   // Voz do Gemini (natural): o servidor gera o áudio e o navegador toca pelo próprio site.
   // Se falhar, usa a voz do celular.
@@ -89,7 +91,19 @@
       speechSynthesis.speak(u);
     });
   }
+  function ouvirApp() {
+    if (ouvindo) { window.GoBoxApp.parar(); return; }
+    speechSynthesis && speechSynthesis.cancel(); if (audioAtual) audioAtual.pause();
+    window.GoBoxAppVoz = async (tipo, texto) => {
+      if (tipo === 'ouvindo') { ouvindo = true; estado('Ouvindo…'); modo('ouvindo'); ultima('Pode falar…'); }
+      else if (tipo === 'parcial') $('#pergunta').value = texto;
+      else if (tipo === 'final') { ouvindo = false; modo(null); if (texto.trim()) await perguntar(texto.trim()); else estado('Não entendi. Tente de novo.'); }
+      else { ouvindo = false; modo(null); estado('Toque na tecla GoBox e fale'); }
+    };
+    window.GoBoxApp.ouvir();
+  }
   function ouvir() {
+    if (APP) { ouvirApp(); return; }
     if (!Reconhecer) { estado('Este navegador não reconhece voz. Use o Chrome no celular ou digite.'); return; }
     if (ouvindo) { rec.stop(); return; }
     speechSynthesis && speechSynthesis.cancel(); if (audioAtual) audioAtual.pause();
@@ -206,7 +220,12 @@
       const d = await api('/assistente/memoria');
       $('#login').hidden = true; $('#chat').hidden = false; if (window.GoBoxDeck) window.GoBoxDeck.atualizar();
       if (!d.configurado) { $('#aviso').textContent = 'Falta a chave do Gemini no servidor. No celular, rode: bash scripts/configurar-assistente-s23.sh'; $('#aviso').hidden = false; }
-      if (!Reconhecer) { $('#mic').hidden = true; $('#alexa').hidden = true; }
+      if (APP) {
+        const b = $('#alexa');
+        const pintar = () => { const on = window.GoBoxApp.escutaLigada(); b.classList.toggle('ligado', on); b.textContent = on ? 'Ouvindo “GoBox” com a tela apagada · toque para desligar' : 'Ouvir “GoBox” com a tela apagada'; };
+        pintar(); b.onclick = (ev) => { ev.stopImmediatePropagation(); window.GoBoxApp.ligarEscuta(!window.GoBoxApp.escutaLigada()); pintar(); };
+        try { window.GoBoxApp.voz($('#voz').value); } catch { /* app antigo */ }
+      } else if (!Reconhecer) { $('#mic').hidden = true; $('#alexa').hidden = true; }
       else { let antes = false; try { antes = localStorage.getItem('gobox-alexa') === '1'; } catch { /* sem armazenamento */ } if (antes) ligarAlexa(); }
     } catch { /* login aparece */ }
   }
@@ -221,7 +240,7 @@
   });
   $('#form').addEventListener('submit', (ev) => { ev.preventDefault(); perguntar($('#pergunta').value.trim()); });
   try { const v = localStorage.getItem('gobox-voz'); if (v && $(`#voz option[value="${v}"]`)) $('#voz').value = v; } catch { /* sem armazenamento */ }
-  $('#voz').addEventListener('change', () => { try { localStorage.setItem('gobox-voz', $('#voz').value); } catch { /* sem armazenamento */ } });
+  $('#voz').addEventListener('change', () => { try { localStorage.setItem('gobox-voz', $('#voz').value); } catch { /* sem armazenamento */ } if (APP) try { window.GoBoxApp.voz($('#voz').value); } catch { /* app antigo */ } });
   $('#ouvir-voz').addEventListener('click', async () => {
     const b = $('#ouvir-voz'); b.disabled = true; b.textContent = '…';
     const antes = $('#falar').checked; $('#falar').checked = true;
@@ -231,6 +250,7 @@
   $('#mic').addEventListener('click', () => { if (alexa) { pararDeOuvir(); } ouvir(); });
   $('#orbe').addEventListener('click', () => { if (falando) { if (audioAtual) audioAtual.pause(); if ('speechSynthesis' in window) speechSynthesis.cancel(); falando = false; modo(null); return; } if (alexa) { pararDeOuvir(); } ouvir(); });
   $('#alexa').addEventListener('click', () => {
+    if (APP) return;
     if (alexa) desligarAlexa();
     else { ligarAlexa(); try { localStorage.setItem('gobox-alexa', '1'); } catch { /* sem armazenamento */ } }
   });
