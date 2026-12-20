@@ -13,8 +13,16 @@ function rodar(cmd, args, ms = 4000) {
   });
 }
 
+// O pm2 às vezes demora (celular ocupado). Se a leitura falhar, vale a última boa por até
+// 3 minutos, para o Deck não mostrar "caiu" à toa.
+let ultimaBoa = { em: 0, lista: [] };
 async function servicos() {
-  const txt = await rodar('pm2', ['jlist']);
+  const txt = await rodar('pm2', ['jlist'], 12000);
+  const lista = lerPm2(txt);
+  if (lista.length) { ultimaBoa = { em: Date.now(), lista }; return lista; }
+  return Date.now() - ultimaBoa.em < 180_000 ? ultimaBoa.lista : [];
+}
+function lerPm2(txt) {
   if (!txt) return [];
   try {
     return JSON.parse(txt.slice(txt.indexOf('['))).map((p) => ({
