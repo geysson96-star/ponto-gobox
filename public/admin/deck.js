@@ -202,22 +202,20 @@
     const dpr = window.devicePixelRatio || 1; const w = tela.clientWidth; const h = tela.clientHeight;
     if (tela.width !== Math.round(w * dpr)) { tela.width = Math.round(w * dpr); tela.height = Math.round(h * dpr); }
     ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0); ctx2d.clearRect(0, 0, w, h);
-    const n = 32; const passo = w / n; const larg = Math.max(2, passo * 0.55);
-    const grad = ctx2d.createLinearGradient(0, 0, w, 0);
-    grad.addColorStop(0, '#2F6BFF'); grad.addColorStop(0.45, '#9B4DFF'); grad.addColorStop(0.75, '#E0408A'); grad.addColorStop(1, '#FF1F06');
-    ctx2d.fillStyle = grad;
+    const n = Math.min(72, Math.floor(w / 4)); const passo = w / n; const larg = 1.5;
+    ctx2d.fillStyle = '#8A90A0';
     if (analisador) analisador.getByteFrequencyData(dadosFreq);
     for (let i = 0; i < n; i += 1) {
       // espelhado do centro para as pontas, como um equalizador
       const k = Math.abs(i - (n - 1) / 2) / (n / 2);
       let v;
-      if (analisador) v = dadosFreq[Math.min(dadosFreq.length - 1, Math.floor(k * 40))] / 255;
+      if (analisador) v = dadosFreq[Math.min(dadosFreq.length - 1, Math.floor(k * 44))] / 255;
       else if (modoAtual === 'falando') v = 0.35 + 0.45 * Math.abs(Math.sin(t / 140 + i * 0.9)) * (1 - k * 0.6);
       else if (modoAtual === 'ouvindo') v = 0.25 + 0.2 * Math.sin(t / 300 + k * 3);
       else v = 0.18 + 0.12 * Math.sin(t / 220 + i * 0.5);
       const bh = Math.max(3, v * h);
       const x = i * passo + (passo - larg) / 2; const y = (h - bh) / 2;
-      ctx2d.beginPath(); ctx2d.roundRect ? ctx2d.roundRect(x, y, larg, bh, larg / 2) : ctx2d.rect(x, y, larg, bh); ctx2d.fill();
+      ctx2d.beginPath(); ctx2d.rect(x, y, larg, bh); ctx2d.fill();
     }
     quadro = requestAnimationFrame(desenharEspectro);
   }
