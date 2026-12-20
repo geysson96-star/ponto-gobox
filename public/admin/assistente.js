@@ -232,12 +232,18 @@
       if (!d.configurado) { $('#aviso').textContent = 'Falta a chave do Gemini no servidor. No celular, rode: bash scripts/configurar-assistente-s23.sh'; $('#aviso').hidden = false; }
       if (APP) {
         const b = $('#alexa');
-        const pintar = () => { const on = window.GoBoxApp.escutaLigada(); b.classList.toggle('ligado', on); b.textContent = on ? 'Ouvindo “GoBox” com a tela apagada · toque para desligar' : 'Ouvir “GoBox” com a tela apagada'; };
+        const pintar = () => { const on = window.GoBoxApp.escutaLigada(); b.classList.toggle('ligado', on); b.textContent = on ? 'Escuta “GoBox” em segundo plano: LIGADA (toque para desligar)' : 'Escuta “GoBox” em segundo plano: DESLIGADA (toque para ligar)'; };
         pintar(); b.onclick = (ev) => { ev.stopImmediatePropagation(); window.GoBoxApp.ligarEscuta(!window.GoBoxApp.escutaLigada()); pintar(); };
         try { window.GoBoxApp.voz($('#voz').value); } catch { /* app antigo */ }
         // Mostra o que a escuta em segundo plano está fazendo (ouvindo, o que ouviu, erros).
         const ee = $('#escuta-estado');
-        const ver = () => { try { ee.textContent = 'Escuta: ' + window.GoBoxApp.estadoEscuta(); ee.hidden = false; } catch { ee.hidden = true; } };
+        const ver = () => {
+          try {
+            const e = window.GoBoxApp.estadoEscuta(); const off = e === 'desligada';
+            ee.textContent = off ? 'Escuta desligada · toque para ligar' : 'Escuta: ' + e; ee.hidden = false; ee.classList.toggle('desligada', off);
+          } catch { ee.hidden = true; }
+        };
+        ee.addEventListener('click', () => { try { if (window.GoBoxApp.estadoEscuta() === 'desligada') { window.GoBoxApp.ligarEscuta(true); pintar(); ver(); } } catch { /* app antigo */ } });
         ver(); setInterval(ver, 2000);
       } else if (!Reconhecer) { $('#mic').hidden = true; $('#alexa').hidden = true; }
       else { let antes = false; try { antes = localStorage.getItem('gobox-alexa') === '1'; } catch { /* sem armazenamento */ } if (antes) ligarAlexa(); }
