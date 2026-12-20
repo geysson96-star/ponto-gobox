@@ -20,6 +20,7 @@ const { chromium } = require('playwright-core');
   const sws = ctx.serviceWorkers();
   console.log('service workers:', sws.map((w) => w.url()));
   for (const w of sws) {
+    console.log('funções no background:', await w.evaluate(() => [typeof enviarRotas, typeof enviarDiagnostico, typeof enviarSacas].join(',')).catch((e) => e.message));
     const r = await w.evaluate(async () => { const s = await chrome.storage.local.get(['status', 'servidor']); return { status: s.status, servidor: s.servidor, versao: chrome.runtime.getManifest().version }; }).catch((e) => 'erro: ' + e.message);
     console.log(JSON.stringify(r).slice(0, 2000));
   }
