@@ -6,7 +6,7 @@
   const $ = (s) => document.querySelector(s);
   const grade = $('#deck-teclas');
   if (!grade) return;
-  const CHAVE = 'gobox-deck-v2';
+  const CHAVE = 'gobox-deck-v3';
   let prefs = { ocultos: [], ordem: [], meus: [] };
   try { prefs = { ...prefs, ...JSON.parse(localStorage.getItem(CHAVE) || '{}') }; } catch { /* sem armazenamento */ }
   const salvar = () => { try { localStorage.setItem(CHAVE, JSON.stringify(prefs)); } catch { /* sem armazenamento */ } };
@@ -114,7 +114,7 @@
     e.addEventListener('click', (ev) => {
       if (navigator.vibrate) navigator.vibrate(10);
       if (editando) { ev.preventDefault(); alternar(t.id); return; }
-      if (t.acao === 'falar') { const o = $('#orbe'); if (o) o.click(); }
+      if (t.acao === 'falar') { if (window.GoBoxFalar) window.GoBoxFalar(); else { const o = $('#orbe'); if (o) o.click(); } }
       if (t.acao === 'copiar' && dados && dados.enderecoPublico) { if (navigator.clipboard) navigator.clipboard.writeText(dados.enderecoPublico); aviso('Link copiado'); }
     });
     arrastavel(e);

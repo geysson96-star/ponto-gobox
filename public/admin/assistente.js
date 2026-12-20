@@ -24,7 +24,12 @@
   }
   function estado(t) { $('#estado').textContent = t; }
   function modo(m) { document.body.classList.remove('ouvindo', 'pensando', 'falando'); if (m) document.body.classList.add(m); if (window.GoBoxDeck) window.GoBoxDeck.modo(m); }
-  function ultima(t) { $('#ultima').textContent = t; }
+  // Balão rápido em cima do Deck com o que o GoBox disse (some sozinho).
+  let ultimaT = null;
+  function ultima(t) {
+    const u = $('#ultima'); u.textContent = t || ''; clearTimeout(ultimaT);
+    if (t && t !== 'Ouvindo…' && t !== '…') ultimaT = setTimeout(() => { if (!document.body.classList.contains('falando')) u.textContent = ''; }, 12000);
+  }
   // Comandos de voz que abrem telas, sem passar pelo Gemini.
   const TELAS = [
     [/entreg|motoboy|rota/, '/admin/#entregas', 'Abrindo as entregas'],
@@ -99,6 +104,33 @@
       speechSynthesis.speak(u);
     });
   }
+  // Saudação ("Pode perguntar") na voz escolhida; o áudio fica guardado para ser instantâneo.
+  const saudacoes = {};
+  async function saudar() {
+    const voz = $('#voz').value;
+    if (voz === 'celular' || !$('#falar').checked) return;
+    try {
+      if (!saudacoes[voz]) {
+        const r = await api('/assistente/voz', { method: 'POST', body: { texto: 'Pode perguntar.', voz } });
+        const b = await (await fetch(`/admin/api/assistente/audio/${encodeURIComponent(r.id)}`, { credentials: 'same-origin' })).blob();
+        saudacoes[voz] = URL.createObjectURL(b);
+      }
+      await new Promise((ok) => {
+        const a = new Audio(saudacoes[voz]); a.onended = ok; a.onerror = ok;
+        if (window.GoBoxDeck) window.GoBoxDeck.conectarAudio(a);
+        modo('falando'); a.play().catch(ok);
+      });
+    } catch { /* sem saudação */ } finally { modo(null); }
+  }
+  // Tecla GoBox do Deck: começa sempre do zero (para áudio, limpa estados presos), saúda e ouve.
+  window.GoBoxFalar = async () => {
+    if (ouvindo) { ouvindo = false; if (APP) try { window.GoBoxApp.parar(); } catch { /* */ } else if (rec) try { rec.stop(); } catch { /* */ } modo(null); ultima(''); return; }
+    if (audioAtual) { audioAtual.pause(); audioAtual = null; }
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    falando = false; ocupado = false;
+    await saudar();
+    ouvir();
+  };
   // O serviço do app ouviu "GoBox, …" com a tela aberta: pergunta por aqui.
   window.GoBoxAppComando = (texto) => { if (!ocupado) perguntar(String(texto || '').trim()); };
   function ouvirApp() {
@@ -108,7 +140,7 @@
       if (tipo === 'ouvindo') { ouvindo = true; $('#mic').classList.add('ouvindo'); estado('Ouvindo…'); modo('ouvindo'); ultima('Ouvindo…'); }
       else if (tipo === 'parcial') $('#pergunta').value = texto;
       else if (tipo === 'final') { ouvindo = false; $('#mic').classList.remove('ouvindo'); modo(null); if (texto.trim()) await perguntar(texto.trim()); else estado('Não entendi. Tente de novo.'); }
-      else { ouvindo = false; $('#mic').classList.remove('ouvindo'); modo(null); ultima(''); estado('Toque no microfone e fale'); }
+      else { ouvindo = false; $('#mic').classList.remove('ouvindo'); modo(null); ultima(texto ? `Não consegui ouvir (${texto}). Toque de novo.` : ''); estado('Toque no microfone e fale'); }
     };
     window.GoBoxApp.ouvir();
   }
