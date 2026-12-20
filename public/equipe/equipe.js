@@ -54,7 +54,6 @@
     clearInterval(timer);
     if (t === 'inicio') { carregarInicio(); $('#codigo-rapido').focus(); timer = setInterval(() => { if (!document.hidden) carregarInicio(); }, 60_000); }
     if (t === 'buscar') $('#codigo').focus();
-    if (t === 'bipar') $('#etiqueta').focus();
     if (t === 'agencia') carregarAgencia();
     if (t === 'sacas') { carregarSacas(); timer = setInterval(() => { if (!document.hidden) carregarSacas(); }, 30_000); }
   }
@@ -188,6 +187,36 @@
   function marcarBadge(d) { const n = pendencias(d); const b = $('#badge-sacas'); b.hidden = !n; b.textContent = String(n); }
   async function atualizarBadge() { try { marcarBadge(await api('/sacas')); } catch { /* sem contador */ } }
   setInterval(() => { if (!document.hidden && !$('#tela-equipe').hidden) atualizarBadge(); }, 60_000);
+
+  // ---------- início ----------
+  async function carregarInicio() {
+    const h = new Date().getHours();
+    $('#saudacao').textContent = `${h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'}${$('#quem').textContent ? `, ${$('#quem').textContent}` : ''}`;
+    try {
+      const [p, s] = await Promise.all([api('/pacotes'), api('/sacas')]);
+      marcarBadge(s);
+      const pf = p.porFonte || {};
+      const del = s.envios.reduce((t, e) => t + (e.delivery ? e.delivery.sacas : 0), 0);
+      const nex = s.envios.reduce((t, e) => t + (e.next ? e.next.sacas : 0), 0);
+      const chegaram = s.envios.filter((e) => e.status === 'recebido').length;
+      const pend = pendencias(s);
+      const card = (tela, titulo, valor, linhas, alerta) => el('button', { type: 'button', class: `eq-card${alerta ? ' alerta' : ''}`, onclick: () => trocarTela(tela) },
+        el('span', { class: 'eq-card-tit' }, titulo), el('b', {}, valor), ...linhas.map((l) => el('small', {}, l)));
+      $('#resumo').replaceChildren(
+        card('agencia', 'Pacotes na agência', num(p.total), [`Shopee ${num(pf.shopee)} · ML ${num(pf.ml)} · Correios ${num(pf.correios)}`]),
+        card('sacas', 'Sacas Delivery hoje', num(del), [`${num(nex)} sacas Next · ${chegaram} de ${s.envios.length} ${s.envios.length === 1 ? 'envio chegou' : 'envios chegaram'}`]),
+        card('sacas', 'Mensagens dos grupos', pend ? `${pend} para enviar` : 'Em dia', [s.envioLigado ? 'Toque para ver e enviar' : 'Envio desligado pelo administrador'], pend > 0),
+        card('bipar', 'Etiquetas de clientes', 'Bipar', ['Dar baixa quando o cliente entregar']));
+    } catch (e) { $('#resumo').replaceChildren(el('p', { class: 'nota erro' }, e.message)); }
+  }
+  $('#form-rapido').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const v = $('#codigo-rapido').value.trim();
+    if (!v) return;
+    $('#codigo').value = v; $('#codigo-rapido').value = '';
+    trocarTela('buscar');
+    $('#form-buscar').requestSubmit();
+  });
 
   // ---------- início ----------
   async function carregarInicio() {

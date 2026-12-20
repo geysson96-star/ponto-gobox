@@ -225,7 +225,7 @@
 
   // ================= Site público e menu =================
   const NOMES_MENU = {
-    inicio: 'Início', pacotes: 'Pacotes na agência', sacas: 'Chegada de sacas', etiquetas: 'Etiquetas dos clientes', fretes: 'Cotação de fretes',
+    inicio: 'Início', pacotes: 'Pacotes na agência', sacas: 'Chegada de sacas', fretes: 'Cotação de fretes',
     financeiro: 'Faturamento', acessos: 'Uso do site', ponto: 'Ponto e horas', folha: 'Folha de pagamento', motoboys: 'Entregadores', notas: 'Notas fiscais'
   };
   function aplicarMenu(ocultos) {

@@ -42,7 +42,6 @@
     <button type="button" data-tela="buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5"/></svg><span>Procurar</span></button>
     <button type="button" data-tela="sacas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2"/></svg><span>Sacas de hoje</span><b class="eq-badge" id="badge-sacas" hidden></b></button>
     <button type="button" data-tela="agencia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10"/></svg><span>Na agência</span></button>
-    <button type="button" data-tela="bipar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6v12M7 6v12M10 6v12M14 6v12M17 6v12M20 6v12"/></svg><span>Bipar etiquetas</span></button>
     <a href="/frete" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16V7h11v9M14 10h4l3 3v3h-7M7 19.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg><span>Cotar frete</span></a>
   </nav>
 
@@ -83,15 +82,6 @@
       </section>
     </section>
 
-    <section id="tela-bipar" class="eq-tela" hidden>
-      <h1>Bipar etiquetas de clientes</h1>
-      <p class="nota">Bipe a etiqueta quando o cliente entregar o pacote na agência. O sistema dá baixa e mostra quantos ainda faltam desse cliente.</p>
-      <form id="form-bipar" class="eq-busca">
-        <input id="etiqueta" name="etiqueta" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Bipe a etiqueta" aria-label="Código da etiqueta">
-        <button type="submit" class="botao-principal botao-medio">Dar baixa</button>
-      </form>
-      <ul id="lista-bipados" class="eq-bipados" aria-live="polite"></ul>
-    </section>
   </main>
 </div>
 

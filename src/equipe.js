@@ -1,7 +1,7 @@
 'use strict';
 // Painel dos funcionários (/equipe/): um login só da agência, criado pelo dono no painel
 // administrativo (Sistema › Acesso dos funcionários). Dá acesso apenas ao trabalho da agência:
-// procurar pacote, pacotes na agência, sacas de hoje e bipar etiquetas de clientes.
+// procurar pacote, pacotes na agência, sacas de hoje.
 // Nada de faturamento, folha, notas fiscais, entregadores ou integrações.
 //
 // Segurança:
@@ -16,7 +16,6 @@ const { rateLimit } = require('express-rate-limit');
 const { SOURCES, isSource } = require('./sources');
 const { normalizeCode } = require('./normalize');
 const sacas = require('./sacas');
-const portal = require('./portal');
 
 const COOKIE = 'gobox_equipe';
 const HORAS_SESSAO = 15 * 24; // 15 dias no computador da agência
@@ -280,13 +279,6 @@ function criarRotas({ db, config }) {
     } catch (e) { return res.status(409).json({ erro: e.message }); }
   });
 
-  // Bipar etiqueta de cliente (dar baixa quando o cliente entrega o pacote na agência).
-  const rota = (fn) => (req, res) => { try { res.json(fn(req)); } catch (e) { res.status(e.status || 400).json({ erro: e.message }); } };
-  r.post('/etiquetas/bipar', exigir, rota((req) => {
-    const x = portal.bipar(db, req.body && req.body.codigo);
-    return { situacao: x.situacao, codigo: x.codigo, cliente: x.cliente, loja: x.loja, faltam: x.faltam, faltamLoja: x.faltamLoja, entregueEm: x.entregueEm };
-  }));
-  r.post('/etiquetas/desfazer', exigir, rota((req) => portal.desfazerBaixa(db, req.body && req.body.codigo)));
 
   return r;
 }
