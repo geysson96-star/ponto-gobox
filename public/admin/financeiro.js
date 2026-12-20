@@ -327,70 +327,127 @@
   function metrica(rotulo, valor, detalhe) {
     return el('div', { class: 'dia-metrica' }, el('span', {}, rotulo), el('b', {}, valor), detalhe ? el('small', {}, detalhe) : null);
   }
+  // Filtro por empresa (vale para os números, o gráfico e a tabela). Fica salvo neste navegador.
+  let filtroDia = 'todas';
+  try { filtroDia = localStorage.getItem('gobox-fin-filtro') || 'todas'; } catch { /* sem armazenamento */ }
+  const EMPRESAS_DIA = ['shopee', 'ml', 'correios'];
+  const valorDia = (l) => (filtroDia === 'todas' ? l.total : (l.ganho[filtroDia] || 0));
+  const entraramDia = (l) => (filtroDia === 'todas' ? l.entraram : ((l.entraramPor || {})[filtroDia] || 0));
+  const brlCurtoDia = (v) => (oculto ? '••' : v >= 1000 ? `R$ ${(v / 1000).toFixed(1).replace('.', ',')} mil` : `R$ ${Math.round(v)}`);
+  function desenharFiltro() {
+    const caixa = $('#dia-filtro');
+    if (!caixa) return;
+    caixa.replaceChildren(...['todas', ...EMPRESAS_DIA].map((k) => {
+      const b = el('button', { type: 'button', class: 'dia-chip', 'aria-pressed': String(filtroDia === k), onclick: () => {
+        filtroDia = k; try { localStorage.setItem('gobox-fin-filtro', k); } catch { /* sem armazenamento */ }
+        desenharDias();
+      } }, k === 'todas' ? null : el('i', { class: `fin-ponto ${k}` }), k === 'todas' ? 'Todas as empresas' : NOME[k]);
+      return b;
+    }));
+  }
   function desenharDias() {
     const d = dadosDias;
+    desenharFiltro();
     const ate = d.hoje || d.ultimoDia;
     const dias = d.dias.slice(0, ate);
     const ref = d.hoje ? dias[ate - 1] : null;
-    const r = d.resumo;
+    const comMov = dias.filter((l) => valorDia(l) > 0 || entraramDia(l) > 0);
+    const somaMes = dias.reduce((s, l) => s + valorDia(l), 0);
+    const media = comMov.length ? somaMes / comMov.length : 0;
+    const melhor = comMov.reduce((m, l) => (!m || valorDia(l) > valorDia(m) ? l : m), null);
+    const nomeFiltro = filtroDia === 'todas' ? '' : ` · ${NOME[filtroDia]}`;
+    const variacao = ref && media ? Math.round(((valorDia(ref) - media) / media) * 100) : null;
     $('#dia-metricas').replaceChildren(
-      ref ? metrica('Ganho hoje', val(ref.total), `${num(ref.entraram)} pacotes entraram`) : metrica('Ganho no mês', val(r.total), `${num(r.entraram)} pacotes entraram`),
-      metrica('Entraram no mês', num(r.entraram), `${num(r.sairam)} saíram`),
-      metrica('Média por dia', val(r.mediaDia), `${r.diasComMovimento} dias com movimento`),
-      metrica('Melhor dia', r.melhorDia ? val(r.melhorDia.total) : '—', r.melhorDia ? nomeDia(d.mes, r.melhorDia.dia) : ''));
+      metrica(`Ganho hoje${nomeFiltro}`, ref ? val(valorDia(ref)) : '—', ref ? `${num(entraramDia(ref))} pacotes${variacao !== null ? ` · ${variacao >= 0 ? '+' : ''}${variacao}% vs. média` : ''}` : 'mês encerrado'),
+      metrica('Acumulado no mês', val(somaMes), `${num(dias.reduce((s, l) => s + entraramDia(l), 0))} pacotes entraram`),
+      metrica('Média por dia', val(media), `${comMov.length} dias com movimento`),
+      metrica('Melhor dia', melhor ? val(valorDia(melhor)) : '—', melhor ? nomeDia(d.mes, melhor.dia) : ''));
 
-    // Gráfico: uma barra por dia, empilhada por empresa.
-    const W = 760; const H = 200; const base = H - 22; const topo = 10;
-    const maior = Math.max(1, ...dias.map((l) => l.total));
-    const passo = W / Math.max(dias.length, 1);
-    const larg = Math.max(4, Math.min(22, passo - 4));
-    const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', class: 'dia-svg', 'aria-hidden': 'true' });
-    for (const f of [0.5, 1]) {
-      const y = base - (base - topo) * f;
-      svg.append(svgEl('line', { x1: 0, x2: W, y1: y, y2: y, class: 'dia-grade' }));
+    // ---------- gráfico ----------
+    const W = 760; const H = 260; const esq = 56; const dir = 8; const topo = 16; const base = H - 26;
+    const maxBruto = Math.max(1, ...dias.map(valorDia));
+    const passoEixo = [10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000].find((p) => maxBruto / p <= 4) || 10000;
+    const maior = Math.ceil(maxBruto / passoEixo) * passoEixo;
+    const y = (v) => base - ((base - topo) * v) / maior;
+    const largUtil = W - esq - dir;
+    const passo = largUtil / Math.max(d.ultimoDia, 1);
+    const larg = Math.max(3, Math.min(18, passo * 0.62));
+    const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'dia-svg', 'aria-hidden': 'true' });
+    for (let v = 0; v <= maior; v += passoEixo) {
+      svg.append(svgEl('line', { x1: esq, x2: W - dir, y1: y(v), y2: y(v), class: v === 0 ? 'dia-eixo' : 'dia-grade' }));
+      const t = svgEl('text', { x: esq - 8, y: y(v) + 4, class: 'dia-rotulo-y' }); t.textContent = v === 0 ? 'R$ 0' : brlCurtoDia(v); svg.append(t);
     }
-    svg.append(svgEl('line', { x1: 0, x2: W, y1: base, y2: base, class: 'dia-eixo' }));
+    const dica = $('#dia-dica');
     dias.forEach((l, i) => {
-      const x = i * passo + (passo - larg) / 2;
-      let y = base;
-      const g = svgEl('g', { class: 'dia-barra', 'data-dia': l.dia });
-      for (const k of ['shopee', 'ml', 'correios']) {
-        const h = ((base - topo) * (l.ganho[k] || 0)) / maior;
-        if (h <= 0) continue;
-        y -= h;
-        g.append(svgEl('rect', { x, y, width: larg, height: h, class: `dia-${k}` }));
-      }
-      const alvo = svgEl('rect', { x: i * passo, y: 0, width: passo, height: base, class: 'dia-alvo' });
-      const t = svgEl('title', {}); t.textContent = `${nomeDia(d.mes, l.dia)}: ${oculto ? 'R$ ••••' : brl(l.total)} · ${num(l.entraram)} entraram`;
-      alvo.append(t);
+      const cx = esq + i * passo + passo / 2;
+      const g = svgEl('g', { class: `dia-barra${d.hoje === l.dia ? ' hoje' : ''}`, 'data-dia': l.dia });
+      const partes = filtroDia === 'todas' ? EMPRESAS_DIA.filter((k) => (l.ganho[k] || 0) > 0) : (valorDia(l) > 0 ? [filtroDia] : []);
+      let topoAtual = base;
+      partes.forEach((k, j) => {
+        const v = l.ganho[k] || 0;
+        const h = Math.max(1, base - y(v));
+        const ultimo = j === partes.length - 1;
+        const yTopo = topoAtual - h + (j > 0 ? 2 : 0); // fresta de 2px entre empresas
+        const alt = Math.max(1, h - (j > 0 ? 2 : 0));
+        const r = ultimo ? Math.min(4, larg / 2, alt) : 0;
+        // barra com topo arredondado (só o último pedaço)
+        const x0 = cx - larg / 2; const x1 = cx + larg / 2; const yb = yTopo + alt;
+        const caminho = r ? `M${x0},${yb} V${yTopo + r} Q${x0},${yTopo} ${x0 + r},${yTopo} H${x1 - r} Q${x1},${yTopo} ${x1},${yTopo + r} V${yb} Z` : `M${x0},${yb} V${yTopo} H${x1} V${yb} Z`;
+        g.append(svgEl('path', { d: caminho, class: `dia-${k}` }));
+        topoAtual = yTopo;
+      });
+      const alvo = svgEl('rect', { x: esq + i * passo, y: topo, width: passo, height: base - topo, class: 'dia-alvo' });
       g.append(alvo);
-      g.addEventListener('click', () => marcarDia(l.dia));
+      const mostrar = () => {
+        if (!dica) return;
+        const linhas = [el('strong', {}, `${nomeDia(d.mes, l.dia)}${d.hoje === l.dia ? ' · hoje' : ''}`), el('b', {}, val(valorDia(l)))];
+        if (filtroDia === 'todas') for (const k of EMPRESAS_DIA) linhas.push(el('span', {}, el('i', { class: `fin-ponto ${k}` }), `${NOME[k]} ${val(l.ganho[k] || 0)}`));
+        linhas.push(el('small', {}, `${num(entraramDia(l))} pacotes entraram`));
+        dica.replaceChildren(...linhas);
+        dica.hidden = false;
+        const caixa = $('#dia-grafico').getBoundingClientRect();
+        const px = (cx / W) * caixa.width;
+        dica.style.left = `${Math.min(Math.max(px, 90), caixa.width - 90)}px`;
+        dica.style.top = `${Math.max(0, (y(valorDia(l)) / H) * caixa.height - 8)}px`;
+        for (const x of svg.querySelectorAll('.dia-barra.ativo')) x.classList.remove('ativo');
+        g.classList.add('ativo');
+      };
+      g.addEventListener('mouseenter', mostrar);
+      g.addEventListener('click', () => { mostrar(); marcarDia(l.dia); });
       svg.append(g);
-      if (dias.length <= 16 || l.dia % 5 === 0 || l.dia === 1) {
-        const tx = svgEl('text', { x: i * passo + passo / 2, y: H - 6, class: 'dia-rotulo' });
-        tx.textContent = String(l.dia);
+      if (l.dia === 1 || l.dia % 5 === 0 || d.hoje === l.dia) {
+        const tx = svgEl('text', { x: cx, y: H - 8, class: `dia-rotulo${d.hoje === l.dia ? ' hoje' : ''}` });
+        tx.textContent = d.hoje === l.dia ? 'hoje' : String(l.dia);
         svg.append(tx);
       }
     });
-    $('#dia-grafico').replaceChildren(svg);
-    $('#dia-grafico').setAttribute('aria-label', `Ganho por dia em ${nomeMes(d.mes).toLowerCase()}`);
+    if (media > 0) {
+      svg.append(svgEl('line', { x1: esq, x2: W - dir, y1: y(media), y2: y(media), class: 'dia-media' }));
+      const tm = svgEl('text', { x: W - dir, y: y(media) - 6, class: 'dia-media-rotulo' }); tm.textContent = `média ${oculto ? '••' : brl(media)}`; svg.append(tm);
+    }
+    svg.addEventListener('mouseleave', () => { if (dica) dica.hidden = true; for (const x of svg.querySelectorAll('.dia-barra.ativo')) x.classList.remove('ativo'); });
+    $('#dia-grafico').replaceChildren(svg, dica || '');
+    $('#dia-grafico').setAttribute('aria-label', `Ganho por dia em ${nomeMes(d.mes).toLowerCase()}${nomeFiltro}. Média ${brl(media)} por dia.`);
+    $('#dia-legenda').hidden = filtroDia !== 'todas';
 
-    // Tabela: do dia mais recente para o mais antigo.
-    const linhas = dias.slice().reverse().map((l) => {
-      const e = l.entraramPor || {};
-      const sem = !l.entraram && !l.sairam && !l.total;
-      return el('tr', { 'data-dia': l.dia, class: [sem ? 'dia-vazio' : '', d.hoje === l.dia ? 'dia-hoje' : ''].join(' ').trim() || null },
-        el('th', { scope: 'row' }, nomeDia(d.mes, l.dia), d.hoje === l.dia ? el('small', {}, ' hoje') : null),
-        el('td', { title: `Shopee ${num(e.shopee)} · Mercado Livre ${num(e.ml)} · Correios ${num(e.correios)}` }, num(l.entraram)),
-        el('td', {}, num(l.sairam)),
-        el('td', {}, val(l.ganho.shopee)), el('td', {}, val(l.ganho.ml)), el('td', {}, val(l.ganho.correios)),
-        el('td', { class: 'dia-total' }, val(l.total)));
-    });
+    // ---------- tabela ----------
+    const todas = filtroDia === 'todas';
+    $('#dia-cabeca').replaceChildren(el('tr', {}, el('th', { scope: 'col' }, 'Dia'), el('th', { scope: 'col' }, 'Entraram'),
+      todas ? el('th', { scope: 'col' }, 'Saíram') : null,
+      ...(todas ? EMPRESAS_DIA.map((k) => el('th', { scope: 'col' }, NOME[k])) : []),
+      el('th', { scope: 'col' }, todas ? 'Total do dia' : `Ganho · ${NOME[filtroDia]}`)));
+    const linhas = dias.slice().reverse().filter((l) => valorDia(l) > 0 || entraramDia(l) > 0 || d.hoje === l.dia).map((l) => el('tr', { 'data-dia': l.dia, class: d.hoje === l.dia ? 'dia-hoje' : null },
+      el('th', { scope: 'row' }, nomeDia(d.mes, l.dia), d.hoje === l.dia ? el('small', {}, ' hoje') : null),
+      el('td', {}, num(entraramDia(l))),
+      todas ? el('td', {}, num(l.sairam)) : null,
+      ...(todas ? EMPRESAS_DIA.map((k) => el('td', {}, val(l.ganho[k] || 0))) : []),
+      el('td', { class: 'dia-total' }, val(valorDia(l)))));
     $('#dia-linhas').replaceChildren(...linhas, el('tr', { class: 'dia-soma' },
-      el('th', { scope: 'row' }, 'Mês'), el('td', {}, num(r.entraram)), el('td', {}, num(r.sairam)),
-      el('td', {}, val(dias.reduce((s, l) => s + l.ganho.shopee, 0))), el('td', {}, val(dias.reduce((s, l) => s + l.ganho.ml, 0))),
-      el('td', {}, val(dias.reduce((s, l) => s + l.ganho.correios, 0))), el('td', { class: 'dia-total' }, val(r.total))));
-    $('#dia-nota').textContent = 'O ganho de cada dia segue as regras do mês e soma o mesmo total da aba “Mês”.';
+      el('th', { scope: 'row' }, 'Mês'), el('td', {}, num(dias.reduce((s, l) => s + entraramDia(l), 0))),
+      todas ? el('td', {}, num(d.resumo.sairam)) : null,
+      ...(todas ? EMPRESAS_DIA.map((k) => el('td', {}, val(dias.reduce((s, l) => s + (l.ganho[k] || 0), 0)))) : []),
+      el('td', { class: 'dia-total' }, val(somaMes))));
+    $('#dia-nota').textContent = 'Só os dias com movimento. Toque numa barra para ver o dia.';
   }
   function marcarDia(dia) {
     for (const tr of document.querySelectorAll('#dia-linhas tr')) tr.classList.toggle('dia-marcado', tr.dataset.dia === String(dia));

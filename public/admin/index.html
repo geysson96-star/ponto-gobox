@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="/assets/cubo.png">
 <link rel="stylesheet" href="/base.css">
-<link rel="stylesheet" href="/admin/admin.css?v=20261219">
+<link rel="stylesheet" href="/admin/admin.css?v=20261219b">
 </head>
 <body class="admin">
 
@@ -190,16 +190,17 @@
       </div>
 
       <div id="fin-vista-dias">
+        <div class="dia-filtro" id="dia-filtro" role="group" aria-label="Filtrar por empresa"></div>
         <div class="dia-metricas" id="dia-metricas"></div>
         <section class="tabela-bloco dia-grafico-bloco">
-          <div class="fin-titulo-bloco"><h2>Ganho por dia</h2><span class="dia-legenda"><span><i class="fin-ponto shopee"></i>Shopee</span><span><i class="fin-ponto ml"></i>Mercado Livre</span><span><i class="fin-ponto correios"></i>Correios</span></span></div>
-          <div class="dia-grafico" id="dia-grafico" role="img" aria-label="Gráfico do ganho por dia"></div>
+          <div class="fin-titulo-bloco"><h2>Ganho por dia</h2><span class="dia-legenda" id="dia-legenda"><span><i class="fin-ponto shopee"></i>Shopee</span><span><i class="fin-ponto ml"></i>Mercado Livre</span><span><i class="fin-ponto correios"></i>Correios</span></span></div>
+          <div class="dia-grafico-caixa"><div class="dia-grafico" id="dia-grafico" role="img" aria-label="Gráfico do ganho por dia"></div><div class="dia-dica" id="dia-dica" hidden></div></div>
         </section>
         <section class="tabela-bloco">
           <div class="fin-titulo-bloco"><h2>Dia a dia</h2><span class="nota" id="dia-nota"></span></div>
           <div class="tabela-rolagem">
             <table class="dia-tabela">
-              <thead><tr><th scope="col">Dia</th><th scope="col">Entraram</th><th scope="col">Saíram</th><th scope="col">Shopee</th><th scope="col">Mercado Livre</th><th scope="col">Correios</th><th scope="col">Ganho do dia</th></tr></thead>
+              <thead id="dia-cabeca"></thead>
               <tbody id="dia-linhas"></tbody>
             </table>
           </div>
@@ -582,12 +583,12 @@
   </form>
 </dialog>
 
-<script src="/admin/admin.js?v=20261219" defer></script>
-<script src="/admin/financeiro.js?v=20261219" defer></script>
-<script src="/admin/sacas.js?v=20261219" defer></script>
-<script src="/admin/entregas.js?v=20261219" defer></script>
-<script src="/admin/acessos.js?v=20261219" defer></script>
-<script src="/admin/painel.js?v=20261219" defer></script>
-<script src="/admin/fretes.js?v=20261219" defer></script>
+<script src="/admin/admin.js?v=20261219b" defer></script>
+<script src="/admin/financeiro.js?v=20261219b" defer></script>
+<script src="/admin/sacas.js?v=20261219b" defer></script>
+<script src="/admin/entregas.js?v=20261219b" defer></script>
+<script src="/admin/acessos.js?v=20261219b" defer></script>
+<script src="/admin/painel.js?v=20261219b" defer></script>
+<script src="/admin/fretes.js?v=20261219b" defer></script>
 </body>
 </html>

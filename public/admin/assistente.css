@@ -14,7 +14,7 @@ body { display: flex; flex-direction: column; min-height: 100dvh; }
 .as-mic { width: 64px; height: 64px; flex: none; border-radius: 50%; border: none; background: var(--azul); color: #fff; font-size: 26px; }
 .as-mic.ouvindo { background: var(--erro); box-shadow: 0 0 0 8px rgba(255, 77, 79, .25); }
 .as-chave { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--suave); }
-.as-aviso { margin: 0; padding: 12px; border-radius: 12px; background: #3a2a0b; color: #F5D08A; font-size: 14px; }
+.as-aviso { margin: 0; padding: 12px; border-radius: 12px; background: #FFF4E0; color: #8A4B00; font-size: 14px; }
 .as-dialogo { width: min(560px, 94vw); max-height: 86dvh; border: 1px solid var(--borda); border-radius: 18px; background: var(--fundo); color: var(--texto); padding: 18px; }
 .as-dialogo::backdrop { background: rgba(0, 0, 0, .6); }
 .as-dialogo .info { color: var(--suave); font-size: 13px; margin: 0 0 10px; }
@@ -24,7 +24,7 @@ body { display: flex; flex-direction: column; min-height: 100dvh; }
 .as-lista button { background: none; border: none; color: var(--suave); font-size: 16px; }
 .as-lista.diario li { font-size: 13px; }
 .as-alexa { width: 100%; background: var(--cartao); border: 1px solid var(--borda); }
-.as-alexa.ligado { background: #123524; border-color: var(--ok); color: var(--ok); }
+.as-alexa.ligado { background: #E8F5EC; border-color: var(--ok); color: var(--ok); }
 body.modo-alexa .as-mic { animation: pulsar 2.4s ease-in-out infinite; }
 @keyframes pulsar { 50% { box-shadow: 0 0 0 10px rgba(61, 107, 255, .25); } }
 @media (prefers-reduced-motion: reduce) { body.modo-alexa .as-mic { animation: none; } }
@@ -32,11 +32,11 @@ body.modo-alexa .as-mic { animation: pulsar 2.4s ease-in-out infinite; }
 .as-voz select { flex: 1; min-width: 0; height: 40px; border-radius: 10px; border: 1px solid var(--borda); background: var(--cartao); color: var(--texto); padding: 0 8px; font-size: 14px; }
 
 /* Jarvis: círculo central, última resposta e ícones */
-.as-orbe { align-self: center; width: 150px; height: 150px; margin: 8px auto 4px; border: none; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #6d8dff, #2a3fbf 55%, #0e1640); box-shadow: 0 0 40px rgba(61, 107, 255, .35); display: grid; place-items: center; cursor: pointer; transition: transform .2s; }
+.as-orbe { align-self: center; width: 150px; height: 150px; margin: 8px auto 4px; border: none; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #4a66c9, #001866 60%, #000b33); box-shadow: 0 10px 40px rgba(0, 24, 102, .35); display: grid; place-items: center; cursor: pointer; transition: transform .2s; }
 .as-orbe span { width: 46px; height: 46px; border-radius: 50%; background: rgba(255,255,255,.85); box-shadow: 0 0 22px rgba(255,255,255,.7); }
-body.ouvindo .as-orbe { animation: respirar 1.6s ease-in-out infinite; background: radial-gradient(circle at 35% 30%, #ff9a9b, #d23a3c 55%, #40101a); box-shadow: 0 0 50px rgba(255, 77, 79, .45); }
+body.ouvindo .as-orbe { animation: respirar 1.6s ease-in-out infinite; background: radial-gradient(circle at 35% 30%, #ff8a73, #FF1F06 58%, #8a1000); box-shadow: 0 10px 50px rgba(255, 31, 6, .4); }
 body.pensando .as-orbe { animation: girar 1.2s linear infinite; }
-body.falando .as-orbe { animation: respirar .7s ease-in-out infinite; background: radial-gradient(circle at 35% 30%, #7df0b0, #1f9a5a 55%, #0b3220); box-shadow: 0 0 50px rgba(47, 191, 113, .45); }
+body.falando .as-orbe { animation: respirar .7s ease-in-out infinite; box-shadow: 0 10px 60px rgba(0, 24, 102, .55); }
 body.modo-alexa:not(.ouvindo):not(.falando):not(.pensando) .as-orbe { animation: respirar 3.5s ease-in-out infinite; }
 @keyframes respirar { 50% { transform: scale(1.06); } }
 @keyframes girar { to { transform: rotate(360deg); } }
@@ -46,3 +46,9 @@ body.modo-alexa:not(.ouvindo):not(.falando):not(.pensando) .as-orbe { animation:
 .as-conversa summary { cursor: pointer; color: var(--suave); font-size: 13px; padding: 6px 2px; }
 .as-conversa .as-mensagens { max-height: 40vh; }
 #mic { display: none; }
+
+.as-alexa { color: var(--azul); background: #fff; }
+.as-orbe span { background: #fff; }
+.as-ultima { color: var(--azul); font-weight: 500; }
+.as-dialogo { background: #fff; }
+.as-form input, .as-voz select { background: #fff; }
