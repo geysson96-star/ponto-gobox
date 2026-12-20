@@ -108,7 +108,7 @@
       if (tipo === 'ouvindo') { ouvindo = true; $('#mic').classList.add('ouvindo'); estado('Ouvindo…'); modo('ouvindo'); ultima('Ouvindo…'); }
       else if (tipo === 'parcial') $('#pergunta').value = texto;
       else if (tipo === 'final') { ouvindo = false; $('#mic').classList.remove('ouvindo'); modo(null); if (texto.trim()) await perguntar(texto.trim()); else estado('Não entendi. Tente de novo.'); }
-      else { ouvindo = false; $('#mic').classList.remove('ouvindo'); modo(null); estado('Toque no microfone e fale'); }
+      else { ouvindo = false; $('#mic').classList.remove('ouvindo'); modo(null); ultima(''); estado('Toque no microfone e fale'); }
     };
     window.GoBoxApp.ouvir();
   }
