@@ -266,7 +266,28 @@
   setInterval(lerApi, 2 * 60_000); // os envios do dia, a cada 2 minutos
   setInterval(() => ler(), 60_000);
 
-  chrome.runtime.onMessage.addListener((msg) => { if (msg && msg.tipo === 'gobox-agora') lerApi(); });
+  chrome.runtime.onMessage.addListener((msg) => { if (msg && msg.tipo === 'gobox-agora') { lerApi(); lerRotas(); } });
+
+  // ---------- rotas dos motoristas (Monitoramento de entregas) ----------
+  // Lê as rotas do dia e, em cada uma, a situação de cada pacote (entregue, falha, pendente).
+  // Endereços não são lidos nem enviados: só ids, motorista e situação.
+  async function lerRotas() {
+    try {
+      const lista = await goboxBuscarJson('/logistics/dist-ops/api/monitoring/search');
+      if (!Array.isArray(lista)) return;
+      const rotas = [];
+      for (const r of lista.slice(0, 40)) {
+        const d = await goboxBuscarJson(`/logistics/dist-ops/api/monitoring/routes/${encodeURIComponent(r.routeId)}`);
+        const unidades = [];
+        for (const st of (d && d.stops) || []) for (const u of st.transportUnits || []) unidades.push({ id: u.id, status: u.status });
+        rotas.push({ routeId: r.routeId, driverId: r.driverId, driverName: r.driverName, licensePlate: r.licensePlate,
+          status: r.status, delivered: r.delivered, pending: r.pending, failed: r.failed, unidades });
+      }
+      if (rotas.length) chrome.runtime.sendMessage({ tipo: 'gobox-rotas', dia: hoje(), rotas });
+    } catch { /* sessão ou rede: tenta na próxima */ }
+  }
+  setTimeout(lerRotas, 20_000);
+  setInterval(lerRotas, 10 * 60_000);
 
   // ---------- diagnóstico: formato das respostas da página, sem dados de clientes ----------
   const SENSIVEL = /(address|street|addr|name|nome|phone|tel|receiver|buyer|lat|lng|lon|document|doc_|cpf|cnpj|email|zip|cep|token|cookie)/i;

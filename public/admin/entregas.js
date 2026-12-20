@@ -32,6 +32,7 @@
   let timer = null;
 
   async function carregar() {
+    setTimeout(carregarMl, 0);
     try {
       dados = await api(`/entregas${semana ? `?semana=${semana}` : ''}`);
       semana = dados.semana.inicio;
@@ -61,7 +62,7 @@
       el('td', {}, l.entregues ? (l.pagoEm
         ? el('button', { type: 'button', class: 'botao-texto', title: 'Desfazer', onclick: () => pagar(l.id, false) }, `Pago ${br(l.pagoEm)}`)
         : el('button', { type: 'button', class: 'botao-secundario', onclick: () => pagar(l.id, true) }, 'Marcar pago')) : '')))
-      : el('tr', {}, el('td', { colspan: 12 }, 'Nenhuma entrega registrada nesta semana.')));
+      : el('tr', {}, el('td', { colspan: 14 }, 'Nenhuma entrega registrada nesta semana.')));
     $('#etg-semana').replaceChildren(cab, corpo);
     $('#etg-total').replaceChildren(
       el('span', {}, 'Entregues na semana: ', el('b', {}, String(d.total.entregues))),
@@ -101,6 +102,51 @@
       grupo('Voltaram (não entregues)', c.voltaram,
         (x) => el('li', {}, el('code', {}, x.codigo), ` · ${x.entregador}${x.naAgencia === true ? ' · de volta na agência' : x.naAgencia === false ? ' · não consta na agência' : ''}`), 'Nenhum pacote voltou.'));
   }
+  // ---------- Mercado Livre (Monitoramento de entregas) ----------
+  async function carregarMl() {
+    try {
+      const d = await api(`/entregas/ml${semana ? `?semana=${semana}` : ''}`);
+      const dias = Array.from({ length: 7 }, (_, i) => somarDias(d.semana.inicio, i));
+      $('#etg-ml-leitura').textContent = d.ultimaLeitura ? `última leitura ${new Date(d.ultimaLeitura).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : 'ainda sem leitura';
+      const cab = el('tr', {}, el('th', {}, 'Motorista'), ...dias.map((x) => el('th', {}, `${DS[new Date(x + 'T12:00:00Z').getUTCDay()]} ${br(x)}`)),
+        el('th', {}, 'Entregues'), el('th', {}, 'Falhas'), el('th', {}, 'Sem baixa'), el('th', {}, 'Automático'), el('th', {}, 'Ajuste'), el('th', {}, 'A pagar'));
+      $('#etg-ml-ligado').checked = d.ml.ligado; $('#etg-ml-aviso').checked = d.ml.aviso; $('#etg-ml-aviso').disabled = !d.ml.ligado;
+      $('#etg-ml-desligado').hidden = d.ml.ligado;
+      const linhas = d.motoristas.map((m) => el('tr', {}, el('td', {}, el('strong', {}, m.motorista)),
+        ...dias.map((x) => { const v = m.dias[x]; return el('td', {}, v && v.levou ? `${v.entregues}/${v.levou}${v.falhas ? ` (${v.falhas})` : ''}` : '–'); }),
+        el('td', {}, m.entregues), el('td', {}, m.falhas), el('td', { class: m.semBaixa ? 'etg-alerta' : '' }, m.semBaixa || '–'), el('td', {}, brl(m.valor)),
+        el('td', {}, el('button', { type: 'button', class: 'botao-texto', title: m.notaAjuste || 'Somar ou descontar um valor nesta semana', onclick: () => ajustarMl(d.semana.inicio, m) }, m.ajuste ? `${m.ajuste > 0 ? '+' : ''}${brl(m.ajuste)}` : 'Ajustar')),
+        el('td', {}, el('strong', {}, brl(m.aPagar)))));
+      $('#etg-ml').replaceChildren(el('thead', {}, cab), el('tbody', {}, ...(linhas.length ? linhas : [el('tr', {}, el('td', { colspan: 14 }, 'Nenhuma rota do Mercado Livre nesta semana ainda.'))])));
+      $('#etg-ml-total').textContent = `Total da semana: ${brl(d.total)}`;
+      if (!$('#etg-ml-dia').value) $('#etg-ml-dia').value = somarDias(d.hoje, -1) < d.semana.inicio ? d.hoje : somarDias(d.hoje, -1);
+      carregarMlConf();
+    } catch (e) { aviso(e.message); }
+  }
+  async function carregarMlConf() {
+    try {
+      const c = await api(`/entregas/ml/conferencia?dia=${$('#etg-ml-dia').value}`);
+      const bloco = (t, itens, fmt, vazio) => el('div', { class: 'etg-grupo' }, el('h4', {}, `${t} (${itens.length})`),
+        itens.length ? el('ul', {}, ...itens.map(fmt)) : el('p', { class: 'nota' }, vazio));
+      $('#etg-ml-conf').replaceChildren(
+        el('p', {}, c.rotas.length ? c.rotas.map((r) => `${r.motorista}: ${r.entregues} entregues, ${r.falhas} falhas${r.pendentes ? `, ${r.pendentes} pendentes` : ''}${r.status === 'close' ? '' : ' · rota aberta'}`).join(' · ') : 'Nenhuma rota neste dia.'),
+        bloco('Sem baixa (cobrar do motorista)', c.semBaixa, (x) => el('li', {}, el('code', {}, `#${x.unidade}`), ` · ${x.motorista}`), 'Todos os pacotes tiveram baixa.'),
+        bloco('Falhas e o que aconteceu depois', c.falhas, (x) => el('li', {}, el('code', {}, `#${x.unidade}`), ` · ${x.motorista} · ${x.destino}`), 'Nenhuma falha.'));
+    } catch (e) { aviso(e.message); }
+  }
+  $('#etg-ml-dia').addEventListener('change', carregarMlConf);
+  async function ajustarMl(sem, m) {
+    const v = prompt(`Ajuste para ${m.motorista} nesta semana (ex.: 10 para somar, -5 para descontar, 0 para tirar):`, m.ajuste ? String(m.ajuste).replace('.', ',') : '');
+    if (v === null) return;
+    const nota = prompt('Motivo do ajuste (opcional):', m.notaAjuste || '') || '';
+    try { await api('/entregas/ml/ajuste', { method: 'PUT', body: { semana: sem, motorista: m.motorista, valor: Number(String(v).replace(',', '.')) || 0, nota } }); carregarMl(); } catch (e) { aviso(e.message); }
+  }
+  for (const id of ['#etg-ml-ligado', '#etg-ml-aviso']) {
+    $(id).addEventListener('change', async () => {
+      try { await api('/entregas/ml/config', { method: 'PUT', body: { ligado: $('#etg-ml-ligado').checked, aviso: $('#etg-ml-aviso').checked } }); carregarMl(); } catch (e) { aviso(e.message); }
+    });
+  }
+
   async function carregarConferencia() {
     try { desenharConferencia(await api(`/entregas/conferencia?dia=${$('#etg-dia').value}`)); } catch (e) { aviso(e.message); }
   }

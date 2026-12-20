@@ -1,0 +1,32 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const { DatabaseSync } = require('node:sqlite');
+const ml = require('../src/rotas-ml');
+
+const T = (dia, h = 15) => Date.parse(`${dia}T${String(h).padStart(2, '0')}:00:00-03:00`);
+const rota = (id, nome, status, unidades) => ({ routeId: id, driverId: nome === 'Ana' ? 1 : 2, driverName: nome, status, unidades: unidades.map(([u, s]) => ({ id: u, status: s })) });
+
+test('rotas ML: paga só entregue, uma vez, domingo vale mais; falha que volta é paga a quem entregou', () => {
+  const db = new DatabaseSync(':memory:');
+  // Sábado 19/12: Ana leva 3 (2 entregues, 1 falha). Bruno leva 2 (1 entregue, 1 sem baixa).
+  ml.registrar(db, { dia: '2026-12-19', rotas: [rota('100', 'Ana', 'close', [['1', 'delivered'], ['2', 'delivered'], ['3', 'failed']]), rota('200', 'Bruno', 'close', [['4', 'delivered'], ['5', 'pending']])] }, T('2026-12-19', 21));
+  // Domingo 20/12: Bruno leva de novo o pacote 3 (falhou com a Ana) e entrega. Reenvio repetido do 1 não paga de novo.
+  ml.registrar(db, { dia: '2026-12-20', rotas: [rota('300', 'Bruno', 'close', [['3', 'delivered'], ['1', 'delivered']])] }, T('2026-12-20', 21));
+  const r = ml.resumo(db, '2026-12-14', T('2026-12-20', 22)); // semana 13 a 19/12
+  const ana = r.motoristas.find((m) => m.motorista === 'Ana'); const bruno = r.motoristas.find((m) => m.motorista === 'Bruno');
+  assert.equal(ana.entregues, 2); assert.equal(ana.falhas, 1); assert.equal(ana.valor, 3);
+  assert.equal(bruno.entregues, 1); assert.equal(bruno.semBaixa, 1);
+  const r2 = ml.resumo(db, '2026-12-20', T('2026-12-20', 22)); // semana que começa domingo 20/12
+  const b2 = r2.motoristas.find((m) => m.motorista === 'Bruno');
+  assert.equal(b2.entregues, 1, 'o pacote 1 já foi pago para a Ana; só o 3 conta'); assert.equal(b2.valor, 2, 'domingo vale R$ 2');
+  const c = ml.conferencia(db, '2026-12-19', T('2026-12-20', 10));
+  assert.equal(c.semBaixa.length, 1);
+  assert.match(c.falhas[0].destino, /entregue em 20\/12 por Bruno/);
+  // Desligado por padrão; ajuste manual soma no "a pagar".
+  assert.equal(r.ml.ligado, false);
+  ml.ajustar(db, { semana: '2026-12-13', motorista: 'Ana', valor: 5, nota: 'gasolina' });
+  const r3 = ml.resumo(db, '2026-12-14', T('2026-12-20', 22));
+  assert.equal(r3.motoristas.find((m) => m.motorista === 'Ana').aPagar, 8);
+  assert.equal(ml.salvarConfigMl(db, { ligado: true }).ligado, true);
+});

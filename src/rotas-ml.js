@@ -1,0 +1,191 @@
+'use strict';
+// Rotas dos motoristas pelo "Monitoramento de entregas" do Mercado Livre (lido pela extensão no S23).
+//
+// Regras de pagamento (pedido do dono):
+// - Paga só pacote ENTREGUE. Valor do dia da entrega: seg a sáb = valorPacote, domingo = valorDomingo
+//   (os mesmos valores da aba Entregas da rota).
+// - Cada pacote (unidade do ML) é pago UMA vez só, mesmo que tenha falhado e voltado para a rota em
+//   outro dia: conta para quem entregou, no dia em que entregou.
+// - Falha não é paga. Na conferência do dia seguinte aparece se o pacote voltou para rota, foi
+//   entregue depois ou continua parado (precisa estar de volta na agência).
+// - "Sem baixa": rota já fechada (ou de dia que já passou) com pacote que não ficou nem entregue nem
+//   com falha. Esses precisam ser cobrados do motorista.
+const fs = require('node:fs');
+const path = require('node:path');
+const entregas = require('./entregas');
+
+function garantir(db) {
+  db.exec(`CREATE TABLE IF NOT EXISTS ml_rotas (
+    route_id TEXT PRIMARY KEY, dia TEXT NOT NULL, driver_id TEXT, motorista TEXT, placa TEXT,
+    status TEXT, entregues INTEGER, pendentes INTEGER, falhas INTEGER, atualizado TEXT)`);
+  db.exec(`CREATE TABLE IF NOT EXISTS ml_unidades (
+    unidade TEXT NOT NULL, route_id TEXT NOT NULL, dia TEXT NOT NULL, status TEXT NOT NULL, atualizado TEXT,
+    PRIMARY KEY (unidade, route_id))`);
+  db.exec('CREATE INDEX IF NOT EXISTS ml_unidades_dia ON ml_unidades (dia)');
+  db.exec('CREATE TABLE IF NOT EXISTS ml_config (chave TEXT PRIMARY KEY, json TEXT NOT NULL)');
+  db.exec(`CREATE TABLE IF NOT EXISTS ml_ajustes (semana TEXT NOT NULL, motorista TEXT NOT NULL, valor REAL NOT NULL, nota TEXT,
+    atualizado TEXT, PRIMARY KEY (semana, motorista))`);
+}
+
+// Liga/desliga: desligado, as rotas continuam sendo lidas (para comparar), mas a tela deixa claro que
+// não é para pagar por aqui e o aviso das 21:30 não sai. Começa desligado.
+function configMl(db) {
+  garantir(db);
+  let c = {}; try { c = JSON.parse((db.prepare("SELECT json FROM ml_config WHERE chave='config'").get() || {}).json || '{}'); } catch { /* padrão */ }
+  return { ligado: c.ligado === true, aviso: c.aviso !== false };
+}
+function salvarConfigMl(db, b = {}) {
+  const c = configMl(db);
+  if (typeof b.ligado === 'boolean') c.ligado = b.ligado;
+  if (typeof b.aviso === 'boolean') c.aviso = b.aviso;
+  db.prepare("INSERT INTO ml_config (chave, json) VALUES ('config', ?) ON CONFLICT(chave) DO UPDATE SET json=excluded.json").run(JSON.stringify(c));
+  return c;
+}
+// Ajuste manual por motorista na semana (+ ou −), com observação. Valor 0 apaga.
+function ajustar(db, b = {}) {
+  garantir(db);
+  const semana = String(b.semana || ''); const motorista = txt(b.motorista, 80); const valor = Math.round(Number(b.valor) * 100) / 100;
+  if (!RE_DIA.test(semana) || !motorista || !Number.isFinite(valor) || Math.abs(valor) > 5000) throw Object.assign(new Error('Ajuste inválido.'), { status: 400 });
+  if (!valor) db.prepare('DELETE FROM ml_ajustes WHERE semana=? AND motorista=?').run(semana, motorista);
+  else db.prepare(`INSERT INTO ml_ajustes (semana, motorista, valor, nota, atualizado) VALUES (?,?,?,?,?)
+    ON CONFLICT(semana, motorista) DO UPDATE SET valor=excluded.valor, nota=excluded.nota, atualizado=excluded.atualizado`).run(semana, motorista, valor, txt(b.nota, 120), new Date().toISOString());
+  return { ok: true };
+}
+
+const RE_DIA = /^\d{4}-\d{2}-\d{2}$/;
+const txt = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
+const STATUS_UNIDADE = new Set(['delivered', 'failed', 'pending', 'in_route', 'not_visited']);
+
+function registrar(db, corpo, agora = Date.now()) {
+  garantir(db);
+  const dia = corpo && RE_DIA.test(corpo.dia) ? corpo.dia : entregas.hoje(agora);
+  const rotas = Array.isArray(corpo && corpo.rotas) ? corpo.rotas.slice(0, 50) : null;
+  if (!rotas) throw Object.assign(new Error('Lista de rotas inválida.'), { status: 400 });
+  const em = new Date(agora).toISOString();
+  const upRota = db.prepare(`INSERT INTO ml_rotas (route_id, dia, driver_id, motorista, placa, status, entregues, pendentes, falhas, atualizado)
+    VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(route_id) DO UPDATE SET status=excluded.status, entregues=excluded.entregues,
+    pendentes=excluded.pendentes, falhas=excluded.falhas, motorista=excluded.motorista, placa=excluded.placa, atualizado=excluded.atualizado`);
+  const upUni = db.prepare(`INSERT INTO ml_unidades (unidade, route_id, dia, status, atualizado) VALUES (?,?,?,?,?)
+    ON CONFLICT(unidade, route_id) DO UPDATE SET status=excluded.status, atualizado=excluded.atualizado`);
+  let unidades = 0;
+  for (const r of rotas) {
+    const id = txt(r.routeId, 30);
+    if (!/^\d+$/.test(id)) continue;
+    // A rota mantém o dia em que apareceu pela primeira vez.
+    const ja = db.prepare('SELECT dia FROM ml_rotas WHERE route_id = ?').get(id);
+    upRota.run(id, ja ? ja.dia : dia, txt(r.driverId, 30), txt(r.driverName, 80) || 'Motorista', txt(r.licensePlate, 12),
+      txt(r.status, 20), Number(r.delivered) || 0, Number(r.pending) || 0, Number(r.failed) || 0, em);
+    for (const u of Array.isArray(r.unidades) ? r.unidades.slice(0, 600) : []) {
+      const uid = txt(u.id, 30);
+      if (!/^\d+$/.test(uid)) continue;
+      const st = STATUS_UNIDADE.has(u.status) ? u.status : txt(u.status, 20) || 'pending';
+      upUni.run(uid, id, ja ? ja.dia : dia, st, em); unidades += 1;
+    }
+  }
+  return { rotas: rotas.length, unidades };
+}
+
+// Para cada unidade: em qual rota/dia foi entregue (a primeira entrega vale).
+function entregasPagas(db, ate) {
+  const linhas = db.prepare(`SELECT u.unidade, u.dia, u.route_id, r.motorista, r.driver_id FROM ml_unidades u
+    JOIN ml_rotas r ON r.route_id = u.route_id WHERE u.status = 'delivered' AND u.dia <= ? ORDER BY u.dia, u.atualizado`).all(ate);
+  const pago = new Map();
+  for (const l of linhas) if (!pago.has(l.unidade)) pago.set(l.unidade, l);
+  return pago;
+}
+
+function resumo(db, semanaIni, agora = Date.now()) {
+  garantir(db);
+  const hoje = entregas.hoje(agora);
+  const ini = semanaIni && RE_DIA.test(semanaIni) ? entregas.inicioSemana(semanaIni) : entregas.inicioSemana(hoje);
+  const dias = entregas.diasDaSemana(ini);
+  const fim = dias[6];
+  const cfg = entregas.config(db);
+  const pagas = entregasPagas(db, fim);
+  const rotas = db.prepare('SELECT * FROM ml_rotas WHERE dia BETWEEN ? AND ? ORDER BY dia, motorista').all(ini, fim);
+  const porMotorista = new Map();
+  const m = (r) => {
+    const k = r.driver_id || r.motorista;
+    if (!porMotorista.has(k)) porMotorista.set(k, { motorista: r.motorista, placa: r.placa, rotas: 0, levou: 0, entregues: 0, falhas: 0, semBaixa: 0, valor: 0, dias: Object.fromEntries(dias.map((d) => [d, { levou: 0, entregues: 0, falhas: 0 }])) });
+    return porMotorista.get(k);
+  };
+  for (const r of rotas) {
+    const x = m(r); x.rotas += 1;
+    const unis = db.prepare('SELECT unidade, status FROM ml_unidades WHERE route_id = ?').all(r.route_id);
+    const fechada = r.status === 'close' || r.dia < hoje;
+    for (const u of unis) {
+      x.levou += 1; x.dias[r.dia].levou += 1;
+      if (u.status === 'delivered') {
+        const p = pagas.get(u.unidade);
+        if (p && p.route_id === r.route_id) {
+          const v = entregas.valorDoDia(cfg, r.dia);
+          x.entregues += 1; x.valor += v; x.dias[r.dia].entregues += 1;
+        }
+      } else if (u.status === 'failed') { x.falhas += 1; x.dias[r.dia].falhas += 1; }
+      else if (fechada) x.semBaixa += 1;
+    }
+  }
+  const ajustes = new Map(db.prepare('SELECT motorista, valor, nota FROM ml_ajustes WHERE semana = ?').all(ini).map((a) => [a.motorista, a]));
+  const lista = [...porMotorista.values()].map((x) => {
+    const a = ajustes.get(x.motorista);
+    const valor = Math.round(x.valor * 100) / 100;
+    return { ...x, valor, ajuste: a ? a.valor : 0, notaAjuste: a ? a.nota || '' : '', aPagar: Math.round((valor + (a ? a.valor : 0)) * 100) / 100 };
+  });
+  return {
+    semana: { inicio: ini, fim }, hoje, config: cfg, ml: configMl(db), motoristas: lista,
+    total: Math.round(lista.reduce((a, x) => a + x.aPagar, 0) * 100) / 100,
+    ultimaLeitura: (db.prepare('SELECT MAX(atualizado) AS em FROM ml_rotas').get() || {}).em || null
+  };
+}
+
+// Conferência de um dia (normalmente o de ontem): falhas e o que aconteceu com elas, e pacotes sem baixa.
+function conferencia(db, dia, agora = Date.now()) {
+  garantir(db);
+  const hoje = entregas.hoje(agora);
+  if (!RE_DIA.test(dia || '')) dia = hoje;
+  const rotas = db.prepare('SELECT * FROM ml_rotas WHERE dia = ? ORDER BY motorista').all(dia);
+  const falhas = []; const semBaixa = []; const abertas = [];
+  for (const r of rotas) {
+    const fechada = r.status === 'close' || dia < hoje;
+    if (!fechada) abertas.push({ motorista: r.motorista, pendentes: r.pendentes });
+    for (const u of db.prepare('SELECT unidade, status FROM ml_unidades WHERE route_id = ?').all(r.route_id)) {
+      if (u.status === 'failed') {
+        const depois = db.prepare(`SELECT u.dia, u.status, r2.motorista FROM ml_unidades u JOIN ml_rotas r2 ON r2.route_id = u.route_id
+          WHERE u.unidade = ? AND u.route_id != ? AND u.dia >= ? ORDER BY u.dia`).all(u.unidade, r.route_id, dia);
+        const entregue = depois.find((d) => d.status === 'delivered');
+        falhas.push({
+          unidade: u.unidade, motorista: r.motorista,
+          destino: entregue ? `entregue em ${entregue.dia.split('-').reverse().slice(0, 2).join('/')} por ${entregue.motorista}`
+            : depois.length ? `voltou para rota em ${depois[0].dia.split('-').reverse().slice(0, 2).join('/')} com ${depois[0].motorista}`
+            : 'ainda não voltou para rota: precisa estar de volta na agência'
+        });
+      } else if (u.status !== 'delivered' && fechada) semBaixa.push({ unidade: u.unidade, motorista: r.motorista, status: u.status });
+    }
+  }
+  return { dia, rotas: rotas.map((r) => ({ motorista: r.motorista, status: r.status, entregues: r.entregues, pendentes: r.pendentes, falhas: r.falhas })), falhas, semBaixa, abertas };
+}
+
+// Aviso no celular (ntfy) uma vez por dia, às 21:30: resumo das rotas e pacotes sem baixa.
+function avisoDiario(db, dataDir, agora = Date.now(), fetchFn = fetch) {
+  const local = new Date(agora - 3 * 3600_000);
+  const hm = local.getUTCHours() * 60 + local.getUTCMinutes();
+  if (hm < 21 * 60 + 30) return false;
+  const cm = configMl(db); if (!cm.ligado || !cm.aviso) return false;
+  const dia = entregas.hoje(agora);
+  const marca = path.join(dataDir, 'rotas-ml-aviso.txt');
+  try { if (fs.readFileSync(marca, 'utf8').trim() === dia) return false; } catch { /* primeiro */ }
+  const c = conferencia(db, dia, agora);
+  if (!c.rotas.length) return false;
+  fs.writeFileSync(marca, dia);
+  let topico = '';
+  try { topico = JSON.parse(fs.readFileSync(path.join(dataDir, 'monitor.json'), 'utf8')).topico || ''; } catch { /* sem monitor */ }
+  if (!topico) return false;
+  const linhas = c.rotas.map((r) => `${r.motorista}: ${r.entregues} entregues, ${r.falhas} falhas${r.pendentes ? `, ${r.pendentes} pendentes` : ''}${r.status === 'close' ? '' : ' (rota aberta)'}`);
+  if (c.semBaixa.length) linhas.push(`Atenção: ${c.semBaixa.length} pacote(s) sem baixa.`);
+  if (c.falhas.length) linhas.push(`${c.falhas.length} falha(s): conferir amanhã se voltaram para a agência.`);
+  const titulo = 'Rotas do Mercado Livre de hoje';
+  fetchFn(`https://ntfy.sh/${encodeURIComponent(topico)}`, { method: 'POST', headers: { Title: `=?UTF-8?B?${Buffer.from(titulo).toString('base64')}?=`, Tags: 'truck' }, body: linhas.join('\n') }).catch(() => {});
+  return true;
+}
+
+module.exports = { garantir, registrar, resumo, conferencia, avisoDiario, configMl, salvarConfigMl, ajustar };

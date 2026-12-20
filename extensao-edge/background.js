@@ -131,7 +131,20 @@ async function enviarDiagnostico(amostra) {
   } catch { /* sem site */ }
 }
 
+async function enviarRotas(dia, rotas) {
+  const { servidor, chave } = await config();
+  if (!chave) return;
+  try {
+    const resp = await fetch(`${servidor}/api/extensao/rotas`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${chave}` }, body: JSON.stringify({ dia, rotas })
+    });
+    const d = await resp.json().catch(() => ({}));
+    await guardarStatus('rotas', resp.ok ? { situacao: 'sucesso', detalhe: `${d.rotas} rota(s), ${d.unidades} pacote(s)` } : { situacao: 'erro_envio', detalhe: d.erro || `O site respondeu ${resp.status}.` });
+  } catch { await guardarStatus('rotas', { situacao: 'erro_envio', detalhe: 'Não consegui falar com o site.' }); }
+}
+
 chrome.runtime.onMessage.addListener((msg) => {
+  if (msg && msg.tipo === 'gobox-rotas' && Array.isArray(msg.rotas)) enviarRotas(msg.dia, msg.rotas.slice(0, 40));
   if (msg && msg.tipo === 'gobox-diagnostico' && msg.amostra) enviarDiagnostico(msg.amostra);
   if (msg && msg.tipo === 'gobox-sincronizar' && NOMES[msg.fonte]) enviar(msg);
   if (msg && msg.tipo === 'gobox-sacas' && Array.isArray(msg.envios)) enviarSacas(msg.envios.slice(0, 60));

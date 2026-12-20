@@ -223,6 +223,13 @@ function createApp({ config, db, robo = null }) {
     res.json(sacas.registrar(db, lista));
   });
 
+  // Rotas dos motoristas (Monitoramento de entregas do ML), lidas pela extensão no S23.
+  const rotasMl = require('./rotas-ml');
+  app.post('/api/extensao/rotas', extensaoLimiter, exigirChaveExtensao, express.json({ limit: '512kb' }), (req, res) => {
+    try { res.json(rotasMl.registrar(db, req.body || {})); } catch (e) { res.status(e.status || 500).json({ erro: e.message }); }
+  });
+  setInterval(() => { try { rotasMl.avisoDiario(db, config.DATA_DIR); } catch (e) { console.error('[rotas-ml] aviso', e.message); } }, 5 * 60_000).unref();
+
   // Diagnóstico: formato (sem dados de clientes) das respostas do Monitoramento de entregas do ML.
   app.post('/api/extensao/diagnostico', extensaoLimiter, exigirChaveExtensao, express.json({ limit: '256kb' }), (req, res) => {
     const a = req.body && req.body.amostra;
@@ -594,6 +601,10 @@ function createApp({ config, db, robo = null }) {
     try { res.json(fn(req)); } catch (e) { res.status(e.status || 400).json({ erro: e.message }); }
   };
   admin.get('/entregas', requireAdmin, entregasRota((req) => entregas.resumo(db, req.query.semana ? String(req.query.semana) : null)));
+  admin.get('/entregas/ml', requireAdmin, entregasRota((req) => require('./rotas-ml').resumo(db, req.query.semana ? String(req.query.semana) : null)));
+  admin.put('/entregas/ml/config', requireAdmin, entregasRota((req) => require('./rotas-ml').salvarConfigMl(db, req.body || {})));
+  admin.put('/entregas/ml/ajuste', requireAdmin, entregasRota((req) => require('./rotas-ml').ajustar(db, req.body || {})));
+  admin.get('/entregas/ml/conferencia', requireAdmin, entregasRota((req) => require('./rotas-ml').conferencia(db, String(req.query.dia || ''))));
   admin.get('/entregas/conferencia', requireAdmin, entregasRota((req) => entregas.conferencia(db, String(req.query.dia || entregas.hoje()))));
   admin.put('/entregas/config', requireAdmin, entregasRota((req) => entregas.salvarConfig(db, req.body || {})));
   admin.post('/entregas/pessoas', requireAdmin, entregasRota((req) => entregas.criarPessoa(db, req.body || {})));
