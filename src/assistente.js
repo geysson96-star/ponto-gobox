@@ -205,9 +205,9 @@ async function falar({ texto: t, voz }, opcoes = {}) {
   if (!chave) throw Object.assign(new Error('Sem chave do Gemini.'), { status: 503 });
   const nomeVoz = VOZES.includes(voz) ? voz : 'Kore';
   const base = process.env.GEMINI_URL || 'https://generativelanguage.googleapis.com';
-  const modelos = [...new Set([process.env.GEMINI_MODELO_VOZ, 'gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts', 'gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts'].filter(Boolean))];
+  const modelos = [...new Set([process.env.GEMINI_MODELO_VOZ, 'gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts', 'gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts'].filter(Boolean))];
   const corpo = {
-    contents: [{ parts: [{ text: `Leia em português do Brasil, com voz natural, simpática e no ritmo de uma conversa: ${frase}` }] }],
+    contents: [{ parts: [{ text: frase }] }],
     generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: nomeVoz } } } }
   };
   let r; let d = {};
