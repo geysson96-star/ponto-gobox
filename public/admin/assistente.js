@@ -105,7 +105,7 @@
     if (ouvindo) { window.GoBoxApp.parar(); return; }
     speechSynthesis && speechSynthesis.cancel(); if (audioAtual) audioAtual.pause();
     window.GoBoxAppVoz = async (tipo, texto) => {
-      if (tipo === 'ouvindo') { ouvindo = true; $('#mic').classList.add('ouvindo'); estado('Ouvindo…'); modo('ouvindo'); ultima('Pode falar…'); }
+      if (tipo === 'ouvindo') { ouvindo = true; $('#mic').classList.add('ouvindo'); estado('Ouvindo…'); modo('ouvindo'); ultima('Ouvindo…'); }
       else if (tipo === 'parcial') $('#pergunta').value = texto;
       else if (tipo === 'final') { ouvindo = false; $('#mic').classList.remove('ouvindo'); modo(null); if (texto.trim()) await perguntar(texto.trim()); else estado('Não entendi. Tente de novo.'); }
       else { ouvindo = false; $('#mic').classList.remove('ouvindo'); modo(null); estado('Toque no microfone e fale'); }
@@ -119,7 +119,7 @@
     speechSynthesis && speechSynthesis.cancel(); if (audioAtual) audioAtual.pause();
     rec = new Reconhecer(); rec.lang = 'pt-BR'; rec.interimResults = true; rec.maxAlternatives = 1;
     let final = '';
-    rec.onstart = () => { ouvindo = true; $('#mic').classList.add('ouvindo'); estado('Ouvindo…'); modo('ouvindo'); ultima('Pode falar…'); };
+    rec.onstart = () => { ouvindo = true; $('#mic').classList.add('ouvindo'); estado('Ouvindo…'); modo('ouvindo'); ultima('Ouvindo…'); };
     rec.onresult = (ev) => {
       let parcial = '';
       for (const r of ev.results) { if (r.isFinal) final = r[0].transcript; else parcial += r[0].transcript; }
@@ -160,7 +160,7 @@
       if (!m) return;
       const resto = t.slice(m.index + m[0].length).trim();
       if (resto.length > 2) comando(resto);
-      else { aguardandoComando = true; bip(); estado('Pode falar…'); modo('ouvindo'); ultima('Pode falar…'); setTimeout(() => { if (aguardandoComando) { aguardandoComando = false; modo(null); estado('Diga “Olá, GoBox” e a pergunta'); } }, 8000); }
+      else { aguardandoComando = true; bip(); estado('Pode falar…'); modo('ouvindo'); ultima('Ouvindo…'); setTimeout(() => { if (aguardandoComando) { aguardandoComando = false; modo(null); estado('Diga “Olá, GoBox” e a pergunta'); } }, 8000); }
     };
     recAlexa.onerror = (ev) => { if (ev.error === 'not-allowed') { desligarAlexa(); estado('Permita o microfone para este site.'); } };
     recAlexa.onend = () => { recAlexa = null; if (alexa && !falando && !ocupado) setTimeout(ouvirSempre, 400); };

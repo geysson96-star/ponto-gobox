@@ -11,9 +11,9 @@
 <link rel="apple-touch-icon" href="/assets/cubo.png">
 <link rel="stylesheet" href="/admin/servidor.css?v=3">
 <link rel="stylesheet" href="/admin/assistente.css?v=7">
-<link rel="stylesheet" href="/admin/deck.css?v=7">
+<link rel="stylesheet" href="/admin/deck.css?v=8">
 <script src="/admin/deck.js?v=4" defer></script>
-<script src="/admin/assistente.js?v=13" defer></script>
+<script src="/admin/assistente.js?v=14" defer></script>
 </head>
 <body>
 <p id="estado" class="sr-only" aria-live="polite"></p>
@@ -44,9 +44,9 @@
     <button type="button" class="botao pequeno">Como fecha o mês, pela projeção?</button>
   </div>
   </details>
-  <p id="ultima" class="as-ultima" aria-live="polite">Toque no microfone e fale</p>
+  <p id="ultima" class="as-ultima" aria-live="polite"></p>
   <p id="escuta-estado" class="as-escuta" hidden></p>
-  <form id="form" class="as-form" autocomplete="off">
+  <form id="form" class="as-form" hidden autocomplete="off">
     <button type="button" id="mic" class="as-mic" aria-label="Falar com o GoBox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
     <input id="pergunta" placeholder="Pergunte algo…" aria-label="Pergunta">
     <button class="botao" aria-label="Enviar">➤</button>

@@ -54,3 +54,5 @@ body.pensando .barra-luz { animation: respirarBarra 1s ease-in-out infinite; }
 #chat { padding-top: 4px; }
 .as-escuta { margin: -6px 0 4px; text-align: center; font-size: 12px; color: var(--suave); }
 .as-escuta.desligada { color: var(--erro); font-weight: 600; cursor: pointer; text-decoration: underline; }
+#form[hidden] { display: none !important; }
+.as-ultima:empty { display: none; }
