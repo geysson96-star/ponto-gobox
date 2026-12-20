@@ -103,7 +103,7 @@
     rec.onerror = (ev) => { estado(ev.error === 'not-allowed' ? 'Permita o microfone para este site.' : 'Não entendi. Tente de novo.'); };
     rec.onend = async () => {
       ouvindo = false; $('#mic').classList.remove('ouvindo'); if (document.body.classList.contains('ouvindo')) modo(null);
-      if (final.trim()) await perguntar(final.trim()); else estado(alexa ? 'Diga “Olá, GoBox” e a pergunta' : 'Toque no círculo e fale');
+      if (final.trim()) await perguntar(final.trim()); else estado(alexa ? 'Diga “Olá, Go Box” e a pergunta' : 'Toque no círculo e fale');
       if (alexa) ouvirSempre();
     };
     rec.start();
@@ -135,11 +135,11 @@
       if (!m) return;
       const resto = t.slice(m.index + m[0].length).trim();
       if (resto.length > 2) comando(resto);
-      else { aguardandoComando = true; bip(); estado('Pode falar…'); modo('ouvindo'); ultima('Pode falar…'); setTimeout(() => { if (aguardandoComando) { aguardandoComando = false; modo(null); estado('Diga “Olá, GoBox” e a pergunta'); } }, 8000); }
+      else { aguardandoComando = true; bip(); estado('Pode falar…'); modo('ouvindo'); ultima('Pode falar…'); setTimeout(() => { if (aguardandoComando) { aguardandoComando = false; modo(null); estado('Diga “Olá, Go Box” e a pergunta'); } }, 8000); }
     };
     recAlexa.onerror = (ev) => { if (ev.error === 'not-allowed') { desligarAlexa(); estado('Permita o microfone para este site.'); } };
     recAlexa.onend = () => { recAlexa = null; if (alexa && !falando && !ocupado) setTimeout(ouvirSempre, 400); };
-    try { recAlexa.start(); estado('Diga “Olá, GoBox” e a pergunta'); } catch { recAlexa = null; setTimeout(ouvirSempre, 1500); }
+    try { recAlexa.start(); estado('Diga “Olá, Go Box” e a pergunta'); } catch { recAlexa = null; setTimeout(ouvirSempre, 1500); }
   }
   function pararDeOuvir() { if (recAlexa) { const r = recAlexa; recAlexa = null; r.onend = null; try { r.abort(); } catch { /* já parou */ } } }
   async function comando(t) {
@@ -156,7 +156,7 @@
   }
   function desligarAlexa() {
     alexa = false; aguardandoComando = false; pararDeOuvir(); document.body.classList.remove('modo-alexa');
-    $('#alexa').classList.remove('ligado'); $('#alexa').textContent = 'Ligar escuta contínua (diga “Olá, GoBox”)';
+    $('#alexa').classList.remove('ligado'); $('#alexa').textContent = 'Ligar escuta contínua (diga “Olá, Go Box”)';
     if (travaTela) { travaTela.release().catch(() => {}); travaTela = null; }
     estado('Toque no círculo e fale');
     try { localStorage.setItem('gobox-alexa', '0'); } catch { /* sem armazenamento */ }
@@ -177,7 +177,7 @@
       historico.push({ de: 'voce', texto }, { de: 'assistente', texto: r.resposta });
       estado('Respondendo…');
       await falar(r.resposta);
-      estado(alexa ? 'Diga “Olá, GoBox” e a pergunta' : 'Toque no círculo e fale');
+      estado(alexa ? 'Diga “Olá, Go Box” e a pergunta' : 'Toque no círculo e fale');
       if (!alexa && $('#continuo').checked && Reconhecer) setTimeout(ouvir, 300);
     } catch (e) { espera.remove(); modo(null); ultima('Não consegui responder agora.'); msg('assistente', /fetch|network/i.test(e.message) ? 'Sem internet ou o endereço do servidor mudou. Abra o link mais recente.' : e.message); estado('Toque no círculo e fale'); }
     finally { ocupado = false; if (!falando) modo(null); }
@@ -224,7 +224,7 @@
   $('#ouvir-voz').addEventListener('click', async () => {
     const b = $('#ouvir-voz'); b.disabled = true; b.textContent = '…';
     const antes = $('#falar').checked; $('#falar').checked = true;
-    await falar('Oi, Geysson! Eu sou o assistente da GoBox. Essa é a minha voz.');
+    await falar('Oi, Geysson! Eu sou o Go Box, seu assistente. Essa é a minha voz.');
     $('#falar').checked = antes; b.disabled = false; b.textContent = 'Ouvir';
   });
   $('#mic').addEventListener('click', () => { if (alexa) { pararDeOuvir(); } ouvir(); });

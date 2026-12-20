@@ -1,6 +1,6 @@
 {
-  "name": "Box · GoBox",
-  "short_name": "Box",
+  "name": "Go Box",
+  "short_name": "Go Box",
   "start_url": "/admin/assistente.html",
   "display": "fullscreen",
   "background_color": "#0B1020",
