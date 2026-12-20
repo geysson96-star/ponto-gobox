@@ -1,6 +1,6 @@
 'use strict';
 // GoBox Deck (estilo Stream Deck): teclas coloridas com ícone branco e luz de status,
-// e a barra de luz embaixo, que vira espectro de áudio quando o Go Box fala.
+// e a barra de luz embaixo, que vira espectro de áudio quando o GoBox fala.
 // Usado em /admin/assistente.html. Para uma função nova virar tecla: entra em TECLAS.
 (function () {
   const $ = (s) => document.querySelector(s);
@@ -58,7 +58,7 @@
 
   // cor: fundo da tecla. estado(d) → [ok|alerta|erro, texto curto]. info(d) → linha pequena.
   const TECLAS = [
-    { id: 'gobox', nome: 'Go Box', icone: 'mic', cor: 'laranja', acao: 'falar' },
+    { id: 'gobox', nome: 'GoBox', icone: 'mic', cor: 'laranja', acao: 'falar' },
     { id: 'faturamento', nome: 'Faturamento', icone: 'grafico', cor: 'azul', link: '/admin/#financeiro', info: (d) => (neg(d).ganhoHoje != null ? `hoje ${brl(neg(d).ganhoHoje)}` : '') },
     { id: 'entregas', nome: 'Entregas', icone: 'moto', cor: 'verde', link: '/admin/#entregas', info: (d) => (neg(d).rota ? `${neg(d).rota.entregues}/${neg(d).rota.levados}` : '') },
     { id: 'pacotes', nome: 'Pacotes', icone: 'caixa', cor: 'roxo', link: '/admin/#pacotes', info: (d) => (neg(d).naAgencia != null ? `${neg(d).naAgencia} na loja` : '') },

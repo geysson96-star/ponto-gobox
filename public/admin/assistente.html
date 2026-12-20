@@ -5,19 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#001866">
 <meta name="robots" content="noindex, nofollow">
-<title>Go Box</title>
+<title>GoBox</title>
 <link rel="manifest" href="/admin/assistente.webmanifest">
 <link rel="icon" href="/assets/cubo.png">
 <link rel="apple-touch-icon" href="/assets/cubo.png">
 <link rel="stylesheet" href="/admin/servidor.css?v=3">
 <link rel="stylesheet" href="/admin/assistente.css?v=6">
 <link rel="stylesheet" href="/admin/deck.css?v=3">
-<script src="/admin/deck.js?v=2" defer></script>
-<script src="/admin/assistente.js?v=7" defer></script>
+<script src="/admin/deck.js?v=3" defer></script>
+<script src="/admin/assistente.js?v=8" defer></script>
 </head>
 <body>
 <header class="topo">
-  <div><h1>Go Box</h1><p id="estado" class="resumo">Toque na tecla Go Box e fale</p></div>
+  <div><h1>GoBox</h1><p id="estado" class="resumo">Toque na tecla GoBox e fale</p></div>
   <button id="abrir-memoria" class="redondo" aria-label="Memória da empresa">☰</button>
 </header>
 
@@ -36,9 +36,9 @@
     <p id="deck-resumo" class="deck-resumo">Carregando…</p>
     <p id="deck-dica" class="deck-dica" hidden>Toque para esconder ou mostrar · segure e arraste para mudar a ordem.</p>
     <div class="deck-grade" id="deck-teclas"></div>
-    <button type="button" id="orbe" class="barra-luz" aria-label="Falar com o Go Box"><canvas id="barra-espectro"></canvas></button>
+    <button type="button" id="orbe" class="barra-luz" aria-label="Falar com o GoBox"><canvas id="barra-espectro"></canvas></button>
   </section>
-  <p id="ultima" class="as-ultima" aria-live="polite">Diga “Olá, Go Box” ou toque na tecla Go Box.</p>
+  <p id="ultima" class="as-ultima" aria-live="polite">Diga “Olá, GoBox” ou toque na tecla GoBox.</p>
   <details class="as-conversa"><summary>Conversa</summary>
   <div id="mensagens" class="as-mensagens" aria-live="polite"></div>
   <div class="as-sugestoes" id="sugestoes">
@@ -53,7 +53,7 @@
     <input id="pergunta" placeholder="Pergunte ou diga “lembra que…”" aria-label="Pergunta">
     <button class="botao" aria-label="Enviar">➤</button>
   </form>
-  <button type="button" id="alexa" class="botao as-alexa">Ligar escuta contínua (diga “Olá, Go Box”)</button>
+  <button type="button" id="alexa" class="botao as-alexa">Ligar escuta contínua (diga “Olá, GoBox”)</button>
   <label class="as-chave"><input type="checkbox" id="falar" checked> Responder em voz alta</label>
   <div class="as-voz">
     <label for="voz">Voz</label>
