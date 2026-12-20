@@ -34,8 +34,3 @@ if adb -s "$A" install -r "$HOME/app/GoBox.apk" | grep -q Success; then
   echo "$(date) app GoBox atualizado ($NOME)" >> "$LOG"
 fi
 
-# Extensão GoBox: se os arquivos mudaram, recarrega no navegador do S23 (senão ele usa a versão em cache).
-H=$(cat "$HOME/gobox-consulta/extensao-edge/"*.js "$HOME/gobox-consulta/extensao-edge/manifest.json" 2>/dev/null | sha256sum | cut -c1-16)
-if [ "$H" != "$(cat "$HOME/.extensao-hash" 2>/dev/null)" ] && curl -s --max-time 3 http://127.0.0.1:9222/json/version >/dev/null; then
-  ( cd "$HOME/gobox-consulta" && timeout 60 node scripts/recarregar-extensao.js ) && echo "$H" > "$HOME/.extensao-hash"
-fi
