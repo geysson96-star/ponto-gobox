@@ -13,7 +13,9 @@ if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/consulta)" ]; then
   git reset -q --hard origin/consulta
   npm ci --omit=dev --no-audit --no-fund >/dev/null 2>&1
   if ! git diff --quiet "$ANTES" HEAD -- robo-whatsapp/package-lock.json; then (cd robo-whatsapp && npm ci --omit=dev --no-audit --no-fund >/dev/null 2>&1); fi
-  pm2 restart gobox-site navegador >/dev/null
+  pm2 restart gobox-site >/dev/null
+  # O navegador só reinicia se mudou a extensão ou o script dele (reiniciar derruba logins e abas abertas).
+  git diff --quiet "$ANTES" HEAD -- extensao-edge scripts/navegador-tela-s23.sh || pm2 restart navegador >/dev/null
   git diff --quiet "$ANTES" HEAD -- robo-whatsapp src/config.js || pm2 restart robo >/dev/null 2>&1
   git diff --quiet "$ANTES" HEAD -- scripts/controle-s23.sh || pm2 restart controle >/dev/null 2>&1
   echo "$(date) atualizado para $(git rev-parse --short HEAD)" >> "$HOME/atualizacoes.log"

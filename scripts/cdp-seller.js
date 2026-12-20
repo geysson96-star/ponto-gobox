@@ -11,7 +11,7 @@ const limpa = (o) => JSON.parse(JSON.stringify(o, (k, v) => (SENS.test(k) ? '•
   const ctx = b.contexts()[0];
   let p = ctx.pages().find((x) => /seller\.shopee|accounts\.shopee/.test(x.url()));
   console.log('aba:', p ? p.url().slice(0, 100) : 'nenhuma');
-  if (!p) { await b.close(); return; }
+  if (!p) { p = await ctx.newPage(); }
   const vistos = [];
   p.on('response', async (r) => {
     const u = r.url(); if (!/seller\.shopee\.com\.br\/api/.test(u)) return;
