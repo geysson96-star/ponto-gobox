@@ -299,8 +299,11 @@
     input.checked = Boolean(m.descontar);
     return [
       el('label', { class: 'fin-chave', for: 'fin-desc-ml' }, input, el('span', { class: 'fin-chave-trilho', 'aria-hidden': 'true' }), 'Mercado Livre sem o custo das entregas'),
-      el('div', { class: 'liq-num menos' }, el('span', {}, `Mercado Livre ${val(d.ml.total)} · motoristas: ${num(m.entregues)} entregues`), el('b', {}, `− ${val(m.valor)}`)),
-      m.descontar ? el('div', { class: 'liq-num' }, el('span', {}, 'Mercado Livre líquido'), el('b', {}, val(m.liquido))) : null
+      el('div', { class: 'liq-num menos' }, el('span', {}, `Delivery seg–sáb: ${num(m.segSab ? m.segSab.qtd : 0)} × ${val(m.segSab ? m.segSab.valorPacote : 0)}`), el('b', {}, `− ${val(m.segSab ? m.segSab.valor : 0)}`)),
+      el('div', { class: 'liq-num menos' }, el('span', {}, `Delivery domingo: ${num(m.domingo ? m.domingo.qtd : 0)} × ${val(m.domingo ? m.domingo.valorPacote : 0)}`), el('b', {}, `− ${val(m.domingo ? m.domingo.valor : 0)}`)),
+      m.ajustes ? el('div', { class: 'liq-num menos' }, el('span', {}, 'Ajustes dos motoristas'), el('b', {}, `${m.ajustes > 0 ? '−' : '+'} ${val(Math.abs(m.ajustes))}`)) : null,
+      el('div', { class: 'liq-num' }, el('span', {}, 'Faturamento do Mercado Livre'), el('b', {}, val(d.ml.total))),
+      m.descontar ? el('div', { class: 'liq-num' }, el('span', {}, 'Mercado Livre tirando os motoristas'), el('b', {}, val(m.liquido))) : null
     ];
   }
 

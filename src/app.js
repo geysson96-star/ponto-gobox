@@ -223,6 +223,9 @@ function createApp({ config, db, robo = null }) {
     res.json(sacas.registrar(db, lista));
   });
 
+  // Ponto: saída automática para quem esqueceu de bater a saída (roda a cada 30 min no S23).
+  try { const ps = require('./ponto-saida').criar({ config, dataDir: config.DATA_DIR }); app.locals.pontoSaida = ps; if (process.env.PONTO_SAIDA_AUTO === '1') ps.ligar(); } catch (e) { console.error('[ponto] saída automática', e.message); }
+
   // Rotas dos motoristas (Monitoramento de entregas do ML), lidas pela extensão no S23.
   const rotasMl = require('./rotas-ml');
   app.post('/api/extensao/rotas', extensaoLimiter, exigirChaveExtensao, express.json({ limit: '512kb' }), (req, res) => {

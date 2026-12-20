@@ -110,6 +110,7 @@ function ajustar(db, b = {}) {
 }
 
 const RE_DIA = /^\d{4}-\d{2}-\d{2}$/;
+const dowDia = (dia) => new Date(`${dia}T12:00:00Z`).getUTCDay();
 const txt = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
 const STATUS_UNIDADE = new Set(['delivered', 'failed', 'pending', 'in_route', 'not_visited']);
 
@@ -215,18 +216,23 @@ function resumo(db, semanaIni, agora = Date.now()) {
 function totalMes(db, mes) {
   garantir(db);
   const cfg = entregas.config(db);
-  let entregues = 0; let valor = 0;
+  let entregues = 0; let valor = 0; const semana = { qtd: 0, valor: 0 }; const domingo = { qtd: 0, valor: 0 };
+  const soma = (dia, n) => {
+    const v = entregas.valorDoDia(cfg, dia); const alvo = dowDia(dia) === 0 ? domingo : semana;
+    alvo.qtd += n; alvo.valor += n * v; entregues += n; valor += n * v;
+  };
   for (const p of entregasPagas(db, `${mes}-31`).values()) {
     if (!p.dia.startsWith(mes)) continue;
-    const ed = edicao(db, p.dia, p.motorista);
-    if (ed) continue; // dia editado à mão: conta o valor editado (somado abaixo)
-    entregues += 1; valor += entregas.valorDoDia(cfg, p.dia);
+    if (edicao(db, p.dia, p.motorista)) continue; // dia editado à mão: conta o valor editado (somado abaixo)
+    soma(p.dia, 1);
   }
-  for (const e of db.prepare("SELECT dia, entregues FROM ml_edicoes WHERE dia LIKE ?").all(`${mes}-%`)) {
-    entregues += e.entregues; valor += e.entregues * entregas.valorDoDia(cfg, e.dia);
-  }
-  for (const a of db.prepare('SELECT valor FROM ml_ajustes WHERE semana LIKE ?').all(`${mes}-%`)) valor += a.valor;
-  return { entregues, valor: Math.round(valor * 100) / 100 };
+  for (const e of db.prepare("SELECT dia, entregues FROM ml_edicoes WHERE dia LIKE ?").all(`${mes}-%`)) soma(e.dia, e.entregues);
+  let ajustes = 0;
+  for (const a of db.prepare('SELECT valor FROM ml_ajustes WHERE semana LIKE ?').all(`${mes}-%`)) ajustes += a.valor;
+  valor += ajustes;
+  const r2 = (v) => Math.round(v * 100) / 100;
+  return { entregues, valor: r2(valor), segSab: { qtd: semana.qtd, valorPacote: cfg.valorPacote, valor: r2(semana.valor) },
+    domingo: { qtd: domingo.qtd, valorPacote: cfg.valorDomingo, valor: r2(domingo.valor) }, ajustes: r2(ajustes) };
 }
 
 // Conferência de um dia (normalmente o de ontem): falhas e o que aconteceu com elas, e pacotes sem baixa.

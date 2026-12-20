@@ -55,7 +55,8 @@ test('rotas ML: edição à mão do dia, insucessos informados pelo motorista e 
   let r = ml.resumo(db, '2026-12-21', T('2026-12-22', 9));
   const a = r.motoristas[0];
   assert.equal(a.entregues, 3); assert.equal(a.valor, 4.5); assert.equal(a.dias['2026-12-21'].editado, 'baixa manual');
-  assert.deepEqual(ml.totalMes(db, '2026-12'), { entregues: 3, valor: 4.5 });
+  const tm = ml.totalMes(db, '2026-12');
+  assert.equal(tm.entregues, 3); assert.equal(tm.valor, 4.5); assert.equal(tm.segSab.qtd, 3); assert.equal(tm.domingo.qtd, 0);
   ml.editarDia(db, { dia: '2026-12-21', motorista: 'Ana', limpar: true });
   r = ml.resumo(db, '2026-12-21', T('2026-12-22', 9));
   assert.equal(r.motoristas[0].entregues, 2);
