@@ -124,7 +124,7 @@ input:focus,select:focus{border-color:var(--navy);outline:none}
 .cartao .s{font-size:12.5px;color:var(--muted)}
 .cartao .s b{color:var(--ink);font-weight:600}
 .bola{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:0}
-.bola.correios{background:#0B4EA2}.bola.ml{background:#FFD100}.bola.shopee{background:#EE4D2D}
+.bola.correios{background:#0B4EA2}.bola.ml{background:#F2A900}.bola.shopee{background:#EE4D2D}
 .secao{margin-top:22px}
 .secao>h2{font-size:17px;margin-bottom:10px}
 .secao>p{margin:-4px 0 12px;color:var(--muted);font-size:13px}

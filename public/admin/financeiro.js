@@ -43,7 +43,7 @@
   }
 
   const NOME = { shopee: 'Shopee SPX', ml: 'Mercado Livre', correios: 'Correios' };
-  const COR = { shopee: '#EE4D2D', ml: '#C99A00', correios: '#0B4EA2' };
+  const COR = { shopee: '#EE4D2D', ml: '#F2A900', correios: '#0B4EA2' };
   const svgNovo = (tag, attrs) => { const n = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, v); return n; };
   const pct = (v, t) => (t ? `${Math.round((v / t) * 1000) / 10}%`.replace('.', ',') : '0%');
   // Rosca (estilo app de banco): fatias por empresa com fresta branca, total no meio e legenda com valor e %.

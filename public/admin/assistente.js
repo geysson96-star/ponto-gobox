@@ -23,7 +23,7 @@
     return d;
   }
   function estado(t) { $('#estado').textContent = t; }
-  function modo(m) { document.body.classList.remove('ouvindo', 'pensando', 'falando'); if (m) document.body.classList.add(m); }
+  function modo(m) { document.body.classList.remove('ouvindo', 'pensando', 'falando'); if (m) document.body.classList.add(m); if (window.GoBoxDeck) window.GoBoxDeck.modo(m); }
   function ultima(t) { $('#ultima').textContent = t; }
   // Comandos de voz que abrem telas, sem passar pelo Gemini.
   const TELAS = [
@@ -60,10 +60,11 @@
       falando = true; pararDeOuvir();
       try {
         const r = await api('/assistente/voz', { method: 'POST', body: { texto, voz } });
-        modo('falando');
         await new Promise((ok, falhou) => {
           if (audioAtual) audioAtual.pause();
           audioAtual = new Audio(`/admin/api/assistente/audio/${encodeURIComponent(r.id)}`);
+          if (window.GoBoxDeck) window.GoBoxDeck.conectarAudio(audioAtual);
+          modo('falando');
           audioAtual.onended = ok; audioAtual.onerror = falhou;
           audioAtual.play().catch(falhou);
         });
@@ -103,7 +104,7 @@
     rec.onerror = (ev) => { estado(ev.error === 'not-allowed' ? 'Permita o microfone para este site.' : 'Não entendi. Tente de novo.'); };
     rec.onend = async () => {
       ouvindo = false; $('#mic').classList.remove('ouvindo'); if (document.body.classList.contains('ouvindo')) modo(null);
-      if (final.trim()) await perguntar(final.trim()); else estado(alexa ? 'Diga “Olá, Go Box” e a pergunta' : 'Toque no círculo e fale');
+      if (final.trim()) await perguntar(final.trim()); else estado(alexa ? 'Diga “Olá, Go Box” e a pergunta' : 'Toque na tecla Go Box e fale');
       if (alexa) ouvirSempre();
     };
     rec.start();
@@ -158,7 +159,7 @@
     alexa = false; aguardandoComando = false; pararDeOuvir(); document.body.classList.remove('modo-alexa');
     $('#alexa').classList.remove('ligado'); $('#alexa').textContent = 'Ligar escuta contínua (diga “Olá, Go Box”)';
     if (travaTela) { travaTela.release().catch(() => {}); travaTela = null; }
-    estado('Toque no círculo e fale');
+    estado('Toque na tecla Go Box e fale');
     try { localStorage.setItem('gobox-alexa', '0'); } catch { /* sem armazenamento */ }
   }
 
@@ -177,9 +178,9 @@
       historico.push({ de: 'voce', texto }, { de: 'assistente', texto: r.resposta });
       estado('Respondendo…');
       await falar(r.resposta);
-      estado(alexa ? 'Diga “Olá, Go Box” e a pergunta' : 'Toque no círculo e fale');
+      estado(alexa ? 'Diga “Olá, Go Box” e a pergunta' : 'Toque na tecla Go Box e fale');
       if (!alexa && $('#continuo').checked && Reconhecer) setTimeout(ouvir, 300);
-    } catch (e) { espera.remove(); modo(null); ultima('Não consegui responder agora.'); msg('assistente', /fetch|network/i.test(e.message) ? 'Sem internet ou o endereço do servidor mudou. Abra o link mais recente.' : e.message); estado('Toque no círculo e fale'); }
+    } catch (e) { espera.remove(); modo(null); ultima('Não consegui responder agora.'); msg('assistente', /fetch|network/i.test(e.message) ? 'Sem internet ou o endereço do servidor mudou. Abra o link mais recente.' : e.message); estado('Toque na tecla Go Box e fale'); }
     finally { ocupado = false; if (!falando) modo(null); }
   }
 
@@ -203,7 +204,7 @@
   async function iniciar() {
     try {
       const d = await api('/assistente/memoria');
-      $('#login').hidden = true; $('#chat').hidden = false;
+      $('#login').hidden = true; $('#chat').hidden = false; if (window.GoBoxDeck) window.GoBoxDeck.atualizar();
       if (!d.configurado) { $('#aviso').textContent = 'Falta a chave do Gemini no servidor. No celular, rode: bash scripts/configurar-assistente-s23.sh'; $('#aviso').hidden = false; }
       if (!Reconhecer) { $('#mic').hidden = true; $('#alexa').hidden = true; }
       else { let antes = false; try { antes = localStorage.getItem('gobox-alexa') === '1'; } catch { /* sem armazenamento */ } if (antes) ligarAlexa(); }

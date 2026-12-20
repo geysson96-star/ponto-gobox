@@ -10,12 +10,14 @@
 <link rel="icon" href="/assets/cubo.png">
 <link rel="apple-touch-icon" href="/assets/cubo.png">
 <link rel="stylesheet" href="/admin/servidor.css?v=3">
-<link rel="stylesheet" href="/admin/assistente.css?v=5">
-<script src="/admin/assistente.js?v=6" defer></script>
+<link rel="stylesheet" href="/admin/assistente.css?v=6">
+<link rel="stylesheet" href="/admin/deck.css?v=3">
+<script src="/admin/deck.js?v=2" defer></script>
+<script src="/admin/assistente.js?v=7" defer></script>
 </head>
 <body>
 <header class="topo">
-  <div><h1>Go Box</h1><p id="estado" class="resumo">Toque no círculo e fale</p></div>
+  <div><h1>Go Box</h1><p id="estado" class="resumo">Toque na tecla Go Box e fale</p></div>
   <button id="abrir-memoria" class="redondo" aria-label="Memória da empresa">☰</button>
 </header>
 
@@ -29,19 +31,14 @@
 
 <main id="chat" hidden>
   <p id="aviso" class="as-aviso" hidden></p>
-  <button type="button" id="orbe" class="as-orbe" aria-label="Falar com o Go Box"><span></span></button>
-  <p id="ultima" class="as-ultima" aria-live="polite">Diga “Olá, Go Box” ou toque no círculo.</p>
-  <nav class="atalhos as-icones" aria-label="Atalhos">
-    <a href="/admin/#entregas"><span>🛵</span>Entregadores</a>
-    <a href="/admin/#financeiro"><span>📊</span>Faturamento</a>
-    <a href="/admin/#sacas"><span>👜</span>Sacas</a>
-    <a href="/admin/#pacotes"><span>📦</span>Pacotes</a>
-    <a href="/admin/#ponto"><span>⏱️</span>Ponto</a>
-    <a href="/admin/#notas"><span>🧾</span>Notas</a>
-    <a href="/admin/deck.html"><span>🎛️</span>Deck</a>
-    <a href="/"><span>🔎</span>Consulta</a>
-    <a href="/admin/"><span>☰</span>Painel</a>
-  </nav>
+  <section class="deck" aria-label="GoBox Deck">
+    <div class="deck-cabeca"><span class="deck-marca">Go<b>Box</b> Deck</span><button type="button" id="deck-editar" class="deck-editar" aria-pressed="false">Editar</button></div>
+    <p id="deck-resumo" class="deck-resumo">Carregando…</p>
+    <p id="deck-dica" class="deck-dica" hidden>Toque para esconder ou mostrar · segure e arraste para mudar a ordem.</p>
+    <div class="deck-grade" id="deck-teclas"></div>
+    <button type="button" id="orbe" class="barra-luz" aria-label="Falar com o Go Box"><canvas id="barra-espectro"></canvas></button>
+  </section>
+  <p id="ultima" class="as-ultima" aria-live="polite">Diga “Olá, Go Box” ou toque na tecla Go Box.</p>
   <details class="as-conversa"><summary>Conversa</summary>
   <div id="mensagens" class="as-mensagens" aria-live="polite"></div>
   <div class="as-sugestoes" id="sugestoes">

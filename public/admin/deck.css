@@ -1,47 +1,48 @@
-/* GoBox Deck: botões grandes estilo Stream Deck, com luz de status. */
-.deck-corpo { max-width: 1100px; margin: 0 auto; padding: 16px 16px 40px; }
-.deck-topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
-.deck-acoes { display: flex; gap: 8px; }
-.deck-resumo { margin: 2px 0 0; font-size: 14px; font-weight: 600; color: var(--suave); display: flex; align-items: center; gap: 8px; }
-.deck-resumo::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--suave); flex: none; }
-.deck-resumo.ok { color: var(--ok); } .deck-resumo.ok::before { background: var(--ok); }
-.deck-resumo.alerta { color: var(--alerta); } .deck-resumo.alerta::before { background: var(--alerta); }
-.deck-resumo.erro { color: var(--erro); } .deck-resumo.erro::before { background: var(--erro); }
-.deck-secao { margin: 18px 2px 10px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--suave); }
-.deck-grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-@media (min-width: 560px) { .deck-grade { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@media (min-width: 800px) { .deck-grade { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
-.tecla { position: relative; aspect-ratio: 1; display: flex; flex-direction: column; justify-content: space-between; padding: 12px; border-radius: 18px; border: 1px solid var(--borda); background: #fff; color: var(--texto); text-decoration: none; font: inherit; text-align: left; cursor: pointer; box-shadow: 0 1px 2px rgba(0,24,102,.06), 0 4px 14px rgba(0,24,102,.05); transition: transform .08s, box-shadow .15s; -webkit-tap-highlight-color: transparent; user-select: none; overflow: hidden; }
-.tecla:active { transform: scale(.96); }
-.tecla .icone { font-size: 30px; line-height: 1; }
-.tecla .nome { font-size: 13px; font-weight: 600; line-height: 1.2; }
-.tecla .info { font-size: 11px; color: var(--suave); line-height: 1.25; margin-top: 2px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.tecla .luz { position: absolute; top: 12px; right: 12px; width: 12px; height: 12px; border-radius: 50%; background: var(--suave); }
-.tecla.ok .luz { background: var(--ok); box-shadow: 0 0 0 4px rgba(30,123,60,.14); }
-.tecla.alerta .luz { background: var(--alerta); box-shadow: 0 0 0 4px rgba(178,106,0,.16); }
-.tecla.erro { border-color: var(--erro); background: #FFF4F2; }
-.tecla.erro .luz { background: var(--erro); box-shadow: 0 0 0 4px rgba(196,26,5,.18); animation: piscar 1.2s ease-in-out infinite; }
-.tecla.erro .info { color: var(--erro); }
-.tecla.breve { opacity: .55; border-style: dashed; }
-.tecla.app { background: var(--azul); border-color: var(--azul); color: #fff; }
-.tecla.app .info { color: #C9D2F0; }
-.tecla.app.laranja { background: var(--laranja); border-color: var(--laranja); }
-.tecla.app.laranja .info { color: #FFE1DC; }
-.tecla.app.claro { background: #fff; color: var(--azul); border-color: var(--borda); }
-.tecla.app.claro .info { color: var(--suave); }
-.tecla.mais { border-style: dashed; background: transparent; color: var(--suave); align-items: center; justify-content: center; text-align: center; box-shadow: none; }
-.tecla.mais .icone { font-size: 28px; }
-@keyframes piscar { 50% { opacity: .35; } }
-body.editando .tecla { animation: tremer .35s ease-in-out infinite alternate; }
-body.editando .tecla.escondido { opacity: .3; }
-body.editando .tecla.escondido::after { content: "oculto"; position: absolute; inset: auto 8px 8px auto; font-size: 10px; font-weight: 700; color: var(--erro); }
+/* GoBox Deck — aparelho branco com teclas coloridas (estilo Stream Deck). */
+.deck { position: relative; margin: 4px 0 6px; padding: 16px 16px 26px; border-radius: 26px; background: linear-gradient(180deg, #FFFFFF, #F6F7FB); border: 1px solid #E3E6EF; box-shadow: 0 1px 0 #fff inset, 0 18px 40px rgba(0, 24, 102, .10), 0 4px 10px rgba(0, 24, 102, .05); }
+.deck-cabeca { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 2px 12px; }
+.deck-marca { font-weight: 700; letter-spacing: .02em; color: var(--azul); font-size: 15px; }
+.deck-marca b { color: var(--laranja); }
+.deck-editar { height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--borda); background: #fff; color: var(--azul); font: inherit; font-size: 12px; font-weight: 600; }
+.deck-resumo { margin: 0 2px 12px; font-size: 13px; font-weight: 600; color: var(--suave); display: flex; align-items: center; gap: 8px; }
+.deck-resumo::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+.deck-resumo.ok { color: var(--ok); } .deck-resumo.alerta { color: var(--alerta); } .deck-resumo.erro { color: var(--erro); }
+.deck-grade { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 620px) { .deck-grade { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; } }
+.tecla { --c1: #2F6BFF; --c2: #1D47C7; position: relative; aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px 4px; border: none; border-radius: 16px; color: #fff; text-decoration: none; font: inherit; cursor: pointer; overflow: hidden; background: linear-gradient(155deg, var(--c1), var(--c2)); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 -3px 0 rgba(0,0,0,.12), 0 4px 10px rgba(0,24,102,.14); transition: transform .08s, filter .15s; -webkit-tap-highlight-color: transparent; user-select: none; }
+.tecla::before { content: ""; position: absolute; inset: 0 0 55% 0; background: linear-gradient(180deg, rgba(255,255,255,.22), transparent); pointer-events: none; }
+.tecla:active { transform: scale(.94); filter: brightness(1.08); }
+.tecla svg { width: 42%; height: auto; max-width: 40px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.18)); }
+.tecla .rotulo { font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; line-height: 1.1; text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 1px rgba(0,0,0,.18); }
+.tecla .sub { font-size: 10px; opacity: .88; line-height: 1.1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 1.1em; }
+.tecla .luz { position: absolute; top: 8px; right: 8px; width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,.6); box-shadow: 0 0 0 2px rgba(255,255,255,.9); }
+.tecla .luz.ok { background: #2BD46B; } .tecla .luz.alerta { background: #FFC233; } .tecla .luz.erro { background: #FF2D2D; animation: piscar 1s ease-in-out infinite; }
+.tecla.caiu { --c1: #FF4A3D; --c2: #C41A05; }
+.tecla.breve { filter: saturate(.35); opacity: .6; }
+.c-laranja { --c1: #FF5A36; --c2: #E01600; } .c-azul { --c1: #3C7BFF; --c2: #1F4FD8; } .c-marinho { --c1: #1D3A9E; --c2: #001866; }
+.c-verde { --c1: #3CC86B; --c2: #1E9A4C; } .c-roxo { --c1: #8B5CFF; --c2: #5B34D6; } .c-magenta { --c1: #D14BD8; --c2: #9A23B0; }
+.c-ciano { --c1: #27B5D9; --c2: #0E86A8; } .c-rosa { --c1: #F0568F; --c2: #C82764; } .c-ambar { --c1: #FFB524; --c2: #E08A00; }
+.c-teal { --c1: #1BA89A; --c2: #0C7A70; } .c-grafite { --c1: #4A5068; --c2: #2B3045; }
+.c-shopee { --c1: #F7653F; --c2: #D93A17; } .c-ml { --c1: #FFC02E; --c2: #F2A900; } .c-correios { --c1: #2563C9; --c2: #0B4EA2; }
+.c-vazia { background: #fff; color: var(--suave); border: 2px dashed var(--borda); box-shadow: none; }
+.c-vazia::before { display: none; }
+@keyframes piscar { 50% { opacity: .3; } }
+body.editando .tecla[data-id] { animation: tremer .3s ease-in-out infinite alternate; }
+body.editando .tecla.escondido { opacity: .28; }
 body:not(.editando) .tecla.escondido { display: none; }
-body.editando .tecla.arrastando { opacity: .5; }
-@keyframes tremer { from { transform: rotate(-.6deg); } to { transform: rotate(.6deg); } }
-.deck-dica { margin: 8px 0 0; padding: 10px 12px; border-radius: 12px; background: #EEF1FA; color: var(--azul); font-size: 13px; }
-.deck-novo { margin-top: 16px; display: grid; gap: 8px; }
-.deck-novo-botoes { display: flex; gap: 8px; justify-content: flex-end; }
-.botao.secundario { background: #fff; color: var(--azul); border: 1px solid var(--borda); }
+body.editando .tecla.arrastando { opacity: .6; transform: scale(1.06); }
+@keyframes tremer { from { transform: rotate(-.8deg); } to { transform: rotate(.8deg); } }
+.deck-dica { margin: 0 2px 10px; font-size: 12px; color: var(--azul); }
+/* Barra de luz: brilho suave parado; vira espectro de áudio quando o Go Box fala. */
+.barra-luz { position: absolute; left: 50%; bottom: 9px; transform: translateX(-50%); width: 46%; height: 6px; padding: 0; border: none; border-radius: 999px; background: linear-gradient(90deg, #2F6BFF, #9B4DFF 45%, #E0408A 75%, #FF1F06); box-shadow: 0 0 14px rgba(155, 77, 255, .45); cursor: pointer; transition: height .25s, width .25s, bottom .25s, background .25s, box-shadow .25s; }
+.barra-luz canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .2s; }
+body.barra-ativa .barra-luz { width: 70%; height: 30px; bottom: -2px; background: transparent; box-shadow: none; }
+body.barra-ativa .barra-luz canvas { opacity: 1; }
+body.barra-ativa .deck { padding-bottom: 40px; }
+body.pensando .barra-luz { animation: respirarBarra 1s ease-in-out infinite; }
+@keyframes respirarBarra { 50% { opacity: .45; } }
 .deck-aviso { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); padding: 10px 16px; border-radius: 999px; background: var(--azul); color: #fff; font-size: 14px; box-shadow: 0 6px 20px rgba(0,24,102,.3); z-index: 9; }
-@media (prefers-reduced-motion: reduce) { .tecla.erro .luz, body.editando .tecla { animation: none; } }
-@media (max-width: 559px) { .tecla { aspect-ratio: auto; min-height: 124px; } .tecla .nome { font-size: 12.5px; } }
+@media (prefers-reduced-motion: reduce) { .tecla .luz.erro, body.editando .tecla[data-id], body.pensando .barra-luz { animation: none; } }
+.deck { max-width: 720px; margin-left: auto; margin-right: auto; }
+@media (max-width: 479px) { .deck { padding: 14px 12px 24px; } .deck-grade { gap: 8px; } .tecla .rotulo { font-size: 9.5px; letter-spacing: .01em; } .tecla .sub { font-size: 9.5px; } }
+.tecla.caiu .luz.erro { background: #fff; }
