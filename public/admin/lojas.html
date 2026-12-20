@@ -11,17 +11,26 @@
 <link rel="stylesheet" href="/admin/deck.css?v=11">
 <link rel="stylesheet" href="/admin/lojas.css?v=2">
 <script src="/voltar-deck.js?v=1" defer></script>
-<script src="/admin/lojas.js?v=3" defer></script>
+<script src="/admin/lojas.js?v=4" defer></script>
 </head>
 <body class="lj-corpo">
 <header class="lj-topo">
   <div><h1>Lojas Shopee</h1><p class="lj-sub">Reimpulsionar sozinho: 5 anúncios por loja a cada 4 horas, revezando a fila.</p></div>
   <div class="lj-topo-acoes">
-    <button type="button" id="lj-ver-config" class="botao secundario" hidden>App da Shopee</button>
+    <button type="button" id="lj-ver-config" class="botao secundario">App oficial (opcional)</button>
     <button type="button" id="lj-adicionar" class="botao">+ Adicionar loja</button>
   </div>
 </header>
 <p id="lj-aviso" class="lj-aviso" hidden></p>
+<section id="lj-entrar" class="lj-config" hidden>
+  <h2>Entrar numa loja</h2>
+  <ol class="lj-passos">
+    <li><b>Abra o VNC do S23</b> no computador (TigerVNC em <code>localhost:5901</code>, com o comando do túnel aberto).</li>
+    <li><b>Na janela de login da Shopee</b> que abriu, toque em <i>Fazer login com SMS</i>, digite o telefone da loja e o código.</li>
+    <li><b>Pronto:</b> a loja aparece aqui sozinha e já começa a reimpulsionar todos os anúncios.</li>
+  </ol>
+  <p class="lj-sub">A senha da Central da Shopee aceita no máximo 16 letras — por isso o login por SMS. Cada loja fica numa janela separada do navegador do S23.</p>
+</section>
 
 <section id="lj-config" class="lj-config" hidden>
   <h2>Ligar o app da Shopee</h2>

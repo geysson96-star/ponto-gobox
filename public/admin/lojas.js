@@ -15,22 +15,28 @@
 
   async function listar() {
     $('#lj-loja').hidden = true; $('#lj-lista').hidden = false;
-    const { configurado, lojas, retorno, app } = await api('/lojas');
+    let { lojas, retorno, app, adicionando } = await api('/lojas');
     $('#lj-retorno').textContent = new URL(retorno).origin;
-    $('#lj-config').hidden = configurado;
-    $('#lj-ver-config').hidden = !configurado || app.peloEnv;
-    $('#lj-adicionar').hidden = !configurado;
+    $('#lj-ver-config').hidden = Boolean(app.peloEnv);
+    $('#lj-adicionar').hidden = false;
     if (app.ambiente) $('#lj-amb').value = app.ambiente;
-    aviso('');
-    if (!configurado) { $('#lj-lista').innerHTML = ''; return; }
-    if (!lojas.length) { $('#lj-lista').innerHTML = '<div class="lj-vazio">Nenhuma loja conectada ainda. Toque em “+ Adicionar loja”.</div>'; return; }
+    $('#lj-entrar').hidden = !adicionando;
+    clearTimeout(listar.espera);
+    if (adicionando) listar.espera = setTimeout(() => listar().catch(() => {}), 8000);
+    if (!lojas.length && !listar.verificou) {
+      listar.verificou = true;
+      $('#lj-lista').innerHTML = '<div class="lj-vazio">Procurando a loja logada no navegador do S23…</div>';
+      try { lojas = (await api('/lojas/central/verificar', { method: 'POST' })).lojas; } catch { /* nenhuma logada */ }
+    }
+    if (!lojas.length) { $('#lj-lista').innerHTML = '<div class="lj-vazio">Nenhuma loja ainda. Toque em “+ Adicionar loja” e entre pelo VNC com login por SMS.</div>'; return; }
     $('#lj-lista').replaceChildren(...lojas.map((l) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'lj-card';
       const ic = document.createElement('span'); ic.className = 'lj-ic'; ic.textContent = (l.nome || 'S').trim()[0].toUpperCase();
       const tx = document.createElement('span');
       const nm = document.createElement('b'); nm.textContent = l.nome;
       const st = document.createElement('span'); st.className = 'lj-st' + (l.erro ? ' erro' : '');
-      st.textContent = l.erro ? `Erro: ${l.erro}` : `${l.auto ? 'Reimpulsionando sozinho' : 'Reimpulsionar desligado'} · ${l.fila} na fila · último impulso ${quando(l.ultimoImpulso)} · hoje ${l.vendasHoje ? l.vendasHoje.qtd : 0} venda(s), ${(l.vendasHoje ? l.vendasHoje.valor : 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}`;
+      const vendas = l.via === 'central' ? '' : ` · hoje ${l.vendasHoje ? l.vendasHoje.qtd : 0} venda(s), ${(l.vendasHoje ? l.vendasHoje.valor : 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}`;
+      st.textContent = l.erro ? `⚠️ ${l.erro}` : `${l.auto ? 'Reimpulsionando sozinho' : 'Reimpulsionar desligado'} · ${l.todos ? 'todos os anúncios' : `${l.fila} na fila`} · último impulso ${quando(l.ultimoImpulso)}${vendas}`;
       tx.append(nm, st); b.append(ic, tx);
       b.addEventListener('click', () => abrir(l));
       return b;
@@ -48,6 +54,7 @@
       cb.addEventListener('change', () => { if (cb.checked) marcados.add(a.id); else marcados.delete(a.id); li.classList.toggle('marcado', cb.checked); desenharAnuncios(); });
       const img = document.createElement('img'); img.alt = ''; if (a.imagem) img.src = a.imagem; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer';
       const nm = document.createElement('span'); nm.className = 'lj-nome'; nm.textContent = a.nome;
+      if (a.preco !== undefined) { const d = document.createElement('small'); d.className = 'lj-sub'; d.textContent = ` ${Number(a.preco).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} · ${a.estoque} em estoque`; nm.append(document.createElement('br'), d); }
       lb.append(cb, img, nm);
       if (a.impulsionado) { const bo = document.createElement('span'); bo.className = 'lj-boost'; const m = Math.ceil((a.impulsionado.restaSeg || 0) / 60); bo.textContent = `⚡ ${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`; lb.append(bo); }
       li.append(lb); return li;
@@ -66,7 +73,12 @@
   }
 
   $('#lj-adicionar').addEventListener('click', async () => {
-    try { const { url } = await api('/lojas/conectar'); location.href = url; } catch (e) { aviso(e.message); }
+    try {
+      await api('/lojas/central/adicionar', { method: 'POST' });
+      aviso('Abri a janela de login da Shopee no navegador do S23. Entre pelo VNC — a loja aparece aqui sozinha.');
+      await listar();
+      $('#lj-entrar').scrollIntoView({ behavior: 'smooth' });
+    } catch (e) { aviso(e.message); }
   });
   $('#lj-copiar').addEventListener('click', async () => {
     const t = $('#lj-retorno').textContent;

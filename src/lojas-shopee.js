@@ -8,13 +8,17 @@
 // Segredos: Partner ID/Key do .env (SHOPEE_PARTNER_ID/KEY) ou digitados na tela das lojas
 // (DATA_DIR/shopee-app.json, só leitura do dono); a Key nunca volta ao navegador.
 // Tokens das lojas só em DATA_DIR/lojas-shopee.json.
+// Caminho sem app oficial (via 'central'): a Central do Vendedor logada no navegador do S23
+// (src/shopee-central.js). Uma janela/sessão por loja; o dono entra pelo VNC com login por SMS.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
 const VAGAS = 5;
 
-function criar({ dataDir, fetchFn = fetch, agora = () => Date.now() }) {
+function criar({ dataDir, fetchFn = fetch, agora = () => Date.now(), central = null }) {
+  const ehCentral = (l) => l && l.via === 'central';
+  const QUATRO_H = 4 * 3600_000;
   const arq = dataDir ? path.join(dataDir, 'lojas-shopee.json') : null;
   let est = { lojas: {} };
   try { if (arq) est = { lojas: {}, ...JSON.parse(fs.readFileSync(arq, 'utf8')) }; } catch { /* primeiro uso */ }
@@ -78,6 +82,7 @@ function criar({ dataDir, fetchFn = fetch, agora = () => Date.now() }) {
   }
 
   async function garantirToken(loja) {
+    if (ehCentral(loja)) return;
     if (agora() > loja.expira - 30 * 60_000) { await renovar(loja); gravar(); }
   }
 
@@ -85,6 +90,12 @@ function criar({ dataDir, fetchFn = fetch, agora = () => Date.now() }) {
   async function anuncios(id) {
     const loja = est.lojas[String(id)];
     if (!loja) throw Object.assign(new Error('Loja não encontrada.'), { status: 404 });
+    if (ehCentral(loja)) {
+      const lista = await central.produtos(loja.sessao);
+      loja.erro = null;
+      const imp = await impulsionadosAgora(loja);
+      return lista.map((it) => ({ ...it, naFila: loja.fila.includes(it.id), impulsionado: imp.get(it.id) || null }));
+    }
     await garantirToken(loja);
     const ids = [];
     for (let offset = 0, mais = true; mais && offset < 500; offset += 50) {
@@ -105,6 +116,16 @@ function criar({ dataDir, fetchFn = fetch, agora = () => Date.now() }) {
   }
 
   async function impulsionadosAgora(loja) {
+    if (ehCentral(loja)) {
+      // O que a Shopee diz + o que o S23 impulsionou nas últimas 4 h (caso a lista venha vazia).
+      const m = await central.impulsionados(loja.sessao);
+      for (const [id, ts] of Object.entries(loja.bumps || {})) {
+        const resta = Math.round((ts + QUATRO_H - agora()) / 1000);
+        if (resta > 0 && !m.has(Number(id))) m.set(Number(id), { restaSeg: resta });
+        if (resta <= 0) delete loja.bumps[id];
+      }
+      return m;
+    }
     const r = await chamar('/api/v2/product/get_boosted_list', { loja });
     const m = new Map();
     for (const it of (r.response && r.response.item_list) || []) m.set(it.item_id, { restaSeg: it.cool_down_second || 0 });
@@ -113,6 +134,15 @@ function criar({ dataDir, fetchFn = fetch, agora = () => Date.now() }) {
 
   async function impulsionar(loja, ids) {
     if (!ids.length) return [];
+    if (ehCentral(loja)) {
+      const { ok, falhas } = await central.impulsionar(loja.sessao, ids.slice(0, VAGAS));
+      loja.bumps = loja.bumps || {};
+      ok.forEach((id) => { loja.bumps[id] = agora(); });
+      loja.impulsos += ok.length;
+      if (ok.length) loja.ultimoImpulso = new Date(agora()).toISOString();
+      if (falhas.length) console.error('[lojas-shopee] impulsionar', loja.nome || loja.id, JSON.stringify(falhas).slice(0, 300));
+      return ok;
+    }
     const r = await chamar('/api/v2/product/boost_item', { loja, metodo: 'POST', corpo: { item_id_list: ids.slice(0, VAGAS) } });
     const ok = ((r.response && r.response.success_list) || []).map(Number);
     loja.impulsos += ok.length;
@@ -122,6 +152,10 @@ function criar({ dataDir, fetchFn = fetch, agora = () => Date.now() }) {
 
   // Fila automática: preenche as vagas livres com os próximos da fila (revezando).
   async function cicloLoja(loja) {
+    if (ehCentral(loja) && loja.auto && loja.todos) {
+      // "Todos os anúncios": produto novo entra sozinho no fim da fila.
+      try { const ids = (await central.produtos(loja.sessao)).map((p) => p.id); loja.fila = [...loja.fila.filter((id) => ids.includes(id)), ...ids.filter((id) => !loja.fila.includes(id))].slice(0, 100); } catch (e) { if (e.desconectada) throw e; }
+    }
     if (!loja.auto || !loja.fila.length) return 0;
     await garantirToken(loja);
     const ativos = await impulsionadosAgora(loja);
@@ -136,11 +170,16 @@ function criar({ dataDir, fetchFn = fetch, agora = () => Date.now() }) {
   }
 
   async function ciclo() {
-    if (!configurado()) return 0;
+    await verificarCentral().catch(() => {});
     let total = 0;
     for (const loja of Object.values(est.lojas)) {
+      if (!ehCentral(loja) && !configurado()) continue;
+      const tinhaErro = Boolean(loja.erro);
       try { total += await cicloLoja(loja); loja.erro = null; }
-      catch (e) { loja.erro = e.message; console.error('[lojas-shopee]', loja.nome || loja.id, e.message); }
+      catch (e) {
+        loja.erro = e.message; console.error('[lojas-shopee]', loja.nome || loja.id, e.message);
+        if (e.desconectada && !tinhaErro) avisarDono(`Shopee deslogou — ${loja.nome || loja.id}`, 'Entre de novo pelo VNC (login por SMS) para o reimpulsionar voltar a rodar.');
+      }
     }
     gravar();
     return total;
@@ -201,20 +240,47 @@ function criar({ dataDir, fetchFn = fetch, agora = () => Date.now() }) {
     if (!configurado()) return 0;
     let total = 0;
     for (const loja of Object.values(est.lojas)) {
+      if (ehCentral(loja)) continue;
       loja.vistos = loja.vistos || [];
       try { total += (await vendasLoja(loja)).length; } catch (e) { console.error('[lojas-shopee] vendas', loja.id, e.message); }
     }
     return total;
   }
 
+  // ---------- Central do Vendedor (navegador do S23) ----------
+  async function novaLojaCentral({ id, nome, sessao }) {
+    const loja = est.lojas[id] || { id, fila: [], auto: true, todos: true, impulsos: 0 };
+    Object.assign(loja, { via: 'central', sessao, nome: nome || loja.nome || 'Loja Shopee', conectadaEm: loja.conectadaEm || new Date(agora()).toISOString(), erro: null });
+    est.lojas[id] = loja;
+    if (!loja.fila.length) { try { loja.fila = (await central.produtos(sessao)).map((p) => p.id).slice(0, 100); } catch { /* fila depois */ } }
+    gravar();
+    return loja;
+  }
+  // A janela principal do navegador vira uma loja assim que tiver alguém logado nela.
+  async function verificarCentral() {
+    if (!central) return null;
+    const jaTem = Object.values(est.lojas).find((l) => ehCentral(l) && l.sessao === 'principal');
+    if (jaTem) return publica(jaTem);
+    const quem = await central.identificar('principal');
+    const loja = await novaLojaCentral({ id: quem.shopId || 'principal', nome: quem.nome, sessao: 'principal' });
+    return publica(loja);
+  }
+  async function adicionarLojaCentral() {
+    if (!central) throw Object.assign(new Error('Navegador do S23 indisponível.'), { status: 503 });
+    return central.adicionarLoja(async ({ id, nome }) => {
+      const loja = await novaLojaCentral({ id, nome, sessao: id });
+      avisarDono(`Loja conectada — ${loja.nome}`, 'Já aparece em Lojas Shopee, reimpulsionando sozinha.');
+    });
+  }
+
   function publica(l) {
-    return { id: l.id, nome: l.nome || `Loja ${l.id}`, conectadaEm: l.conectadaEm, fila: l.fila.length, auto: l.auto, impulsos: l.impulsos, ultimoImpulso: l.ultimoImpulso || null, vendasHoje: l.vendas && l.vendas.dia === new Date(agora() - 3 * 3600_000).toISOString().slice(0, 10) ? { qtd: l.vendas.qtd, valor: l.vendas.valor } : { qtd: 0, valor: 0 }, ultimaVenda: l.ultimaVenda || null, erro: l.erro || null, ok: Boolean(l.refresh) && !l.erro };
+    return { id: l.id, via: l.via || 'api', nome: l.nome || `Loja ${l.id}`, conectadaEm: l.conectadaEm, fila: l.fila.length, auto: l.auto, impulsos: l.impulsos, ultimoImpulso: l.ultimoImpulso || null, vendasHoje: l.vendas && l.vendas.dia === new Date(agora() - 3 * 3600_000).toISOString().slice(0, 10) ? { qtd: l.vendas.qtd, valor: l.vendas.valor } : { qtd: 0, valor: 0 }, ultimaVenda: l.ultimaVenda || null, todos: Boolean(l.todos), erro: l.erro || null, ok: Boolean(l.refresh) && !l.erro };
   }
   function lojas() { return Object.values(est.lojas).map(publica); }
   function salvarFila(id, { itens, auto }) {
     const loja = est.lojas[String(id)];
     if (!loja) throw Object.assign(new Error('Loja não encontrada.'), { status: 404 });
-    if (Array.isArray(itens)) loja.fila = [...new Set(itens.map(Number).filter(Boolean))].slice(0, 100);
+    if (Array.isArray(itens)) { loja.fila = [...new Set(itens.map(Number).filter(Boolean))].slice(0, 100); loja.todos = false; }
     if (typeof auto === 'boolean') loja.auto = auto;
     gravar();
     return publica(loja);
@@ -227,9 +293,13 @@ function criar({ dataDir, fetchFn = fetch, agora = () => Date.now() }) {
     gravar();
     return ok;
   }
-  function remover(id) { delete est.lojas[String(id)]; gravar(); }
+  function remover(id) {
+    const l = est.lojas[String(id)];
+    if (ehCentral(l) && central && l.sessao !== 'principal') central.apagarSessao(l.sessao);
+    delete est.lojas[String(id)]; gravar();
+  }
 
-  return { configurado, configurarApp, infoApp, linkConectar, concluirConexao, anuncios, impulsionarAgora, salvarFila, ciclo, cicloLoja, vendas, lojas, remover, assinar, _estado: () => est };
+  return { verificarCentral, adicionarLojaCentral, adicionando: () => Boolean(central && central.adicionandoAgora()), configurado, configurarApp, infoApp, linkConectar, concluirConexao, anuncios, impulsionarAgora, salvarFila, ciclo, cicloLoja, vendas, lojas, remover, assinar, _estado: () => est };
 }
 
 module.exports = { criar, VAGAS };

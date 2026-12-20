@@ -110,3 +110,29 @@ test('lojas Shopee: venda nova manda aviso no celular uma vez só (pedidos antig
   assert.equal(await lj.vendas(), 0, 'não repete o mesmo pedido');
   assert.equal(lj.lojas()[0].vendasHoje.qtd, 1);
 });
+
+test('loja pela Central do Vendedor: entra sozinha com todos os anúncios e reveza 5 vagas', async () => {
+  const { criar } = require('../src/lojas-shopee');
+  let t = 1_000_000;
+  const feitos = [];
+  const central = {
+    identificar: async () => ({ shopId: '777', nome: 'GoBox' }),
+    produtos: async () => [1, 2, 3, 4, 5, 6, 7].map((id) => ({ id, nome: `P${id}`, imagem: '', preco: 10, estoque: 1 })),
+    impulsionados: async () => new Map(),
+    impulsionar: async (sessao, ids) => { feitos.push([sessao, ...ids]); return { ok: ids, falhas: [] }; },
+    adicionandoAgora: () => false
+  };
+  const lj = criar({ dataDir: null, agora: () => t, central });
+  const loja = await lj.verificarCentral();
+  assert.equal(loja.id, '777');
+  assert.equal(loja.via, 'central');
+  assert.equal(await lj.ciclo(), 5);
+  assert.deepEqual(feitos[0], ['principal', 1, 2, 3, 4, 5]);
+  // dentro das 4 h as vagas seguem ocupadas (registro local)
+  t += 3600_000; assert.equal(await lj.ciclo(), 0);
+  // passou 4 h: os próximos da fila (6, 7) entram primeiro
+  t += 3 * 3600_000 + 1000; await lj.ciclo();
+  assert.deepEqual(feitos[1].slice(1, 3), [6, 7]);
+  const an = await lj.anuncios('777');
+  assert.equal(an.length, 7);
+});

@@ -287,7 +287,8 @@ function createApp({ config, db, robo = null }) {
   setTimeout(() => instagram.renovar().catch(() => {}), 60_000).unref();
 
   // Lojas da Shopee (API oficial): retorno da autorização da loja. Passa pelo ngrok fixo (/shopee/...).
-  const lojasShopee = require('./lojas-shopee').criar({ dataDir: config.DATA_DIR });
+  const shopeeCentral = require('./shopee-central').criar({ pasta: config.DATA_DIR ? require('path').join(config.DATA_DIR, 'shopee-sessoes') : null });
+  const lojasShopee = require('./lojas-shopee').criar({ dataDir: config.DATA_DIR, central: process.env.NODE_ENV === 'test' ? null : shopeeCentral });
   app.locals.lojasShopee = lojasShopee;
   app.get('/shopee/callback', async (req, res) => {
     try {
@@ -556,7 +557,10 @@ function createApp({ config, db, robo = null }) {
   const lj = () => app.locals.lojasShopee;
   const retornoShopee = () => process.env.SHOPEE_RETORNO || `${String(process.env.SITE_PUBLICO_IG || 'https://rice-outplayed-flanked.ngrok-free.dev').replace(/\/$/, '')}/shopee/callback`;
   const erroJson = (res, e) => res.status(e.status || (e.codigo ? 502 : 500)).json({ erro: e.message });
-  admin.get('/lojas', requireAdmin, (req, res) => res.json({ configurado: lj().configurado(), app: lj().infoApp(), retorno: retornoShopee(), lojas: lj().lojas() }));
+  admin.get('/lojas', requireAdmin, (req, res) => res.json({ configurado: lj().configurado(), app: lj().infoApp(), retorno: retornoShopee(), lojas: lj().lojas(), adicionando: lj().adicionando() }));
+  // Central do Vendedor (navegador do S23): ver se há loja logada e abrir janela de login para outra loja.
+  admin.post('/lojas/central/verificar', requireAdmin, async (req, res) => { try { res.json({ loja: await lj().verificarCentral(), lojas: lj().lojas() }); } catch (e) { erroJson(res, Object.assign(e, { status: e.status || 409 })); } });
+  admin.post('/lojas/central/adicionar', requireAdmin, async (req, res) => { try { res.json(await lj().adicionarLojaCentral()); } catch (e) { erroJson(res, Object.assign(e, { status: e.status || 409 })); } });
   admin.post('/lojas/app', requireAdmin, (req, res) => { try { res.json({ app: lj().configurarApp(req.body || {}) }); } catch (e) { erroJson(res, e); } });
   admin.get('/lojas/conectar', requireAdmin, (req, res) => {
     if (!lj().configurado()) return res.status(409).json({ erro: 'Falta configurar o app da Shopee (Partner ID e Partner Key) no S23.' });
