@@ -285,7 +285,7 @@
     input.checked = Boolean(e.descontar);
     $('#fin-liquido').replaceChildren(
       el('label', { class: 'fin-chave', for: 'fin-desc-ent' }, input, el('span', { class: 'fin-chave-trilho', 'aria-hidden': 'true' }), 'Descontar o pagamento dos entregadores'),
-      el('div', { class: 'liq-num menos' }, el('span', {}, `Entregadores: ${num(e.entregues)} entregues × ${brl(e.valorPacote)}`), el('b', {}, `− ${val(e.valor)}`)),
+      el('div', { class: 'liq-num menos' }, el('span', {}, `Entregadores: ${num(e.entregues)} pacotes entregues`), el('b', {}, `− ${val(e.valor)}`)),
       el('div', { class: 'liq-num' }, el('span', {}, e.descontar ? 'Fica para a GoBox' : 'Faturamento (sem descontar)'), el('b', {}, val(d.liquido ?? d.total))));
   }
 

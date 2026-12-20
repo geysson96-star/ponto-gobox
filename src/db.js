@@ -118,7 +118,8 @@ function migrate(db) {
   add('packages', 'tipo', 'TEXT');        // ex.: drop_off, retirada, envio
   add('packages', 'recebido_em', 'TEXT'); // quando o pacote chegou na agência (vindo do portal)
   add('packages', 'saida_em', 'TEXT');    // quando saiu (retirado/enviado), se o portal informa
-  add('packages', 'volume', 'TEXT');      // pacote (shipment) ou saca, quando o portal informa
+  add('packages', 'volume', 'TEXT');
+  add('packages', 'voltou_em', 'TEXT');   // saiu da agência e voltou (ex.: entrega que não deu certo)      // pacote (shipment) ou saca, quando o portal informa
   add('import_rows', 'dados', 'TEXT');    // detalhes do pacote (JSON) vindos do portal
   // Índices por data (Faturamento e relatório do ano buscam por faixa de datas).
   db.exec(`CREATE INDEX IF NOT EXISTS idx_packages_saida ON packages (source, saida_em);

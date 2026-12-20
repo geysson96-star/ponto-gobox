@@ -44,6 +44,7 @@
   function desenhar() {
     const d = dados;
     if (document.activeElement !== $('#etg-valor')) $('#etg-valor').value = d.config.valorPacote.toFixed(2);
+    if (document.activeElement !== $('#etg-valor-dom')) $('#etg-valor-dom').value = d.config.valorDomingo.toFixed(2);
     $('#etg-periodo').textContent = `${br(d.semana.inicio)} a ${br(d.semana.fim)}`;
     $('#etg-prox').disabled = d.semana.fim >= d.hoje;
     const cab = el('thead', {}, el('tr', {}, el('th', {}, 'Entregador'),
@@ -71,7 +72,19 @@
   function desenharConferencia(c) {
     const grupo = (titulo, lista, fn, vazio) => el('div', { class: 'etg-grupo' }, el('h3', {}, `${titulo} (${lista.length})`),
       lista.length ? el('ul', {}, lista.slice(0, 200).map(fn)) : el('p', { class: 'nota' }, vazio));
+    const a = c.automatico || {};
+    const bate = a.sairamParaRota === c.pegos;
     $('#etg-conf').replaceChildren(
+      el('h3', { class: 'etg-sub' }, 'Pelo Mercado Livre (automático)'),
+      el('div', { class: 'etg-numeros' },
+        el('div', {}, el('b', {}, String(a.entraram ?? 0)), el('span', {}, 'Delivery bipados na entrada')),
+        el('div', {}, el('b', {}, String(a.sairamParaRota ?? 0)), el('span', {}, 'saíram da agência (em rota)')),
+        el('div', {}, el('b', {}, String(a.voltaram ?? 0)), el('span', {}, 'voltaram para a agência')),
+        el('div', {}, el('b', {}, String(a.aindaNaAgencia ?? 0)), el('span', {}, 'ainda na agência'))),
+      el('p', { class: bate ? 'nota' : 'aviso-geral' }, bate
+        ? 'Os entregadores registraram a mesma quantidade que saiu da agência.'
+        : `Os entregadores registraram ${c.pegos} pacote(s); pelo Mercado Livre saíram ${a.sairamParaRota ?? 0}. Confira abaixo.`),
+      el('h3', { class: 'etg-sub' }, 'Pelos links dos entregadores'),
       el('div', { class: 'etg-numeros' },
         el('div', {}, el('b', {}, String(c.entraram)), el('span', {}, 'Delivery deram entrada')),
         el('div', {}, el('b', {}, String(c.pegos)), el('span', {}, 'levados pelos entregadores')),
@@ -110,6 +123,7 @@
   $('#etg-prox').addEventListener('click', () => { semana = somarDias(semana, 7); $('#etg-dia').value = ''; carregar(); });
   $('#etg-dia').addEventListener('change', carregarConferencia);
   $('#etg-valor').addEventListener('change', () => acao(() => api('/entregas/config', { method: 'PUT', body: { valorPacote: $('#etg-valor').value } })));
+  $('#etg-valor-dom').addEventListener('change', () => acao(() => api('/entregas/config', { method: 'PUT', body: { valorDomingo: $('#etg-valor-dom').value } })));
   $('#etg-nova').addEventListener('submit', (ev) => {
     ev.preventDefault();
     const nome = $('#etg-nome').value.trim();

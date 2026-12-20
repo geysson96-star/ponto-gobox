@@ -204,7 +204,8 @@ function applyImport(db, importId) {
          tipo = COALESCE(excluded.tipo, packages.tipo),
          volume = COALESCE(excluded.volume, packages.volume),
          recebido_em = COALESCE(excluded.recebido_em, packages.recebido_em),
-         saida_em = excluded.saida_em`
+         saida_em = excluded.saida_em,
+         voltou_em = CASE WHEN packages.active = 0 AND packages.situacao = 'saiu' THEN excluded.last_updated_at ELSE packages.voltou_em END`
     );
     const rows = db.prepare('SELECT code, external_id, dados FROM import_rows WHERE import_id = ?').all(importId);
     for (const r of rows) {

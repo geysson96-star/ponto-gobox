@@ -32,7 +32,7 @@
     $('#semana').replaceChildren(
       el('div', { class: 'rt-num' }, el('b', {}, String(s.levou)), el('span', {}, 'levou na semana')),
       el('div', { class: 'rt-num' }, el('b', {}, String(s.entregues)), el('span', {}, 'entregues')),
-      el('div', { class: 'rt-num destaque' }, el('b', {}, brl(s.aReceber)), el('span', {}, `a receber (${brl(d.valorPacote)}/pacote)`)),
+      el('div', { class: 'rt-num destaque' }, el('b', {}, brl(s.aReceber)), el('span', {}, `a receber (${brl(d.valores.valorPacote)} seg–sáb · ${brl(d.valores.valorDomingo)} dom)`)),
       el('div', { class: 'rt-periodo' }, `Semana de ${br(s.inicio)} a ${br(s.fim)}${s.voltaram ? ` · ${s.voltaram} voltaram` : ''}${s.emRota ? ` · ${s.emRota} ainda em rota` : ''}`)
     );
     const blocos = d.dias.slice().reverse().map((dia) => el('section', { class: 'rt-bloco' },

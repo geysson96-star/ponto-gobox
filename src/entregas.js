@@ -56,13 +56,19 @@ function limitesDia(dia) {
 // ---------- configuração ----------
 function config(db) {
   const c = ler(db, CHAVE_CONFIG, {});
-  const v = Number(c.valorPacote);
-  return { valorPacote: Number.isFinite(v) && v >= 0 ? v : 1.5 };
+  const v = Number(c.valorPacote); const dom = Number(c.valorDomingo);
+  return { valorPacote: Number.isFinite(v) && v >= 0 ? v : 1.5, valorDomingo: Number.isFinite(dom) && dom >= 0 ? dom : 2 };
 }
+// Valor do pacote entregue no dia: domingo tem valor próprio.
+function valorDoDia(cfg, dia) { return paraData(dia).getUTCDay() === 0 ? cfg.valorDomingo : cfg.valorPacote; }
 function salvarConfig(db, b) {
-  const v = Number(String(b.valorPacote ?? '').replace(',', '.'));
-  if (!Number.isFinite(v) || v < 0 || v > 100) throw erro('Valor por pacote inválido.');
-  const c = { ...ler(db, CHAVE_CONFIG, {}), valorPacote: centavos(v) };
+  const c = { ...ler(db, CHAVE_CONFIG, {}) };
+  for (const k of ['valorPacote', 'valorDomingo']) {
+    if (!(k in b)) continue;
+    const v = Number(String(b[k] ?? '').replace(',', '.'));
+    if (!Number.isFinite(v) || v < 0 || v > 100) throw erro('Valor por pacote inválido.');
+    c[k] = centavos(v);
+  }
   gravar(db, CHAVE_CONFIG, c);
   return config(db);
 }
@@ -196,17 +202,18 @@ function contar(lista) {
 function painelEntregador(db, token, agora = Date.now()) {
   const p = pessoaDoToken(db, token);
   const h = hoje(agora);
-  const valor = config(db).valorPacote;
+  const cfg = config(db);
   const ini = inicioSemana(h);
   const dias = diasDaSemana(ini).filter((d) => d <= h).map((d) => {
     const lista = registrosDia(db, d)[p.id] || [];
-    return { dia: d, ...contar(lista), itens: lista.map((x) => ({ ...x })) };
+    const c = contar(lista);
+    return { dia: d, ...c, valor: centavos(c.entregues * valorDoDia(cfg, d)), itens: lista.map((x) => ({ ...x })) };
   });
   const semana = dias.reduce((a, d) => ({ levou: a.levou + d.levou, entregues: a.entregues + d.entregues, voltaram: a.voltaram + d.voltaram, emRota: a.emRota + d.emRota }), contar([]));
   return {
-    nome: p.nome, hoje: h, valorPacote: valor,
+    nome: p.nome, hoje: h, valorPacote: valorDoDia(cfg, h), valores: cfg,
     dias: dias.filter((d) => d.dia === h || d.emRota),
-    semana: { inicio: ini, fim: somarDias(ini, 6), ...semana, aReceber: centavos(semana.entregues * valor) }
+    semana: { inicio: ini, fim: somarDias(ini, 6), ...semana, aReceber: centavos(dias.reduce((a, d) => a + d.valor, 0)) }
   };
 }
 
@@ -242,8 +249,18 @@ function conferencia(db, dia) {
     if (!sis) naoEncontrados.push(x);
     if (x.status === 'voltou') voltaram.push({ ...x, naAgencia: sis ? sis.naAgencia : null });
   }
+  // Pelo Mercado Livre (automático): Delivery que saiu da agência (posto em rota) e que voltou.
+  const { ini, fim } = limitesDia(dia);
+  const ml = db.prepare(`SELECT
+      SUM(CASE WHEN saida_em >= @ini AND saida_em < @fim THEN 1 ELSE 0 END) AS sairam,
+      SUM(CASE WHEN voltou_em >= @ini AND voltou_em < @fim THEN 1 ELSE 0 END) AS voltaram
+    FROM packages WHERE source = 'ml' AND (volume IS NULL OR volume = 'shipment') AND COALESCE(tipo, '') NOT IN ('retirada', 'nex')`).get({ ini, fim });
+  const voltaramMl = db.prepare(`SELECT code FROM packages WHERE source = 'ml' AND voltou_em >= ? AND voltou_em < ?
+    AND COALESCE(tipo, '') NOT IN ('retirada', 'nex') LIMIT 200`).all(ini, fim).map((r) => r.code);
   return {
     dia,
+    automatico: { entraram: entradas.length, sairamParaRota: ml.sairam || 0, voltaram: ml.voltaram || 0, voltaramCodigos: voltaramMl,
+      aindaNaAgencia: entradas.filter((e) => e.active === 1).length },
     entraram: entradas.length,
     pegos: pegos.size,
     entregues: [...pegos.values()].filter((x) => x.status === 'entregue').length,
@@ -265,7 +282,8 @@ function resumo(db, semanaIni, agora = Date.now()) {
     const p = todas.find((x) => x.id === id) || { id, nome: 'Entregador excluído' };
     const porDia = regs.map((r) => contar(r[id]));
     const tot = porDia.reduce((a, d) => ({ levou: a.levou + d.levou, entregues: a.entregues + d.entregues, voltaram: a.voltaram + d.voltaram, emRota: a.emRota + d.emRota }), contar([]));
-    return { id, nome: p.nome, ativo: p.ativo !== false && !p.excluido, porDia, ...tot, aPagar: centavos(tot.entregues * cfg.valorPacote), pagoEm: (pagos[ini] || {})[id] || null };
+    const aPagar = centavos(porDia.reduce((a, x, i) => a + x.entregues * valorDoDia(cfg, dias[i]), 0));
+    return { id, nome: p.nome, ativo: p.ativo !== false && !p.excluido, porDia, ...tot, aPagar, pagoEm: (pagos[ini] || {})[id] || null };
   }).sort((a, b) => b.entregues - a.entregues || a.nome.localeCompare(b.nome, 'pt-BR'));
   return {
     hoje: h, semana: { inicio: ini, fim: dias[6], dias }, config: cfg,
@@ -289,13 +307,14 @@ function marcarPago(db, semanaIni, id, pago) {
 function totalMes(db, mes) {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(mes || ''))) throw erro('Mês inválido.');
   garantir(db);
-  const valor = config(db).valorPacote;
-  let entregues = 0;
-  for (const r of db.prepare('SELECT json FROM financeiro WHERE chave LIKE ?').all(`${PREFIXO_DIA}${mes}-%`)) {
+  const cfg = config(db);
+  let entregues = 0; let valor = 0;
+  for (const r of db.prepare('SELECT chave, json FROM financeiro WHERE chave LIKE ?').all(`${PREFIXO_DIA}${mes}-%`)) {
     let reg; try { reg = JSON.parse(r.json); } catch { continue; }
-    for (const l of Object.values(reg)) entregues += contar(l).entregues;
+    const v = valorDoDia(cfg, r.chave.slice(PREFIXO_DIA.length));
+    for (const l of Object.values(reg)) { const n = contar(l).entregues; entregues += n; valor += n * v; }
   }
-  return { entregues, valorPacote: valor, valor: centavos(entregues * valor) };
+  return { entregues, valorPacote: cfg.valorPacote, valorDomingo: cfg.valorDomingo, valor: centavos(valor) };
 }
 
 module.exports = {

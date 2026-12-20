@@ -33,8 +33,9 @@ test('entregador pega, marca e a semana fecha só com os entregues', () => {
   assert.deepEqual(conf.semEntregador.map((x) => x.codigo), ['45000000003']);
   assert.deepEqual(conf.naoEncontrados.map((x) => x.codigo), ['NAOEXISTE9']);
   assert.equal(conf.voltaram[0].naAgencia, true);
+  assert.equal(conf.automatico.entraram, 3);
 
-  e.salvarConfig(db, { valorPacote: '2,00' });
+  e.salvarConfig(db, { valorPacote: '2,00', valorDomingo: '3' });
   const s = e.resumo(db, '2026-12-15', AGORA);
   assert.equal(s.semana.inicio, '2026-12-13'); // domingo
   assert.equal(s.linhas.find((l) => l.nome === 'Ana').aPagar, 2);
