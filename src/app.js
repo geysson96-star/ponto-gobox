@@ -52,6 +52,7 @@ function createApp({ config, db, robo = null }) {
         'frame-ancestors': ["'self'"],
         'frame-src': ["'self'"],
         'connect-src': ["'self'"],
+        'media-src': ["'self'", 'blob:'],
         'object-src': ["'none'"],
         'base-uri': ["'self'"]
       }
