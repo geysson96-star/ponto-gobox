@@ -11,15 +11,12 @@
 <link rel="apple-touch-icon" href="/assets/cubo.png">
 <link rel="stylesheet" href="/admin/servidor.css?v=3">
 <link rel="stylesheet" href="/admin/assistente.css?v=6">
-<link rel="stylesheet" href="/admin/deck.css?v=4">
+<link rel="stylesheet" href="/admin/deck.css?v=5">
 <script src="/admin/deck.js?v=4" defer></script>
-<script src="/admin/assistente.js?v=9" defer></script>
+<script src="/admin/assistente.js?v=10" defer></script>
 </head>
 <body>
-<header class="topo">
-  <div><h1>GoBox</h1><p id="estado" class="resumo">Toque na tecla GoBox e fale</p></div>
-  <button id="abrir-memoria" class="redondo" aria-label="Memória da empresa">☰</button>
-</header>
+<p id="estado" class="sr-only" aria-live="polite"></p>
 
 <form id="login" class="cartao" hidden>
   <h2>Entrar</h2>
@@ -32,13 +29,12 @@
 <main id="chat" hidden>
   <p id="aviso" class="as-aviso" hidden></p>
   <section class="deck" aria-label="GoBox Deck">
-    <div class="deck-cabeca"><span class="deck-marca">Go<b>Box</b> Deck</span><button type="button" id="deck-editar" class="deck-editar" aria-pressed="false">Editar</button></div>
+    <div class="deck-cabeca"><span class="deck-marca">Go<b>Box</b> Deck</span><span class="deck-botoes"><button type="button" id="deck-editar" class="deck-editar" aria-pressed="false">Editar</button><button type="button" id="abrir-memoria" class="deck-editar deck-menu" aria-label="Menu: memória, voz e ajustes">☰</button></span></div>
     <p id="deck-resumo" class="deck-resumo">Carregando…</p>
     <p id="deck-dica" class="deck-dica" hidden>Toque para esconder ou mostrar · segure e arraste para mudar a ordem.</p>
     <div class="deck-grade" id="deck-teclas"></div>
     <button type="button" id="orbe" class="barra-luz" aria-label="Falar com o GoBox"><canvas id="barra-espectro"></canvas></button>
   </section>
-  <p id="ultima" class="as-ultima" aria-live="polite">Diga “Olá, GoBox” ou toque na tecla GoBox.</p>
   <details class="as-conversa"><summary>Conversa</summary>
   <div id="mensagens" class="as-mensagens" aria-live="polite"></div>
   <div class="as-sugestoes" id="sugestoes">
@@ -48,11 +44,17 @@
     <button type="button" class="botao pequeno">Como fecha o mês, pela projeção?</button>
   </div>
   </details>
+  <p id="ultima" class="as-ultima" aria-live="polite">Diga “Olá, GoBox” ou toque na tecla GoBox</p>
   <form id="form" class="as-form" autocomplete="off">
     <button type="button" id="mic" class="as-mic" aria-label="Falar">🎤</button>
     <input id="pergunta" placeholder="Pergunte ou diga “lembra que…”" aria-label="Pergunta">
     <button class="botao" aria-label="Enviar">➤</button>
   </form>
+</main>
+
+<dialog id="memoria" class="as-dialogo">
+  <h2>Voz e escuta</h2>
+  <div class="as-ajustes">
   <button type="button" id="alexa" class="botao as-alexa">Ligar escuta contínua (diga “Olá, GoBox”)</button>
   <label class="as-chave"><input type="checkbox" id="falar" checked> Responder em voz alta</label>
   <div class="as-voz">
@@ -71,9 +73,7 @@
     <button type="button" id="ouvir-voz" class="botao pequeno">Ouvir</button>
   </div>
   <label class="as-chave"><input type="checkbox" id="continuo"> Conversa contínua (ouve de novo depois de responder)</label>
-</main>
-
-<dialog id="memoria" class="as-dialogo">
+  </div>
   <h2>Memória da empresa</h2>
   <p class="info">O que você pediu para lembrar. Fale “lembra que…” na conversa ou escreva aqui.</p>
   <form id="form-memoria" class="as-form"><input id="novo-fato" placeholder="Ex.: a Dani folga às segundas"><button class="botao pequeno">Guardar</button></form>

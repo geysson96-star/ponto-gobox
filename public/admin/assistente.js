@@ -28,19 +28,23 @@
   // Comandos de voz que abrem telas, sem passar pelo Gemini.
   const TELAS = [
     [/entreg|motoboy|rota/, '/admin/#entregas', 'Abrindo as entregas'],
-    [/fatura|financ|ganh|lucro/, '/admin/#financeiro', 'Abrindo o faturamento'],
+    [/fatura|financ|ganh|lucro|dinheiro/, '/admin/#financeiro', 'Abrindo o faturamento'],
     [/saca/, '/admin/#sacas', 'Abrindo as sacas'],
     [/pacote|agência|agencia/, '/admin/#pacotes', 'Abrindo os pacotes'],
     [/ponto|hora/, '/admin/#ponto', 'Abrindo o ponto'],
     [/nota|contador/, '/admin/#notas', 'Abrindo as notas'],
     [/consulta|site/, '/', 'Abrindo a consulta'],
     [/hoje|resumo|servidor/, '/admin/servidor.html', 'Abrindo o resumo de hoje'],
-    [/painel/, '/admin/', 'Abrindo o painel']
+    [/painel/, '/admin/', 'Abrindo o painel'],
+    [/deck|in[ií]cio|tela inicial/, '/admin/assistente.html', 'Abrindo o GoBox']
   ];
   function navegar(texto) {
-    const m = /^(?:abr[ae]r?|abre|mostr[ae]r?|ir para|vai para|v[aá] para|entrar? (?:em|no|na))\s+(?:o |a |os |as |no |na |nos |nas )?(.+)/i.exec(texto.trim());
-    if (!m) return false;
-    const alvo = TELAS.find(([re]) => re.test(m[1].toLowerCase()));
+    // "abre as entregas", "mostra o faturamento" ou só "sacas" (até 3 palavras).
+    const t = texto.trim().toLowerCase().replace(/[.!?]+$/, '');
+    const m = /^(?:me\s+)?(?:abr[aei]r?|abre|mostr[aei]r?|ir (?:para|pra)|vai (?:para|pra)|v[aá] (?:para|pra)|entrar? (?:em|no|na)|ver)\s+(.+)/i.exec(t);
+    const resto = m ? m[1] : (t.split(/\s+/).length <= 3 ? t : null);
+    if (!resto) return false;
+    const alvo = TELAS.find(([re]) => re.test(resto));
     if (!alvo) return false;
     ultima(alvo[2] + '…');
     falar(alvo[2]).finally(() => { location.href = alvo[1]; });
@@ -57,6 +61,10 @@
   let audioAtual = null;
   async function falar(texto) {
     if (!$('#falar').checked) return;
+    if (APP) { try { window.GoBoxApp.falando(true); } catch { /* app antigo */ } }
+    try { return await falarDeFato(texto); } finally { if (APP) { try { window.GoBoxApp.falando(false); } catch { /* app antigo */ } } }
+  }
+  async function falarDeFato(texto) {
     const voz = $('#voz').value;
     if (voz !== 'celular') {
       falando = true; pararDeOuvir();
@@ -91,6 +99,8 @@
       speechSynthesis.speak(u);
     });
   }
+  // O serviço do app ouviu "GoBox, …" com a tela aberta: pergunta por aqui.
+  window.GoBoxAppComando = (texto) => { if (!ocupado) perguntar(String(texto || '').trim()); };
   function ouvirApp() {
     if (ouvindo) { window.GoBoxApp.parar(); return; }
     speechSynthesis && speechSynthesis.cancel(); if (audioAtual) audioAtual.pause();

@@ -46,3 +46,9 @@ body.pensando .barra-luz { animation: respirarBarra 1s ease-in-out infinite; }
 .deck { max-width: 720px; margin-left: auto; margin-right: auto; }
 @media (max-width: 479px) { .deck { padding: 14px 12px 24px; } .deck-grade { gap: 8px; } .tecla .rotulo { font-size: 9.5px; letter-spacing: .01em; } .tecla .sub { font-size: 9.5px; } }
 .tecla.caiu .luz.erro { background: #fff; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.deck-botoes { display: flex; gap: 6px; }
+.deck-menu { width: 30px; padding: 0; font-size: 15px; line-height: 1; }
+.as-ajustes { display: grid; gap: 10px; margin: 8px 0 18px; }
+#chat { padding-top: 4px; }
