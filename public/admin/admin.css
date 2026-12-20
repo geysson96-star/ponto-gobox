@@ -539,3 +539,11 @@ a.item-menu { display: flex; align-items: center; gap: 12px; text-decoration: no
 .etg-ml-total { display: flex; justify-content: space-between; align-items: center; margin: 12px 0; padding: 12px 16px; border-radius: 14px; background: #001866; color: #fff; }
 .etg-ml-total strong { font-size: 22px; }
 .etg-ml-conf-linha { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--borda); }
+/* Lucro real do Mercado Livre dentro do cartão */
+.fin-cartao > .fin-chave { margin: 4px 0 6px; font-size: 13px; }
+.fin-cartao > .liq-num { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 4px 0; font-size: 13px; color: var(--texto-suave); }
+.fin-cartao > .liq-num b { color: var(--azul); font-variant-numeric: tabular-nums; }
+.fin-cartao > .liq-num.menos b { color: var(--erro-texto); }
+.fin-cartao > .liq-num.fin-lucro { border-top: 1px solid var(--borda); margin-bottom: 8px; padding-top: 8px; font-weight: 700; color: var(--texto); }
+.fin-cartao > .liq-num.fin-lucro b { color: var(--ok-texto); font-size: 16px; }
+.fin-valores-ocultos .fin-cartao > .liq-num b { filter: blur(6px); }

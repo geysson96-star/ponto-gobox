@@ -222,10 +222,13 @@
         el('summary', {}, el('span', {}, `Quinzena ${rot}`), el('strong', {}, val(dados.ml[q].total))),
         origem(q),
         ITENS.ml.map((i) => linha('ml', i, q))));
+    const m = dados.mlEntregas;
+    const lucro = Boolean(m && m.descontar);
     return el('article', { class: 'fin-cartao' },
       el('div', { class: 'fin-cartao-topo' },
-        el('div', {}, el('h2', {}, el('span', { class: 'fin-ponto ml' }), NOME.ml), el('div', { class: 'nota' }, 'Fecha por quinzena')),
-        el('div', { class: 'fin-cartao-total' }, val(dados.ml.total))),
+        el('div', {}, el('h2', {}, el('span', { class: 'fin-ponto ml' }), NOME.ml), el('div', { class: 'nota' }, lucro ? 'Lucro real, já sem os entregadores' : 'Fecha por quinzena')),
+        el('div', { class: 'fin-cartao-total' }, val(lucro ? m.liquido : dados.ml.total))),
+      ...chaveMl(dados),
       blocos);
   }
   function cartaoCorreios() {
@@ -286,7 +289,6 @@
     $('#fin-liquido').replaceChildren(
       el('label', { class: 'fin-chave', for: 'fin-desc-ent' }, input, el('span', { class: 'fin-chave-trilho', 'aria-hidden': 'true' }), 'Descontar o pagamento dos entregadores'),
       el('div', { class: 'liq-num menos' }, el('span', {}, `Entregadores: ${num(e.entregues)} pacotes entregues`), el('b', {}, `− ${val(e.valor)}`)),
-      ...chaveMl(d),
       el('div', { class: 'liq-num' }, el('span', {}, (e.descontar || (d.mlEntregas && d.mlEntregas.descontar)) ? 'Fica para a GoBox' : 'Faturamento (sem descontar)'), el('b', {}, val(d.liquido ?? d.total))));
   }
   // Mercado Livre sem o custo das entregas (motoristas lidos do Monitoramento de entregas do ML).
@@ -298,12 +300,14 @@
     } });
     input.checked = Boolean(m.descontar);
     return [
-      el('label', { class: 'fin-chave', for: 'fin-desc-ml' }, input, el('span', { class: 'fin-chave-trilho', 'aria-hidden': 'true' }), 'Mercado Livre sem o custo das entregas'),
+      el('label', { class: 'fin-chave', for: 'fin-desc-ml' }, input, el('span', { class: 'fin-chave-trilho', 'aria-hidden': 'true' }), 'Mostrar o lucro real (tirando os entregadores)'),
+      ...(m.descontar ? [
+      el('div', { class: 'liq-num' }, el('span', {}, 'Faturamento do Mercado Livre'), el('b', {}, val(d.ml.total))),
       el('div', { class: 'liq-num menos' }, el('span', {}, `Delivery seg–sáb: ${num(m.segSab ? m.segSab.qtd : 0)} × ${val(m.segSab ? m.segSab.valorPacote : 0)}`), el('b', {}, `− ${val(m.segSab ? m.segSab.valor : 0)}`)),
       el('div', { class: 'liq-num menos' }, el('span', {}, `Delivery domingo: ${num(m.domingo ? m.domingo.qtd : 0)} × ${val(m.domingo ? m.domingo.valorPacote : 0)}`), el('b', {}, `− ${val(m.domingo ? m.domingo.valor : 0)}`)),
       m.ajustes ? el('div', { class: 'liq-num menos' }, el('span', {}, 'Ajustes dos motoristas'), el('b', {}, `${m.ajustes > 0 ? '−' : '+'} ${val(Math.abs(m.ajustes))}`)) : null,
-      el('div', { class: 'liq-num' }, el('span', {}, 'Faturamento do Mercado Livre'), el('b', {}, val(d.ml.total))),
-      m.descontar ? el('div', { class: 'liq-num' }, el('span', {}, 'Mercado Livre tirando os motoristas'), el('b', {}, val(m.liquido))) : null
+      el('div', { class: 'liq-num fin-lucro' }, el('span', {}, 'Lucro real do Mercado Livre'), el('b', {}, val(m.liquido)))
+      ] : [])
     ];
   }
 
