@@ -10,8 +10,13 @@ crontab -l > "$T/crontab.txt" 2>/dev/null || true
 pm2 save >/dev/null 2>&1 || true
 proot-distro login debian -- tar -czf - -C / var/lib/jellyfin 2>/dev/null > "$T/jellyfin-dados.tgz" || true
 cd "$HOME"
-tar -czf "$T/home.tgz" --exclude='*/node_modules' --exclude='.npm' --exclude='.cache' --exclude='backup-tmp' \
+# navegador e robô parados por ~2 min para o perfil dos portais e o login do WhatsApp saírem inteiros
+pm2 stop navegador robo >/dev/null 2>&1 || true; sleep 3
+set +e
+tar -czf "$T/home.tgz" --warning=no-file-changed --exclude='*.sock' --exclude='*/node_modules' --exclude='.npm' --exclude='.cache' --exclude='backup-tmp' \
   --exclude='gobox-consulta/.git/objects/pack/*.tmp' .
+st=$?; pm2 start navegador robo >/dev/null 2>&1; set -e
+[ $st -le 1 ] || { echo "ERRO no tar ($st)"; exit 1; }
 OUT="/sdcard/Download/backup-s23-$D.tar"
 A=$(cat ~/.adb-alvo)
 tar -cf "$HOME/backup-s23-$D.tar" -C "$T" .
