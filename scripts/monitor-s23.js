@@ -54,7 +54,7 @@ async function passada() {
       const ruim = f.situacao === 'falhou' || f.situacao === 'desatualizado';
       await mudou(`fonte:${f.id}`, ruim,
         `${f.nome}: ${f.situacao === 'falhou' ? 'falhou' : 'atrasado'}`,
-        f.situacao === 'falhou' ? 'Provável login expirado. Entre pelo TigerVNC e faça login de novo.' : 'Sem leitura nova há algum tempo. Veja o painel do servidor.',
+        f.situacao === 'falhou' ? 'Provável login expirado. Entre pelo TigerVNC e faça login de novo.' : 'Sem leitura nova há algum tempo. Quase sempre é login vencido no portal: entre pelo TigerVNC e faça login de novo.',
         `${f.nome}: voltou ao normal`, 'Leitura em dia de novo.');
     }
     await mudou('site', false, '', '', 'Site: voltou', 'O site respondeu de novo.');

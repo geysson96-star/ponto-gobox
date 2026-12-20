@@ -46,11 +46,13 @@ async function bateria() {
 }
 
 function enderecoPublico() {
+  // Endereço fixo (ngrok, domínio gratuito que não muda) tem prioridade sobre o trycloudflare.
+  if (process.env.SITE_FIXO) return String(process.env.SITE_FIXO).replace(/\/$/, '');
   const pasta = path.join(os.homedir(), '.pm2', 'logs');
   let achado = null; let quando = 0;
   try {
     for (const f of fs.readdirSync(pasta)) {
-      if (!f.startsWith('tunel')) continue;
+      if (!f.startsWith('tunel-') || f.startsWith('tunel-midia')) continue; // só o túnel do site
       const arq = path.join(pasta, f);
       const st = fs.statSync(arq);
       const fim = Math.max(0, st.size - 200_000);

@@ -36,13 +36,13 @@ mkdir -p "$HOME/.config/ngrok"
 [ -n "$NGT" ] && "$HOME/bin/ngrok" config add-authtoken "$NGT" --config "$HOME/.config/ngrok/ngrok.yml" >/dev/null && unset NGT
 # Pela internet só passa o endereço do webhook; o resto do site fica fora deste túnel.
 cat > "$HOME/.config/ngrok/gobox-politica.yml" <<'P'
-on_http_request:
-  - expressions:
-      - "!req.url.path.startsWith('/webhook') && !req.url.path.startsWith('/shopee/')"
-    actions:
-      - type: deny
+# Endereço fixo do site inteiro (painel com login, consulta, webhooks do Instagram e da Shopee).
+on_http_response:
+  - actions:
+      - type: add-headers
         config:
-          status_code: 404
+          headers:
+            x-gobox: s23
 P
 cat > "$HOME/bin/ngrok-instagram.sh" <<S
 #!/data/data/com.termux/files/usr/bin/bash
