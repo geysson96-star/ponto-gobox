@@ -58,9 +58,11 @@ app.locals.persistenciaAtiva = persistencia.ativo;
 let server;
 (async () => {
   if (persistencia.ativo) {
+    // No celular (Termux) baixar a cópia do Firebase demora mais: espera até 90 s.
+    const espera = Number(process.env.RESTAURAR_ESPERA_S) || (String(process.env.PREFIX || '').includes('com.termux') ? 90 : 25);
     const r = await Promise.race([
       persistencia.restaurar(),
-      new Promise((ok) => setTimeout(() => ok({ erro: 'demorou mais de 25 s' }), 25_000))
+      new Promise((ok) => setTimeout(() => ok({ erro: `demorou mais de ${espera} s` }), espera * 1000))
     ]);
     if (r.erro) console.warn(`[persistência] não restaurei tudo: ${r.erro}`);
     else console.log(`[persistência] restaurado do Firebase: estado ${r.estado ? 'sim' : 'vazio'}, pacotes ${JSON.stringify(r.pacotes)}`);

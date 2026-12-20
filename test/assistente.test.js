@@ -14,11 +14,16 @@ test('assistente: diário, memória e pergunta com os dados do site', async () =
 
   process.env.GEMINI_API_KEY = 'teste';
   let pedido = null;
-  const fetchFalso = async (url, o) => { pedido = { url, corpo: JSON.parse(o.body) }; return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: 'Certo. [[LEMBRAR: paga os entregadores no sábado]]' }] } }] }) }; };
+  const tentados = [];
+  const fetchFalso = async (url, o) => {
+    tentados.push(url);
+    if (/gemini-3\.5-flash-lite/.test(url)) return { ok: false, status: 404, json: async () => ({ error: { message: 'no longer available' } }) };
+    pedido = { url, corpo: JSON.parse(o.body) }; return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: 'Certo. [[LEMBRAR: paga os entregadores no sábado]]' }] } }] }) }; };
   const r = await a.perguntar(db, { pergunta: 'lembra que pago no sábado', historico: [{ de: 'voce', texto: 'oi' }, { de: 'assistente', texto: 'olá' }] }, { fetch: fetchFalso });
   assert.equal(r.resposta, 'Certo.');
   assert.deepEqual(a.memoria(db).map((m) => m.texto), ['paga os entregadores no sábado']);
-  assert.match(pedido.url, /generateContent$/);
+  assert.match(pedido.url, /gemini-3\.5-flash:generateContent$/); // pulou o modelo desligado
+  assert.equal(tentados.length, 2);
   assert.equal(pedido.corpo.contents.length, 3);
   assert.match(pedido.corpo.systemInstruction.parts[0].text, /faturamentoMesAtual/);
   delete process.env.GEMINI_API_KEY;

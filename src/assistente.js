@@ -151,12 +151,15 @@ Projeções são estimativas: deixe claro quando for projeção.
 Se ele pedir para você lembrar de algo (ex.: "lembra que...", "anota que..."), confirme e escreva no fim da resposta uma linha exatamente assim: [[LEMBRAR: o fato, em uma frase]].
 Para perguntas que não são da empresa, responda normalmente com seu conhecimento geral.`;
 
+let modeloQueFunciona = null;
 async function perguntar(db, { pergunta, historico }, opcoes = {}) {
   const q = texto(pergunta, 2000);
   if (!q) throw Object.assign(new Error('Faça uma pergunta.'), { status: 400 });
   const chave = process.env.GEMINI_API_KEY;
   if (!chave) throw Object.assign(new Error('O assistente ainda não tem a chave do Gemini. Rode no celular: bash scripts/configurar-assistente-s23.sh'), { status: 503 });
-  const modelo = process.env.GEMINI_MODELO || 'gemini-2.5-flash';
+  // Modelos em ordem: o do .env, o atual recomendado e reservas. Se o Google desligar um
+  // (erro 404), tenta o próximo e passa a usar o que funcionou.
+  const modelos = [...new Set([process.env.GEMINI_MODELO, modeloQueFunciona, 'gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-lite-latest', 'gemini-flash-latest'].filter(Boolean))];
   const base = process.env.GEMINI_URL || 'https://generativelanguage.googleapis.com';
   const mem = memoria(db).map((m) => `- ${m.texto} (${quando(m.em)})`).join('\n') || '(vazia)';
   const dia = diario(db).slice(-80).map((d) => `- ${quando(d.em)}: ${d.texto}${d.vezes ? ` (${d.vezes}x)` : ''}`).join('\n') || '(vazio)';
@@ -166,10 +169,14 @@ async function perguntar(db, { pergunta, historico }, opcoes = {}) {
     .map((h) => ({ role: h.de === 'assistente' ? 'model' : 'user', parts: [{ text: texto(h.texto, 2000) }] }))
     .filter((h) => h.parts[0].text);
   const corpo = { systemInstruction: { parts: [{ text: sistema }] }, contents: [...hist, { role: 'user', parts: [{ text: q }] }], generationConfig: { temperature: 0.4, maxOutputTokens: 1024 } };
-  const r = await (opcoes.fetch || fetch)(`${base}/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chave }, body: JSON.stringify(corpo), signal: AbortSignal.timeout(45_000)
-  });
-  const d = await r.json().catch(() => ({}));
+  let r; let d = {};
+  for (const modelo of modelos) {
+    r = await (opcoes.fetch || fetch)(`${base}/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chave }, body: JSON.stringify(corpo), signal: AbortSignal.timeout(45_000)
+    });
+    d = await r.json().catch(() => ({}));
+    if (r.status !== 404) { if (r.ok) modeloQueFunciona = modelo; break; }
+  }
   if (!r.ok) throw Object.assign(new Error(`O Gemini recusou a pergunta (${r.status}${d.error && d.error.message ? `: ${String(d.error.message).slice(0, 120)}` : ''}).`), { status: 502 });
   let resposta = ((d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || []).map((p) => p.text || '').join('').trim();
   if (!resposta) throw Object.assign(new Error('O Gemini não respondeu. Tente de novo.'), { status: 502 });
