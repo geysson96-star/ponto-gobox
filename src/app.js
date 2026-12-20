@@ -273,6 +273,9 @@ function createApp({ config, db, robo = null }) {
   });
   setInterval(() => lojasShopee.ciclo().catch(() => {}), 10 * 60_000).unref();
   setTimeout(() => lojasShopee.ciclo().catch(() => {}), 90_000).unref();
+  // Vendas novas nas lojas → aviso no celular (ntfy), a cada 3 minutos.
+  setInterval(() => lojasShopee.vendas().catch(() => {}), 3 * 60_000).unref();
+  setTimeout(() => lojasShopee.vendas().catch(() => {}), 60_000).unref();
 
   // Verificação de funcionamento (usada pela hospedagem e pelo "manter acordado").
   // pontoSeguro: true quando o Ponto entra com token temporário (sem a senha ir ao navegador).

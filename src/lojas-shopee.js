@@ -147,8 +147,68 @@ function criar({ dataDir, fetchFn = fetch, agora = () => Date.now() }) {
   }
 
   // ---------- painel ----------
+  // ---------- Vendas: aviso no celular quando sai pedido novo (6.2) ----------
+  function avisarDono(titulo, texto) {
+    let topico = '';
+    try { topico = dataDir ? JSON.parse(fs.readFileSync(path.join(dataDir, 'monitor.json'), 'utf8')).topico || '' : ''; } catch { /* sem monitor */ }
+    if (!topico) return;
+    fetchFn(`https://ntfy.sh/${encodeURIComponent(topico)}`, { method: 'POST', headers: { Title: `=?UTF-8?B?${Buffer.from(titulo).toString('base64')}?=`, Tags: 'moneybag' }, body: texto }).catch(() => {});
+  }
+  const reais = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+  async function vendasLoja(loja) {
+    await garantirToken(loja);
+    const ate = Math.floor(agora() / 1000);
+    const primeira = !loja.vendasDesde;
+    const desde = Math.max(loja.vendasDesde || ate - 3600, ate - 14 * 86400);
+    const novos = [];
+    let cursor = '';
+    for (let pag = 0; pag < 10; pag++) {
+      const r = await chamar('/api/v2/order/get_order_list', { loja, query: { time_range_field: 'create_time', time_from: String(desde - 120), time_to: String(ate), page_size: '50', cursor } });
+      const lista = (r.response && r.response.order_list) || [];
+      lista.forEach((o) => { if (!loja.vistos.includes(o.order_sn)) novos.push(o.order_sn); });
+      if (!(r.response && r.response.more)) break;
+      cursor = r.response.next_cursor || '';
+    }
+    loja.vendasDesde = ate;
+    if (primeira) { loja.vistos = novos.slice(-500); gravar(); return []; } // na 1ª vez só marca o que já existia
+    if (!novos.length) { gravar(); return []; }
+    const pedidos = [];
+    for (let i = 0; i < novos.length; i += 50) {
+      const r = await chamar('/api/v2/order/get_order_detail', { loja, query: { order_sn_list: novos.slice(i, i + 50).join(','), response_optional_fields: 'total_amount,item_list' } });
+      ((r.response && r.response.order_list) || []).forEach((o) => pedidos.push({
+        sn: o.order_sn, total: Number(o.total_amount || 0),
+        itens: (o.item_list || []).map((it) => `${it.model_quantity_purchased || 1}× ${it.item_name}`)
+      }));
+    }
+    loja.vistos = [...loja.vistos, ...novos].slice(-500);
+    loja.vendas = loja.vendas || { dia: '', qtd: 0, valor: 0 };
+    const hoje = new Date(agora() - 3 * 3600_000).toISOString().slice(0, 10);
+    if (loja.vendas.dia !== hoje) loja.vendas = { dia: hoje, qtd: 0, valor: 0 };
+    pedidos.forEach((p) => { loja.vendas.qtd++; loja.vendas.valor += p.total; });
+    loja.ultimaVenda = new Date(agora()).toISOString();
+    gravar();
+    const nome = loja.nome || `Loja ${loja.id}`;
+    if (pedidos.length === 1) {
+      const p = pedidos[0];
+      avisarDono(`Venda na Shopee — ${nome}`, `${reais(p.total)} · ${p.itens.slice(0, 3).join(', ') || p.sn}\nHoje: ${loja.vendas.qtd} venda(s), ${reais(loja.vendas.valor)}`);
+    } else if (pedidos.length > 1) {
+      avisarDono(`${pedidos.length} vendas na Shopee — ${nome}`, `${reais(pedidos.reduce((a, p) => a + p.total, 0))} no total\nHoje: ${loja.vendas.qtd} venda(s), ${reais(loja.vendas.valor)}`);
+    }
+    return pedidos;
+  }
+  async function vendas() {
+    if (!configurado()) return 0;
+    let total = 0;
+    for (const loja of Object.values(est.lojas)) {
+      loja.vistos = loja.vistos || [];
+      try { total += (await vendasLoja(loja)).length; } catch (e) { console.error('[lojas-shopee] vendas', loja.id, e.message); }
+    }
+    return total;
+  }
+
   function publica(l) {
-    return { id: l.id, nome: l.nome || `Loja ${l.id}`, conectadaEm: l.conectadaEm, fila: l.fila.length, auto: l.auto, impulsos: l.impulsos, ultimoImpulso: l.ultimoImpulso || null, erro: l.erro || null, ok: Boolean(l.refresh) && !l.erro };
+    return { id: l.id, nome: l.nome || `Loja ${l.id}`, conectadaEm: l.conectadaEm, fila: l.fila.length, auto: l.auto, impulsos: l.impulsos, ultimoImpulso: l.ultimoImpulso || null, vendasHoje: l.vendas && l.vendas.dia === new Date(agora() - 3 * 3600_000).toISOString().slice(0, 10) ? { qtd: l.vendas.qtd, valor: l.vendas.valor } : { qtd: 0, valor: 0 }, ultimaVenda: l.ultimaVenda || null, erro: l.erro || null, ok: Boolean(l.refresh) && !l.erro };
   }
   function lojas() { return Object.values(est.lojas).map(publica); }
   function salvarFila(id, { itens, auto }) {
@@ -169,7 +229,7 @@ function criar({ dataDir, fetchFn = fetch, agora = () => Date.now() }) {
   }
   function remover(id) { delete est.lojas[String(id)]; gravar(); }
 
-  return { configurado, configurarApp, infoApp, linkConectar, concluirConexao, anuncios, impulsionarAgora, salvarFila, ciclo, cicloLoja, lojas, remover, assinar, _estado: () => est };
+  return { configurado, configurarApp, infoApp, linkConectar, concluirConexao, anuncios, impulsionarAgora, salvarFila, ciclo, cicloLoja, vendas, lojas, remover, assinar, _estado: () => est };
 }
 
 module.exports = { criar, VAGAS };

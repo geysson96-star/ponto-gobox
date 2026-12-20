@@ -100,8 +100,9 @@
       const l = d.lojasShopee; if (!l || !l.configurado) return ['alerta', 'falta ligar o app'];
       if (!l.lojas.length) return ['alerta', 'nenhuma loja'];
       if (l.lojas.some((x) => x.erro)) return ['erro', 'loja com erro'];
+      const v = l.lojas.reduce((a, x) => a + ((x.vendasHoje && x.vendasHoje.qtd) || 0), 0);
       const auto = l.lojas.filter((x) => x.auto).length;
-      return ['ok', `${l.lojas.length} loja(s) · ${auto} no automático`];
+      return ['ok', v ? `${v} venda(s) hoje` : `${l.lojas.length} loja(s) · ${auto} no automático`];
     } }
   ];
 

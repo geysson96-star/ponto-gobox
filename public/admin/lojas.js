@@ -30,7 +30,7 @@
       const tx = document.createElement('span');
       const nm = document.createElement('b'); nm.textContent = l.nome;
       const st = document.createElement('span'); st.className = 'lj-st' + (l.erro ? ' erro' : '');
-      st.textContent = l.erro ? `Erro: ${l.erro}` : `${l.auto ? 'Reimpulsionando sozinho' : 'Reimpulsionar desligado'} · ${l.fila} na fila · último impulso ${quando(l.ultimoImpulso)}`;
+      st.textContent = l.erro ? `Erro: ${l.erro}` : `${l.auto ? 'Reimpulsionando sozinho' : 'Reimpulsionar desligado'} · ${l.fila} na fila · último impulso ${quando(l.ultimoImpulso)} · hoje ${l.vendasHoje ? l.vendasHoje.qtd : 0} venda(s), ${(l.vendasHoje ? l.vendasHoje.valor : 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}`;
       tx.append(nm, st); b.append(ic, tx);
       b.addEventListener('click', () => abrir(l));
       return b;

@@ -77,3 +77,36 @@ test('lojas Shopee: Partner ID/Key digitados na tela ficam só no S23 e a Key n�
   assert.equal(de_novo.configurado(), true);
   assert.ok(de_novo.linkConectar('https://x.dev/shopee/callback').startsWith('https://partner.test-stable.shopeemobile.com/'));
 });
+
+test('lojas Shopee: venda nova manda aviso no celular uma vez só (pedidos antigos não avisam)', async () => {
+  process.env.SHOPEE_PARTNER_ID = '123'; process.env.SHOPEE_PARTNER_KEY = 'segredo'; delete process.env.SHOPEE_HOST;
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'lj-'));
+  fs.writeFileSync(path.join(d, 'monitor.json'), JSON.stringify({ topico: 'gobox-teste' }));
+  let pedidos = ['ANTIGO1'];
+  const avisos = [];
+  const fetchFn = async (url, op = {}) => {
+    const u = new URL(url);
+    const resp = (r) => ({ ok: true, status: 200, json: async () => r });
+    if (u.hostname === 'ntfy.sh') { avisos.push({ titulo: Buffer.from(op.headers.Title.slice(10, -2), 'base64').toString(), corpo: op.body }); return resp({}); }
+    switch (u.pathname) {
+      case '/api/v2/auth/token/get': return resp({ access_token: 'AT', refresh_token: 'RT', expire_in: 14400 });
+      case '/api/v2/shop/get_shop_info': return resp({ shop_name: 'GoBox Decor' });
+      case '/api/v2/order/get_order_list': return resp({ response: { order_list: pedidos.map((order_sn) => ({ order_sn })), more: false } });
+      case '/api/v2/order/get_order_detail': return resp({ response: { order_list: u.searchParams.get('order_sn_list').split(',').map((sn) => ({ order_sn: sn, total_amount: 59.9, item_list: [{ item_name: 'Jogo de cama', model_quantity_purchased: 2 }] })) } });
+      default: return resp({ error: 'x', message: u.pathname });
+    }
+  };
+  let t = Date.now();
+  const lj = criar({ dataDir: d, fetchFn, agora: () => t });
+  await lj.concluirConexao('CODE', '999');
+  assert.equal(await lj.vendas(), 0, 'primeira olhada só marca o que já existia');
+  assert.equal(avisos.length, 0);
+  pedidos = ['ANTIGO1', 'NOVO1']; t += 180_000;
+  assert.equal(await lj.vendas(), 1);
+  assert.equal(avisos.length, 1);
+  assert.match(avisos[0].titulo, /Venda na Shopee — GoBox Decor/);
+  assert.match(avisos[0].corpo, /2× Jogo de cama/);
+  t += 180_000;
+  assert.equal(await lj.vendas(), 0, 'não repete o mesmo pedido');
+  assert.equal(lj.lojas()[0].vendasHoje.qtd, 1);
+});
