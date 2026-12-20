@@ -8,6 +8,10 @@ const ALVO_HOST = '127.0.0.1';
 const ALVO_PORTA = Number(process.env.JELLYFIN_PORTA || 8096);
 
 function httpProxy(req, res) {
+  // A configuração inicial (criar o administrador) só pela rede de casa: http://IP-DO-S23:8096/filmes
+  if (/\/startup/i.test(req.originalUrl) && req.headers['x-forwarded-for']) {
+    return res.status(403).type('text').send('A primeira configuração do servidor de filmes só pode ser feita pelo Wi-Fi de casa.');
+  }
   const cabecalhos = { ...req.headers, host: `${ALVO_HOST}:${ALVO_PORTA}`, 'x-forwarded-proto': req.headers['x-forwarded-proto'] || req.protocol || 'http', 'x-forwarded-host': req.headers.host || '' };
   const p = http.request({ host: ALVO_HOST, port: ALVO_PORTA, method: req.method, path: req.originalUrl, headers: cabecalhos }, (r) => {
     res.writeHead(r.statusCode || 502, r.headers);
