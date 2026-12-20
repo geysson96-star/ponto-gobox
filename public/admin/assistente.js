@@ -131,16 +131,19 @@
   }
   // Tecla GoBox do Deck: começa sempre do zero (para áudio, limpa estados presos), saúda e ouve.
   window.GoBoxFalar = async () => {
+    console.log('[GoBox] tecla', { ouvindo, falando, ocupado, APP });
     if (ouvindo) { ouvindo = false; if (APP) try { window.GoBoxApp.parar(); } catch { /* */ } else if (rec) try { rec.stop(); } catch { /* */ } modo(null); ultima(''); return; }
     if (audioAtual) { audioAtual.pause(); audioAtual = null; }
     if ('speechSynthesis' in window) speechSynthesis.cancel();
     falando = false; ocupado = false;
     await saudar();
+    console.log('[GoBox] saudou, vou ouvir');
     ouvir();
   };
   // O serviço do app ouviu "GoBox, …" com a tela aberta: pergunta por aqui.
   window.GoBoxAppComando = (texto) => { if (!ocupado) perguntar(String(texto || '').trim()); };
   function ouvirApp() {
+    console.log('[GoBox] ouvirApp', ouvindo);
     if (ouvindo) { window.GoBoxApp.parar(); return; }
     speechSynthesis && speechSynthesis.cancel(); if (audioAtual) audioAtual.pause();
     window.GoBoxAppVoz = async (tipo, texto) => {
