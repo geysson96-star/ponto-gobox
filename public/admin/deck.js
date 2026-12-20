@@ -27,6 +27,7 @@
     globo: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>',
     chat: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/>',
     antena: '<path d="M5 12a7 7 0 0 1 14 0M8 12a4 4 0 0 1 8 0"/><circle cx="12" cy="12" r="1.5"/><path d="M12 14v7"/>',
+    midia: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>',
     loja: '<path d="M4 9 6 4h12l2 5M4 9v11h16V9M4 9h16M9 20v-6h6v6"/>',
     carta: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
     bussola: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
@@ -96,6 +97,11 @@
     } },
     { id: 'alertas', nome: 'Alertas', icone: 'sino', cor: 'grafite', estado: (d) => deServico(d, 'monitor') },
     { id: 'claude', nome: 'Pedir ao Claude', icone: 'lapis', cor: 'marinho', acao: 'pedir', info: (d) => (d.pedidosPendentes ? `${d.pedidosPendentes} na fila` : 'sem pedidos') },
+    { id: 'midia', nome: 'Filmes e músicas', icone: 'midia', cor: 'azul', link: '/admin/api/midia/ir', estado: (d) => {
+      const j = svc(d, 'jellyfin'); if (!j) return ['alerta', 'não instalado'];
+      if (!j.online) return ['erro', 'caiu'];
+      const t = svc(d, 'tunel-midia'); return t && t.online ? ['ok', 'no ar'] : ['alerta', 'só na rede de casa'];
+    } },
     { id: 'loja', nome: 'Lojas Shopee', icone: 'loja', cor: 'shopee', link: '/admin/lojas.html', estado: (d) => {
       const l = d.lojasShopee; if (!l || !l.configurado) return ['alerta', 'falta ligar o app'];
       if (!l.lojas.length) return ['alerta', 'nenhuma loja'];

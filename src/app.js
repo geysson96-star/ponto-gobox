@@ -522,6 +522,22 @@ function createApp({ config, db, robo = null }) {
   admin.post('/lojas/:id/impulsionar', requireAdmin, jsonPequeno, async (req, res) => { try { res.json({ impulsionados: await lj().impulsionarAgora(req.params.id, (req.body || {}).itens) }); } catch (e) { erroJson(res, e); } });
   admin.delete('/lojas/:id', requireAdmin, (req, res) => { lj().remover(req.params.id); res.json({ ok: true }); });
 
+  // Filmes e músicas (Jellyfin no S23): o link público muda quando o túnel reinicia, então lê o atual do log.
+  function linkMidia() {
+    const fs = require('node:fs');
+    const pasta = path.join(process.env.HOME || '', '.pm2', 'logs');
+    let url = '';
+    try {
+      for (const f of fs.readdirSync(pasta).filter((n) => n.startsWith('tunel-midia'))) {
+        const m = fs.readFileSync(path.join(pasta, f), 'utf8').match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/g);
+        if (m) url = m[m.length - 1];
+      }
+    } catch { /* sem túnel */ }
+    return url;
+  }
+  admin.get('/midia', requireAdmin, (req, res) => res.json({ link: linkMidia() || null }));
+  admin.get('/midia/ir', requireAdmin, (req, res) => { const u = linkMidia(); if (!u) return res.status(503).send('Servidor de filmes fora do ar.'); res.redirect(u); });
+
   // Pedidos para o Claude (tecla do GoBox Deck)
   const pedidos = require('./pedidos');
   admin.get('/pedidos', requireAdmin, (req, res) => res.json({ pedidos: pedidos.listar(config.DATA_DIR).slice().reverse() }));
