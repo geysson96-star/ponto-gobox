@@ -265,7 +265,17 @@ function conferencia(db, dia, agora = Date.now()) {
     const informados = inf ? inf.insucessos : null;
     return { ...x, informados, confere: informados === null ? null : informados === x.falhas, editado: ed ? { entregues: ed.entregues, falhas: ed.falhas, nota: ed.nota || '' } : null };
   });
-  return { dia, rotas: lista, falhas, semBaixa, abertas };
+  // Quem falhou tem que trazer o pacote de volta: compara as falhas do dia com os pacotes do ML que
+  // voltaram para a agência (lidos do portal) naquele dia ou no dia seguinte.
+  let voltaram = [];
+  try {
+    const ini = new Date(`${dia}T00:00:00-03:00`).toISOString();
+    const fim = new Date(Date.parse(`${dia}T00:00:00-03:00`) + 2 * 86400_000).toISOString();
+    voltaram = db.prepare(`SELECT code, voltou_em FROM packages WHERE source = 'ml' AND voltou_em >= ? AND voltou_em < ? ORDER BY voltou_em`).all(ini, fim);
+  } catch { /* sem tabela de pacotes */ }
+  const totalFalhas = lista.reduce((a, x) => a + x.falhas, 0);
+  const retorno = { esperado: totalFalhas, voltaram: voltaram.length, codigos: voltaram.map((v) => v.code), faltam: Math.max(0, totalFalhas - voltaram.length) };
+  return { dia, rotas: lista, falhas, semBaixa, abertas, retorno };
 }
 
 // Aviso no celular (ntfy) uma vez por dia, às 21:30: resumo das rotas e pacotes sem baixa.

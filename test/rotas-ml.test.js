@@ -59,6 +59,8 @@ test('rotas ML: edição à mão do dia, insucessos informados pelo motorista e 
   ml.editarDia(db, { dia: '2026-12-21', motorista: 'Ana', limpar: true });
   r = ml.resumo(db, '2026-12-21', T('2026-12-22', 9));
   assert.equal(r.motoristas[0].entregues, 2);
+  // Retorno à agência: 1 insucesso no ML (sem edição), nenhum pacote voltou ainda.
+  assert.equal(c.retorno.esperado, 1); assert.equal(c.retorno.faltam, 1);
   // Nome do link liga ao motorista do ML pelo primeiro nome.
   assert.equal(ml.motoristaDoNome(db, 'ana'), 'Ana');
   // Desligar a função tira o motorista do link.

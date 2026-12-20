@@ -159,6 +159,10 @@
         r.editado ? el('span', { class: 'chip' }, `editado: ${r.editado.entregues} entregues`) : null));
       $('#etg-ml-conf').replaceChildren(
         ...(linhas.length ? linhas : [el('p', { class: 'nota' }, 'Nenhuma rota neste dia.')]),
+        c.retorno && c.retorno.esperado ? el('div', { class: 'etg-ml-conf-linha' }, el('strong', {}, 'De volta na agência'),
+          el('span', {}, `${c.retorno.voltaram} de ${c.retorno.esperado} insucesso(s)`),
+          el('span', { class: `chip ${c.retorno.faltam ? 'erro' : 'ok'}` }, c.retorno.faltam ? `faltam ${c.retorno.faltam} voltar` : 'todos voltaram ✓'),
+          c.retorno.codigos.length ? el('span', { class: 'nota' }, c.retorno.codigos.join(', ')) : null) : null,
         bloco('Sem baixa (cobrar do motorista)', c.semBaixa, (x) => el('li', {}, el('code', {}, `#${x.unidade}`), ` · ${x.motorista}`), 'Todos os pacotes tiveram baixa.'),
         bloco('Insucessos: de quem e o que aconteceu', c.falhas, (x) => el('li', {}, el('code', {}, `#${x.unidade}`), ` · ${x.motorista} · ${x.destino}`), 'Nenhum insucesso.'));
     } catch (e) { aviso(e.message); }
