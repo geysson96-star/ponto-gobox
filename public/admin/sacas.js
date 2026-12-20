@@ -25,7 +25,7 @@
   const quando = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Bahia' }) : '');
   const STATUS = { agendado: 'Agendado', a_caminho: 'A caminho', recebido: 'Recebido' };
   const SITUACAO = {
-    teste: 'Modo teste (não enviado)', pendente: 'Na fila do n8n (sai em até 1 min)', enviando: 'Enviando…', enviado: 'Enviado', falhou: 'Falhou'
+    teste: 'Modo teste (não enviado)', pendente: 'Na fila do robô (sai em até 1 min)', enviando: 'Enviando…', enviado: 'Enviado', falhou: 'Falhou'
   };
 
   let timer = null;
@@ -45,21 +45,21 @@
     box.replaceChildren(...[
       chave('sac-ativo', 'Enviar para o grupo', c.ativo, (ev) => {
         const ligar = ev.target.checked;
-        if (ligar && !confirm('Ligar o envio? A partir de agora, cada envio que chegar vai para o grupo dos entregadores pelo n8n.')) { ev.target.checked = false; return; }
+        if (ligar && !confirm('Ligar o envio? A partir de agora, cada envio que chegar vai para o grupo dos entregadores pelo robô do WhatsApp.')) { ev.target.checked = false; return; }
         salvar({ ativo: ligar });
       }),
       chave('sac-lancado', 'Avisar quando a saca for lançada no sistema', c.avisoLancado !== false, (ev) => salvar({ avisoLancado: ev.target.checked })),
       chave('sac-caminho', 'Avisar também quando sair da base (a caminho)', c.avisoCaminho, (ev) => salvar({ avisoCaminho: ev.target.checked })),
       chave('sac-zonas', 'Incluir zonas na mensagem', c.zonas, (ev) => salvar({ zonas: ev.target.checked })),
       el('p', { class: 'sac-estado' }, c.ativo
-        ? 'Envio ligado: os avisos novos entram na fila e o n8n manda no grupo.'
+        ? 'Envio ligado: os avisos novos entram na fila e o robô do WhatsApp manda no grupo.'
         : 'Modo teste: os avisos aparecem abaixo para você conferir, mas nada é enviado.'),
       c.ativo ? el('button', {
         type: 'button', class: 'botao-secundario',
         onclick: async (ev) => {
-          if (!confirm('Mandar de novo, nos grupos, a mensagem de chegada de cada envio recebido hoje? O n8n manda uma por minuto.')) return;
+          if (!confirm('Mandar de novo, nos grupos, a mensagem de chegada de cada envio recebido hoje? O robô manda uma por minuto.')) return;
           ev.target.disabled = true;
-          try { const r = await api('/sacas/reenviar-hoje', { method: 'POST' }); alert(`${r.novos} mensagem(ns) na fila. O n8n manda uma por minuto.`); } catch (err) { alert(err.message); }
+          try { const r = await api('/sacas/reenviar-hoje', { method: 'POST' }); alert(`${r.novos} mensagem(ns) na fila. O robô manda uma por minuto.`); } catch (err) { alert(err.message); }
           ev.target.disabled = false;
           carregar();
         }
