@@ -235,6 +235,10 @@
         const pintar = () => { const on = window.GoBoxApp.escutaLigada(); b.classList.toggle('ligado', on); b.textContent = on ? 'Ouvindo “GoBox” com a tela apagada · toque para desligar' : 'Ouvir “GoBox” com a tela apagada'; };
         pintar(); b.onclick = (ev) => { ev.stopImmediatePropagation(); window.GoBoxApp.ligarEscuta(!window.GoBoxApp.escutaLigada()); pintar(); };
         try { window.GoBoxApp.voz($('#voz').value); } catch { /* app antigo */ }
+        // Mostra o que a escuta em segundo plano está fazendo (ouvindo, o que ouviu, erros).
+        const ee = $('#escuta-estado');
+        const ver = () => { try { ee.textContent = 'Escuta: ' + window.GoBoxApp.estadoEscuta(); ee.hidden = false; } catch { ee.hidden = true; } };
+        ver(); setInterval(ver, 2000);
       } else if (!Reconhecer) { $('#mic').hidden = true; $('#alexa').hidden = true; }
       else { let antes = false; try { antes = localStorage.getItem('gobox-alexa') === '1'; } catch { /* sem armazenamento */ } if (antes) ligarAlexa(); }
     } catch { /* login aparece */ }

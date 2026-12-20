@@ -29,6 +29,8 @@ if adb -s "$A" install -r "$HOME/app/GoBox.apk" | grep -q Success; then
   adb -s "$A" shell pm grant com.gobox.app android.permission.RECORD_AUDIO >/dev/null 2>&1
   adb -s "$A" shell pm grant com.gobox.app android.permission.POST_NOTIFICATIONS >/dev/null 2>&1
   adb -s "$A" shell appops set com.gobox.app SYSTEM_ALERT_WINDOW allow >/dev/null 2>&1
+  adb -s "$A" shell appops set com.gobox.app RECORD_AUDIO allow >/dev/null 2>&1
+  adb -s "$A" shell pm grant com.gobox.app android.permission.WRITE_SECURE_SETTINGS >/dev/null 2>&1
   adb -s "$A" shell am start -n com.gobox.app/.MainActivity >/dev/null 2>&1
   echo "$(date) app GoBox atualizado ($NOME)" >> "$LOG"
 fi
