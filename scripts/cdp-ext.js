@@ -6,7 +6,13 @@ process.env.PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = '1';
 const { chromium } = require('playwright-core');
 (async () => {
   const b = await chromium.connectOverCDP('http://127.0.0.1:9222');
-  const sws = b.contexts()[0].serviceWorkers();
+  const ctx = b.contexts()[0];
+  const id = 'ahojbhbgpghblodfjebmbkinbmcflffn';
+  const pg = await ctx.newPage();
+  await pg.goto(`chrome-extension://${id}/popup.html`).catch((e) => console.log('popup', e.message));
+  console.log('storage:', JSON.stringify(await pg.evaluate(async () => { const s = await chrome.storage.local.get(['status']); return { status: s.status, v: chrome.runtime.getManifest().version }; }).catch((e) => e.message)).slice(0, 1500));
+  await pg.close();
+  const sws = ctx.serviceWorkers();
   console.log('service workers:', sws.map((w) => w.url()));
   for (const w of sws) {
     const r = await w.evaluate(async () => { const s = await chrome.storage.local.get(['status', 'servidor']); return { status: s.status, servidor: s.servidor, versao: chrome.runtime.getManifest().version }; }).catch((e) => 'erro: ' + e.message);

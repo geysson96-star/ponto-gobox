@@ -133,6 +133,7 @@ async function enviarDiagnostico(amostra) {
 
 async function enviarRotas(dia, rotas) {
   const { servidor, chave } = await config();
+  await guardarStatus('rotas', { situacao: 'enviando', detalhe: `${rotas.length} rota(s) para ${servidor}` });
   if (!chave) return;
   try {
     const resp = await fetch(`${servidor}/api/extensao/rotas`, {
