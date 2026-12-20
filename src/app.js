@@ -45,7 +45,7 @@ function createApp({ config, db, robo = null }) {
       useDefaults: true,
       directives: {
         'default-src': ["'self'"],
-        'img-src': ["'self'", 'data:'],
+        'img-src': ["'self'", 'data:', 'https://*.susercontent.com'],
         'script-src': ["'self'"],
         'style-src': ["'self'"],
         'form-action': ["'self'"],
@@ -264,7 +264,8 @@ function createApp({ config, db, robo = null }) {
     try {
       if (!req.query.code || !req.query.shop_id) return res.status(400).send('Autorização incompleta.');
       const l = await lojasShopee.concluirConexao(String(req.query.code), String(req.query.shop_id));
-      res.type('html').send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Loja conectada</title><body style="font-family:system-ui;padding:32px;text-align:center"><h1>✅ Loja conectada</h1><p>${String(l.nome).replace(/[<>&"]/g, '')} já aparece no GoBox Deck, em Lojas Shopee.</p><p>Pode fechar esta página.</p></body>`);
+      res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'");
+      res.type('html').send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Loja conectada</title><body style="font-family:system-ui;padding:32px;text-align:center"><h1>✅ Loja conectada</h1><p>${String(l.nome).replace(/[<>&"]/g, '')} já aparece no GoBox Deck, em Lojas Shopee.</p><p><a id="v" href="http://127.0.0.1:3000/admin/lojas.html" style="display:inline-block;padding:14px 22px;border-radius:14px;background:#001866;color:#fff;text-decoration:none;font-weight:600">Voltar para as lojas</a></p><p style="color:#667">No computador, pode fechar esta página.</p></body>`);
     } catch (e) {
       console.error('[lojas-shopee] conectar', e.message);
       res.status(502).type('text').send('Não deu para conectar a loja: ' + e.message);
@@ -507,7 +508,8 @@ function createApp({ config, db, robo = null }) {
   const lj = () => app.locals.lojasShopee;
   const retornoShopee = () => process.env.SHOPEE_RETORNO || `${String(process.env.SITE_PUBLICO_IG || 'https://rice-outplayed-flanked.ngrok-free.dev').replace(/\/$/, '')}/shopee/callback`;
   const erroJson = (res, e) => res.status(e.status || (e.codigo ? 502 : 500)).json({ erro: e.message });
-  admin.get('/lojas', requireAdmin, (req, res) => res.json({ configurado: lj().configurado(), lojas: lj().lojas() }));
+  admin.get('/lojas', requireAdmin, (req, res) => res.json({ configurado: lj().configurado(), app: lj().infoApp(), retorno: retornoShopee(), lojas: lj().lojas() }));
+  admin.post('/lojas/app', requireAdmin, (req, res) => { try { res.json({ app: lj().configurarApp(req.body || {}) }); } catch (e) { erroJson(res, e); } });
   admin.get('/lojas/conectar', requireAdmin, (req, res) => {
     if (!lj().configurado()) return res.status(409).json({ erro: 'Falta configurar o app da Shopee (Partner ID e Partner Key) no S23.' });
     res.json({ url: lj().linkConectar(retornoShopee()) });

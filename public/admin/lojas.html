@@ -9,16 +9,45 @@
 <link rel="icon" href="/assets/cubo.png">
 <link rel="stylesheet" href="/admin/servidor.css?v=3">
 <link rel="stylesheet" href="/admin/deck.css?v=11">
-<link rel="stylesheet" href="/admin/lojas.css?v=1">
+<link rel="stylesheet" href="/admin/lojas.css?v=2">
 <script src="/voltar-deck.js?v=1" defer></script>
-<script src="/admin/lojas.js?v=1" defer></script>
+<script src="/admin/lojas.js?v=2" defer></script>
 </head>
 <body class="lj-corpo">
 <header class="lj-topo">
   <div><h1>Lojas Shopee</h1><p class="lj-sub">Reimpulsionar sozinho: 5 anúncios por loja a cada 4 horas, revezando a fila.</p></div>
-  <button type="button" id="lj-adicionar" class="botao">+ Adicionar loja</button>
+  <div class="lj-topo-acoes">
+    <button type="button" id="lj-ver-config" class="botao secundario" hidden>App da Shopee</button>
+    <button type="button" id="lj-adicionar" class="botao">+ Adicionar loja</button>
+  </div>
 </header>
 <p id="lj-aviso" class="lj-aviso" hidden></p>
+
+<section id="lj-config" class="lj-config" hidden>
+  <h2>Ligar o app da Shopee</h2>
+  <p class="lj-sub">Feito uma vez só. Depois você conecta quantas lojas quiser pelo “+ Adicionar loja”.</p>
+  <ol class="lj-passos">
+    <li>
+      <b>Entre no Shopee Open Platform</b> com a conta da loja e cadastre-se como <i>Seller</i>.
+      <a class="botao" href="https://open.shopee.com/console" id="lj-abrir-open">Abrir Shopee Open Platform</a>
+    </li>
+    <li><b>Crie um app</b> do tipo <i>Seller In House System</i>.</li>
+    <li>
+      <b>No campo de domínio de retorno</b> (Redirect URL Domain), cole este endereço:
+      <span class="lj-copia"><code id="lj-retorno"></code><button type="button" class="botao secundario" id="lj-copiar">Copiar</button></span>
+    </li>
+    <li><b>Quando a Shopee aprovar</b>, copie o Partner ID e a Partner Key do app e cole aqui:</li>
+  </ol>
+  <form id="lj-form-app" class="lj-form" autocomplete="off">
+    <label>Partner ID <input id="lj-pid" inputmode="numeric" autocomplete="off" required></label>
+    <label>Partner Key <input id="lj-pkey" type="password" autocomplete="new-password" spellcheck="false" required></label>
+    <label>Ambiente
+      <select id="lj-amb"><option value="producao">Produção (loja de verdade)</option><option value="teste">Teste (sandbox da Shopee)</option></select>
+    </label>
+    <button type="submit" class="botao">Salvar e ligar</button>
+    <p class="lj-sub">A chave fica guardada só no S23 e não aparece de novo na tela.</p>
+  </form>
+</section>
 <section id="lj-lista" class="lj-lista" aria-live="polite"></section>
 
 <section id="lj-loja" class="lj-loja" hidden>

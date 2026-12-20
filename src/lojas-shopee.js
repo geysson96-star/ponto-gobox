@@ -5,7 +5,9 @@
 // - Várias lojas: cada autorização vira uma loja na lista.
 // - Reimpulsionar: a Shopee deixa impulsionar 5 produtos por loja, por 4 horas. A fila de cada loja
 //   roda sozinha: quando uma vaga libera, o próximo da fila é impulsionado (revezando).
-// Segredos: SHOPEE_PARTNER_ID / SHOPEE_PARTNER_KEY no .env; tokens só em DATA_DIR/lojas-shopee.json.
+// Segredos: Partner ID/Key do .env (SHOPEE_PARTNER_ID/KEY) ou digitados na tela das lojas
+// (DATA_DIR/shopee-app.json, só leitura do dono); a Key nunca volta ao navegador.
+// Tokens das lojas só em DATA_DIR/lojas-shopee.json.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -17,9 +19,22 @@ function criar({ dataDir, fetchFn = fetch, agora = () => Date.now() }) {
   let est = { lojas: {} };
   try { if (arq) est = { lojas: {}, ...JSON.parse(fs.readFileSync(arq, 'utf8')) }; } catch { /* primeiro uso */ }
   const gravar = () => { if (!arq) return; fs.writeFileSync(arq + '.tmp', JSON.stringify(est)); fs.renameSync(arq + '.tmp', arq); };
-  const pid = () => Number(process.env.SHOPEE_PARTNER_ID || 0);
-  const chave = () => process.env.SHOPEE_PARTNER_KEY || '';
-  const host = () => String(process.env.SHOPEE_HOST || 'https://partner.shopeemobile.com').replace(/\/$/, '');
+  const arqApp = dataDir ? path.join(dataDir, 'shopee-app.json') : null;
+  let appCfg = {};
+  try { if (arqApp) appCfg = JSON.parse(fs.readFileSync(arqApp, 'utf8')); } catch { /* ainda não configurado */ }
+  const HOSTS = { producao: 'https://partner.shopeemobile.com', teste: 'https://partner.test-stable.shopeemobile.com' };
+  const pid = () => Number(process.env.SHOPEE_PARTNER_ID || appCfg.partnerId || 0);
+  const chave = () => process.env.SHOPEE_PARTNER_KEY || appCfg.partnerKey || '';
+  const host = () => String(process.env.SHOPEE_HOST || HOSTS[appCfg.ambiente] || HOSTS.producao).replace(/\/$/, '');
+  function configurarApp({ partnerId, partnerKey, ambiente } = {}) {
+    const id = String(partnerId || '').trim(); const key = String(partnerKey || '').trim();
+    if (!/^\d{4,12}$/.test(id)) throw Object.assign(new Error('O Partner ID tem só números.'), { status: 400 });
+    if (key.length < 16 || key.length > 200 || /\s/.test(key)) throw Object.assign(new Error('A Partner Key parece incompleta. Copie de novo no Shopee Open Platform.'), { status: 400 });
+    appCfg = { partnerId: Number(id), partnerKey: key, ambiente: ambiente === 'teste' ? 'teste' : 'producao', em: new Date(agora()).toISOString() };
+    if (arqApp) { fs.writeFileSync(arqApp + '.tmp', JSON.stringify(appCfg), { mode: 0o600 }); fs.renameSync(arqApp + '.tmp', arqApp); }
+    return infoApp();
+  }
+  const infoApp = () => ({ configurado: configurado(), partnerId: pid() || null, ambiente: host() === HOSTS.teste ? 'teste' : 'producao', peloEnv: Boolean(process.env.SHOPEE_PARTNER_KEY) });
   const configurado = () => Boolean(pid() && chave());
 
   function assinar(caminho, ts, token = '', shopId = '') {
@@ -154,7 +169,7 @@ function criar({ dataDir, fetchFn = fetch, agora = () => Date.now() }) {
   }
   function remover(id) { delete est.lojas[String(id)]; gravar(); }
 
-  return { configurado, linkConectar, concluirConexao, anuncios, impulsionarAgora, salvarFila, ciclo, cicloLoja, lojas, remover, assinar, _estado: () => est };
+  return { configurado, configurarApp, infoApp, linkConectar, concluirConexao, anuncios, impulsionarAgora, salvarFila, ciclo, cicloLoja, lojas, remover, assinar, _estado: () => est };
 }
 
 module.exports = { criar, VAGAS };

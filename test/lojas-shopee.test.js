@@ -61,3 +61,19 @@ test('lojas Shopee: conecta, lista anúncios e reimpulsiona a fila em rodízio (
   // nada de token na lista pública
   assert.ok(!JSON.stringify(lj.lojas()).includes('RT'));
 });
+
+test('lojas Shopee: Partner ID/Key digitados na tela ficam só no S23 e a Key não volta', () => {
+  delete process.env.SHOPEE_PARTNER_ID; delete process.env.SHOPEE_PARTNER_KEY; delete process.env.SHOPEE_HOST;
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'lj-'));
+  const lj = criar({ dataDir: d, fetchFn: async () => ({}) });
+  assert.equal(lj.configurado(), false);
+  assert.throws(() => lj.configurarApp({ partnerId: 'abc', partnerKey: 'x'.repeat(30) }), /só números/);
+  assert.throws(() => lj.configurarApp({ partnerId: '123456', partnerKey: 'curta' }), /incompleta/);
+  const info = lj.configurarApp({ partnerId: '123456', partnerKey: 'k'.repeat(40), ambiente: 'teste' });
+  assert.equal(info.configurado, true); assert.equal(info.ambiente, 'teste');
+  assert.ok(!JSON.stringify(info).includes('kkkk'));
+  assert.equal(fs.statSync(path.join(d, 'shopee-app.json')).mode & 0o777, 0o600);
+  const de_novo = criar({ dataDir: d, fetchFn: async () => ({}) });
+  assert.equal(de_novo.configurado(), true);
+  assert.ok(de_novo.linkConectar('https://x.dev/shopee/callback').startsWith('https://partner.test-stable.shopeemobile.com/'));
+});

@@ -14,10 +14,15 @@
   const quando = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'nunca');
 
   async function listar() {
-    $('#lj-loja').hidden = true; $('#lj-lista').hidden = false; $('#lj-adicionar').hidden = false;
-    const { configurado, lojas } = await api('/lojas');
-    if (!configurado) aviso('Falta ligar o app da Shopee no S23 (Partner ID e Partner Key). Depois disso o botão "Adicionar loja" funciona.');
-    else aviso('');
+    $('#lj-loja').hidden = true; $('#lj-lista').hidden = false;
+    const { configurado, lojas, retorno, app } = await api('/lojas');
+    $('#lj-retorno').textContent = new URL(retorno).origin;
+    $('#lj-config').hidden = configurado;
+    $('#lj-ver-config').hidden = !configurado || app.peloEnv;
+    $('#lj-adicionar').hidden = !configurado;
+    if (app.ambiente) $('#lj-amb').value = app.ambiente;
+    aviso('');
+    if (!configurado) { $('#lj-lista').innerHTML = ''; return; }
     if (!lojas.length) { $('#lj-lista').innerHTML = '<div class="lj-vazio">Nenhuma loja conectada ainda. Toque em “+ Adicionar loja”.</div>'; return; }
     $('#lj-lista').replaceChildren(...lojas.map((l) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'lj-card';
@@ -50,7 +55,7 @@
   }
 
   async function abrir(l) {
-    lojaAtual = l; $('#lj-lista').hidden = true; $('#lj-adicionar').hidden = true; $('#lj-loja').hidden = false;
+    lojaAtual = l; $('#lj-lista').hidden = true; $('#lj-adicionar').hidden = true; $('#lj-ver-config').hidden = true; $('#lj-config').hidden = true; $('#lj-loja').hidden = false;
     $('#lj-nome').textContent = l.nome; $('#lj-auto').checked = l.auto;
     $('#lj-anuncios').innerHTML = '<li class="lj-sub">Carregando anúncios da Shopee…</li>';
     try {
@@ -62,6 +67,21 @@
 
   $('#lj-adicionar').addEventListener('click', async () => {
     try { const { url } = await api('/lojas/conectar'); location.href = url; } catch (e) { aviso(e.message); }
+  });
+  $('#lj-copiar').addEventListener('click', async () => {
+    const t = $('#lj-retorno').textContent;
+    try { await navigator.clipboard.writeText(t); $('#lj-copiar').textContent = 'Copiado ✓'; }
+    catch { const r = document.createRange(); r.selectNodeContents($('#lj-retorno')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); $('#lj-copiar').textContent = 'Selecionado — copie'; }
+    setTimeout(() => { $('#lj-copiar').textContent = 'Copiar'; }, 2500);
+  });
+  $('#lj-ver-config').addEventListener('click', () => { const c = $('#lj-config'); c.hidden = !c.hidden; if (!c.hidden) c.scrollIntoView({ behavior: 'smooth' }); });
+  $('#lj-form-app').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    try {
+      await api('/lojas/app', { method: 'POST', body: { partnerId: $('#lj-pid').value, partnerKey: $('#lj-pkey').value, ambiente: $('#lj-amb').value } });
+      $('#lj-pkey').value = ''; $('#lj-pid').value = '';
+      await listar(); aviso('App da Shopee ligado. Agora toque em “+ Adicionar loja” e entre com a conta da loja.');
+    } catch (e) { aviso(e.message); }
   });
   $('#lj-voltar').addEventListener('click', () => listar().catch((e) => aviso(e.message)));
   $('#lj-busca').addEventListener('input', desenharAnuncios);
