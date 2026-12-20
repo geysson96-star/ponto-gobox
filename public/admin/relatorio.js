@@ -161,6 +161,7 @@
     $('#folha').innerHTML = '<p class="carregando">Montando o relatório…</p>';
     try {
       try { const e = await (await fetch('/api/endereco')).json(); if (e.fixo) window.GoBoxEndereco = e.fixo; } catch { /* sem endereço fixo */ }
+      try { window.GOBOX_FIXO = window.GOBOX_FIXO || (await (await fetch('/api/endereco')).json()).fixo || ''; } catch { /* sem endereço fixo */ }
       const r = await fetch(`/admin/api/financeiro/relatorio?ano=${encodeURIComponent(ano)}`, { credentials: 'same-origin' });
       if (r.status === 401) { location.href = '/admin/'; return; }
       const d = await r.json();

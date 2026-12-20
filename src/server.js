@@ -92,6 +92,11 @@ let server;
     console.log('Robô desligado (ROBO_ATIVO=false).');
   }
   });
+  // WebSocket do Jellyfin em /filmes; o resto segue o padrão.
+  server.on('upgrade', (req, socket, cabeca) => {
+    const px = app.locals.proxyJellyfin;
+    if (!px || !px.upgrade(req, socket, cabeca)) socket.destroy();
+  });
   // WebSocket do Jellyfin (/filmes) passa direto.
   server.on('upgrade', (req, socket, head) => {
     if (String(req.url || '').startsWith('/filmes') && app.locals.proxyJellyfin) app.locals.proxyJellyfin.upgrade(req, socket, head);
