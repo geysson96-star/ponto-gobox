@@ -231,6 +231,12 @@ function createApp({ config, db, robo = null }) {
     res.json({ situacao: a.situacao });
   });
 
+  // Robô do WhatsApp (roda no mesmo celular): resposta automática ao cliente, só com dados públicos.
+  app.post('/api/robo/responder', extensaoLimiter, exigirChaveExtensao, async (req, res) => {
+    try { res.json(await require('./atendimento').responder(db, req.body || {})); }
+    catch (e) { console.error('[robô]', e && e.message); res.status(e.status || 502).json({ erro: e.message }); }
+  });
+
   // Verificação de funcionamento (usada pela hospedagem e pelo "manter acordado").
   // pontoSeguro: true quando o Ponto entra com token temporário (sem a senha ir ao navegador).
   app.get('/saude', (req, res) => { res.set('Cache-Control', 'no-store'); res.json({ ok: true, pontoSeguro: pontoAcesso.seguro }); });

@@ -1,0 +1,175 @@
+// Robô do WhatsApp da GoBox (roda no S23, ao lado do site).
+//
+// 1) Avisos das sacas: pega na fila do site (a mesma que o n8n usava) e manda no grupo
+//    certo — Delivery no "Delivery - GoBox", Next no "Gobox_Entregadores" — e confirma.
+// 2) Atendimento: responde mensagens de clientes no privado com o atendente do site
+//    (só dados públicos: horário, endereço, situação do pacote pelo código).
+//    Fica quieto numa conversa quando alguém da GoBox responde à mão (60 min) ou quando
+//    o cliente pede uma pessoa (12 h). Nunca responde em grupos.
+//
+// Conecta pelo WhatsApp Web: na primeira vez mostra um QR Code (pm2 logs robo).
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import makeWASocket, { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, Browsers } from 'baileys';
+import qrcode from 'qrcode-terminal';
+import pino from 'pino';
+
+const require = createRequire(import.meta.url);
+const AQUI = path.dirname(fileURLToPath(import.meta.url));
+const config = require('../src/config'); // carrega o .env do site
+const SITE = `http://127.0.0.1:${config.PORT}`;
+const CHAVE = process.env.EXTENSAO_CHAVE || '';
+const SESSAO = path.join(config.DATA_DIR, 'robo-whatsapp-sessao');
+const ESTADO_ARQ = path.join(config.DATA_DIR, 'robo-whatsapp.json');
+const GRUPOS = {
+  delivery: process.env.ROBO_GRUPO_DELIVERY || 'Delivery - GoBox',
+  nex: process.env.ROBO_GRUPO_NEX || 'Gobox_Entregadores'
+};
+const ATENDER = !['0', 'false', 'nao', 'não'].includes(String(process.env.ROBO_ATENDER || '1').toLowerCase());
+const SILENCIO_HUMANO_MS = 60 * 60_000;
+const SILENCIO_PEDIU_PESSOA_MS = 12 * 3600_000;
+const JUNTAR_MS = 7000; // espera o cliente terminar de digitar várias mensagens
+
+const log = (...a) => console.log(new Date().toLocaleTimeString('pt-BR', { timeZone: 'America/Bahia' }), ...a);
+let estado = { conversas: {} };
+try { estado = { conversas: {}, ...JSON.parse(fs.readFileSync(ESTADO_ARQ, 'utf8')) }; } catch { /* primeira vez */ }
+let gravarT = null;
+function gravar() { clearTimeout(gravarT); gravarT = setTimeout(() => fs.writeFile(ESTADO_ARQ, JSON.stringify(estado), () => {}), 2000); }
+function conversa(jid) {
+  const c = estado.conversas[jid] || (estado.conversas[jid] = { historico: [], humanoAte: 0 });
+  return c;
+}
+
+async function site(caminho, corpo) {
+  const r = await fetch(SITE + caminho, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${CHAVE}` },
+    body: JSON.stringify(corpo || {}), signal: AbortSignal.timeout(60_000)
+  });
+  if (r.status === 204) return null;
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.erro || `site respondeu ${r.status}`);
+  return d;
+}
+async function avisarCelular(titulo, texto) {
+  try {
+    const t = JSON.parse(fs.readFileSync(path.join(config.DATA_DIR, 'monitor.json'), 'utf8')).topico;
+    if (t) await fetch(`https://ntfy.sh/${t}`, { method: 'POST', headers: { Title: `=?UTF-8?B?${Buffer.from(titulo).toString('base64')}?=` }, body: texto });
+  } catch { /* sem aviso */ }
+}
+
+let sock = null;
+let conectado = false;
+let gruposCache = { em: 0, porNome: new Map() };
+async function jidDoGrupo(nome) {
+  if (Date.now() - gruposCache.em > 10 * 60_000 || !gruposCache.porNome.size) {
+    const g = await sock.groupFetchAllParticipating();
+    gruposCache = { em: Date.now(), porNome: new Map(Object.values(g).map((x) => [String(x.subject || '').trim().toLowerCase(), x.id])) };
+  }
+  return gruposCache.porNome.get(String(nome).trim().toLowerCase()) || null;
+}
+
+// ---------- 1) avisos das sacas ----------
+let enviandoSacas = false;
+async function cicloSacas() {
+  if (!conectado || enviandoSacas) return;
+  enviandoSacas = true;
+  try {
+    for (let i = 0; i < 5; i += 1) {
+      const a = await site('/api/sacas/proximo');
+      if (!a) break;
+      const nome = GRUPOS[a.grupo] || GRUPOS.delivery;
+      try {
+        const jid = await jidDoGrupo(nome);
+        if (!jid) throw new Error(`Grupo "${nome}" não encontrado neste WhatsApp.`);
+        await sock.sendMessage(jid, { text: a.texto });
+        await site(`/api/sacas/avisos/${encodeURIComponent(a.id)}/resultado`, { ok: true });
+        log(`[sacas] aviso ${a.grupoRotulo || a.grupo} enviado para "${nome}"`);
+      } catch (e) {
+        await site(`/api/sacas/avisos/${encodeURIComponent(a.id)}/resultado`, { ok: false, erro: e.message }).catch(() => {});
+        log('[sacas] falhou:', e.message);
+        avisarCelular('Aviso de saca falhou', e.message);
+      }
+    }
+  } catch (e) { log('[sacas] fila:', e.message); }
+  finally { enviandoSacas = false; }
+}
+
+// ---------- 2) atendimento ----------
+const pendentes = new Map(); // jid -> { textos, timer, nome }
+const enviadasPeloRobo = new Set(); // para não confundir a resposta do robô com alguém da GoBox digitando
+function textoDa(m) {
+  const x = m.message || {};
+  return x.conversation || (x.extendedTextMessage && x.extendedTextMessage.text) || (x.imageMessage && x.imageMessage.caption) || '';
+}
+async function responder(jid) {
+  const p = pendentes.get(jid); pendentes.delete(jid);
+  if (!p || !p.textos.length) return;
+  const c = conversa(jid);
+  const mensagem = p.textos.join('\n');
+  if (Date.now() < c.humanoAte) { c.historico.push({ de: 'cliente', texto: mensagem }); gravar(); return; }
+  try {
+    await sock.sendPresenceUpdate('composing', jid);
+    const r = await site('/api/robo/responder', { mensagem, historico: c.historico.slice(-8), nome: p.nome });
+    const env = await sock.sendMessage(jid, { text: r.resposta });
+    if (env && env.key && env.key.id) { enviadasPeloRobo.add(env.key.id); if (enviadasPeloRobo.size > 500) enviadasPeloRobo.clear(); }
+    c.historico.push({ de: 'cliente', texto: mensagem }, { de: 'robo', texto: r.resposta });
+    c.historico = c.historico.slice(-20);
+    if (r.humano) {
+      c.humanoAte = Date.now() + SILENCIO_PEDIU_PESSOA_MS;
+      avisarCelular('Cliente quer falar com alguém', `${p.nome || jid.split('@')[0]}: ${mensagem.slice(0, 200)}`);
+    }
+    gravar();
+    log(`[atendimento] respondi ${p.nome || 'cliente'}${r.humano ? ' (pediu atendente)' : ''}`);
+  } catch (e) { log('[atendimento] erro:', e.message); }
+  finally { sock.sendPresenceUpdate('paused', jid).catch(() => {}); }
+}
+
+async function iniciar() {
+  fs.mkdirSync(SESSAO, { recursive: true });
+  const { state, saveCreds } = await useMultiFileAuthState(SESSAO);
+  let version;
+  try { ({ version } = await fetchLatestBaileysVersion()); } catch { /* usa a padrão */ }
+  sock = makeWASocket({ auth: state, version, logger: pino({ level: 'silent' }), browser: Browsers.ubuntu('GoBox Robô'), markOnlineOnConnect: false, syncFullHistory: false });
+  sock.ev.on('creds.update', saveCreds);
+  sock.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
+    if (qr) {
+      log('Escaneie com o WhatsApp da GoBox: Configurações > Aparelhos conectados > Conectar aparelho');
+      qrcode.generate(qr, { small: true });
+      avisarCelular('Robô do WhatsApp', 'Precisa conectar: no PC rode "pm2 logs robo" e escaneie o QR Code com o WhatsApp da GoBox.');
+    }
+    if (connection === 'open') { conectado = true; log('Conectado ao WhatsApp.'); gruposCache.em = 0; }
+    if (connection === 'close') {
+      conectado = false;
+      const cod = lastDisconnect && lastDisconnect.error && lastDisconnect.error.output ? lastDisconnect.error.output.statusCode : 0;
+      if (cod === DisconnectReason.loggedOut) {
+        log('O WhatsApp desconectou este aparelho. Apagando a sessão; vai pedir QR de novo.');
+        fs.rmSync(SESSAO, { recursive: true, force: true });
+        avisarCelular('Robô do WhatsApp desconectado', 'O aparelho foi desconectado. Rode "pm2 logs robo" e escaneie o QR de novo.');
+      } else log('Conexão caiu (código', cod, '). Reconectando…');
+      setTimeout(iniciar, 5000);
+    }
+  });
+  sock.ev.on('messages.upsert', ({ messages, type }) => {
+    if (type !== 'notify') return;
+    for (const m of messages) {
+      const jid = m.key.remoteJid || '';
+      if (!jid.endsWith('@s.whatsapp.net') && !jid.endsWith('@lid')) continue; // só conversas privadas
+      if (m.key.fromMe && enviadasPeloRobo.has(m.key.id)) continue;
+      if (m.key.fromMe) { conversa(jid).humanoAte = Math.max(conversa(jid).humanoAte, Date.now() + SILENCIO_HUMANO_MS); gravar(); continue; }
+      if (!ATENDER) continue;
+      const t = textoDa(m).trim();
+      if (!t) continue;
+      const p = pendentes.get(jid) || { textos: [], nome: m.pushName || '' };
+      p.textos.push(t); clearTimeout(p.timer);
+      p.timer = setTimeout(() => responder(jid), JUNTAR_MS);
+      pendentes.set(jid, p);
+    }
+  });
+}
+
+if (!CHAVE) { console.error('Falta EXTENSAO_CHAVE no .env do site.'); process.exit(1); }
+iniciar();
+setInterval(cicloSacas, 15_000);
+log(`Robô iniciado. Atendimento ${ATENDER ? 'LIGADO' : 'desligado'} · grupos: ${GRUPOS.delivery} / ${GRUPOS.nex}`);
