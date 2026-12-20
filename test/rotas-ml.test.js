@@ -23,10 +23,19 @@ test('rotas ML: paga só entregue, uma vez, domingo vale mais; falha que volta �
   const c = ml.conferencia(db, '2026-12-19', T('2026-12-20', 10));
   assert.equal(c.semBaixa.length, 1);
   assert.match(c.falhas[0].destino, /entregue em 20\/12 por Bruno/);
-  // Desligado por padrão; ajuste manual soma no "a pagar".
-  assert.equal(r.ml.ligado, false);
+  // Relatório ligado por padrão; ajuste manual soma no "a pagar".
+  assert.equal(r.ml.relatorio, true);
   ml.ajustar(db, { semana: '2026-12-13', motorista: 'Ana', valor: 5, nota: 'gasolina' });
   const r3 = ml.resumo(db, '2026-12-14', T('2026-12-20', 22));
   assert.equal(r3.motoristas.find((m) => m.motorista === 'Ana').aPagar, 8);
-  assert.equal(ml.salvarConfigMl(db, { ligado: true }).ligado, true);
+  assert.match(ml.textoRelatorio(r3, null), /Ana: 2 entregues \(2 seg-sáb\) = R\$ 8,00/);
+  // Sábado 21:50 manda o relatório da semana uma vez só.
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rml-')); fs.writeFileSync(path.join(dir, 'monitor.json'), '{"topico":"t"}');
+  const env = []; const f = async (u, o) => { env.push(o.body); return {}; };
+  assert.equal(ml.relatorioSemanal(db, dir, Date.parse('2026-12-19T21:50:00-03:00'), f), true);
+  assert.equal(ml.relatorioSemanal(db, dir, Date.parse('2026-12-19T22:10:00-03:00'), f), false);
+  assert.match(env[0], /Semana 13\/12 a 19\/12/);
+  assert.equal(ml.relatorioSemanal(db, dir, Date.parse('2026-12-20T09:05:00-03:00'), f), true);
+  assert.match(env[1], /sem baixa/);
 });

@@ -109,9 +109,8 @@
       const dias = Array.from({ length: 7 }, (_, i) => somarDias(d.semana.inicio, i));
       $('#etg-ml-leitura').textContent = d.ultimaLeitura ? `última leitura ${new Date(d.ultimaLeitura).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : 'ainda sem leitura';
       const cab = el('tr', {}, el('th', {}, 'Motorista'), ...dias.map((x) => el('th', {}, `${DS[new Date(x + 'T12:00:00Z').getUTCDay()]} ${br(x)}`)),
-        el('th', {}, 'Entregues'), el('th', {}, 'Falhas'), el('th', {}, 'Sem baixa'), el('th', {}, 'Automático'), el('th', {}, 'Ajuste'), el('th', {}, 'A pagar'));
-      $('#etg-ml-ligado').checked = d.ml.ligado; $('#etg-ml-aviso').checked = d.ml.aviso; $('#etg-ml-aviso').disabled = !d.ml.ligado;
-      $('#etg-ml-desligado').hidden = d.ml.ligado;
+        el('th', {}, 'Entregues'), el('th', {}, 'Falhas'), el('th', {}, 'Sem baixa'), el('th', {}, 'Valor'), el('th', {}, 'Ajuste'), el('th', {}, 'A pagar'));
+      $('#etg-ml-ligado').checked = d.ml.relatorio; $('#etg-ml-aviso').checked = d.ml.aviso;
       const linhas = d.motoristas.map((m) => el('tr', {}, el('td', {}, el('strong', {}, m.motorista)),
         ...dias.map((x) => { const v = m.dias[x]; return el('td', {}, v && v.levou ? `${v.entregues}/${v.levou}${v.falhas ? ` (${v.falhas})` : ''}` : '–'); }),
         el('td', {}, m.entregues), el('td', {}, m.falhas), el('td', { class: m.semBaixa ? 'etg-alerta' : '' }, m.semBaixa || '–'), el('td', {}, brl(m.valor)),
@@ -143,7 +142,7 @@
   }
   for (const id of ['#etg-ml-ligado', '#etg-ml-aviso']) {
     $(id).addEventListener('change', async () => {
-      try { await api('/entregas/ml/config', { method: 'PUT', body: { ligado: $('#etg-ml-ligado').checked, aviso: $('#etg-ml-aviso').checked } }); carregarMl(); } catch (e) { aviso(e.message); }
+      try { await api('/entregas/ml/config', { method: 'PUT', body: { relatorio: $('#etg-ml-ligado').checked, aviso: $('#etg-ml-aviso').checked } }); carregarMl(); } catch (e) { aviso(e.message); }
     });
   }
 

@@ -229,7 +229,9 @@ function createApp({ config, db, robo = null }) {
     try { const r = rotasMl.registrar(db, req.body || {}); console.log(`[rotas-ml] ${r.rotas} rota(s), ${r.unidades} pacote(s)`); res.json(r); }
     catch (e) { console.error('[rotas-ml] erro', e.message); res.status(e.status || 500).json({ erro: e.message }); }
   });
-  setInterval(() => { try { rotasMl.avisoDiario(db, config.DATA_DIR); } catch (e) { console.error('[rotas-ml] aviso', e.message); } }, 5 * 60_000).unref();
+  setInterval(() => {
+    try { rotasMl.avisoDiario(db, config.DATA_DIR); rotasMl.relatorioSemanal(db, config.DATA_DIR); } catch (e) { console.error('[rotas-ml] aviso', e.message); }
+  }, 5 * 60_000).unref();
 
   // Diagnóstico: formato (sem dados de clientes) das respostas do Monitoramento de entregas do ML.
   app.post('/api/extensao/diagnostico', extensaoLimiter, exigirChaveExtensao, express.json({ limit: '256kb' }), (req, res) => {

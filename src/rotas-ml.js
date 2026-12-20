@@ -32,11 +32,11 @@ function garantir(db) {
 function configMl(db) {
   garantir(db);
   let c = {}; try { c = JSON.parse((db.prepare("SELECT json FROM ml_config WHERE chave='config'").get() || {}).json || '{}'); } catch { /* padrão */ }
-  return { ligado: c.ligado === true, aviso: c.aviso !== false };
+  return { relatorio: c.relatorio !== false, aviso: c.aviso === true };
 }
 function salvarConfigMl(db, b = {}) {
   const c = configMl(db);
-  if (typeof b.ligado === 'boolean') c.ligado = b.ligado;
+  if (typeof b.relatorio === 'boolean') c.relatorio = b.relatorio;
   if (typeof b.aviso === 'boolean') c.aviso = b.aviso;
   db.prepare("INSERT INTO ml_config (chave, json) VALUES ('config', ?) ON CONFLICT(chave) DO UPDATE SET json=excluded.json").run(JSON.stringify(c));
   return c;
@@ -170,7 +170,7 @@ function avisoDiario(db, dataDir, agora = Date.now(), fetchFn = fetch) {
   const local = new Date(agora - 3 * 3600_000);
   const hm = local.getUTCHours() * 60 + local.getUTCMinutes();
   if (hm < 21 * 60 + 30) return false;
-  const cm = configMl(db); if (!cm.ligado || !cm.aviso) return false;
+  const cm = configMl(db); if (!cm.aviso) return false;
   const dia = entregas.hoje(agora);
   const marca = path.join(dataDir, 'rotas-ml-aviso.txt');
   try { if (fs.readFileSync(marca, 'utf8').trim() === dia) return false; } catch { /* primeiro */ }
@@ -188,4 +188,42 @@ function avisoDiario(db, dataDir, agora = Date.now(), fetchFn = fetch) {
   return true;
 }
 
-module.exports = { garantir, registrar, resumo, conferencia, avisoDiario, configMl, salvarConfigMl, ajustar };
+// Relatório semanal para pagar os motoristas (não paga nada sozinho):
+// sábado 21:45 = semana de domingo a sábado; domingo 9:00 = a mesma semana, conferida.
+function textoRelatorio(r, conf) {
+  const dm = (d) => d.split('-').reverse().slice(0, 2).join('/');
+  const brl = (v) => `R$ ${v.toFixed(2).replace('.', ',')}`;
+  const l = [`Semana ${dm(r.semana.inicio)} a ${dm(r.semana.fim)}`];
+  for (const m of r.motoristas) {
+    let dom = 0; let resto = 0;
+    for (const [d, v] of Object.entries(m.dias)) { if (new Date(d + 'T12:00:00Z').getUTCDay() === 0) dom += v.entregues; else resto += v.entregues; }
+    l.push(`${m.motorista}: ${m.entregues} entregues (${resto} seg-sáb${dom ? ` + ${dom} domingo` : ''}) = ${brl(m.aPagar)}${m.ajuste ? ` (ajuste ${brl(m.ajuste)})` : ''}${m.falhas ? ` · ${m.falhas} falhas` : ''}${m.semBaixa ? ` · ${m.semBaixa} SEM BAIXA` : ''}`);
+  }
+  l.push(`Total: ${brl(r.total)}`);
+  if (conf && conf.semBaixa.length) l.push(`Atenção: ${conf.semBaixa.length} pacote(s) do sábado sem baixa.`);
+  return l.join('\n');
+}
+function relatorioSemanal(db, dataDir, agora = Date.now(), fetchFn = fetch) {
+  if (!configMl(db).relatorio) return false;
+  const local = new Date(agora - 3 * 3600_000); const dow = local.getUTCDay(); const hm = local.getUTCHours() * 60 + local.getUTCMinutes();
+  const hoje = entregas.hoje(agora);
+  let sabado; let tipo;
+  if (dow === 6 && hm >= 21 * 60 + 45) { sabado = hoje; tipo = 'sábado'; }
+  else if (dow === 0 && hm >= 9 * 60) { sabado = entregas.hoje(agora - 86400_000); tipo = 'conferido'; }
+  else return false;
+  const chave = `${sabado}:${tipo}`;
+  const marca = path.join(dataDir, 'rotas-ml-relatorio.txt');
+  let feitos = []; try { feitos = fs.readFileSync(marca, 'utf8').split('\n'); } catch { /* primeiro */ }
+  if (feitos.includes(chave)) return false;
+  const r = resumo(db, sabado, agora);
+  if (!r.motoristas.length) return false;
+  fs.writeFileSync(marca, feitos.concat(chave).slice(-20).join('\n'));
+  let topico = '';
+  try { topico = JSON.parse(fs.readFileSync(path.join(dataDir, 'monitor.json'), 'utf8')).topico || ''; } catch { /* sem monitor */ }
+  if (!topico) return false;
+  const titulo = tipo === 'sábado' ? 'Pagamento dos motoristas (ML)' : 'Pagamento dos motoristas (ML) · conferido';
+  fetchFn(`https://ntfy.sh/${encodeURIComponent(topico)}`, { method: 'POST', headers: { Title: `=?UTF-8?B?${Buffer.from(titulo).toString('base64')}?=`, Tags: 'moneybag' }, body: textoRelatorio(r, tipo === 'conferido' ? conferencia(db, sabado, agora) : null) }).catch(() => {});
+  return true;
+}
+
+module.exports = { relatorioSemanal, textoRelatorio, garantir, registrar, resumo, conferencia, avisoDiario, configMl, salvarConfigMl, ajustar };
