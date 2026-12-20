@@ -11,10 +11,9 @@ INFO=$(curl -s --max-time 20 -H "Authorization: Bearer $TOKEN" "$API/releases/ta
 read -r ID NOME <<< "$(printf '%s' "$INFO" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const r=JSON.parse(s);const a=(r.assets||[]).find(x=>x.name==="GoBox.apk");if(a)console.log(a.id,(r.name||"").replace(/\s+/g,"_"))}catch{}})')"
 [ -n "$ID" ] || exit 0
 [ "$(cat "$VISTO" 2>/dev/null)" = "$ID" ] && exit 0
-# Conecta no ADB do próprio celular (porta 5555 vale até reiniciar; depois tenta a porta do pareamento).
-A=$(cat "$HOME/.adb-alvo" 2>/dev/null || echo 127.0.0.1:5555)
-adb connect "$A" >/dev/null 2>&1
-if ! adb -s "$A" get-state >/dev/null 2>&1; then
+# Conecta no ADB do próprio celular (acha a porta sozinho, se precisar).
+A=$(bash "$HOME/gobox-consulta/scripts/adb-conectar-s23.sh")
+if [ -z "$A" ] || ! adb -s "$A" get-state >/dev/null 2>&1; then
   P=$(adb mdns services 2>/dev/null | grep -i _adb-tls-connect | grep -oE ':[0-9]+' | head -1)
   [ -n "$P" ] && adb connect "127.0.0.1$P" >/dev/null 2>&1 && adb -s "127.0.0.1$P" tcpip 5555 >/dev/null 2>&1 && sleep 3 && adb connect 127.0.0.1:5555 >/dev/null 2>&1
   A=127.0.0.1:5555; echo "$A" > "$HOME/.adb-alvo"
