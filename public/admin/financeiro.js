@@ -305,6 +305,7 @@
       el('div', { class: 'liq-num' }, el('span', {}, 'Faturamento do Mercado Livre'), el('b', {}, val(d.ml.total))),
       el('div', { class: 'liq-num menos' }, el('span', {}, `Delivery seg–sáb: ${num(m.segSab ? m.segSab.qtd : 0)} × ${val(m.segSab ? m.segSab.valorPacote : 0)}`), el('b', {}, `− ${val(m.segSab ? m.segSab.valor : 0)}`)),
       el('div', { class: 'liq-num menos' }, el('span', {}, `Delivery domingo: ${num(m.domingo ? m.domingo.qtd : 0)} × ${val(m.domingo ? m.domingo.valorPacote : 0)}`), el('b', {}, `− ${val(m.domingo ? m.domingo.valor : 0)}`)),
+      m.estimado && m.estimado.qtd ? el('p', { class: 'nota' }, `${num(m.estimado.qtd)} entregas de ${num(m.estimado.dias)} dia(s) estimadas pelos pacotes Delivery que chegaram (antes do controle das rotas).`) : null,
       m.ajustes ? el('div', { class: 'liq-num menos' }, el('span', {}, 'Ajustes dos motoristas'), el('b', {}, `${m.ajustes > 0 ? '−' : '+'} ${val(Math.abs(m.ajustes))}`)) : null,
       el('div', { class: 'liq-num fin-lucro' }, el('span', {}, 'Lucro real do Mercado Livre'), el('b', {}, val(m.liquido)))
       ] : [])

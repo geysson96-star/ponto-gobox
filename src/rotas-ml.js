@@ -258,12 +258,29 @@ function totalMes(db, mes) {
     soma(p.dia, 1);
   }
   for (const e of db.prepare("SELECT dia, entregues FROM ml_edicoes WHERE dia LIKE ?").all(`${mes}-%`)) soma(e.dia, e.entregues);
+  // Antes do S23 ler o Monitoramento de entregas: estima pelos pacotes Delivery do ML que chegaram em cada dia.
+  const estimado = { dias: 0, qtd: 0, valor: 0 };
+  const primeiro = (db.prepare('SELECT MIN(dia) AS d FROM (SELECT dia FROM ml_rotas UNION SELECT dia FROM ml_edicoes)').get() || {}).d || '9999-12-31';
+  if (`${mes}-01` < primeiro) {
+    try {
+      const chegada = 'COALESCE(recebido_em, first_seen_at)';
+      const linhas = db.prepare(`SELECT date(datetime(${chegada}, '-3 hours')) AS dia, COUNT(DISTINCT COALESCE(external_id, code)) AS n FROM packages
+        WHERE source = 'ml' AND COALESCE(tipo, '') NOT IN ('retirada', 'nex') AND (volume IS NULL OR volume = 'shipment')
+          AND date(datetime(${chegada}, '-3 hours')) LIKE ? GROUP BY 1`).all(`${mes}-%`);
+      for (const l of linhas) {
+        if (!l.dia || l.dia >= primeiro) continue;
+        soma(l.dia, l.n);
+        estimado.dias += 1; estimado.qtd += l.n; estimado.valor += l.n * entregas.valorDoDia(cfg, l.dia);
+      }
+    } catch { /* sem tabela de pacotes (testes) */ }
+  }
   let ajustes = 0;
   for (const a of db.prepare('SELECT valor FROM ml_ajustes WHERE semana LIKE ?').all(`${mes}-%`)) ajustes += a.valor;
   valor += ajustes;
   const r2 = (v) => Math.round(v * 100) / 100;
   return { entregues, valor: r2(valor), segSab: { qtd: semana.qtd, valorPacote: cfg.valorPacote, valor: r2(semana.valor) },
-    domingo: { qtd: domingo.qtd, valorPacote: cfg.valorDomingo, valor: r2(domingo.valor) }, ajustes: r2(ajustes) };
+    domingo: { qtd: domingo.qtd, valorPacote: cfg.valorDomingo, valor: r2(domingo.valor) }, ajustes: r2(ajustes),
+    estimado: { dias: estimado.dias, qtd: estimado.qtd, valor: r2(estimado.valor) } };
 }
 
 // Conferência de um dia (normalmente o de ontem): falhas e o que aconteceu com elas, e pacotes sem baixa.
