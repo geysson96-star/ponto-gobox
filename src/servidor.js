@@ -1,0 +1,79 @@
+'use strict';
+// Situação do servidor (celular S23 com Termux): serviços do pm2, bateria,
+// memória, disco, endereço público do túnel. Fora do celular (ex.: Render),
+// devolve só o que existir.
+const os = require('node:os');
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFile } = require('node:child_process');
+
+function rodar(cmd, args, ms = 4000) {
+  return new Promise((ok) => {
+    execFile(cmd, args, { timeout: ms, maxBuffer: 4 * 1024 * 1024 }, (err, out) => ok(err ? null : String(out)));
+  });
+}
+
+async function servicos() {
+  const txt = await rodar('pm2', ['jlist']);
+  if (!txt) return [];
+  try {
+    return JSON.parse(txt.slice(txt.indexOf('['))).map((p) => ({
+      nome: p.name,
+      online: p.pm2_env && p.pm2_env.status === 'online',
+      situacao: p.pm2_env ? p.pm2_env.status : '?',
+      reinicios: p.pm2_env ? p.pm2_env.restart_time : 0,
+      desde: p.pm2_env && p.pm2_env.pm_uptime ? new Date(p.pm2_env.pm_uptime).toISOString() : null,
+      memoriaMb: p.monit ? Math.round(p.monit.memory / 1048576) : null
+    }));
+  } catch { return []; }
+}
+
+async function bateria() {
+  const txt = await rodar('termux-battery-status', [], 5000);
+  if (!txt) return null;
+  try {
+    const b = JSON.parse(txt);
+    return { nivel: b.percentage, carregando: /CHARGING|FULL/.test(String(b.status)) || b.plugged !== 'UNPLUGGED', temperatura: b.temperature, saude: b.health };
+  } catch { return null; }
+}
+
+function enderecoPublico() {
+  const pasta = path.join(os.homedir(), '.pm2', 'logs');
+  let achado = null; let quando = 0;
+  try {
+    for (const f of fs.readdirSync(pasta)) {
+      if (!f.startsWith('tunel')) continue;
+      const arq = path.join(pasta, f);
+      const st = fs.statSync(arq);
+      const fim = Math.max(0, st.size - 200_000);
+      const fd = fs.openSync(arq, 'r'); const buf = Buffer.alloc(st.size - fim);
+      fs.readSync(fd, buf, 0, buf.length, fim); fs.closeSync(fd);
+      const m = buf.toString().match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/g);
+      if (m && st.mtimeMs > quando) { achado = m[m.length - 1]; quando = st.mtimeMs; }
+    }
+  } catch { /* sem pm2/túnel */ }
+  return achado;
+}
+
+function disco() {
+  try {
+    const s = fs.statfsSync(os.homedir());
+    return { totalGb: +(s.blocks * s.bsize / 1e9).toFixed(1), livreGb: +(s.bavail * s.bsize / 1e9).toFixed(1) };
+  } catch { return null; }
+}
+
+async function situacao() {
+  const [svc, bat] = await Promise.all([servicos(), bateria()]);
+  return {
+    noCelular: String(process.env.PREFIX || '').includes('com.termux'),
+    agora: new Date().toISOString(),
+    ligadoHaHoras: +(os.uptime() / 3600).toFixed(1),
+    memoria: { totalMb: Math.round(os.totalmem() / 1048576), livreMb: Math.round(os.freemem() / 1048576) },
+    disco: disco(),
+    bateria: bat,
+    servicos: svc,
+    enderecoPublico: enderecoPublico()
+  };
+}
+
+module.exports = { situacao, servicos, bateria, enderecoPublico };

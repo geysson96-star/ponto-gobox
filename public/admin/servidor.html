@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#001866">
+<meta name="robots" content="noindex, nofollow">
+<title>Servidor · GoBox</title>
+<link rel="manifest" href="/admin/servidor.webmanifest">
+<link rel="icon" href="/assets/cubo.png">
+<link rel="apple-touch-icon" href="/assets/cubo.png">
+<link rel="stylesheet" href="/admin/servidor.css">
+</head>
+<body>
+<header class="topo">
+  <div>
+    <h1>Servidor GoBox</h1>
+    <p id="resumo" class="resumo">Carregando…</p>
+  </div>
+  <button id="atualizar" class="redondo" aria-label="Atualizar">⟳</button>
+</header>
+
+<form id="login" class="cartao" hidden>
+  <h2>Entrar</h2>
+  <input id="usuario" autocomplete="username" placeholder="Usuário" required>
+  <input id="senha" type="password" autocomplete="current-password" placeholder="Senha" required>
+  <p id="erro-login" class="erro"></p>
+  <button class="botao">Entrar</button>
+</form>
+
+<main id="painel" hidden>
+  <section>
+    <h2>Portais</h2>
+    <div id="fontes" class="grade"></div>
+  </section>
+  <section>
+    <h2>Serviços no celular</h2>
+    <div id="servicos" class="lista"></div>
+  </section>
+  <section>
+    <h2>Celular</h2>
+    <div id="celular" class="grade"></div>
+  </section>
+  <section>
+    <h2>Endereço público</h2>
+    <div class="cartao endereco">
+      <a id="endereco" href="#" target="_blank" rel="noopener">—</a>
+      <button id="copiar" class="botao pequeno">Copiar</button>
+    </div>
+  </section>
+  <p class="rodape">Atualiza sozinho a cada 30 s · <a href="/admin/">Painel completo</a></p>
+</main>
+<script src="/admin/servidor.js"></script>
+</body>
+</html>

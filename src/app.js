@@ -424,6 +424,18 @@ function createApp({ config, db, robo = null }) {
     });
   });
 
+  // ---------- Servidor (celular S23): status para o painel do celular ----------
+  admin.get('/servidor', requireAdmin, async (req, res) => {
+    const s = await require('./servidor').situacao();
+    s.fontes = allSourceStatus(db).map((f) => ({
+      id: f.id, nome: f.name, situacao: f.state, ultima: f.lastSuccessAt,
+      erro: f.lastImport && f.lastImport.status === 'falhou' ? f.lastImport.error_message : null
+    }));
+    const sac = sacas.resumo(db);
+    s.sacas = { envios: sac.envios.length, falhas: sac.avisos.filter((a) => a.situacao === 'falhou').length };
+    res.json(s);
+  });
+
   // ---------- Entregadores ----------
   admin.get('/entregadores', requireAdmin, (req, res) => res.json(entregadores.resumo(db)));
   admin.put('/entregadores/config', requireAdmin, (req, res) => {
