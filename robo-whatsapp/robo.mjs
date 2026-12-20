@@ -139,7 +139,16 @@ async function iniciar() {
       qrcode.generate(qr, { small: true });
       avisarCelular('Robô do WhatsApp', 'Precisa conectar: no PC rode "pm2 logs robo" e escaneie o QR Code com o WhatsApp da GoBox.');
     }
-    if (connection === 'open') { conectado = true; log('Conectado ao WhatsApp.'); gruposCache.em = 0; }
+    if (connection === 'open') {
+      conectado = true; log('Conectado ao WhatsApp.'); gruposCache.em = 0;
+      // Confere os grupos dos avisos (sem mandar nada).
+      setTimeout(async () => {
+        for (const [tipo, nome] of Object.entries(GRUPOS)) {
+          try { log(`[grupos] ${tipo}: "${nome}" ${await jidDoGrupo(nome) ? 'encontrado' : 'NÃO encontrado neste WhatsApp'}`); }
+          catch (e) { log('[grupos] erro ao listar:', e.message); }
+        }
+      }, 3000);
+    }
     if (connection === 'close') {
       conectado = false;
       const cod = lastDisconnect && lastDisconnect.error && lastDisconnect.error.output ? lastDisconnect.error.output.statusCode : 0;
