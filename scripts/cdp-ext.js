@@ -11,6 +11,11 @@ const { chromium } = require('playwright-core');
   const pg = await ctx.newPage();
   await pg.goto(`chrome-extension://${id}/popup.html`).catch((e) => console.log('popup', e.message));
   console.log('storage:', JSON.stringify(await pg.evaluate(async () => { const s = await chrome.storage.local.get(['status']); return { status: s.status, v: chrome.runtime.getManifest().version }; }).catch((e) => e.message)).slice(0, 1500));
+  if (process.argv[2] === 'teste') {
+    console.log('envio teste:', await pg.evaluate(async () => { try { await chrome.runtime.sendMessage({ tipo: 'gobox-rotas', dia: '2026-12-20', rotas: [{ routeId: 1, driverName: 'Teste', status: 'open', unidades: [] }] }); return 'ok'; } catch (e) { return 'erro ' + e.message; } }));
+    await pg.waitForTimeout(4000);
+    console.log('depois:', JSON.stringify(await pg.evaluate(async () => (await chrome.storage.local.get('status')).status.rotas || null)));
+  }
   await pg.close();
   const sws = ctx.serviceWorkers();
   console.log('service workers:', sws.map((w) => w.url()));
