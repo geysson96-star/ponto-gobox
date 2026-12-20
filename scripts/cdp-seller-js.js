@@ -15,8 +15,7 @@ const { chromium } = require('playwright-core');
       try {
         const t = await (await fetch(s)).text();
         for (const m of t.matchAll(/["'`](\/api\/[a-z0-9_\/]*(bump|boost)[a-z0-9_\/]*)["'`]/gi)) achados.add(m[1]);
-        const i = t.indexOf('get_bumped_product_list');
-        if (i > 0) achados.add('CTX: ' + t.slice(Math.max(0, i - 400), i + 600).replace(/\s+/g, ' '));
+        for (const m of t.matchAll(/(boost_product|bump_product|boostProduct|bumpProduct)/g)) { const i = m.index; achados.add('CTX: ' + t.slice(Math.max(0, i - 300), i + 300).replace(/\s+/g, ' ')); if (achados.size > 12) break; }
       } catch {}
     }
     return [...achados];
