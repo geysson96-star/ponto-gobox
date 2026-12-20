@@ -238,6 +238,25 @@ function createApp({ config, db, robo = null }) {
     catch (e) { console.error('[robô]', e && e.message); res.status(e.status || 502).json({ erro: e.message }); }
   });
 
+  // Robô do Direct do Instagram (webhook da Meta, pelo ngrok do S23).
+  const instagram = require('./instagram').criar({ db, dataDir: config.DATA_DIR });
+  app.locals.instagram = instagram;
+  app.get('/webhook/gobox-instagram', (req, res) => {
+    const c = instagram.verificar(req.query || {});
+    if (c === null) return res.status(403).send('erro');
+    res.type('text').send(c);
+  });
+  app.post('/webhook/gobox-instagram', extensaoLimiter, express.raw({ type: '*/*', limit: '1mb' }), (req, res) => {
+    const raw = Buffer.isBuffer(req.body) ? req.body : Buffer.from(JSON.stringify(req.body || {}));
+    if (!instagram.assinaturaOk(raw, req.get('x-hub-signature-256'))) return res.sendStatus(403);
+    res.sendStatus(200); // a Meta quer resposta rápida; o atendimento roda depois
+    let body = {};
+    try { body = JSON.parse(raw.toString('utf8')); } catch { return; }
+    instagram.receber(body).catch((e) => console.error('[instagram]', e.message));
+  });
+  setInterval(() => instagram.renovar().catch(() => {}), 3600_000).unref();
+  setTimeout(() => instagram.renovar().catch(() => {}), 60_000).unref();
+
   // Verificação de funcionamento (usada pela hospedagem e pelo "manter acordado").
   // pontoSeguro: true quando o Ponto entra com token temporário (sem a senha ir ao navegador).
   app.get('/saude', (req, res) => { res.set('Cache-Control', 'no-store'); res.json({ ok: true, pontoSeguro: pontoAcesso.seguro }); });
@@ -444,6 +463,7 @@ function createApp({ config, db, robo = null }) {
     try { negocio.naAgencia = db.prepare("SELECT COUNT(*) n FROM packages WHERE active = 1 AND COALESCE(situacao, 'na_agencia') = 'na_agencia'").get().n; } catch { /* sem pacotes */ }
     try { const c = entregas.conferencia(db, entregas.hoje()); negocio.rota = { levados: c.pegos, entregues: c.entregues, emRota: c.emRota, saiuMl: c.automatico.sairamParaRota }; } catch { /* sem entregas */ }
     s.negocio = negocio;
+    try { s.instagram = app.locals.instagram.situacao(); } catch { s.instagram = null; }
     try { s.pedidosPendentes = require('./pedidos').listar(config.DATA_DIR).filter((p) => p.status === 'pendente' || p.status === 'fazendo').length; } catch { s.pedidosPendentes = 0; }
     try {
       const st = JSON.parse(require('fs').readFileSync(require('path').join(config.DATA_DIR, 'robo-whatsapp-status.json'), 'utf8'));

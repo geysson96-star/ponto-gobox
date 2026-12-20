@@ -34,7 +34,8 @@
     sino: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
     mais: '<path d="M12 5v14M5 12h14"/>',
     estrela: '<path d="m12 3 2.7 5.6 6.3.9-4.5 4.3 1 6.2L12 17l-5.5 3 1-6.2L3 9.5l6.3-.9z"/>',
-    lapis: '<path d="M4 20h4L20 8l-4-4L4 16z"/>'
+    lapis: '<path d="M4 20h4L20 8l-4-4L4 16z"/>',
+    insta: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/>'
   };
   const svg = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n] || I.estrela}</svg>`;
 
@@ -74,6 +75,12 @@
       if (!d.whatsapp) return ['alerta', 'sem info'];
       if (d.whatsapp.precisaQr) return ['erro', 'pede QR'];
       return d.whatsapp.conectado ? ['ok', 'conectado'] : ['erro', 'desconectado'];
+    } },
+    { id: 'instagram', nome: 'Instagram', icone: 'insta', cor: 'rosa', estado: (d) => {
+      const ig = d.instagram; if (!ig || !ig.configurado) return ['alerta', 'não ligado'];
+      const t = svc(d, 'ngrok'); if (t && !t.online) return ['erro', 'túnel caiu'];
+      if (ig.erro) return ['erro', 'falhou'];
+      return ['ok', ig.ultima ? `respondeu há ${ha(ig.ultima)}` : 'esperando mensagem'];
     } },
     { id: 'ip', nome: 'Link público', icone: 'antena', cor: 'azul', acao: 'copiar', estado: (d) => (d.enderecoPublico && deServico(d, 'tunel')[0] === 'ok' ? ['ok', 'tocar copia'] : ['erro', 'fora do ar']) },
     { id: 'shopee', nome: 'Shopee SPX', icone: 'sacola', cor: 'shopee', estado: (d) => deFonte(d, /shopee/i) },
