@@ -7,8 +7,31 @@
 // Só os códigos e os horários são enviados ao site.
 
 (function () {
-  // Só depois do login (as páginas internas ficam em /app/).
-  if (!location.pathname.startsWith('/app/')) return;
+  // Tela do código da agência (MCU), que aparece quando a página volta ao início: preenche o
+  // código guardado e entra. Se o login dos Correios ainda vale, o portal volta direto para /app/.
+  // (Só o código da agência; usuário e senha nunca são preenchidos aqui.)
+  if (!location.pathname.startsWith('/app/')) {
+    let tentativas = 0;
+    const t = setInterval(async () => {
+      if (++tentativas > 20) { clearInterval(t); return; }
+      const campo = [...document.querySelectorAll('input')].find((i) => /mcu/i.test(i.placeholder || ''));
+      if (!campo) return;
+      clearInterval(t);
+      const { mcuCorreios } = await chrome.storage.local.get('mcuCorreios');
+      if (!/^\d{8}$/.test(String(mcuCorreios || ''))) return;
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+      setter.call(campo, mcuCorreios);
+      campo.dispatchEvent(new Event('input', { bubbles: true }));
+      campo.dispatchEvent(new Event('change', { bubbles: true }));
+      setTimeout(() => {
+        const botao = campo.parentElement && campo.parentElement.querySelector('button, [role="button"], svg, i, a');
+        if (botao) botao.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        campo.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true }));
+        const form = campo.closest('form'); if (form && form.requestSubmit) form.requestSubmit();
+      }, 600);
+    }, 1000);
+    return;
+  }
 
   // Período: do dia 1º do mês até hoje. O portal aceita no máximo 7 dias por
   // pesquisa, então o mês é dividido em blocos (1–7, 8–14, 15–21, 22–28, 29–hoje).
@@ -108,5 +131,6 @@
     return { pacotes: [...pacotes.values()], modo: 'eventos' };
   }
 
-  goboxAgendar('correios', ler);
+  // Mesmo ritmo do Mercado Livre: lê a cada 5 minutos (sem recarregar a página).
+  goboxAgendar('correios', ler, 5);
 }());

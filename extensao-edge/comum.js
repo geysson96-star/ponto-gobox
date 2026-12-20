@@ -46,7 +46,7 @@ function goboxEnviar(fonte, resultado) {
 
 // Executa a leitura agora, a cada X minutos enquanto a aba estiver aberta,
 // e quando o popup pedir "Sincronizar agora".
-function goboxAgendar(fonte, ler) {
+function goboxAgendar(fonte, ler, intervaloMin = GOBOX_INTERVALO_MIN) {
   let rodando = false;
   const passada = async () => {
     if (rodando) return;
@@ -63,7 +63,7 @@ function goboxAgendar(fonte, ler) {
     }
   };
   setTimeout(passada, 5000);
-  setInterval(passada, GOBOX_INTERVALO_MIN * 60_000);
+  setInterval(passada, intervaloMin * 60_000);
   chrome.runtime.onMessage.addListener((msg) => {
     if (msg && msg.tipo === 'gobox-agora') passada();
   });
@@ -74,6 +74,9 @@ function goboxAgendar(fonte, ler) {
 // ícone GoBox > Configurar > "Recarregar as páginas" (padrão: 5 minutos; 0 = desligado).
 // Não recarrega se você mexeu nesta aba no último minuto, para não perder o que estava fazendo.
 (function () {
+  // Correios Atende: a leitura já busca os dados novos direto no portal; recarregar a página
+  // a joga de volta na tela do código da agência (MCU) e a leitura para. Lá não recarrega.
+  if (location.hostname === 'correiosatende.correios.com.br') return;
   const carregadaEm = Date.now();
   let ultimaInteracao = 0;
   for (const ev of ['keydown', 'mousedown', 'input', 'wheel', 'touchstart']) {
