@@ -57,7 +57,16 @@ const persistencia = require('./persistencia').criar({ db, config });
 app.locals.persistenciaAtiva = persistencia.ativo;
 let server;
 (async () => {
-  if (persistencia.ativo) {
+  // Servidor com disco próprio (o celular S23): os dados locais são os verdadeiros. Só baixa do
+  // Firebase quando o banco está vazio; senão uma cópia antiga (gravada por outro servidor)
+  // apagaria o que mudou aqui. Na hospedagem sem disco (Render) continua baixando sempre.
+  const discoProprio = ['1', 'true', 'sim'].includes(String(process.env.DADOS_LOCAIS_MANDAM || '').toLowerCase())
+    || String(process.env.PREFIX || '').includes('com.termux');
+  const temDados = (() => { try { return db.prepare('SELECT COUNT(*) n FROM packages').get().n > 0; } catch { return false; } })();
+  if (persistencia.ativo && discoProprio && temDados) {
+    console.log('[persistência] dados locais mantidos (não baixei a cópia do Firebase); gravando as mudanças lá.');
+    persistencia.ligar();
+  } else if (persistencia.ativo) {
     // No celular (Termux) baixar a cópia do Firebase demora mais: espera até 90 s.
     const espera = Number(process.env.RESTAURAR_ESPERA_S) || (String(process.env.PREFIX || '').includes('com.termux') ? 90 : 25);
     const r = await Promise.race([
