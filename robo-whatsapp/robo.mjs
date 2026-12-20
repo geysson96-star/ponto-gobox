@@ -67,7 +67,12 @@ async function jidDoGrupo(nome) {
     const g = await sock.groupFetchAllParticipating();
     gruposCache = { em: Date.now(), porNome: new Map(Object.values(g).map((x) => [String(x.subject || '').trim().toLowerCase(), x.id])) };
   }
-  return gruposCache.porNome.get(String(nome).trim().toLowerCase()) || null;
+  const limpar = (t) => String(t).toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
+  const alvo = limpar(nome);
+  const exato = gruposCache.porNome.get(String(nome).trim().toLowerCase());
+  if (exato) return exato;
+  for (const [n, id] of gruposCache.porNome) if (limpar(n) === alvo) return id; // ignora emoji, espaço, acento
+  return null;
 }
 
 // ---------- 1) avisos das sacas ----------
@@ -147,6 +152,7 @@ async function iniciar() {
           try { log(`[grupos] ${tipo}: "${nome}" ${await jidDoGrupo(nome) ? 'encontrado' : 'NÃO encontrado neste WhatsApp'}`); }
           catch (e) { log('[grupos] erro ao listar:', e.message); }
         }
+        try { log('[grupos] grupos deste WhatsApp:', [...gruposCache.porNome.keys()].slice(0, 40).map((n) => `"${n}"`).join(', ') || '(nenhum)'); } catch { /* sem lista */ }
       }, 3000);
     }
     if (connection === 'close') {
