@@ -48,7 +48,8 @@
         if (ligar && !confirm('Ligar o envio? A partir de agora, cada envio que chegar vai para o grupo dos entregadores pelo n8n.')) { ev.target.checked = false; return; }
         salvar({ ativo: ligar });
       }),
-      chave('sac-caminho', 'Avisar também quando sair (a caminho)', c.avisoCaminho, (ev) => salvar({ avisoCaminho: ev.target.checked })),
+      chave('sac-lancado', 'Avisar quando a saca for lançada no sistema', c.avisoLancado !== false, (ev) => salvar({ avisoLancado: ev.target.checked })),
+      chave('sac-caminho', 'Avisar também quando sair da base (a caminho)', c.avisoCaminho, (ev) => salvar({ avisoCaminho: ev.target.checked })),
       chave('sac-zonas', 'Incluir zonas na mensagem', c.zonas, (ev) => salvar({ zonas: ev.target.checked })),
       el('p', { class: 'sac-estado' }, c.ativo
         ? 'Envio ligado: os avisos novos entram na fila e o n8n manda no grupo.'
@@ -110,7 +111,7 @@
     }
     return el('li', { class: 'sac-aviso' },
       el('div', { class: 'sac-aviso-topo' },
-        el('strong', {}, `${a.generico ? 'Antigo (geral) · ' : ''}${a.grupoRotulo} · ${a.tipo === 'caminho' ? 'A caminho' : 'Chegada'} · Envio #${a.numero || '?'}${a.onda ? ` · ${a.onda}` : ''}`),
+        el('strong', {}, `${a.generico ? 'Antigo (geral) · ' : ''}${a.grupoRotulo} · ${a.tipo === 'lancado' ? 'Lançada' : a.tipo === 'caminho' ? 'A caminho' : 'Chegada'} · Envio #${a.numero || '?'}${a.onda ? ` · ${a.onda}` : ''}`),
         el('span', { class: 'nota' }, `${SITUACAO[a.situacao] || a.situacao} · ${quando(a.enviadoEm || a.criadoEm)}`),
         acoes),
       a.erro ? el('span', { class: 'mensagem-erro' }, a.erro) : null,

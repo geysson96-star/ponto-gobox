@@ -323,3 +323,22 @@ test('só o dia de hoje fica guardado: no dia seguinte o histórico some', () =>
   assert.equal(r.avisos.length, 0);
   db.close();
 });
+
+test('saca lançada no sistema: avisa cada grupo uma vez, depois "a caminho" e "chegou"', () => {
+  const db = banco();
+  sacas.salvarConfig(db, { ativo: true, avisoCaminho: true });
+  let r = sacas.registrar(db, [{ numero: '090', status: 'agendado', dia: DIA, entregar: 2, extra: 1, agendadoEm: ISO('05:30') }], { agora: T('04:50') });
+  assert.equal(r.novosAvisos, 2);
+  r = sacas.registrar(db, [{ numero: '090', status: 'agendado', dia: DIA, entregar: 2, extra: 1 }], { agora: T('05:00') });
+  assert.equal(r.novosAvisos, 0, 'não repete o aviso de lançada');
+  const t = avisos(db, T('05:00')).find((a) => a.tipo === 'lancado' && a.grupo === 'delivery');
+  assert.match(t.texto, /LANÇADAS NO SISTEMA/);
+  assert.match(t.texto, /Saída prevista às 05:30/);
+  r = sacas.registrar(db, [{ numero: '090', status: 'a_caminho', dia: DIA, entregar: 2, extra: 1, caminhoEm: ISO('05:40') }], { agora: T('05:45') });
+  assert.equal(r.novosAvisos, 2);
+  r = sacas.registrar(db, [{ numero: '090', status: 'recebido', dia: DIA, entregar: 2, extra: 1 }], { agora: T('07:00') });
+  assert.equal(r.novosAvisos, 2);
+  sacas.salvarConfig(db, { avisoLancado: false });
+  r = sacas.registrar(db, [{ numero: '091', status: 'agendado', dia: DIA, entregar: 1, extra: 0 }], { agora: T('08:00') });
+  assert.equal(r.novosAvisos, 0, 'desligado no painel: não avisa');
+});

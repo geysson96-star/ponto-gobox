@@ -24,6 +24,7 @@ const RESERVA_EXPIRA_MIN = 10;   // n8n pegou e não confirmou: marca como falho
 const PADRAO = {
   ativo: false,        // false = modo teste: as mensagens aparecem no painel, nada é enviado
   avisoCaminho: false, // avisar também quando o envio sai ("a caminho")
+  avisoLancado: true,  // avisar quando o envio é lançado no sistema (agendado), antes de sair da base
   zonas: true,         // incluir a distribuição por zonas na mensagem
   janelaMin: 180       // envio que o site vê pela 1ª vez já recebido: avisa só se chegou há menos que isso
 };
@@ -119,7 +120,12 @@ function linhaDelivery(e, config) {
 function montarTexto(e, tipo, grupo, config, onda) {
   const g = GRUPOS[grupo];
   const linhas = [];
-  if (tipo === 'caminho') {
+  if (tipo === 'lancado') {
+    linhas.push(`📋 ${g ? `*${g.titulo} — ` : '*'}SACAS LANÇADAS NO SISTEMA*`);
+    linhas.push(`Envio #${e.numero}`);
+    if (e.agendadoEm) linhas.push(`🕗 Saída prevista às ${horaDe(e.agendadoEm)}`);
+    linhas.push('Ainda na base de Aracaju. Aviso de novo quando sair e quando chegar.');
+  } else if (tipo === 'caminho') {
     linhas.push(`🚚 ${g ? `*${g.titulo} — ` : '*'}SACAS A CAMINHO*`);
     linhas.push(`Envio #${e.numero}`);
     if (e.caminhoEm) linhas.push(`🕗 Saiu às ${horaDe(e.caminhoEm)}`);
@@ -201,6 +207,15 @@ function avisarCaminho(dados, e, agora) {
   return n;
 }
 
+function avisarLancado(dados, e, agora) {
+  let n = 0;
+  const grupos = gruposDo(e);
+  if (!grupos.length) { e.aguardaLancado = true; return 0; }
+  for (const g of grupos) if (criarAviso(dados, e, 'lancado', g, agora)) n += 1;
+  delete e.aguardaLancado;
+  return n;
+}
+
 // Registra os envios lidos agora. Devolve um resumo do que mudou.
 function registrar(db, lista, { agora = Date.now() } = {}) {
   const dados = ler(db, agora);
@@ -250,6 +265,10 @@ function registrar(db, lista, { agora = Date.now() } = {}) {
       // O detalhe chegou depois (ou só saiu a mensagem geral): completa os avisos de cada grupo.
       resumo.novosAvisos += avisarChegada(dados, atual, agora);
     }
+    // Lançado no sistema (ainda na base): avisa uma vez, assim que o site vê o envio agendado.
+    const lancadoAgora = dados.config.avisoLancado && atual.status === 'agendado' && (!antes || atual.aguardaLancado);
+    if (lancadoAgora && atual.dia === hoje) resumo.novosAvisos += avisarLancado(dados, atual, agora);
+    if (atual.status !== 'agendado') delete atual.aguardaLancado;
     const saiuAgora = dados.config.avisoCaminho && atual.status === 'a_caminho'
       && (!antes || antes.status === 'agendado' || atual.aguardaCaminho);
     if (saiuAgora && atual.dia === hoje) resumo.novosAvisos += avisarCaminho(dados, atual, agora);
@@ -378,7 +397,7 @@ function reenviar(db, id) {
 
 function salvarConfig(db, patch = {}) {
   const dados = ler(db, null);
-  for (const k of ['ativo', 'avisoCaminho', 'zonas']) if (typeof patch[k] === 'boolean') dados.config[k] = patch[k];
+  for (const k of ['ativo', 'avisoCaminho', 'avisoLancado', 'zonas']) if (typeof patch[k] === 'boolean') dados.config[k] = patch[k];
   const j = Number(patch.janelaMin);
   if (Number.isInteger(j) && j >= 10 && j <= 720) dados.config.janelaMin = j;
   gravar(db, dados, null);
