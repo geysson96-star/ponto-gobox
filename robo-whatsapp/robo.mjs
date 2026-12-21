@@ -166,6 +166,7 @@ async function iniciar() {
     }
     if (connection === 'open') {
       conectado = true; log('Conectado ao WhatsApp.'); gruposCache.em = 0; gravarStatus();
+      setTimeout(async () => { try { const g = await sock.groupMetadata('120363431704608762@g.us'); log(`[achadinhos] grupo encontrado: "${g.subject}" (${g.participants.length} participantes)`); } catch (e) { log('[achadinhos] grupo dos Achadinhos NÃO encontrado neste WhatsApp:', e.message); } }, 8000);
       if (contatos.size < MIN_CONTATOS) {
         // A agenda só vem inteira no primeiro pareamento: pede de novo, do zero.
         setTimeout(async () => {
