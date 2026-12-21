@@ -1,12 +1,12 @@
 'use strict';
-// Resumo diário para o grupo de WhatsApp dos colaboradores (padrão: "Colaboradores GoBox").
+// Resumo diário para o grupo de WhatsApp dos colaboradores (padrão: "GoBox_Colaboradores").
 // Uma vez por dia (padrão 9h, horário da Bahia) monta duas mensagens com o que está na aba Atenção:
 //  - Mercado Livre: reportar, para distribuir, nova tentativa, para coleta, retirada vencida, perdidos;
 //  - Shopee: retirada vencida, falha na coleta, parados, perdidos.
 // O robô do WhatsApp do S23 pega a mensagem em /api/aviso-equipe/proximo e manda no grupo.
 const atencao = require('./atencao');
 
-const CONFIG_PADRAO = { ativo: false, hora: 9, grupo: 'Colaboradores GoBox' };
+const CONFIG_PADRAO = { ativo: false, hora: 9, grupo: 'GoBox_Colaboradores' };
 const FUSO_MS = 3 * 3600_000; // America/Bahia (UTC-3, sem horário de verão)
 const MAX_CODIGOS = 40;
 

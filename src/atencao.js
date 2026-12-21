@@ -191,8 +191,22 @@ function retornoMl(db, agora = Date.now()) {
 
 // Relatório de pacotes de um período: o que entrou e saiu da agência e o que passou pela Atenção.
 const NOMES_CAT = { retirada: 'Retirada vencida', falha: 'Falha na coleta', parado: 'Parados', coleta: 'Para coleta do ML', perdido: 'Perdidos', reportar: 'Reportar (vencidos)', nova: 'Nova tentativa', distribuir: 'Para distribuir' };
+// Índices para o relatório não varrer os ~100 mil pacotes a cada consulta.
+let indicesFeitos = null;
+function garantirIndicesRelatorio(db) {
+  if (indicesFeitos === db) return;
+  try {
+    db.exec(`CREATE INDEX IF NOT EXISTS idx_pk_rel_entrada ON packages (source, COALESCE(recebido_em, first_seen_at), tipo, volume);
+      CREATE INDEX IF NOT EXISTS idx_pk_rel_entrada_dia ON packages (COALESCE(recebido_em, first_seen_at), source, volume);
+      CREATE INDEX IF NOT EXISTS idx_pk_rel_saida ON packages (source, saida_em, tipo);
+      CREATE INDEX IF NOT EXISTS idx_pk_rel_saida_dia ON packages (saida_em, source);
+      CREATE INDEX IF NOT EXISTS idx_atencao_hist_entrou ON atencao_hist (fonte, entrou_em);`);
+    indicesFeitos = db;
+  } catch { /* sem tabela de pacotes (testes) */ }
+}
+
 function relatorio(db, de, ate) {
-  garantir(db); garantirMarcas(db); garantirHist(db);
+  garantir(db); garantirMarcas(db); garantirHist(db); garantirIndicesRelatorio(db);
   const ini = new Date(`${de}T00:00:00-03:00`).toISOString();
   const fim = new Date(Date.parse(`${ate}T00:00:00-03:00`) + DIA).toISOString();
   const empresas = {};
@@ -213,16 +227,29 @@ function relatorio(db, de, ate) {
   // Série dia a dia (ou mês a mês em períodos de mais de 62 dias): entraram e saíram por empresa.
   const dias = Math.round((Date.parse(fim) - Date.parse(ini)) / DIA);
   const porMes = dias > 62;
-  const fmt = porMes ? '%Y-%m' : '%Y-%m-%d';
   const serie = {};
-  const chave = (col) => `strftime('${fmt}', datetime(${col}, '-3 hours'))`;
-  try {
-    for (const r of db.prepare(`SELECT source AS f, ${chave('COALESCE(recebido_em, first_seen_at)')} AS k, COUNT(*) AS n FROM packages
-        WHERE COALESCE(recebido_em, first_seen_at) >= ? AND COALESCE(recebido_em, first_seen_at) < ? AND (volume IS NULL OR volume = 'shipment') GROUP BY 1, 2`).all(ini, fim)) {
-      (serie[r.k] = serie[r.k] || {})[r.f] = { ...(serie[r.k][r.f] || {}), entraram: r.n };
+  // Uma contagem por dia (ou por mês) usando os índices, em vez de calcular a data de cada pacote.
+  const faixas = [];
+  if (porMes) {
+    let [y, m] = de.split('-').map(Number);
+    const [yf, mf] = ate.split('-').map(Number);
+    while (y < yf || (y === yf && m <= mf)) {
+      const k = `${y}-${String(m).padStart(2, '0')}`;
+      const ny = m === 12 ? y + 1 : y; const nm = m === 12 ? 1 : m + 1;
+      const a0 = new Date(`${k}-01T00:00:00-03:00`).toISOString();
+      const a1 = new Date(`${ny}-${String(nm).padStart(2, '0')}-01T00:00:00-03:00`).toISOString();
+      faixas.push([k, a0 < ini ? ini : a0, a1 > fim ? fim : a1]);
+      y = ny; m = nm;
     }
-    for (const r of db.prepare(`SELECT source AS f, ${chave('saida_em')} AS k, COUNT(*) AS n FROM packages WHERE saida_em >= ? AND saida_em < ? GROUP BY 1, 2`).all(ini, fim)) {
-      (serie[r.k] = serie[r.k] || {})[r.f] = { ...(serie[r.k][r.f] || {}), sairam: r.n };
+  } else {
+    for (let t = Date.parse(ini); t < Date.parse(fim); t += DIA) faixas.push([new Date(t - 3 * 3600_000).toISOString().slice(0, 10), new Date(t).toISOString(), new Date(t + DIA).toISOString()]);
+  }
+  try {
+    const qEnt = db.prepare(`SELECT source AS f, COUNT(*) AS n FROM packages WHERE COALESCE(recebido_em, first_seen_at) >= ? AND COALESCE(recebido_em, first_seen_at) < ? AND (volume IS NULL OR volume = 'shipment') GROUP BY 1`);
+    const qSai = db.prepare('SELECT source AS f, COUNT(*) AS n FROM packages WHERE saida_em >= ? AND saida_em < ? GROUP BY 1');
+    for (const [k, a0, a1] of faixas) {
+      for (const r of qEnt.all(a0, a1)) (serie[k] = serie[k] || {})[r.f] = { ...(serie[k][r.f] || {}), entraram: r.n };
+      for (const r of qSai.all(a0, a1)) (serie[k] = serie[k] || {})[r.f] = { ...(serie[k][r.f] || {}), sairam: r.n };
     }
   } catch { /* sem tabela de pacotes */ }
   return { de, ate, empresas, porMes, serie: Object.keys(serie).sort().map((k) => ({ k, ...serie[k] })) };

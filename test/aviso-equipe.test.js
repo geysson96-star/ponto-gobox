@@ -24,7 +24,7 @@ test('resumo dos colaboradores: monta ML e Shopee e manda uma vez por dia na hor
   eq.salvarConfig(db, { ativo: true, hora: 9 });
   assert.equal(eq.proximo(db, t(8)), null, 'antes da hora não manda');
   const a = eq.proximo(db, t(9));
-  assert.equal(a.grupo, 'Colaboradores GoBox');
+  assert.equal(a.grupo, 'GoBox_Colaboradores');
   assert.equal(a.mensagens.length, 2);
   assert.equal(eq.proximo(db, t(9) + 60_000), null, 'enviando: não repete');
   eq.resultado(db, a.id, { ok: true }, t(9));

@@ -167,8 +167,8 @@ async function iniciar() {
     if (connection === 'open') {
       conectado = true; log('Conectado ao WhatsApp.'); gruposCache.em = 0; gravarStatus();
       setTimeout(async () => { try { const g = await sock.groupMetadata('120363431704608762@g.us'); log(`[achadinhos] grupo encontrado: "${g.subject}" (${g.participants.length} participantes)`); } catch (e) { log('[achadinhos] grupo dos Achadinhos NÃO encontrado neste WhatsApp:', e.message); } }, 8000);
-      // Confere se está no grupo dos colaboradores (só o nome dos grupos aparece no log).
-      setTimeout(async () => { try { const jid = await jidDoGrupo(process.env.ROBO_GRUPO_EQUIPE || 'Colaboradores GoBox'); log(jid ? '[equipe] grupo dos colaboradores encontrado' : `[equipe] grupo dos colaboradores NÃO encontrado. Grupos: ${[...gruposCache.porNome.keys()].join(' | ')}`); } catch (e) { log('[equipe] não consegui listar os grupos:', e.message); } }, 12000);
+      // Confere se está no grupo dos colaboradores.
+      setTimeout(async () => { try { const jid = await jidDoGrupo(process.env.ROBO_GRUPO_EQUIPE || 'GoBox_Colaboradores'); log(jid ? '[equipe] grupo dos colaboradores encontrado' : '[equipe] grupo dos colaboradores NÃO encontrado neste WhatsApp'); } catch (e) { log('[equipe] não consegui listar os grupos:', e.message); } }, 12000);
       if (contatos.size < MIN_CONTATOS) {
         // A agenda só vem inteira no primeiro pareamento: pede de novo, do zero.
         setTimeout(async () => {
