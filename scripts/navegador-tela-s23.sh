@@ -25,6 +25,9 @@ fs.writeFileSync("extensao-edge/config-local.json", JSON.stringify({
 for i in $(seq 1 30); do [ -e /data/data/com.termux/files/usr/tmp/.X11-unix/X1 ] && break; sleep 1; done
 
 mkdir -p "$PERFIL"
+# O Chromium guarda uma cópia do background da extensão e às vezes não pega a versão nova.
+# Limpa os service workers (só caches; logins e cookies ficam) para sempre carregar a extensão atual.
+rm -rf "$PERFIL/Default/Service Worker"
 exec chromium-browser \
   --no-sandbox \
   --user-data-dir="$PERFIL" \
