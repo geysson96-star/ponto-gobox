@@ -62,3 +62,19 @@ test('atenção ML: insucesso de NEx vai para coleta; só Delivery Cell entra em
   assert.equal(at.categoria('ml', { tipo: 'delivery', status: 'Para distribuir (ainda não saiu em rota)' }), 'distribuir');
   assert.equal(at.categoria('ml', { tipo: 'delivery', status: 'Falha na entrega (voltou) · Prazo vencido', detalhe: 'delivery_cell / expired' }), 'coleta');
 });
+
+test('relatório: série por dia e por mês no horário da Bahia', () => {
+  const os = require('node:os'); const path = require('node:path'); const fs = require('node:fs');
+  const db = require('../src/db').openDb(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rel')), 'x.sqlite'));
+  const ins = db.prepare('INSERT INTO packages (source, code, first_seen_at, last_updated_at, tipo, recebido_em, saida_em) VALUES (?, ?, ?, ?, ?, ?, ?)');
+  ins.run('ml', 'A1', '2026-12-02T02:00:00Z', '2026-12-02T02:00:00Z', 'delivery', '2026-12-02T02:00:00Z', '2026-12-03T15:00:00Z'); // 01/12 23h na Bahia
+  ins.run('shopee', 'B1', '2026-11-20T12:00:00Z', '2026-11-20T12:00:00Z', 'drop_off', '2026-11-20T12:00:00Z', null);
+  const d = at.relatorio(db, '2026-12-01', '2026-12-05');
+  assert.deepEqual(d.serie.map((x) => x.k), ['2026-12-01', '2026-12-03']);
+  assert.equal(d.serie[0].ml.entraram, 1);
+  assert.equal(d.serie[1].ml.sairam, 1);
+  const ano = at.relatorio(db, '2026-01-01', '2026-12-21');
+  assert.equal(ano.porMes, true);
+  assert.deepEqual(ano.serie.map((x) => x.k), ['2026-11', '2026-12']);
+  assert.equal(ano.empresas.ml.entraram.delivery, 1);
+});
