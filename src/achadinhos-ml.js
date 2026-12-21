@@ -59,7 +59,7 @@ async function buscarMl({ jaTem = () => false, paginas = 5, limite = 25, tag = '
     }
     const vistas = cards.map(doCard).filter((o) => o.id && o.url && o.titulo);
     // Só as melhores e que ainda não estão na fila: desconto bom ou comissão boa.
-    const boas = vistas.filter((o) => !jaTem(o.chave) && (o.desconto >= 15 || o.comissao >= 8))
+    const boas = vistas.filter((o) => !jaTem(o.chave) && o.comissao > 0 && (o.desconto >= 15 || o.comissao >= 8))
       .sort((a, b2) => (b2.desconto * 2 + b2.comissao) - (a.desconto * 2 + a.comissao)).slice(0, limite);
     const ofertas = [];
     for (const o of boas) {

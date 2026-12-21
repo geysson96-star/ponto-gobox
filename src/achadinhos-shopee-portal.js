@@ -46,7 +46,7 @@ async function buscarShopeePortal({ jaTem = () => false, paginas = 4, porPagina 
     }
     const vistas = itens.map(doItem).filter((o) => o.itemId && o.shopId && o.titulo);
     // Só as melhores e que ainda não estão na fila: vende bem e tem desconto ou comissão boa.
-    const boas = vistas.filter((o) => !jaTem(o.chave) && o.vendas >= 100 && (o.desconto >= 15 || o.comissao >= 10))
+    const boas = vistas.filter((o) => !jaTem(o.chave) && o.comissao > 0 && o.vendas >= 100 && (o.desconto >= 15 || o.comissao >= 10))
       .sort((a, b2) => (b2.desconto * 2 + b2.comissao + Math.log10(b2.vendas + 1) * 5) - (a.desconto * 2 + a.comissao + Math.log10(a.vendas + 1) * 5)).slice(0, limite);
     const ofertas = [];
     for (let i = 0; i < boas.length; i += 10) {

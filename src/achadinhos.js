@@ -120,9 +120,10 @@ function adicionar(db, ofertas, origem = 'planilha', agora = Date.now()) {
     ON CONFLICT(chave) DO UPDATE SET titulo = COALESCE(NULLIF(excluded.titulo, ''), titulo), link = excluded.link, preco = excluded.preco,
       vendas = excluded.vendas, comissao = excluded.comissao, desconto = excluded.desconto, img = COALESCE(NULLIF(excluded.img, ''), img),
       validade = excluded.validade, codigo = excluded.codigo, score = excluded.score, ativo = 1`);
-  let novas = 0; let atualizadas = 0;
+  let novas = 0; let atualizadas = 0; let ignoradas = 0;
   for (const o of ofertas) {
     if (!o || !o.link || !/^https?:\/\//.test(o.link)) continue;
+    if (!linkDeAfiliado(o.link)) { ignoradas += 1; continue; }
     const antes = db.prepare('SELECT 1 FROM ach_ofertas WHERE chave = ?').get(String(o.chave || o.link).slice(0, 300));
     up.run({
       chave: String(o.chave || o.link).slice(0, 300), tipo: o.tipo === 'cupom' ? 'cupom' : 'oferta', loja: String(o.loja || lojaDoLink(o.link)).slice(0, 40),
@@ -132,7 +133,23 @@ function adicionar(db, ofertas, origem = 'planilha', agora = Date.now()) {
     });
     if (antes) atualizadas += 1; else novas += 1;
   }
-  return { novas, atualizadas };
+  return { novas, atualizadas, ignoradas };
+}
+
+// ---------- só link de afiliado que paga ----------
+// Só vai para o grupo link que é de afiliado da conta do dono (rende comissão):
+// ML meli.la (gerado na Central de afiliados), Shopee s.shopee.com.br / shope.ee (gerado no portal de
+// afiliados), Amazon com a etiqueta de associado do dono, Shein onelink com o código de afiliado.
+const TAG_AMAZON = process.env.AMAZON_TAG || 'achadinh07e7d-20';
+function linkDeAfiliado(link) {
+  let u; try { u = new URL(String(link)); } catch { return false; }
+  const h = u.hostname.toLowerCase();
+  if (h === 'meli.la' || (/(^|\.)mercadolivre\.com$/.test(h) && u.pathname.startsWith('/sec/'))) return true;
+  if (h === 's.shopee.com.br' || h === 'shope.ee') return true;
+  if (/(^|\.)amazon\.com\.br$/.test(h)) return u.searchParams.get('tag') === TAG_AMAZON;
+  if (h === 'amzn.to') return true; // encurtador do próprio painel de associados
+  if (h === 'onelink.shein.com') return /_KOC/i.test(u.searchParams.get('ismg_ol') || '');
+  return false;
 }
 
 // ---------- escolha e texto ----------
@@ -145,7 +162,7 @@ const diaLocal = (agora) => new Date(agora - FUSO).toISOString().slice(0, 10);
 
 function escolher(db, agora = Date.now()) {
   const cfg = config(db);
-  const todas = db.prepare('SELECT * FROM ach_ofertas WHERE ativo = 1').all().filter((o) => !vencida(o, agora));
+  const todas = db.prepare('SELECT * FROM ach_ofertas WHERE ativo = 1').all().filter((o) => !vencida(o, agora) && linkDeAfiliado(o.link));
   const hora = horaLocal(agora);
   const hoje = diaLocal(agora);
   // Cupom: uma vez em cada hora de cupom.
@@ -333,4 +350,4 @@ function iniciar({ db, dataDir, intervaloShopeeMin = 180, intervaloMlMin = 90 } 
   return { buscarShopeeAgora: busca, buscarMlAgora: buscaMl };
 }
 
-module.exports = { buscarShopeePeloPortal, buscarMercadoLivre, garantir, config, salvarConfig, lerPlanilha, adicionar, escolher, texto, proximo, resultado, resumo, remover, configurarShopee, infoShopee, buscarShopee, iniciar, _set: (d) => { pastaDados = d; } };
+module.exports = { linkDeAfiliado, buscarShopeePeloPortal, buscarMercadoLivre, garantir, config, salvarConfig, lerPlanilha, adicionar, escolher, texto, proximo, resultado, resumo, remover, configurarShopee, infoShopee, buscarShopee, iniciar, _set: (d) => { pastaDados = d; } };

@@ -6,8 +6,8 @@ const ach = require('../src/achadinhos');
 
 const CSV = `\uFEFFID do Item,Nome do Item,Preço,Vendas,Nome da Loja,Taxa de Comissão,Comissão,Link do produto,Link de Oferta,Desconto,Imagem,Marketplace,Tipo,Cupom,Validade
 ml:MLB1,Jogo De Lençol Queen,32.90,+1000,Mercado Livre,12%,,https://meli.la/a,https://meli.la/a,34%,https://http2.mlstatic.com/a.webp,Mercado Livre,oferta,,
-shein:2,Sachê Perfumado,9.86,400+ vendidos,SHEIN,,,https://onelink.shein.com/x,https://onelink.shein.com/x,10%,https://img.ltwebstatic.com/b.webp,Shein,oferta,,
-cupom:shein:46P,Cupom de 50%,,,SHEIN,,,,https://onelink.shein.com/c,50%,,Shein,cupom,46P9854,`;
+shein:2,Sachê Perfumado,9.86,400+ vendidos,SHEIN,,,https://onelink.shein.com/x?ismg_ol=A_01_KOC-C,https://onelink.shein.com/x?ismg_ol=A_01_KOC-C,10%,https://img.ltwebstatic.com/b.webp,Shein,oferta,,
+cupom:shein:46P,Cupom de 50%,,,SHEIN,,,,https://onelink.shein.com/c?ismg_ol=B_01_KOC-C,50%,,Shein,cupom,46P9854,`;
 
 test('achadinhos: lê planilha, escolhe as melhores alternando lojas e respeita intervalo e horário', () => {
   const db = new DatabaseSync(':memory:');
@@ -37,4 +37,16 @@ test('achadinhos: lê planilha, escolhe as melhores alternando lojas e respeita 
   assert.equal(ach.proximo(db, Date.parse('2026-12-22T02:00:00Z')), null);
   const r = ach.resumo(db, meioDia);
   assert.equal(r.postadosHoje, 3);
+});
+
+test('achadinhos: só entra e só sai link de afiliado que paga', () => {
+  const a = require('../src/achadinhos');
+  assert.equal(a.linkDeAfiliado('https://meli.la/139kwcH'), true);
+  assert.equal(a.linkDeAfiliado('https://s.shopee.com.br/7pvliuivEI'), true);
+  assert.equal(a.linkDeAfiliado('https://www.amazon.com.br/dp/B0X?tag=achadinh07e7d-20'), true);
+  assert.equal(a.linkDeAfiliado('https://www.amazon.com.br/dp/B0X?tag=outra-20'), false);
+  assert.equal(a.linkDeAfiliado('https://www.amazon.com.br/dp/B0X'), false);
+  assert.equal(a.linkDeAfiliado('https://onelink.shein.com/63/abc?ismg_ol=XYZ_01_KOC-C'), true);
+  assert.equal(a.linkDeAfiliado('https://shopee.com.br/produto-i.1.2'), false);
+  assert.equal(a.linkDeAfiliado('https://www.mercadolivre.com.br/p/MLB123'), false);
 });
