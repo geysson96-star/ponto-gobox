@@ -82,17 +82,14 @@
       if (it.volume_type && it.volume_type !== 'shipment') continue;
       const codigo = goboxNormalizar(it.id); if (!codigo) continue;
       const rec = dataIso(it.inbound_date);
-      const dias = rec ? (Date.now() - Date.parse(rec)) / 86400_000 : 0;
       const problemas = [...new Set([it.status, it.subStatus].filter((x) => x && !NORMAIS.has(x)))];
       if (reportar.has(codigo)) problemas.unshift('to_report');
-      // Delivery na agência entra sempre (são os "para distribuir"); os outros, se tiverem problema ou estiverem parados.
-      // Retirada só entra com o prazo vencido (o ML marca "expired"); com prazo correndo, não.
-      if (it.type === 'pick_up' && !problemas.length) continue;
-      if (!problemas.length && it.type !== 'delivery' && dias < 3) continue;
+      // Tudo o que está no estoque do Places vai para a Atenção, separado como no Places: para coleta,
+      // para compradores (retirada no prazo), para distribuir. Retirada só é "vencida" quando o ML marca expired.
       const tipo = it.type === 'pick_up' ? 'retirada' : it.type === 'nex' ? 'nex' : it.type === 'drop_off' ? 'devolucao' : 'delivery';
       vistos.add(codigo);
       itens.push({ codigo, tipo, recebidoEm: rec, problema: problemas.length > 0,
-        status: problemas.map((x) => NOMES_ML[x] || x).join(' · ') || (it.type === 'delivery' ? 'Para distribuir (ainda não saiu em rota)' : 'Parado na agência'),
+        status: problemas.map((x) => NOMES_ML[x] || x).join(' · ') || (it.type === 'delivery' ? 'Para distribuir (ainda não saiu em rota)' : it.type === 'pick_up' ? 'Aguardando o comprador' : it.type === 'drop_off' ? 'Devolução aguardando a coleta' : 'Aguardando a coleta do ML'),
         detalhe: [it.transaction, it.subStatus].filter(Boolean).join(' / ').slice(0, 120) || null });
     }
     // Da tela "para reportar" que não estão mais no estoque: aparecem do mesmo jeito.

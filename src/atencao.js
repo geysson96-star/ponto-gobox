@@ -53,7 +53,7 @@ function categoria(fonte, i) {
   if (i.tipo === 'delivery' && /prazo vencido|expired/i.test(`${i.status || ''} ${i.detalhe || ''}`)) return 'coleta';
   if (i.tipo === 'delivery' && /falha na entrega|voltou da rota/i.test(i.status || '')) return 'nova';
   if (i.tipo === 'delivery') return 'distribuir';
-  if (i.tipo === 'retirada') return 'retirada';
+  if (i.tipo === 'retirada') return /vencid|expired/i.test(`${i.status || ''} ${i.detalhe || ''}`) ? 'retirada' : 'compradores';
   return 'coleta';
 }
 
@@ -190,7 +190,7 @@ function retornoMl(db, agora = Date.now()) {
 }
 
 // Relatório de pacotes de um período: o que entrou e saiu da agência e o que passou pela Atenção.
-const NOMES_CAT = { retirada: 'Retirada vencida', falha: 'Falha na coleta', parado: 'Parados', coleta: 'Para coleta do ML', perdido: 'Perdidos', reportar: 'Reportar (vencidos)', nova: 'Nova tentativa', distribuir: 'Para distribuir' };
+const NOMES_CAT = { compradores: 'Para compradores', retirada: 'Retirada vencida', falha: 'Falha na coleta', parado: 'Parados', coleta: 'Para coleta do ML', perdido: 'Perdidos', reportar: 'Reportar (vencidos)', nova: 'Nova tentativa', distribuir: 'Para distribuir' };
 // Índices para o relatório não varrer os ~100 mil pacotes a cada consulta.
 let indicesFeitos = null;
 function garantirIndicesRelatorio(db) {

@@ -631,3 +631,25 @@ a.item-menu { display: flex; align-items: center; gap: 12px; text-decoration: no
 .eq-msg { border: 1px solid var(--borda-clara); border-radius: 16px; padding: 14px 16px; background: #F4FBF6; font-size: 14px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; margin: 0; font-family: inherit; }
 .eq-hora { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .eq-hora select, .eq-hora input { font: inherit; padding: 6px 8px; border: 1px solid var(--borda-clara); border-radius: 10px; }
+
+.etg-ml-pago { display: block; color: var(--ok-texto); font-size: 12px; }
+.etg-ml-dia.pago { opacity: .55; }
+.etg-ml-dia.pago::after { content: 'pago'; display: block; font-size: 10px; color: var(--ok-texto); }
+.etg-ml-total { gap: 12px; flex-wrap: wrap; }
+
+/* Atenção do Mercado Livre no formato do Places */
+.at-banner-caixa { margin: 6px 16px 10px; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.12); border-left: 5px solid #f57c2b; overflow: hidden; background: var(--branco, #fff); }
+.at-banner { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; background: transparent; border: 0; cursor: pointer; text-align: left; color: inherit; font: inherit; }
+.at-banner b { display: block; font-size: 16px; }
+.at-banner small { display: block; font-size: 14px; color: var(--texto-2, #555); margin-top: 4px; }
+.at-places { list-style: none; margin: 0; padding: 0 0 6px; }
+.at-places > li { border-top: 1px solid var(--borda); }
+.at-linha { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; background: transparent; border: 0; cursor: pointer; text-align: left; color: inherit; font: inherit; }
+.at-linha:hover, .at-banner:hover { background: rgba(0, 24, 102, .03); }
+.at-linha-txt b { display: block; font-size: 15px; }
+.at-linha-txt small { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; color: var(--texto-2, #555); margin-top: 3px; }
+.at-tag { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--borda); color: var(--texto); }
+.at-tag.alerta { background: #fde2c8; color: #8a3b00; }
+.at-seta { font-size: 24px; line-height: 1; color: var(--texto-suave, #888); transition: transform .15s; }
+.at-seta.aberta { transform: rotate(90deg); }
+.at-places .at-painel { padding-top: 0; }

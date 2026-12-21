@@ -31,6 +31,32 @@ function garantir(db) {
     em TEXT, PRIMARY KEY (dia, motorista))`);
   db.exec(`CREATE TABLE IF NOT EXISTS ml_ajustes (semana TEXT NOT NULL, motorista TEXT NOT NULL, valor REAL NOT NULL, nota TEXT,
     atualizado TEXT, PRIMARY KEY (semana, motorista))`);
+  // Pagamento ao motorista: tudo até "pago_ate" (inclusive) já foi pago e sai do "a pagar".
+  db.exec(`CREATE TABLE IF NOT EXISTS ml_pagamentos (motorista TEXT PRIMARY KEY, pago_ate TEXT NOT NULL, valor REAL, em TEXT, anterior TEXT)`);
+}
+
+function pagoAte(db, motorista) { const r = db.prepare('SELECT pago_ate FROM ml_pagamentos WHERE motorista = ?').get(motorista); return r ? r.pago_ate : ''; }
+// "Paguei": zera o que o motorista tinha a receber até o dia informado (padrão: hoje). Dá para desfazer.
+function pagar(db, b = {}, agora = Date.now()) {
+  garantir(db);
+  const ate = RE_DIA.test(String(b.ate || '')) ? String(b.ate) : entregas.hoje(agora);
+  const r = resumo(db, entregas.inicioSemana(ate), agora);
+  const alvo = b.todos ? r.motoristas : r.motoristas.filter((m) => m.motorista === txt(b.motorista, 80));
+  if (!alvo.length) throw Object.assign(new Error('Motorista não encontrado nesta semana.'), { status: 400 });
+  const up = db.prepare(`INSERT INTO ml_pagamentos (motorista, pago_ate, valor, em, anterior) VALUES (?,?,?,?,?)
+    ON CONFLICT(motorista) DO UPDATE SET anterior = json_object('pago_ate', ml_pagamentos.pago_ate, 'valor', ml_pagamentos.valor, 'em', ml_pagamentos.em),
+    pago_ate = excluded.pago_ate, valor = excluded.valor, em = excluded.em`);
+  for (const m of alvo) up.run(m.motorista, ate, m.aPagar, new Date(agora).toISOString(), null);
+  return { pagos: alvo.map((m) => ({ motorista: m.motorista, valor: m.aPagar })), ate };
+}
+function desfazerPagamento(db, motorista) {
+  garantir(db);
+  const r = db.prepare('SELECT anterior FROM ml_pagamentos WHERE motorista = ?').get(txt(motorista, 80));
+  if (!r) return { ok: true };
+  let a = null; try { a = r.anterior ? JSON.parse(r.anterior) : null; } catch { a = null; }
+  if (a && a.pago_ate) db.prepare('UPDATE ml_pagamentos SET pago_ate = ?, valor = ?, em = ?, anterior = NULL WHERE motorista = ?').run(a.pago_ate, a.valor, a.em, txt(motorista, 80));
+  else db.prepare('DELETE FROM ml_pagamentos WHERE motorista = ?').run(txt(motorista, 80));
+  return { ok: true };
 }
 
 // Liga/desliga: desligado, as rotas continuam sendo lidas (para comparar), mas a tela deixa claro que
@@ -199,7 +225,7 @@ function resumo(db, semanaIni, agora = Date.now()) {
   const porMotorista = new Map();
   const m = (r) => {
     const k = r.driver_id || r.motorista;
-    if (!porMotorista.has(k)) porMotorista.set(k, { motorista: r.motorista, placa: r.placa, rotas: 0, levou: 0, entregues: 0, falhas: 0, semBaixa: 0, valor: 0, dias: Object.fromEntries(dias.map((d) => [d, { levou: 0, entregues: 0, falhas: 0 }])) });
+    if (!porMotorista.has(k)) porMotorista.set(k, { motorista: r.motorista, placa: r.placa, rotas: 0, levou: 0, entregues: 0, falhas: 0, semBaixa: 0, valor: 0, valorPago: 0, pagoAte: pagoAte(db, r.motorista) || null, dias: Object.fromEntries(dias.map((d) => [d, { levou: 0, entregues: 0, falhas: 0 }])) });
     return porMotorista.get(k);
   };
   for (const r of rotas) {
@@ -212,7 +238,8 @@ function resumo(db, semanaIni, agora = Date.now()) {
         const p = pagas.get(u.unidade);
         if (p && p.route_id === r.route_id) {
           const v = entregas.valorDoDia(cfg, r.dia);
-          x.entregues += 1; x.valor += v; x.dias[r.dia].entregues += 1;
+          x.entregues += 1; x.dias[r.dia].entregues += 1;
+          if (x.pagoAte && r.dia <= x.pagoAte) x.valorPago += v; else x.valor += v;
         }
       } else if (u.status === 'failed') { x.falhas += 1; x.dias[r.dia].falhas += 1; }
       else if (fechada) x.semBaixa += 1;
@@ -226,15 +253,18 @@ function resumo(db, semanaIni, agora = Date.now()) {
       const ed = edicao(db, d, x.motorista);
       if (!ed) continue;
       x.entregues += ed.entregues - v.entregues; x.falhas += ed.falhas - v.falhas;
-      x.valor += (ed.entregues - v.entregues) * entregas.valorDoDia(cfg, d);
+      if (x.pagoAte && d <= x.pagoAte) x.valorPago += (ed.entregues - v.entregues) * entregas.valorDoDia(cfg, d);
+      else x.valor += (ed.entregues - v.entregues) * entregas.valorDoDia(cfg, d);
       v.auto = { entregues: v.entregues, falhas: v.falhas }; v.entregues = ed.entregues; v.falhas = ed.falhas; v.editado = ed.nota || true;
     }
   }
   const ajustes = new Map(db.prepare('SELECT motorista, valor, nota FROM ml_ajustes WHERE semana = ?').all(ini).map((a) => [a.motorista, a]));
   const lista = [...porMotorista.values()].map((x) => {
-    const a = ajustes.get(x.motorista);
+    // Ajuste da semana: conta enquanto a semana não foi paga inteira.
+    const a = x.pagoAte && x.pagoAte >= fim ? null : ajustes.get(x.motorista);
+    for (const d of dias) if (x.pagoAte && d <= x.pagoAte) x.dias[d].pago = true;
     const valor = Math.round(x.valor * 100) / 100;
-    return { ...x, valor, ajuste: a ? a.valor : 0, notaAjuste: a ? a.nota || '' : '', aPagar: Math.round((valor + (a ? a.valor : 0)) * 100) / 100 };
+    return { ...x, valor, valorPago: Math.round(x.valorPago * 100) / 100, ajuste: a ? a.valor : 0, notaAjuste: a ? a.nota || '' : '', aPagar: Math.round((valor + (a ? a.valor : 0)) * 100) / 100 };
   });
   return {
     semana: { inicio: ini, fim }, hoje, config: cfg, ml: configMl(db), motoristas: lista,
@@ -393,4 +423,4 @@ function relatorioSemanal(db, dataDir, agora = Date.now(), fetchFn = fetch) {
   return true;
 }
 
-module.exports = { sincronizarPessoas, paraMotorista, editarDia, informarInsucessos, informado, motoristaDoNome, totalMes, edicao, relatorioSemanal, textoRelatorio, garantir, registrar, resumo, conferencia, avisoDiario, configMl, salvarConfigMl, ajustar };
+module.exports = { pagar, desfazerPagamento, pagoAte, sincronizarPessoas, paraMotorista, editarDia, informarInsucessos, informado, motoristaDoNome, totalMes, edicao, relatorioSemanal, textoRelatorio, garantir, registrar, resumo, conferencia, avisoDiario, configMl, salvarConfigMl, ajustar };

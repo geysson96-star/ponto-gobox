@@ -104,6 +104,9 @@
   }
   // ---------- Mercado Livre (Monitoramento de entregas) ----------
   const dm = (x) => x.split('-').reverse().slice(0, 2).join('/');
+  document.addEventListener('click', (ev) => {
+    if (ev.target && ev.target.id === 'etg-ml-pagar-todos') pagarMl({ todos: true }, `Todos os motoristas: ${$('#etg-ml-total').textContent}`);
+  });
   async function carregarMl() {
     try {
       const d = await api(`/entregas/ml${semana ? `?semana=${semana}` : ''}`);
@@ -115,26 +118,40 @@
       const dias = Array.from({ length: 7 }, (_, i) => somarDias(d.semana.inicio, i));
       const cartoes = d.motoristas.map((m) => el('article', { class: 'etg-ml-cartao' },
         el('header', {}, el('div', {}, el('strong', {}, m.motorista), el('span', { class: 'nota' }, m.placa || '')),
-          el('div', { class: 'etg-ml-valor' }, el('small', {}, 'a pagar'), el('b', {}, brl(m.aPagar)))),
+          el('div', { class: 'etg-ml-valor' }, el('small', {}, 'a pagar'), el('b', {}, brl(m.aPagar)),
+            m.pagoAte ? el('small', { class: 'etg-ml-pago' }, `pago até ${dm(m.pagoAte)}${m.valorPago ? ` · ${brl(m.valorPago)}` : ''}`) : null)),
         el('div', { class: 'etg-ml-chips' },
           el('span', { class: 'chip ok' }, `${m.entregues} entregues`),
           el('span', { class: `chip ${m.falhas ? 'atencao' : ''}` }, `${m.falhas} insucessos`),
           m.semBaixa ? el('span', { class: 'chip erro' }, `${m.semBaixa} sem baixa`) : null,
-          el('button', { type: 'button', class: 'chip botao', title: m.notaAjuste || 'Somar ou descontar um valor na semana', onclick: () => ajustarMl(d.semana.inicio, m) }, m.ajuste ? `ajuste ${m.ajuste > 0 ? '+' : ''}${brl(m.ajuste)}` : '+ ajuste')),
+          el('button', { type: 'button', class: 'chip botao', title: m.notaAjuste || 'Somar ou descontar um valor na semana', onclick: () => ajustarMl(d.semana.inicio, m) }, m.ajuste ? `ajuste ${m.ajuste > 0 ? '+' : ''}${brl(m.ajuste)}` : '+ ajuste'),
+          m.aPagar > 0 ? el('button', { type: 'button', class: 'chip botao ok', onclick: () => pagarMl({ motorista: m.motorista }, `${m.motorista}: ${brl(m.aPagar)}`) }, 'Paguei') : null,
+          m.pagoAte ? el('button', { type: 'button', class: 'chip botao', title: 'Volta o pagamento anterior', onclick: () => desfazerMl(m.motorista) }, 'Desfazer pagamento') : null),
         el('div', { class: 'etg-ml-dias' }, ...dias.map((x) => {
           const v = m.dias[x] || { levou: 0, entregues: 0, falhas: 0 };
           const futuro = x > d.hoje;
+          const pago = Boolean(v.pago);
           const inf = v.informados;
-          return el('button', { type: 'button', class: `etg-ml-dia${v.editado ? ' editado' : ''}${futuro ? ' futuro' : ''}`, disabled: futuro, title: v.editado ? `Editado à mão${typeof v.editado === 'string' ? `: ${v.editado}` : ''} (ML: ${v.auto.entregues} entregues)` : 'Tocar para corrigir', onclick: () => editarDiaMl(x, m.motorista, v) },
+          return el('button', { type: 'button', class: `etg-ml-dia${v.editado ? ' editado' : ''}${futuro ? ' futuro' : ''}${pago ? ' pago' : ''}`, disabled: futuro, title: v.editado ? `Editado à mão${typeof v.editado === 'string' ? `: ${v.editado}` : ''} (ML: ${v.auto.entregues} entregues)` : 'Tocar para corrigir', onclick: () => editarDiaMl(x, m.motorista, v) },
             el('small', {}, `${DS[new Date(x + 'T12:00:00Z').getUTCDay()]} ${dm(x)}`),
             el('b', {}, v.levou || v.editado ? String(v.entregues) : '–'),
             el('span', { class: 'nota' }, v.falhas || (inf !== null && inf !== undefined) ? `${v.falhas} ins.${inf !== null && inf !== undefined ? (inf === v.falhas ? ' ✓' : ` ≠ ${inf}`) : ''}` : ''));
         }))));
       $('#etg-ml').replaceChildren(...(cartoes.length ? cartoes : [el('p', { class: 'nota' }, 'Nenhuma rota do Mercado Livre nesta semana ainda.')]));
       $('#etg-ml-total').textContent = brl(d.total);
+      $('#etg-ml-pagar-todos').hidden = !(d.total > 0);
       if (!$('#etg-ml-dia').value) $('#etg-ml-dia').value = d.hoje >= d.semana.inicio && d.hoje <= d.semana.fim ? d.hoje : d.semana.fim;
       carregarMlConf();
     } catch (e) { aviso(e.message); }
+  }
+  // "Paguei": zera o que o motorista tinha a receber até hoje (os pacotes continuam no histórico).
+  async function pagarMl(alvo, texto) {
+    if (!confirm(`Marcar como pago até hoje?\n${texto}\n\nO "a pagar" zera e recomeça a contar a partir de amanhã. Dá para desfazer.`)) return;
+    try { await api('/entregas/ml/pagar', { method: 'POST', body: alvo }); carregarMl(); } catch (e) { aviso(e.message); }
+  }
+  async function desfazerMl(motorista) {
+    if (!confirm(`Desfazer o último pagamento de ${motorista}?`)) return;
+    try { await api('/entregas/ml/desfazer-pagamento', { method: 'POST', body: { motorista } }); carregarMl(); } catch (e) { aviso(e.message); }
   }
   async function editarDiaMl(dia, motorista, v) {
     const e = prompt(`${motorista} · ${dm(dia)}\nQuantos ENTREGUES? (vazio = voltar ao automático do ML)`, String(v.entregues));

@@ -80,3 +80,24 @@ test('rotas ML: motorista do ML ganha link sozinho e o link mostra a semana dele
   const info = ml.paraMotorista(db, p);
   assert.equal(info.semana.entregues, 2); assert.ok(info.semana.aReceber > 0); assert.equal(info.semana.dias.length, 1);
 });
+
+test('rotas ML: "Paguei" zera o a pagar até o dia e dá para desfazer', () => {
+  const { DatabaseSync } = require('node:sqlite');
+  const db = new DatabaseSync(':memory:');
+  const rotaP = (id, nome, unis) => ({ routeId: id, driverId: 'd' + nome, driverName: nome, status: 'close', unidades: unis.map(([u, s]) => ({ id: u, status: s })) });
+  ml.registrar(db, { dia: '2026-12-20', rotas: [rotaP('900', 'Rob', [['91', 'delivered'], ['92', 'delivered']])] }, T('2026-12-20', 21));
+  let r = ml.resumo(db, '2026-12-20', T('2026-12-21', 12));
+  const antes = r.motoristas[0].aPagar;
+  assert.ok(antes > 0);
+  ml.pagar(db, { todos: true, ate: '2026-12-21' }, T('2026-12-21', 12));
+  r = ml.resumo(db, '2026-12-20', T('2026-12-21', 12));
+  assert.equal(r.motoristas[0].aPagar, 0);
+  assert.equal(r.motoristas[0].valorPago, antes);
+  assert.equal(r.motoristas[0].entregues, 2, 'os entregues continuam aparecendo');
+  ml.registrar(db, { dia: '2026-12-22', rotas: [rotaP('901', 'Rob', [['93', 'delivered']])] }, T('2026-12-22', 21));
+  r = ml.resumo(db, '2026-12-20', T('2026-12-22', 22));
+  assert.ok(r.motoristas[0].aPagar > 0 && r.motoristas[0].aPagar < antes, 'só o dia depois do pagamento');
+  ml.desfazerPagamento(db, 'Rob');
+  r = ml.resumo(db, '2026-12-20', T('2026-12-22', 22));
+  assert.ok(r.motoristas[0].aPagar > antes);
+});

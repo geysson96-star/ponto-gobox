@@ -131,6 +131,50 @@
       chip('para distribuir', r.estoque_distribute), r.perdasPeriodo !== undefined ? chip('perda(s) no período', r.perdasPeriodo, Number(r.perdasPeriodo) ? 'ruim' : '') : null);
   }
 
+  // Mercado Livre no mesmo formato da tela inicial do Places: "Reportar pacotes" em destaque e, abaixo,
+  // Para coleta, Para compradores, Para distribuir e Para transportadores (os números são os do Places).
+  function cartaoMl(g) {
+    const r = (dados.resumo && dados.resumo.ml) || {};
+    const num = (v, alt) => (v === undefined || v === null || v === '' ? alt : Number(v));
+    const ordem = (l) => [...l].sort((a, b) => Number(b.problema) - Number(a.problema) || (b.dias ?? -1) - (a.dias ?? -1));
+    const at = dados.atualizado.ml;
+    const linhas = [
+      { id: 'coleta', nome: 'Para coleta', n: num(r.estoque_collect, g.mlColeta.length + g.mlRetirada.length), un: 'pacotes', itens: ordem([...g.mlRetirada, ...g.mlColeta]),
+        tags: [g.mlRetirada.length ? `${g.mlRetirada.length} retirada(s) vencida(s)` : null, g.mlColeta.filter((i) => i.problema).length ? `${g.mlColeta.filter((i) => i.problema).length} com insucesso` : null],
+        ajuda: 'Separar para o motorista da coleta do ML: devoluções, Next com insucesso, Delivery com prazo vencido e retiradas vencidas.', vazio: 'Nada aguardando a coleta.' },
+      { id: 'compradores', nome: 'Para compradores', n: num(r.estoque_deliver, g.mlCompradores.length), un: 'pacotes', itens: ordem(g.mlCompradores), tags: [],
+        ajuda: 'Retiradas aguardando o comprador, ainda no prazo. Quando o prazo vence, o pacote passa para "Para coleta".', vazio: 'Nenhuma retirada aguardando.' },
+      { id: 'distribuir', nome: 'Para distribuir', n: num(r.estoque_distribute, g.mlDistribuir.length + g.mlNova.length), un: 'pacotes', itens: [...ordem(g.mlNova), ...ordem(g.mlDistribuir)],
+        tags: [g.mlNova.length ? `${g.mlNova.length} nova tentativa` : null], alerta: true, extra: retorno(),
+        ajuda: 'Delivery na agência que ainda não entrou em rota, incluindo os que voltaram da rota (nova tentativa). O motorista bipa e sai em rota.', vazio: 'Nenhum Delivery para distribuir.' },
+      { id: 'transportadores', nome: 'Para transportadores', n: num(r.estoque_dispatch, 0), un: 'unidades', itens: null, tags: [],
+        ajuda: 'Unidades para entregar a transportadoras. A lista fica no Places.', vazio: 'Nenhuma unidade.' },
+      { id: 'perdidos', nome: 'Perdidos', n: g.mlPerdidos.length, un: 'pacotes', itens: g.mlPerdidos, tags: [], alerta: true,
+        ajuda: 'Perdas oficiais do ML (Meu desempenho) e os que você marcar como perdido.', vazio: 'Nenhum pacote perdido.' }
+    ];
+    const aberto = estado.mlAberto;
+    const abrir = (id) => { estado.mlAberto = aberto === id ? null : id; desenhar(); };
+    const seta = (aberta) => el('span', { class: `at-seta ${aberta ? 'aberta' : ''}`, 'aria-hidden': 'true' }, '›');
+    const painel = (l) => el('div', { class: 'at-painel' },
+      el('p', { class: 'nota at-ajuda' }, l.ajuda), l.extra || null,
+      l.itens ? lista('ml', l.itens, l.vazio) : null);
+    const nRep = g.mlReportar.length;
+    return el('section', { class: 'tabela-bloco at-cartao at-ml' },
+      el('header', { class: 'at-cab' },
+        el('h2', {}, el('span', { class: 'fin-ponto ml' }), 'Mercado Livre'),
+        el('span', { class: 'nota' }, at ? `Lido do Places ${quando(at)} · ${num(r.estoque_total, '—')} no estoque` : 'Ainda não lido do portal')),
+      nRep || aberto === 'reportar' ? el('div', { class: 'at-banner-caixa' },
+        el('button', { type: 'button', class: 'at-banner', 'aria-expanded': String(aberto === 'reportar'), onclick: () => abrir('reportar') },
+          el('span', {}, el('b', {}, 'Reportar pacotes'), el('small', {}, nRep ? `Você tem ${nRep} vencido${nRep === 1 ? '' : 's'} para escanear` : 'Nenhum vencido')), seta(aberto === 'reportar')),
+        aberto === 'reportar' ? painel({ ajuda: 'Procure o pacote e escaneie na tela "Reportar pacotes" do Places; se não achar, reporte.', itens: g.mlReportar, vazio: 'Nenhum vencido.' }) : null) : null,
+      el('ul', { class: 'at-places' }, linhas.map((l) => el('li', {},
+        el('button', { type: 'button', class: 'at-linha', 'aria-expanded': String(aberto === l.id), onclick: () => abrir(l.id) },
+          el('span', { class: 'at-linha-txt' }, el('b', {}, l.nome),
+            el('small', {}, `${l.n} ${l.n === 1 ? l.un.replace(/s$/, '') : l.un}`, ...l.tags.filter(Boolean).map((t) => el('span', { class: `at-tag ${l.alerta ? 'alerta' : ''}` }, t)))),
+          seta(aberto === l.id)),
+        aberto === l.id ? painel(l) : null))));
+  }
+
   function desenhar() {
     if (!dados) return;
     const cat = (l, c) => l.filter((x) => x.categoria === c);
@@ -142,18 +186,10 @@
     const ml = dados.ml;
     const mlPerdidos = cat(ml, 'perdido'); const mlReportar = cat(ml, 'reportar'); const mlNova = cat(ml, 'nova');
     const mlDistribuir = cat(ml, 'distribuir'); const mlRetirada = cat(ml, 'retirada');
-    // NEx com insucesso entra sempre; o resto (devoluções, NEx sem problema) só quando parado há dias.
-    const mlColeta = cat(ml, 'coleta').filter((i) => i.problema || (i.dias ?? 0) >= estado.minimo);
+    const mlColeta = cat(ml, 'coleta'); const mlCompradores = cat(ml, 'compradores');
 
     const cartoes = {
-      ml: () => cartao('ml', 'Mercado Livre', [
-        { id: 'reportar', icone: 'reportar', nome: 'Reportar', itens: mlReportar, alerta: true, ajuda: 'Pacotes vencidos (“Reportar pacotes” no Places). O que fazer: procure o pacote e escaneie; se não achar, reporte.', vazio: 'Nenhum vencido para reportar.' },
-        { id: 'nova', icone: 'nova', nome: 'Nova tentativa', itens: mlNova, ajuda: 'Só Delivery Cell: o motorista devolveu e o pacote vai para nova tentativa de entrega (o próprio ML define até quando: quando vence, o pacote passa para Reportar). O que fazer: separe para sair na próxima rota.', vazio: 'Nenhum pacote voltou da rota.', extra: retorno() },
-        { id: 'distribuir', icone: 'distribuir', nome: 'Para distribuir', itens: mlDistribuir, alerta: true, ajuda: 'Delivery na agência que os meninos ainda não levaram. O que fazer: confira se entrou na rota de hoje.', vazio: 'Nenhum Delivery parado na agência.' },
-        { id: 'retirada', icone: 'retirada', nome: 'Retirada vencida', itens: mlRetirada, alerta: true, ajuda: 'O comprador não veio retirar no prazo. O que fazer: separe para devolver na coleta do ML.', vazio: 'Nenhuma retirada vencida.' },
-        { id: 'coleta', icone: 'parado', nome: 'Para coleta', itens: mlColeta, alerta: true, ajuda: 'Insucessos de NEx e devoluções: não voltam para rota, ficam separados para o motorista do ML coletar. Também entram os parados há dias.', vazio: 'Nada aguardando coleta.', extra: filtroDias() },
-        { id: 'perdidos', icone: 'perdido', nome: 'Perdidos', itens: mlPerdidos, alerta: true, ajuda: 'Perdas oficiais do ML (Meu desempenho) e os que você marcar como perdido.', vazio: 'Nenhum pacote perdido.' }
-      ], resumoMl()),
+      ml: () => cartaoMl({ mlReportar, mlColeta, mlRetirada, mlCompradores, mlDistribuir, mlNova, mlPerdidos }),
       shopee: () => cartao('shopee', 'Shopee', [
         { id: 'retirada', icone: 'retirada', nome: 'Retirada vencida', itens: spRetirada, alerta: true, ajuda: 'O cliente não retirou no prazo (falha na retirada) ou já está no fim do prazo (4º lembrete em diante). O que fazer: separe para devolver.', vazio: 'Nenhuma retirada vencida.' },
         { id: 'falha', icone: 'falha', nome: 'Falha na coleta', itens: spFalha, alerta: true, ajuda: 'A Shopee não conseguiu coletar o envio ou vai tentar de novo. O que fazer: deixe separado para a próxima coleta.', vazio: 'Nenhuma falha na coleta.' },
@@ -161,7 +197,7 @@
         { id: 'perdidos', icone: 'perdido', nome: 'Perdidos', itens: spPerdidos, alerta: true, ajuda: '“Lost in SP” da Shopee e os que você marcar como perdido.', vazio: 'Nenhum pacote perdido.' }
       ])
     };
-    const totalMl = mlReportar.length + mlDistribuir.length + mlRetirada.length + mlPerdidos.length;
+    const totalMl = mlReportar.length + mlDistribuir.length + mlNova.length + mlRetirada.length + mlPerdidos.length;
     const totalSp = spRetirada.length + spFalha.length + spPerdidos.length;
     const empresas = el('div', { class: 'at-empresas', role: 'tablist', 'aria-label': 'Empresa' },
       [['ml', 'Mercado Livre', totalMl], ['shopee', 'Shopee', totalSp]].map(([id, nome, n]) =>
