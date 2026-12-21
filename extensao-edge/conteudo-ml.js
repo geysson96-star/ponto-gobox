@@ -86,8 +86,9 @@
       const problemas = [...new Set([it.status, it.subStatus].filter((x) => x && !NORMAIS.has(x)))];
       if (reportar.has(codigo)) problemas.unshift('to_report');
       // Delivery na agência entra sempre (são os "para distribuir"); os outros, se tiverem problema ou estiverem parados.
-      const limite = it.type === 'pick_up' ? 7 : 3;
-      if (!problemas.length && it.type !== 'delivery' && dias < limite) continue;
+      // Retirada só entra com o prazo vencido (o ML marca "expired"); com prazo correndo, não.
+      if (it.type === 'pick_up' && !problemas.length) continue;
+      if (!problemas.length && it.type !== 'delivery' && dias < 3) continue;
       const tipo = it.type === 'pick_up' ? 'retirada' : it.type === 'nex' ? 'nex' : it.type === 'drop_off' ? 'devolucao' : 'delivery';
       vistos.add(codigo);
       itens.push({ codigo, tipo, recebidoEm: rec, problema: problemas.length > 0,

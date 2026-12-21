@@ -182,11 +182,11 @@
         ultimoEm: Number(it.outbound_time) ? new Date(Number(it.outbound_time) * 1000).toISOString() : null
       });
     }
-    // Retiradas com prazo vencido ou já no fim do prazo (4º lembrete em diante), ainda na agência.
-    // Status 8 (devolver) já foi entregue ao motorista da devolução: sai da lista.
+    // Só retirada com o prazo já vencido (status 7) e ainda na agência. Lembretes (prazo correndo)
+    // não entram; status 8 (devolver) já foi entregue ao motorista da devolução.
     for (const it of retiradas) {
       const st = Number(it.status);
-      if (![5, 7, 69, 70, 71, 62, 63].includes(st)) continue;
+      if (st !== 7) continue;
       const codigo = goboxNormalizar(it.shipment_id || it.scan_tracking_number);
       if (!codigo || vistos.has(codigo)) continue;
       vistos.add(codigo);
