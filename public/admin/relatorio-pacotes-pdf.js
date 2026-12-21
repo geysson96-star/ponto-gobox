@@ -3,7 +3,7 @@
 (function () {
   const $ = (s) => document.querySelector(s);
   const EMP = [{ id: 'shopee', nome: 'Shopee' }, { id: 'ml', nome: 'Mercado Livre' }, { id: 'correios', nome: 'Correios' }];
-  const TIPO = { drop_off: 'Envios', retirada: 'Retiradas', delivery: 'Delivery', nex: 'NEx', envio: 'Envios', devolucao: 'Devoluções', outro: 'Outros' };
+  const TIPO = { drop_off: 'Envios', retirada: 'Retiradas', delivery: 'Delivery', nex: 'NEx', envio: 'Envios', devolucao: 'Devoluções', reversa: 'Logística reversa', outro: 'Outros' };
   const num = (n) => Number(n || 0).toLocaleString('pt-BR');
   const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const dataBr = (s) => s.split('-').reverse().join('/');
@@ -20,9 +20,10 @@
   const soma = (o) => Object.values(o || {}).reduce((t, n) => t + n, 0);
 
   function montar(d) {
-    const tot = { entraram: 0, sairam: 0, perdidos: 0, atencao: 0, resolvidos: 0 };
+    const tot = { entraram: 0, sairam: 0, perdidos: 0, atencao: 0, resolvidos: 0, devolucoes: 0, reversa: 0 };
     for (const e of Object.values(d.empresas)) {
       tot.entraram += soma(e.entraram); tot.sairam += soma(e.sairam); tot.perdidos += e.perdidos.length;
+      tot.devolucoes += e.entraram.devolucao || 0; tot.reversa += e.entraram.reversa || 0;
       for (const a of Object.values(e.atencao)) { tot.atencao += a.entraram; tot.resolvidos += a.resolvidos; }
     }
     const empresa = (emp) => {
@@ -31,7 +32,7 @@
       const at = Object.values(e.atencao);
       return `<section class="bloco">
         <h2>${emp.nome}</h2>
-        <p class="sub">${num(soma(e.entraram))} entraram · ${num(soma(e.sairam))} saíram · ${num(e.perdidos.length)} perdido(s)</p>
+        <p class="sub">${num(soma(e.entraram))} entraram · ${num(soma(e.sairam))} saíram${emp.id === 'correios' ? ` · ${num(e.entraram.reversa)} de logística reversa` : ` · ${num(e.entraram.devolucao)} devolução(ões)`} · ${num(e.perdidos.length)} perdido(s)</p>
         <div class="dois">
           <table><thead><tr><th>Tipo</th><th>Entraram</th><th>Saíram</th></tr></thead><tbody>
             ${tipos.length ? tipos.map((t) => `<tr><td>${esc(TIPO[t] || t)}</td><td>${num(e.entraram[t])}</td><td>${num(e.sairam[t])}</td></tr>`).join('') : '<tr class="vazio"><td>—</td><td>sem movimento</td><td></td></tr>'}
@@ -66,6 +67,7 @@
         <div class="kpi"><small>Entraram</small><b>${num(tot.entraram)}</b><span>pacotes na agência</span></div>
         <div class="kpi"><small>Saíram</small><b>${num(tot.sairam)}</b><span>coletados, retirados ou entregues</span></div>
         <div class="kpi"><small>Atenção</small><b>${num(tot.atencao)}</b><span>${num(tot.resolvidos)} resolvidos</span></div>
+        <div class="kpi"><small>Devoluções</small><b>${num(tot.devolucoes)}</b><span>Shopee e ML · ${num(tot.reversa)} reversa Correios</span></div>
         <div class="kpi"><small>Perdidos</small><b>${num(tot.perdidos)}</b><span>no período</span></div>
       </div>
       ${EMP.map(empresa).join('')}

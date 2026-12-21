@@ -77,6 +77,14 @@
     throw new Error('Correios: não encontrei o código da agência (MCU). Informe em Configurar.');
   }
 
+  // Logística reversa: o tipo postal ou o serviço dizem "reverso" (ou é um dos códigos de serviço reverso).
+  const SERVICOS_REVERSOS = new Set(['04170', '04677', '03247', '03301', '04600', '04910', '04693', '03336', '03158']);
+  function tipoDo(o) {
+    const tp = o && o.tipoPostal ? `${o.tipoPostal.descricao || ''} ${o.tipoPostal.categoria || ''} ${o.tipoPostal.familia || ''}` : '';
+    const sv = o && o.servico ? String(o.servico.codigo || '') : '';
+    return /revers/i.test(tp) || SERVICOS_REVERSOS.has(sv) ? 'reversa' : 'envio';
+  }
+
   function corpo(item) {
     if (!item) return null;
     if (typeof item.body === 'string') {
@@ -111,7 +119,7 @@
           const c = goboxNormalizar(it.coletado.codObjeto);
           if (c) {
             pacotes.set(c, {
-              codigo: c, situacao: 'enviado', rotulo: 'Coletado pelos Correios', tipo: 'envio',
+              codigo: c, situacao: 'enviado', rotulo: 'Coletado pelos Correios', tipo: tipoDo(it.coletado),
               recebidoEm: dataCorreios(ev.length ? ev[ev.length - 1].dtHrCriado : null),
               saidaEm: dataCorreios(ev.length ? ev[0].dtHrCriado : null)
             });
@@ -121,7 +129,7 @@
           const c = goboxNormalizar(it.acoletar.codObjeto);
           if (c && !pacotes.has(c)) {
             pacotes.set(c, {
-              codigo: c, situacao: 'na_agencia', rotulo: 'Na agência, aguardando coleta dos Correios', tipo: 'envio',
+              codigo: c, situacao: 'na_agencia', rotulo: 'Na agência, aguardando coleta dos Correios', tipo: tipoDo(it.acoletar),
               recebidoEm: dataCorreios(ev.length ? ev[0].dtHrCriado : null), saidaEm: null
             });
           }

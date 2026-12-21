@@ -12,7 +12,7 @@
     for (const f of filhos.flat()) if (f !== null && f !== undefined && f !== false) n.append(f instanceof Node ? f : document.createTextNode(String(f)));
     return n;
   }
-  const TIPO = { drop_off: 'Envios', retirada: 'Retiradas', delivery: 'Delivery', nex: 'NEx', envio: 'Envios', devolucao: 'Devoluções', outro: 'Outros' };
+  const TIPO = { drop_off: 'Envios', retirada: 'Retiradas', delivery: 'Delivery', nex: 'NEx', envio: 'Envios', devolucao: 'Devoluções', reversa: 'Logística reversa', outro: 'Outros' };
   const num = (n) => Number(n || 0).toLocaleString('pt-BR');
   const ymd = (d) => new Date(d.getTime() - 3 * 3600_000).toISOString().slice(0, 10);
   function periodo(p) {
@@ -43,6 +43,7 @@
           el('div', {}, el('b', {}, num(soma(e.entraram))), el('span', {}, 'entraram')),
           el('div', {}, el('b', {}, num(soma(e.sairam))), el('span', {}, 'saíram')),
           el('div', { class: e.perdidos.length ? 'ruim' : '' }, el('b', {}, num(e.perdidos.length)), el('span', {}, 'perdidos'))),
+        el('p', { class: 'nota' }, f === 'correios' ? `${num(e.entraram.reversa)} de logística reversa` : `${num(e.entraram.devolucao)} devolução(ões)`),
         Object.keys(e.entraram).length ? el('ul', { class: 'rp-lista' }, el('li', { class: 'rp-sub' }, 'Entraram por tipo'), linhas(e.entraram)) : null,
         Object.keys(e.atencao).length ? el('ul', { class: 'rp-lista' }, el('li', { class: 'rp-sub' }, 'Passaram pela Atenção'),
           Object.values(e.atencao).map((a) => el('li', {}, el('span', {}, a.nome), el('b', {}, `${num(a.entraram)}`), el('small', {}, `${num(a.resolvidos)} resolvidos${a.noPainel ? ` (${a.noPainel} à mão)` : ''} · ${num(a.abertos)} em aberto`)))) : el('p', { class: 'nota' }, 'Nada passou pela Atenção neste período.'),

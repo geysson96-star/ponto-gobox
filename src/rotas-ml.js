@@ -265,7 +265,7 @@ function totalMes(db, mes) {
     try {
       const chegada = 'COALESCE(recebido_em, first_seen_at)';
       const linhas = db.prepare(`SELECT date(datetime(${chegada}, '-3 hours')) AS dia, COUNT(DISTINCT COALESCE(external_id, code)) AS n FROM packages
-        WHERE source = 'ml' AND COALESCE(tipo, '') NOT IN ('retirada', 'nex') AND (volume IS NULL OR volume = 'shipment')
+        WHERE source = 'ml' AND COALESCE(tipo, '') NOT IN ('retirada', 'nex', 'devolucao') AND (volume IS NULL OR volume = 'shipment')
           AND date(datetime(${chegada}, '-3 hours')) LIKE ? GROUP BY 1`).all(`${mes}-%`);
       for (const l of linhas) {
         if (!l.dia || l.dia >= primeiro) continue;

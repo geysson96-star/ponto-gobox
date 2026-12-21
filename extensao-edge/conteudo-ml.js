@@ -23,6 +23,8 @@
         rotulo: it.subStatus === 'expired' ? 'Prazo de retirada vencido' : 'Disponível para retirada'
       };
     }
+    // drop_off (ex.: return_labelless) = devolução deixada na agência para o ML coletar.
+    if (it.type === 'drop_off') return { tipo: 'devolucao', volume, rotulo: 'Devolução na agência, aguardando coleta do Mercado Livre' };
     return { tipo: it.type === 'nex' ? 'nex' : 'delivery', volume, rotulo: 'Na agência, aguardando coleta do Mercado Livre' };
   }
 

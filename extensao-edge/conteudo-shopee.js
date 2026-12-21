@@ -218,9 +218,11 @@
     const enviados = await listar('dropoff', 3, '3');
     for (const it of [...enviados, ...naAgencia]) {
       const st = Number(it.status);
+      // Etiqueta 3 (Return/Refund) = devolução do comprador.
+      const tipoEnvio = (it.tags || []).map(String).includes('3') ? 'devolucao' : 'drop_off';
       const dados = st === 3
-        ? { situacao: 'enviado', rotulo: 'Coletado pela Shopee', tipo: 'drop_off', recebidoEm: seg(it.inbound_time), saidaEm: seg(it.outbound_time) }
-        : { situacao: 'na_agencia', rotulo: 'Na agência, aguardando coleta da Shopee', tipo: 'drop_off', recebidoEm: seg(it.inbound_time), saidaEm: null };
+        ? { situacao: 'enviado', rotulo: 'Coletado pela Shopee', tipo: tipoEnvio, recebidoEm: seg(it.inbound_time), saidaEm: seg(it.outbound_time) }
+        : { situacao: 'na_agencia', rotulo: 'Na agência, aguardando coleta da Shopee', tipo: tipoEnvio, recebidoEm: seg(it.inbound_time), saidaEm: null };
       // O mesmo pacote pode ser guardado com dois códigos; idFonte junta os dois.
       dados.idFonte = String(it.shipment_id || it.scan_tracking_number || '') || null;
       guardar(it.shipment_id || it.scan_tracking_number, dados);

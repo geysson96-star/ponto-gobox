@@ -145,7 +145,7 @@ function normalizarDetalhes(d) {
 // Texto mostrado quando um pacote some da lista de estoque (modo 'estoque').
 function rotuloSaida(tipo) {
   if (tipo === 'retirada') return 'Retirado pelo comprador';
-  if (tipo === 'envio' || tipo === 'drop_off' || tipo === 'delivery' || tipo === 'nex') return 'Coletado pela transportadora';
+  if (tipo === 'envio' || tipo === 'drop_off' || tipo === 'delivery' || tipo === 'nex' || tipo === 'devolucao' || tipo === 'reversa') return 'Coletado pela transportadora';
   return 'Saiu da agência';
 }
 
