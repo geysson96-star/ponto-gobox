@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="/assets/cubo.png">
 <link rel="stylesheet" href="/base.css">
-<link rel="stylesheet" href="/admin/admin.css?v=20261221b">
+<link rel="stylesheet" href="/admin/admin.css?v=20261221c">
 </head>
 <body class="admin">
 
@@ -98,6 +98,18 @@
       </div>
       <p id="vg-aviso" class="aviso-geral" role="status" hidden></p>
       <section id="vg-cartoes" class="vg-cartoes" aria-label="Resumo do dia"></section>
+      <section class="vg-portais" aria-labelledby="vg-portais-titulo">
+        <div class="fin-titulo-bloco vg-portais-topo">
+          <div><h2 id="vg-portais-titulo">Leitura dos portais</h2><p id="info-robo" class="nota">Lidos direto dos portais pelo S23 a cada 3 minutos.</p></div>
+          <div class="acoes">
+            <button type="button" id="botao-robo" class="botao-secundario" hidden>Sincronizar portais agora</button>
+            <button type="button" id="botao-verificar-entrada" class="botao-secundario">Verificar pasta de entrada</button>
+            <button type="button" class="botao-secundario" data-abrir-importacao="">Importar relatório</button>
+          </div>
+        </div>
+        <p id="aviso-geral" class="aviso-geral" role="status" hidden></p>
+        <section id="cartoes-fontes" class="cartoes-fontes" aria-label="Situação de cada empresa"></section>
+      </section>
       <section class="tabela-bloco vg-atencao">
         <div class="fin-titulo-bloco"><h2>Precisa de atenção</h2><span class="nota" id="vg-hora"></span></div>
         <ul id="vg-lista" class="vg-lista"></ul>
@@ -111,15 +123,7 @@
           <h1>Pacotes na agência</h1>
           <p class="descricao">Pacotes que os clientes encontram na consulta do site. Os dados valem até a última atualização de cada empresa.</p>
         </div>
-        <div class="acoes">
-          <button type="button" id="botao-robo" class="botao-secundario" hidden>Sincronizar portais agora</button>
-          <button type="button" id="botao-verificar-entrada" class="botao-secundario">Verificar pasta de entrada</button>
-          <button type="button" class="botao-principal botao-medio" data-abrir-importacao="">Importar relatório</button>
-        </div>
       </div>
-      <p id="info-robo" class="descricao" hidden></p>
-      <p id="aviso-geral" class="aviso-geral" role="status" hidden></p>
-      <section id="cartoes-fontes" class="cartoes-fontes" aria-label="Situação de cada empresa"></section>
 
       <section class="tabela-bloco rp-bloco" aria-labelledby="rp-titulo">
         <div class="rp-topo">
@@ -631,7 +635,7 @@
 </dialog>
 
 <script src="/voltar-deck.js?v=1" defer></script>
-<script src="/admin/admin.js?v=20261221rp" defer></script>
+<script src="/admin/admin.js?v=20261221c" defer></script>
 <script src="/admin/financeiro.js?v=20261220ml4" defer></script>
 <script src="/admin/sacas.js?v=20261221b" defer></script>
 <script src="/admin/atencao.js?v=13" defer></script>

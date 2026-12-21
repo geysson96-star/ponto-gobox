@@ -661,3 +661,8 @@ a.item-menu { display: flex; align-items: center; gap: 12px; text-decoration: no
 .etg-ret-dia ul { margin: 0; padding-left: 18px; font-size: 14px; }
 .etg-ret-dia code { font-size: 12px; }
 .ok-txt { color: var(--ok-texto); } .erro-txt { color: #a01818; font-weight: 600; }
+
+.vg-portais { margin: 4px 0 20px; }
+.vg-portais-topo { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.vg-portais-topo h2 { margin: 0 0 2px; }
+.vg-portais-topo .acoes { display: flex; gap: 8px; flex-wrap: wrap; }

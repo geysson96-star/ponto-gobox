@@ -122,7 +122,8 @@
     for (const s of $$('.aba')) s.hidden = s.id !== `aba-${parte ? 'contabilidade' : aba}`;
     if (location.hash.slice(1) !== aba) history.replaceState(null, '', `#${aba}`);
     window.scrollTo(0, 0);
-    if (aba === 'pacotes') { carregarRobo(); carregarFontes(); carregarPacotes(); if (window.goboxRelatorioPacotes) window.goboxRelatorioPacotes.abrir(); }
+    if (aba === 'inicio') { carregarRobo(); carregarFontes(); }
+    if (aba === 'pacotes') { carregarPacotes(); if (window.goboxRelatorioPacotes) window.goboxRelatorioPacotes.abrir(); }
     if (aba === 'importacoes') carregarImportacoes();
     if (aba === 'configuracoes') carregarConfiguracoes();
     for (const [nome, mod] of [['financeiro', 'goboxFinanceiro'], ['sacas', 'goboxSacas'], ['atencao', 'goboxAtencao'], ['acessos', 'goboxAcessos'], ['fretes', 'goboxFretes'],
@@ -163,15 +164,15 @@
     let nota;
     let classeNota = 'nota';
     if (f.state === 'falhou' && f.lastImport) {
-      nota = `A última importação falhou: ${f.lastImport.error_message || 'erro desconhecido.'}`;
+      nota = `A última leitura falhou: ${f.lastImport.error_message || 'erro desconhecido.'}`;
       classeNota = 'nota erro';
     } else if (f.state === 'desatualizado') {
-      nota = `Sem importação bem-sucedida há mais de ${f.staleHours} h. Os dados podem estar desatualizados.`;
+      nota = `Sem leitura nova há mais de ${f.staleHours} h. Quase sempre é login vencido no portal: entre pelo VNC e faça login de novo.`;
       classeNota = 'nota alerta';
     } else if (f.state === 'sem_dados') {
-      nota = 'Nenhum relatório importado ainda.';
+      nota = 'Ainda sem leitura do portal.';
     } else {
-      nota = 'Dados vindos do último relatório importado.';
+      nota = 'Lido direto do portal, sem precisar importar.';
     }
     if (f.pendingConfirmations > 0) {
       nota += ` ${f.pendingConfirmations} importação(ões) aguardando sua confirmação.`;
@@ -181,7 +182,7 @@
       el('div', { class: 'cartao-topo' },
         el('h2', {}, f.name),
         el('span', { class: `pilula ${f.state}` }, NOMES_SITUACAO_FONTE[f.state] || f.state)),
-      el('div', { class: 'dado' }, el('span', {}, 'Última importação bem-sucedida'), el('span', {}, fmtData(f.lastSuccessAt))),
+      el('div', { class: 'dado' }, el('span', {}, 'Última atualização'), el('span', {}, fmtData(f.lastSuccessAt))),
       el('div', { class: 'dado' }, el('span', {}, 'Pacotes na consulta'), el('span', {}, fmtNum(f.activePackages))),
       el('p', { class: classeNota }, nota),
       el('div', { class: 'cartao-acoes' },
@@ -203,7 +204,7 @@
       info.textContent = r.ativo
         ? `Robô ligado: lê ${r.fontes.map((f) => NOMES_FONTE[f] || f).join(' e ')} direto dos portais a cada ${r.intervaloMinutos} min.` +
           (r.ultimo ? ` Última passada: ${fmtData(r.ultimo.em)}.` : ' Primeira passada em instantes.')
-        : 'Robô desligado: os dados entram só por importação de relatório.';
+        : 'Lidos direto dos portais pelo S23 a cada 3 minutos (extensão GoBox). Importar relatório só é preciso se o S23 parar.';
     } catch { /* sem robô */ }
   }
 
