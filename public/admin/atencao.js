@@ -142,15 +142,16 @@
     const ml = dados.ml;
     const mlPerdidos = cat(ml, 'perdido'); const mlReportar = cat(ml, 'reportar'); const mlNova = cat(ml, 'nova');
     const mlDistribuir = cat(ml, 'distribuir'); const mlRetirada = cat(ml, 'retirada');
-    const mlParados = cat(ml, 'parado').filter((i) => (i.dias ?? 0) >= estado.minimo);
+    // NEx com insucesso entra sempre; o resto (devoluções, NEx sem problema) só quando parado há dias.
+    const mlColeta = cat(ml, 'coleta').filter((i) => i.problema || (i.dias ?? 0) >= estado.minimo);
 
     const cartoes = {
       ml: () => cartao('ml', 'Mercado Livre', [
         { id: 'reportar', icone: 'reportar', nome: 'Reportar', itens: mlReportar, alerta: true, ajuda: 'Pacotes vencidos (“Reportar pacotes” no Places). O que fazer: procure o pacote e escaneie; se não achar, reporte.', vazio: 'Nenhum vencido para reportar.' },
-        { id: 'nova', icone: 'nova', nome: 'Nova tentativa', itens: mlNova, ajuda: 'Delivery que o motorista devolveu: vai para nova tentativa de entrega (o próprio ML define até quando: quando vence, o pacote passa para Reportar). O que fazer: separe para sair na próxima rota.', vazio: 'Nenhum pacote voltou da rota.', extra: retorno() },
+        { id: 'nova', icone: 'nova', nome: 'Nova tentativa', itens: mlNova, ajuda: 'Só Delivery Cell: o motorista devolveu e o pacote vai para nova tentativa de entrega (o próprio ML define até quando: quando vence, o pacote passa para Reportar). O que fazer: separe para sair na próxima rota.', vazio: 'Nenhum pacote voltou da rota.', extra: retorno() },
         { id: 'distribuir', icone: 'distribuir', nome: 'Para distribuir', itens: mlDistribuir, alerta: true, ajuda: 'Delivery na agência que os meninos ainda não levaram. O que fazer: confira se entrou na rota de hoje.', vazio: 'Nenhum Delivery parado na agência.' },
         { id: 'retirada', icone: 'retirada', nome: 'Retirada vencida', itens: mlRetirada, alerta: true, ajuda: 'O comprador não veio retirar no prazo. O que fazer: separe para devolver na coleta do ML.', vazio: 'Nenhuma retirada vencida.' },
-        { id: 'parados', icone: 'parado', nome: 'Parados', itens: mlParados, ajuda: 'NEx e devoluções parados há dias na agência, aguardando a coleta do ML.', vazio: `Nada parado há ${estado.minimo}+ dias.`, extra: filtroDias() },
+        { id: 'coleta', icone: 'parado', nome: 'Para coleta', itens: mlColeta, alerta: true, ajuda: 'Insucessos de NEx e devoluções: não voltam para rota, ficam separados para o motorista do ML coletar. Também entram os parados há dias.', vazio: 'Nada aguardando coleta.', extra: filtroDias() },
         { id: 'perdidos', icone: 'perdido', nome: 'Perdidos', itens: mlPerdidos, alerta: true, ajuda: 'Perdas oficiais do ML (Meu desempenho) e os que você marcar como perdido.', vazio: 'Nenhum pacote perdido.' }
       ], resumoMl()),
       shopee: () => cartao('shopee', 'Shopee', [

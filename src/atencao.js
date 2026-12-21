@@ -48,10 +48,11 @@ function categoria(fonte, i) {
     return 'parado';
   }
   if (/reportar/i.test(i.status || '')) return 'reportar';
-  if (/falha na entrega|voltou da rota/i.test(i.status || '')) return 'nova';
+  // Só Delivery Cell volta para rota (nova tentativa). Insucesso de NEx e devoluções aguardam a coleta do ML.
+  if (i.tipo === 'delivery' && /falha na entrega|voltou da rota/i.test(i.status || '')) return 'nova';
   if (i.tipo === 'delivery') return 'distribuir';
   if (i.tipo === 'retirada') return 'retirada';
-  return 'parado';
+  return 'coleta';
 }
 
 function garantirHist(db) {
@@ -187,7 +188,7 @@ function retornoMl(db, agora = Date.now()) {
 }
 
 // Relatório de pacotes de um período: o que entrou e saiu da agência e o que passou pela Atenção.
-const NOMES_CAT = { retirada: 'Retirada vencida', falha: 'Falha na coleta', parado: 'Parados', perdido: 'Perdidos', reportar: 'Reportar (vencidos)', nova: 'Nova tentativa', distribuir: 'Para distribuir' };
+const NOMES_CAT = { retirada: 'Retirada vencida', falha: 'Falha na coleta', parado: 'Parados', coleta: 'Para coleta do ML', perdido: 'Perdidos', reportar: 'Reportar (vencidos)', nova: 'Nova tentativa', distribuir: 'Para distribuir' };
 function relatorio(db, de, ate) {
   garantir(db); garantirMarcas(db); garantirHist(db);
   const ini = new Date(`${de}T00:00:00-03:00`).toISOString();

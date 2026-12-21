@@ -54,3 +54,10 @@ test('atenção: histórico abre e fecha sozinho, "já resolvido" esconde até m
   assert.equal(r.empresas.shopee.atencao.retirada.noPainel, 1);
   assert.equal(r.empresas.shopee.atencao.retirada.abertos, 1);
 });
+
+test('atenção ML: insucesso de NEx vai para coleta; só Delivery Cell entra em nova tentativa', () => {
+  assert.equal(at.categoria('ml', { tipo: 'nex', status: 'Falha na entrega (voltou)' }), 'coleta');
+  assert.equal(at.categoria('ml', { tipo: 'delivery', status: 'Voltou da rota (nova tentativa)' }), 'nova');
+  assert.equal(at.categoria('ml', { tipo: 'nex', status: 'Para reportar · Falha na entrega (voltou)' }), 'reportar');
+  assert.equal(at.categoria('ml', { tipo: 'delivery', status: 'Para distribuir (ainda não saiu em rota)' }), 'distribuir');
+});
