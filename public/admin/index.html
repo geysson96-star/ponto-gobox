@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="/assets/cubo.png">
 <link rel="stylesheet" href="/base.css">
-<link rel="stylesheet" href="/admin/admin.css?v=20261221at7">
+<link rel="stylesheet" href="/admin/admin.css?v=20261221rp1">
 </head>
 <body class="admin">
 
@@ -120,6 +120,20 @@
       <p id="info-robo" class="descricao" hidden></p>
       <p id="aviso-geral" class="aviso-geral" role="status" hidden></p>
       <section id="cartoes-fontes" class="cartoes-fontes" aria-label="Situação de cada empresa"></section>
+
+      <section class="tabela-bloco rp-bloco" aria-labelledby="rp-titulo">
+        <div class="rp-topo">
+          <h2 id="rp-titulo">Relatório de pacotes</h2>
+          <div class="rp-periodos" role="group" aria-label="Período">
+            <button type="button" class="rp-per" data-per="semana">Esta semana</button>
+            <button type="button" class="rp-per" data-per="mes">Este mês</button>
+            <button type="button" class="rp-per" data-per="mesPassado">Mês passado</button>
+            <button type="button" class="rp-per" data-per="ano">Este ano</button>
+            <span class="rp-livre"><input type="date" id="rp-de" aria-label="De"> a <input type="date" id="rp-ate" aria-label="Até"> <button type="button" class="rp-per" data-per="livre">Ver</button></span>
+          </div>
+        </div>
+        <div id="rp-corpo" aria-live="polite"><p class="nota">Escolha o período.</p></div>
+      </section>
 
       <section class="tabela-bloco" aria-label="Lista de pacotes">
         <div class="filtros">
@@ -609,10 +623,11 @@
 </dialog>
 
 <script src="/voltar-deck.js?v=1" defer></script>
-<script src="/admin/admin.js?v=20261221at" defer></script>
+<script src="/admin/admin.js?v=20261221rp" defer></script>
 <script src="/admin/financeiro.js?v=20261220ml4" defer></script>
 <script src="/admin/sacas.js?v=20261220" defer></script>
-<script src="/admin/atencao.js?v=9" defer></script>
+<script src="/admin/atencao.js?v=10" defer></script>
+<script src="/admin/relatorio-pacotes.js?v=1" defer></script>
 <script src="/admin/entregas.js?v=20261220h" defer></script>
 <script src="/admin/acessos.js?v=20261219b" defer></script>
 <script src="/admin/painel.js?v=20261219b" defer></script>

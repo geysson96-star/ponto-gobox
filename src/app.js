@@ -827,6 +827,15 @@ function createApp({ config, db, robo = null }) {
     res.json({ ok: true, config: ach.config(db) });
   });
   admin.get('/atencao', requireAdmin, (req, res) => res.json(require('./atencao').listar(db)));
+  admin.post('/atencao/resolvido', requireAdmin, express.json(), (req, res) => {
+    try { res.json(require('./atencao').resolver(db, req.body || {})); } catch (e) { res.status(e.status || 500).json({ erro: e.message }); }
+  });
+  admin.get('/relatorio/pacotes', requireAdmin, (req, res) => {
+    const re = /^\d{4}-\d{2}-\d{2}$/;
+    const de = String(req.query.de || ''); const ate = String(req.query.ate || '');
+    if (!re.test(de) || !re.test(ate) || de > ate) return res.status(400).json({ erro: 'Período inválido.' });
+    res.json(require('./atencao').relatorio(db, de, ate));
+  });
   admin.post('/atencao/perdido', requireAdmin, express.json(), (req, res) => {
     try { res.json(require('./atencao').marcarPerdido(db, req.body || {})); } catch (e) { res.status(e.status || 500).json({ erro: e.message }); }
   });

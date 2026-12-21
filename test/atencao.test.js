@@ -35,3 +35,22 @@ test('atenção: marcar como perdido continua aparecendo mesmo fora do portal', 
   at.marcarPerdido(db, { fonte: 'ml', codigo: '48758484050', perdido: false }, agora);
   assert.equal(at.listar(db, agora).ml.length, 0);
 });
+
+test('atenção: histórico abre e fecha sozinho, "já resolvido" esconde até mudar o status, e entra no relatório', () => {
+  const db = new DatabaseSync(':memory:');
+  const t0 = Date.parse('2026-12-21T12:00:00Z');
+  at.registrar(db, { fonte: 'shopee', itens: [{ codigo: 'BR111111', tipo: 'retirada', status: 'Falha na retirada (prazo vencido)', recebidoEm: '2026-12-10T12:00:00Z' }, { codigo: 'BR222222', tipo: 'retirada', status: '4º lembrete enviado', recebidoEm: '2026-12-12T12:00:00Z' }] }, t0);
+  assert.equal(at.listar(db, t0).shopee[0].categoria, 'retirada');
+  at.resolver(db, { fonte: 'shopee', codigo: 'BR222222' }, t0);
+  assert.equal(at.listar(db, t0).shopee.length, 1);
+  // devolvido: sumiu do portal → fecha sozinho
+  at.registrar(db, { fonte: 'shopee', itens: [{ codigo: 'BR222222', tipo: 'retirada', status: 'Falha na retirada (prazo vencido)' }] }, t0 + 3600_000);
+  const l = at.listar(db, t0 + 3600_000);
+  assert.equal(l.shopee.length, 1); // status mudou: volta a aparecer
+  const r = at.relatorio(db, '2026-12-01', '2026-12-31');
+  // 2 entradas + a volta do BR222222 com status novo; 1 saiu do portal, 1 resolvido à mão, 1 em aberto
+  assert.equal(r.empresas.shopee.atencao.retirada.entraram, 3);
+  assert.equal(r.empresas.shopee.atencao.retirada.resolvidos, 2);
+  assert.equal(r.empresas.shopee.atencao.retirada.noPainel, 1);
+  assert.equal(r.empresas.shopee.atencao.retirada.abertos, 1);
+});

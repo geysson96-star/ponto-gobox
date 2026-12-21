@@ -37,12 +37,65 @@ function garantirMarcas(db) {
   db.exec(`CREATE TABLE IF NOT EXISTS atencao_marcas (fonte TEXT NOT NULL, codigo TEXT NOT NULL, perdido_em TEXT NOT NULL, PRIMARY KEY (fonte, codigo));
     CREATE TABLE IF NOT EXISTS atencao_resumo (fonte TEXT NOT NULL, chave TEXT NOT NULL, valor TEXT, em TEXT, PRIMARY KEY (fonte, chave));`);
 }
+// Em qual abinha o pacote fica (mesma regra da tela). Shopee: retirada, falha, parado, perdido.
+// Mercado Livre: reportar, nova (voltou da rota), distribuir, retirada, parado, perdido.
+function categoria(fonte, i) {
+  const t = `${i.status || ''} ${i.statusPortal || ''}`;
+  if (i.perdidoEm || /perda oficial|perdid|lost/i.test(t)) return 'perdido';
+  if (fonte === 'shopee') {
+    if (i.tipo === 'retirada') return 'retirada';
+    if (/falha na coleta|tentativa de coleta|fail|retry/i.test(t)) return 'falha';
+    return 'parado';
+  }
+  if (/reportar/i.test(i.status || '')) return 'reportar';
+  if (/falha na entrega|voltou da rota/i.test(i.status || '')) return 'nova';
+  if (i.tipo === 'delivery') return 'distribuir';
+  if (i.tipo === 'retirada') return 'retirada';
+  return 'parado';
+}
+
+function garantirHist(db) {
+  db.exec(`CREATE TABLE IF NOT EXISTS atencao_hist (id INTEGER PRIMARY KEY, fonte TEXT NOT NULL, codigo TEXT NOT NULL, categoria TEXT, status TEXT, tipo TEXT,
+      cliente TEXT, entrou_em TEXT NOT NULL, visto_em TEXT, saiu_em TEXT, como TEXT);
+    CREATE INDEX IF NOT EXISTS idx_atencao_hist_aberto ON atencao_hist (fonte, codigo, saiu_em);`);
+  try { db.exec('ALTER TABLE atencao_marcas ADD COLUMN resolvido_em TEXT'); } catch { /* já existe */ }
+  try { db.exec('ALTER TABLE atencao_marcas ADD COLUMN resolvido_status TEXT'); } catch { /* já existe */ }
+}
+function fecharHist(db, fonte, codigo, como, em) {
+  db.prepare('UPDATE atencao_hist SET saiu_em = ?, como = ? WHERE fonte = ? AND codigo = ? AND saiu_em IS NULL').run(em, como, fonte, codigo);
+}
+
+// "Já resolvido": some da lista enquanto o status no portal continuar o mesmo; fica no histórico.
+function resolver(db, { fonte, codigo, resolvido = true } = {}, agora = Date.now()) {
+  garantirMarcas(db); garantirHist(db);
+  if (!FONTES.has(fonte) || !/^[\w-]{4,40}$/.test(String(codigo || ''))) throw Object.assign(new Error('Pacote inválido.'), { status: 400 });
+  const em = new Date(agora).toISOString();
+  if (resolvido) {
+    const atual = db.prepare('SELECT status FROM atencao WHERE fonte = ? AND codigo = ?').get(fonte, String(codigo));
+    db.prepare(`INSERT INTO atencao_marcas (fonte, codigo, perdido_em, resolvido_em, resolvido_status) VALUES (?, ?, '', ?, ?)
+      ON CONFLICT(fonte, codigo) DO UPDATE SET resolvido_em = excluded.resolvido_em, resolvido_status = excluded.resolvido_status`).run(fonte, String(codigo), em, atual ? atual.status : null);
+    fecharHist(db, fonte, String(codigo), 'resolvido no painel', em);
+  } else {
+    db.prepare('UPDATE atencao_marcas SET resolvido_em = NULL, resolvido_status = NULL WHERE fonte = ? AND codigo = ?').run(fonte, String(codigo));
+  }
+  return { ok: true };
+}
+
 // Marcar/desmarcar um pacote como perdido (decisão do dono, no painel).
 function marcarPerdido(db, { fonte, codigo, perdido = true } = {}, agora = Date.now()) {
   garantirMarcas(db);
   if (!FONTES.has(fonte) || !/^[\w-]{4,40}$/.test(String(codigo || ''))) throw Object.assign(new Error('Pacote inválido.'), { status: 400 });
-  if (perdido) db.prepare('INSERT OR REPLACE INTO atencao_marcas (fonte, codigo, perdido_em) VALUES (?, ?, ?)').run(fonte, String(codigo), new Date(agora).toISOString());
-  else db.prepare('DELETE FROM atencao_marcas WHERE fonte = ? AND codigo = ?').run(fonte, String(codigo));
+  garantirHist(db);
+  const em = new Date(agora).toISOString();
+  if (perdido) {
+    db.prepare(`INSERT INTO atencao_marcas (fonte, codigo, perdido_em) VALUES (?, ?, ?) ON CONFLICT(fonte, codigo) DO UPDATE SET perdido_em = excluded.perdido_em`).run(fonte, String(codigo), em);
+    db.prepare("UPDATE atencao_hist SET categoria = 'perdido' WHERE fonte = ? AND codigo = ? AND saiu_em IS NULL").run(fonte, String(codigo));
+    if (!db.prepare('SELECT 1 FROM atencao_hist WHERE fonte = ? AND codigo = ? AND saiu_em IS NULL').get(fonte, String(codigo))) {
+      db.prepare("INSERT INTO atencao_hist (fonte, codigo, categoria, status, entrou_em, visto_em) VALUES (?, ?, 'perdido', 'Marcado como perdido', ?, ?)").run(fonte, String(codigo), em, em);
+    }
+  } else {
+    db.prepare("UPDATE atencao_marcas SET perdido_em = '' WHERE fonte = ? AND codigo = ?").run(fonte, String(codigo));
+  }
   return { ok: true };
 }
 
@@ -57,6 +110,9 @@ function registrar(db, { fonte, itens, resumo } = {}, agora = Date.now()) {
   if (!Array.isArray(itens) || itens.length > 3000) throw Object.assign(new Error('Lista inválida.'), { status: 400 });
   const em = new Date(agora).toISOString();
   const ins = db.prepare('INSERT OR REPLACE INTO atencao (fonte, codigo, status, detalhe, tipo, recebido_em, atualizado_em, problema, cliente, telefone, ultimo_em, local) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  garantirHist(db);
+  const antes = new Map(db.prepare('SELECT * FROM atencao WHERE fonte = ?').all(fonte).map((l) => [l.codigo, l]));
+  const agoraNa = new Set();
   db.exec('BEGIN');
   try {
     db.prepare('DELETE FROM atencao WHERE fonte = ?').run(fonte);
@@ -71,7 +127,15 @@ function registrar(db, { fonte, itens, resumo } = {}, agora = Date.now()) {
       const tel = dig.length >= 3 ? `•••• ${dig.slice(-4)}` : null;
       ins.run(fonte, codigo, txt(it.status, 80), txt(it.detalhe, 160), txt(it.tipo, 20), rec, em, it.problema ? 1 : 0, txt(it.cliente, 60), tel, ult, txt(it.local, 40));
       n += 1;
+      agoraNa.add(codigo);
+      // Histórico: abre quando entra, atualiza status/abinha enquanto continua.
+      const cat = categoria(fonte, { status: traduzir(txt(it.status, 80)), statusPortal: txt(it.status, 80), tipo: txt(it.tipo, 20) });
+      const aberto = db.prepare('SELECT id FROM atencao_hist WHERE fonte = ? AND codigo = ? AND saiu_em IS NULL').get(fonte, codigo);
+      if (aberto) db.prepare('UPDATE atencao_hist SET categoria = CASE WHEN categoria = \'perdido\' THEN categoria ELSE ? END, status = ?, visto_em = ? WHERE id = ?').run(cat, txt(it.status, 80), em, aberto.id);
+      else db.prepare('INSERT INTO atencao_hist (fonte, codigo, categoria, status, tipo, cliente, entrou_em, visto_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(fonte, codigo, cat, txt(it.status, 80), txt(it.tipo, 20), txt(it.cliente, 60), rec || em, em);
     }
+    // Saiu da lista do portal = resolvido sozinho (retirado, devolvido, coletado, entregue…).
+    for (const [codigo, l] of antes) if (!agoraNa.has(codigo)) fecharHist(db, fonte, codigo, `saiu do portal (${traduzir(l.status) || 'sem status'})`, em);
     db.exec('COMMIT');
     return { fonte, itens: n };
   } catch (e) { db.exec('ROLLBACK'); throw e; }
@@ -80,18 +144,23 @@ function registrar(db, { fonte, itens, resumo } = {}, agora = Date.now()) {
 function listar(db, agora = Date.now()) {
   garantir(db); garantirMarcas(db);
   const linhas = db.prepare('SELECT * FROM atencao').all();
-  const marcas = new Map(db.prepare('SELECT * FROM atencao_marcas').all().map((m) => [`${m.fonte}|${m.codigo}`, m.perdido_em]));
+  garantirHist(db);
+  const linhasMarcas = db.prepare('SELECT * FROM atencao_marcas').all();
+  const marcas = new Map(linhasMarcas.filter((m) => m.perdido_em && Date.parse(m.perdido_em) > agora - 30 * DIA).map((m) => [`${m.fonte}|${m.codigo}`, m.perdido_em]));
+  const resolvidos = new Map(linhasMarcas.filter((m) => m.resolvido_em).map((m) => [`${m.fonte}|${m.codigo}`, m]));
   const out = { shopee: [], ml: [], correios: [], atualizado: {} };
   for (const l of linhas) {
+    const r = resolvidos.get(`${l.fonte}|${l.codigo}`);
+    if (r && (r.resolvido_status || null) === (l.status || null)) continue; // marcado como resolvido e nada mudou
     const dias = l.recebido_em ? Math.floor((agora - Date.parse(l.recebido_em)) / DIA) : null;
     const status = traduzir(l.status);
-    out[l.fonte].push({ codigo: l.codigo, status, statusPortal: l.status, detalhe: l.detalhe, tipo: l.tipo, recebidoEm: l.recebido_em, ultimoEm: l.ultimo_em, cliente: l.cliente, telefone: l.telefone, local: l.local, dias, perdidoEm: marcas.get(`${l.fonte}|${l.codigo}`) || null, problema: Boolean(l.problema) || /fail|retry|lost|exception|intercept|perdid|falha/i.test(l.status || '') });
+    out[l.fonte].push({ codigo: l.codigo, status, statusPortal: l.status, detalhe: l.detalhe, tipo: l.tipo, recebidoEm: l.recebido_em, ultimoEm: l.ultimo_em, cliente: l.cliente, telefone: l.telefone, local: l.local, dias, perdidoEm: marcas.get(`${l.fonte}|${l.codigo}`) || null, perdidoManual: marcas.has(`${l.fonte}|${l.codigo}`), problema: Boolean(l.problema) || /fail|retry|lost|exception|intercept|perdid|falha/i.test(l.status || '') });
     if (!out.atualizado[l.fonte] || l.atualizado_em > out.atualizado[l.fonte]) out.atualizado[l.fonte] = l.atualizado_em;
   }
-  for (const f of ['shopee', 'ml', 'correios']) out[f].sort((a, b) => (b.dias ?? -1) - (a.dias ?? -1));
+  for (const f of ['shopee', 'ml', 'correios']) { for (const i of out[f]) i.categoria = categoria(f, i); out[f].sort((a, b) => (b.dias ?? -1) - (a.dias ?? -1)); }
   // Marcados como perdidos que já saíram da lista do portal continuam aparecendo.
   const presentes = new Set(linhas.map((l) => `${l.fonte}|${l.codigo}`));
-  for (const [k, em] of marcas) if (!presentes.has(k)) { const [f, c] = k.split('|'); if (out[f]) out[f].push({ codigo: c, status: 'Marcado como perdido', perdidoEm: em, dias: null, problema: true, foraDoPortal: true }); }
+  for (const [k, em] of marcas) if (!presentes.has(k)) { const [f, c] = k.split('|'); if (out[f]) out[f].push({ codigo: c, status: 'Marcado como perdido', perdidoEm: em, perdidoManual: true, categoria: 'perdido', dias: null, problema: true, foraDoPortal: true }); }
   out.resumo = {};
   for (const r of db.prepare('SELECT * FROM atencao_resumo').all()) { out.resumo[r.fonte] = out.resumo[r.fonte] || {}; out.resumo[r.fonte][r.chave] = r.valor; }
   out.retornoMl = retornoMl(db, agora);
@@ -117,4 +186,28 @@ function retornoMl(db, agora = Date.now()) {
   return dias;
 }
 
-module.exports = { garantir, registrar, listar, retornoMl, marcarPerdido };
+// Relatório de pacotes de um período: o que entrou e saiu da agência e o que passou pela Atenção.
+const NOMES_CAT = { retirada: 'Retirada vencida', falha: 'Falha na coleta', parado: 'Parados', perdido: 'Perdidos', reportar: 'Reportar (vencidos)', nova: 'Nova tentativa', distribuir: 'Para distribuir' };
+function relatorio(db, de, ate) {
+  garantir(db); garantirMarcas(db); garantirHist(db);
+  const ini = new Date(`${de}T00:00:00-03:00`).toISOString();
+  const fim = new Date(Date.parse(`${ate}T00:00:00-03:00`) + DIA).toISOString();
+  const empresas = {};
+  const nomeEmp = { shopee: 'Shopee', ml: 'Mercado Livre', correios: 'Correios' };
+  for (const f of ['shopee', 'ml', 'correios']) {
+    const e = empresas[f] = { nome: nomeEmp[f], entraram: {}, sairam: {}, atencao: {} };
+    try {
+      for (const r of db.prepare(`SELECT COALESCE(tipo, 'outro') AS tipo, COUNT(*) AS n FROM packages WHERE source = ? AND COALESCE(recebido_em, first_seen_at) >= ? AND COALESCE(recebido_em, first_seen_at) < ? AND (volume IS NULL OR volume = 'shipment') GROUP BY 1`).all(f, ini, fim)) e.entraram[r.tipo] = r.n;
+      for (const r of db.prepare(`SELECT COALESCE(tipo, 'outro') AS tipo, COUNT(*) AS n FROM packages WHERE source = ? AND saida_em >= ? AND saida_em < ? GROUP BY 1`).all(f, ini, fim)) e.sairam[r.tipo] = r.n;
+    } catch { /* sem tabela de pacotes */ }
+    for (const r of db.prepare(`SELECT categoria, COUNT(*) AS entraram, SUM(CASE WHEN saiu_em IS NOT NULL AND saiu_em < ? THEN 1 ELSE 0 END) AS resolvidos,
+        SUM(CASE WHEN como = 'resolvido no painel' AND saiu_em < ? THEN 1 ELSE 0 END) AS manual FROM atencao_hist
+        WHERE fonte = ? AND entrou_em >= ? AND entrou_em < ? GROUP BY categoria`).all(fim, fim, f, ini, fim)) {
+      e.atencao[r.categoria || 'outro'] = { nome: NOMES_CAT[r.categoria] || r.categoria, entraram: r.entraram, resolvidos: r.resolvidos, noPainel: r.manual, abertos: r.entraram - r.resolvidos };
+    }
+    e.perdidos = db.prepare("SELECT codigo, status, entrou_em, saiu_em, como FROM atencao_hist WHERE fonte = ? AND categoria = 'perdido' AND entrou_em >= ? AND entrou_em < ? ORDER BY entrou_em").all(f, ini, fim);
+  }
+  return { de, ate, empresas };
+}
+
+module.exports = { garantir, registrar, listar, retornoMl, marcarPerdido, resolver, relatorio, categoria };

@@ -122,7 +122,7 @@
     for (const s of $$('.aba')) s.hidden = s.id !== `aba-${parte ? 'contabilidade' : aba}`;
     if (location.hash.slice(1) !== aba) history.replaceState(null, '', `#${aba}`);
     window.scrollTo(0, 0);
-    if (aba === 'pacotes') { carregarRobo(); carregarFontes(); carregarPacotes(); }
+    if (aba === 'pacotes') { carregarRobo(); carregarFontes(); carregarPacotes(); if (window.goboxRelatorioPacotes) window.goboxRelatorioPacotes.abrir(); }
     if (aba === 'importacoes') carregarImportacoes();
     if (aba === 'configuracoes') carregarConfiguracoes();
     for (const [nome, mod] of [['financeiro', 'goboxFinanceiro'], ['sacas', 'goboxSacas'], ['atencao', 'goboxAtencao'], ['acessos', 'goboxAcessos'], ['fretes', 'goboxFretes'],
