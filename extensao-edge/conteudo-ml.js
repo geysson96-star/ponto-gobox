@@ -59,22 +59,40 @@
 
   // Pacotes para ter atenção no Places: com status de problema (falha na entrega, vencido...)
   // ou parados há dias (Delivery/NEx 3+, retirada 7+).
-  const NOMES_ML = { failed_delivery: 'Falha na entrega (voltou)', expired: 'Prazo vencido', returned: 'Devolvido', lost: 'Perdido', damaged: 'Avariado', missing: 'Faltando', to_audit: 'Para auditar', audit: 'Para auditar', to_report: 'Para reportar' };
-  function atencao(brutos) {
+  const NOMES_ML = { failed_delivery: 'Falha na entrega (voltou)', expired: 'Prazo vencido', retry: 'Voltou da rota (nova tentativa)', returned: 'Devolvido', lost: 'Perdido', damaged: 'Avariado', missing: 'Faltando', to_audit: 'Para auditar', audit: 'Para auditar', to_report: 'Para reportar' };
+  const NORMAIS = new Set(['found', 'available', 'on_time']);
+  // Tela "Pacotes para reportar" (Pacotes vencidos: escaneie N de Delivery / NEx): a lista vem no HTML.
+  async function paraReportar() {
+    const codigos = new Map();
+    for (const [tipo, nome] of [['dc', 'delivery'], ['nex', 'nex']]) {
+      try {
+        const html = await (await fetch(`/processes/places-operations-inventory?criticality=x-medium-000-legacy&type=${tipo}`, { credentials: 'include' })).text();
+        const texto = new DOMParser().parseFromString(html, 'text/html').body.textContent || '';
+        for (const m of texto.matchAll(/\b(4\d{10})\b/g)) codigos.set(m[1], nome);
+      } catch { /* tela indisponível agora */ }
+    }
+    return codigos;
+  }
+  function atencao(brutos, reportar = new Map()) {
     const itens = [];
+    const vistos = new Set();
     for (const it of brutos) {
       if (it.volume_type && it.volume_type !== 'shipment') continue;
       const codigo = goboxNormalizar(it.id); if (!codigo) continue;
       const rec = dataIso(it.inbound_date);
       const dias = rec ? (Date.now() - Date.parse(rec)) / 86400_000 : 0;
-      const problemas = [it.status, it.subStatus].filter((x) => x && x !== 'found' && x !== 'available');
+      const problemas = [...new Set([it.status, it.subStatus].filter((x) => x && !NORMAIS.has(x)))];
+      if (reportar.has(codigo)) problemas.unshift('to_report');
       const limite = it.type === 'pick_up' ? 7 : 3;
       if (!problemas.length && dias < limite) continue;
-      const tipo = it.type === 'pick_up' ? 'retirada' : it.type === 'nex' ? 'nex' : 'delivery';
+      const tipo = it.type === 'pick_up' ? 'retirada' : it.type === 'nex' ? 'nex' : it.type === 'drop_off' ? 'devolucao' : 'delivery';
+      vistos.add(codigo);
       itens.push({ codigo, tipo, recebidoEm: rec, problema: problemas.length > 0,
         status: problemas.map((x) => NOMES_ML[x] || x).join(' · ') || 'Parado na agência',
         detalhe: [it.transaction, it.subStatus].filter(Boolean).join(' / ').slice(0, 120) || null });
     }
+    // Da tela "para reportar" que não estão mais no estoque: aparecem do mesmo jeito.
+    for (const [codigo, tipo] of reportar) if (!vistos.has(codigo)) itens.push({ codigo, tipo, problema: true, status: 'Para reportar (vencido)', detalhe: 'Tela Pacotes para reportar' });
     return itens;
   }
 
@@ -100,7 +118,7 @@
       if (proximo === cursor) break;
       cursor = proximo;
     }
-    try { chrome.runtime.sendMessage({ tipo: 'gobox-atencao', fonte: 'ml', itens: atencao(brutos) }); } catch (e) { chrome.runtime.sendMessage({ tipo: 'gobox-atencao', fonte: 'ml', itens: [], erro: String((e && e.message) || e).slice(0, 200) }); }
+    try { chrome.runtime.sendMessage({ tipo: 'gobox-atencao', fonte: 'ml', itens: atencao(brutos, await paraReportar()) }); } catch (e) { chrome.runtime.sendMessage({ tipo: 'gobox-atencao', fonte: 'ml', itens: [], erro: String((e && e.message) || e).slice(0, 200) }); }
     let financeiro = null;
     try { financeiro = await lerFinanceiro(); } catch { /* sem o acumulado: segue só com os pacotes */ }
     return { pacotes: [...pacotes.values()], modo: 'estoque', financeiro };
