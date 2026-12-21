@@ -10,7 +10,9 @@ async function abrirNavegadorPadrao() {
   process.env.PLAYWRIGHT_HOST_PLATFORM_OVERRIDE = process.env.PLAYWRIGHT_HOST_PLATFORM_OVERRIDE || 'ubuntu24.04-arm64';
   process.env.PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = '1';
   const { chromium } = require('playwright-core');
-  return chromium.connectOverCDP(process.env.CDP_URL || 'http://127.0.0.1:9222', { timeout: 15_000 });
+  // O navegador do S23 tem várias abas abertas: a conexão pode demorar. Tenta duas vezes.
+  try { return await chromium.connectOverCDP(process.env.CDP_URL || 'http://127.0.0.1:9222', { timeout: 60_000 }); }
+  catch { await new Promise((r) => setTimeout(r, 5000)); return chromium.connectOverCDP(process.env.CDP_URL || 'http://127.0.0.1:9222', { timeout: 90_000 }); }
 }
 
 // Converte um card do hub numa oferta (sem link ainda).
