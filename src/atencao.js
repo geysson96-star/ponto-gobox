@@ -4,6 +4,23 @@
 // Guardamos só a última lista de cada empresa; o painel mostra ordenado pelos mais parados.
 const FONTES = new Set(['shopee', 'ml', 'correios']);
 const DIA = 86400_000;
+// Nomes de status que os portais mandam em inglês → como aparecem no painel.
+const TRADUZ = [
+  [/^Lost in SP.*|^Lost$/i, 'Perdido na agência'],
+  [/pickup_pending_failed|pickup_failed|Collection_Failed/i, 'Falha na coleta'],
+  [/pickup_retry/i, 'Nova tentativa de coleta'],
+  [/Exception_Packing|^Packing$|_Packing$/i, 'Embalando'],
+  [/Exception_Packed|^Packed$|_Packed$/i, 'Embalado'],
+  [/DOP_Received|SP_Inbound/i, 'Na agência, aguardando coleta'],
+  [/Exception_Outbound|Outbound/i, 'Saindo da agência'],
+  [/Intercepted/i, 'Interceptado'],
+  [/Cancel/i, 'Cancelado']
+];
+function traduzir(st) {
+  if (!st) return st;
+  for (const [re, pt] of TRADUZ) if (re.test(st)) return pt;
+  return st.replace(/_/g, ' ');
+}
 
 function garantir(db) {
   db.exec(`CREATE TABLE IF NOT EXISTS atencao (
@@ -42,7 +59,8 @@ function listar(db, agora = Date.now()) {
   const out = { shopee: [], ml: [], correios: [], atualizado: {} };
   for (const l of linhas) {
     const dias = l.recebido_em ? Math.floor((agora - Date.parse(l.recebido_em)) / DIA) : null;
-    out[l.fonte].push({ codigo: l.codigo, status: l.status, detalhe: l.detalhe, tipo: l.tipo, recebidoEm: l.recebido_em, dias, problema: Boolean(l.problema) });
+    const status = traduzir(l.status);
+    out[l.fonte].push({ codigo: l.codigo, status, statusPortal: l.status, detalhe: l.detalhe, tipo: l.tipo, recebidoEm: l.recebido_em, dias, problema: Boolean(l.problema) || /fail|retry|lost|exception|intercept|perdid|falha/i.test(l.status || '') });
     if (!out.atualizado[l.fonte] || l.atualizado_em > out.atualizado[l.fonte]) out.atualizado[l.fonte] = l.atualizado_em;
   }
   for (const f of ['shopee', 'ml', 'correios']) out[f].sort((a, b) => (b.dias ?? -1) - (a.dias ?? -1));

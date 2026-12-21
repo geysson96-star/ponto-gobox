@@ -37,7 +37,7 @@
         return el('li', { class: `at-item ${(i.dias ?? 0) >= 7 ? 'grave' : ''}` },
           el('div', { class: 'at-dias' }, el('b', {}, i.dias ?? '?'), el('small', {}, i.dias === 1 ? 'dia' : 'dias')),
           el('div', { class: 'at-info' }, el('code', {}, i.codigo),
-            el('span', { class: 'at-status' }, i.status || 'Parado na agência'),
+            el('span', { class: 'at-status' }, i.status || 'Parado na agência', i.statusPortal && i.statusPortal !== i.status ? el('small', { class: 'nota' }, ` (${i.statusPortal})`) : null),
             el('small', { class: 'nota' }, `${TIPO[i.tipo] || i.tipo || ''} · entrou ${quando(i.recebidoEm)}${i.detalhe ? ` · ${i.detalhe}` : ''}`)),
           b);
       })) : el('p', { class: 'nota' }, 'Nada para conferir agora. 👍'));
