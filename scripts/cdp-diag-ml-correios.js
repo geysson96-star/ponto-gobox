@@ -14,10 +14,9 @@ const limpa = (o) => JSON.parse(JSON.stringify(o, (k, v) => (SENS.test(k) ? '•
   if (c) console.log('correios texto:', (await c.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200));
   const ml = pages.find((p) => /envios\.mercadolivre/.test(p.url()));
   if (!ml) { console.log('sem aba ML envios'); return; }
-  const r = await ml.evaluate(async () => {
-    const s = await (await fetch('/logistics/dist-ops/api/monitoring/search', { credentials: 'include' })).json();
-    const rotas = Array.isArray(s) ? s : (s.results || s.routes || []);
-    if (!rotas.length) return { s: JSON.stringify(s).slice(0, 300) };
+  const routeId = process.argv[2];
+  const r = await ml.evaluate(async (routeId) => {
+    const rotas = [{ routeId }];
     const det = await (await fetch(`/logistics/dist-ops/api/monitoring/routes/${rotas[0].routeId}`, { credentials: 'include' })).json();
     const stop = (det.stops || [])[0];
     const tu = stop && stop.transportUnits && stop.transportUnits[0];
@@ -25,7 +24,7 @@ const limpa = (o) => JSON.parse(JSON.stringify(o, (k, v) => (SENS.test(k) ? '•
     if (tu) for (const u of [`/logistics/dist-ops/api/monitoring/routes/${rotas[0].routeId}/stops/${stop.id}`, `/logistics/dist-ops/api/monitoring/transport-units/${tu.id}`, `/logistics/dist-ops/api/monitoring/routes/${rotas[0].routeId}/transport-units/${tu.id}`, `/logistics/dist-ops/api/monitoring/stops/${stop.id}`]) {
       try { const x = await fetch(u, { credentials: 'include' }); tentativas[u.replace(/\d{6,}/g, 'N')] = x.status + ' ' + (await x.text()).slice(0, 600); } catch (e) { tentativas[u] = 'erro'; }
     }
-    return { rota: rotas[0], detTopo: Object.keys(det), stop, tentativas };
-  });
+    return { detTopo: Object.keys(det), detResto: Object.fromEntries(Object.entries(det).filter(([k]) => k !== 'stops')), stop, stop2: (det.stops || [])[1], tentativas };
+  }, routeId);
   console.log(JSON.stringify(limpa(r), null, 1).slice(0, 7000));
 })().catch((e) => console.error('erro', e.message)).finally(() => process.exit(0));
