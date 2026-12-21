@@ -666,3 +666,8 @@ a.item-menu { display: flex; align-items: center; gap: 12px; text-decoration: no
 .vg-portais-topo { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .vg-portais-topo h2 { margin: 0 0 2px; }
 .vg-portais-topo .acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.dia-topo-grafico { flex-wrap: wrap; gap: 10px; }
+.dia-medida { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--superficie, #eef0f5); gap: 2px; }
+.dia-medida button { border: 0; background: transparent; font: inherit; font-size: 14px; font-weight: 600; padding: 7px 14px; border-radius: 999px; color: var(--texto-2); cursor: pointer; }
+.dia-medida button[aria-selected="true"] { background: var(--branco, #fff); color: var(--azul); box-shadow: 0 1px 3px rgba(0,0,0,.12); }

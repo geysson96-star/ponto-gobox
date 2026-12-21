@@ -356,6 +356,19 @@
   const EMPRESAS_DIA = ['shopee', 'ml', 'correios'];
   const valorDia = (l) => (filtroDia === 'todas' ? l.total : (l.ganho[filtroDia] || 0));
   const entraramDia = (l) => (filtroDia === 'todas' ? l.entraram : ((l.entraramPor || {})[filtroDia] || 0));
+  // O gráfico mostra o ganho (R$) ou a quantidade de pacotes que entraram. Fica salvo neste navegador.
+  let medida = 'ganho';
+  try { medida = localStorage.getItem('gobox-fin-medida') === 'pacotes' ? 'pacotes' : 'ganho'; } catch { /* sem armazenamento */ }
+  const pacotesDe = (l, k) => ((l.entraramPor || {})[k] || 0);
+  const parte = (l, k) => (medida === 'pacotes' ? pacotesDe(l, k) : (l.ganho[k] || 0));
+  const valorG = (l) => (medida === 'pacotes' ? entraramDia(l) : valorDia(l));
+  const fmtG = (v) => (medida === 'pacotes' ? `${num(Math.round(v))} pacotes` : val(v));
+  for (const b of document.querySelectorAll('#dia-medida [data-medida]')) {
+    b.addEventListener('click', () => {
+      medida = b.dataset.medida; try { localStorage.setItem('gobox-fin-medida', medida); } catch { /* sem armazenamento */ }
+      if (dadosDias) desenharDias();
+    });
+  }
   const brlCurtoDia = (v) => (oculto ? '••' : v >= 1000 ? `R$ ${(v / 1000).toFixed(1).replace('.', ',')} mil` : `R$ ${Math.round(v)}`);
   function desenharFiltro() {
     const caixa = $('#dia-filtro');
@@ -388,8 +401,9 @@
 
     // ---------- gráfico ----------
     const W = 760; const H = 260; const esq = 56; const dir = 8; const topo = 16; const base = H - 26;
-    const maxBruto = Math.max(1, ...dias.map(valorDia));
-    const passoEixo = [10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000].find((p) => maxBruto / p <= 4) || 10000;
+    for (const b of document.querySelectorAll('#dia-medida [data-medida]')) b.setAttribute('aria-selected', String(b.dataset.medida === medida));
+    const maxBruto = Math.max(1, ...dias.map(valorG));
+    const passoEixo = [5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000].find((p) => maxBruto / p <= 4) || 10000;
     const maior = Math.ceil(maxBruto / passoEixo) * passoEixo;
     const y = (v) => base - ((base - topo) * v) / maior;
     const largUtil = W - esq - dir;
@@ -398,16 +412,16 @@
     const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'dia-svg', 'aria-hidden': 'true' });
     for (let v = 0; v <= maior; v += passoEixo) {
       svg.append(svgEl('line', { x1: esq, x2: W - dir, y1: y(v), y2: y(v), class: v === 0 ? 'dia-eixo' : 'dia-grade' }));
-      const t = svgEl('text', { x: esq - 8, y: y(v) + 4, class: 'dia-rotulo-y' }); t.textContent = v === 0 ? 'R$ 0' : brlCurtoDia(v); svg.append(t);
+      const t = svgEl('text', { x: esq - 8, y: y(v) + 4, class: 'dia-rotulo-y' }); t.textContent = medida === 'pacotes' ? num(v) : (v === 0 ? 'R$ 0' : brlCurtoDia(v)); svg.append(t);
     }
     const dica = $('#dia-dica');
     dias.forEach((l, i) => {
       const cx = esq + i * passo + passo / 2;
       const g = svgEl('g', { class: `dia-barra${d.hoje === l.dia ? ' hoje' : ''}`, 'data-dia': l.dia });
-      const partes = filtroDia === 'todas' ? EMPRESAS_DIA.filter((k) => (l.ganho[k] || 0) > 0) : (valorDia(l) > 0 ? [filtroDia] : []);
+      const partes = filtroDia === 'todas' ? EMPRESAS_DIA.filter((k) => parte(l, k) > 0) : (valorG(l) > 0 ? [filtroDia] : []);
       let topoAtual = base;
       partes.forEach((k, j) => {
-        const v = l.ganho[k] || 0;
+        const v = parte(l, k);
         const h = Math.max(1, base - y(v));
         const ultimo = j === partes.length - 1;
         const yTopo = topoAtual - h + (j > 0 ? 2 : 0); // fresta de 2px entre empresas
@@ -423,15 +437,15 @@
       g.append(alvo);
       const mostrar = () => {
         if (!dica) return;
-        const linhas = [el('strong', {}, `${nomeDia(d.mes, l.dia)}${d.hoje === l.dia ? ' · hoje' : ''}`), el('b', {}, val(valorDia(l)))];
-        if (filtroDia === 'todas') for (const k of EMPRESAS_DIA) linhas.push(el('span', {}, el('i', { class: `fin-ponto ${k}` }), `${NOME[k]} ${val(l.ganho[k] || 0)}`));
-        linhas.push(el('small', {}, `${num(entraramDia(l))} pacotes entraram`));
+        const linhas = [el('strong', {}, `${nomeDia(d.mes, l.dia)}${d.hoje === l.dia ? ' · hoje' : ''}`), el('b', {}, fmtG(valorG(l)))];
+        if (filtroDia === 'todas') for (const k of EMPRESAS_DIA) linhas.push(el('span', {}, el('i', { class: `fin-ponto ${k}` }), `${NOME[k]} ${fmtG(parte(l, k))}`));
+        linhas.push(el('small', {}, medida === 'pacotes' ? `ganho ${val(valorDia(l))}` : `${num(entraramDia(l))} pacotes entraram`));
         dica.replaceChildren(...linhas);
         dica.hidden = false;
         const caixa = $('#dia-grafico').getBoundingClientRect();
         const px = (cx / W) * caixa.width;
         dica.style.left = `${Math.min(Math.max(px, 90), caixa.width - 90)}px`;
-        dica.style.top = `${Math.max(0, (y(valorDia(l)) / H) * caixa.height - 8)}px`;
+        dica.style.top = `${Math.max(0, (y(valorG(l)) / H) * caixa.height - 8)}px`;
         for (const x of svg.querySelectorAll('.dia-barra.ativo')) x.classList.remove('ativo');
         g.classList.add('ativo');
       };
@@ -444,13 +458,14 @@
         svg.append(tx);
       }
     });
-    if (media > 0) {
-      svg.append(svgEl('line', { x1: esq, x2: W - dir, y1: y(media), y2: y(media), class: 'dia-media' }));
-      const tm = svgEl('text', { x: W - dir, y: y(media) - 6, class: 'dia-media-rotulo' }); tm.textContent = `média ${oculto ? '••' : brl(media)}`; svg.append(tm);
+    const mediaG = medida === 'pacotes' ? (comMov.length ? dias.reduce((s, l) => s + entraramDia(l), 0) / comMov.length : 0) : media;
+    if (mediaG > 0) {
+      svg.append(svgEl('line', { x1: esq, x2: W - dir, y1: y(mediaG), y2: y(mediaG), class: 'dia-media' }));
+      const tm = svgEl('text', { x: W - dir, y: y(mediaG) - 6, class: 'dia-media-rotulo' }); tm.textContent = `média ${medida === 'pacotes' ? `${num(Math.round(mediaG))} pacotes` : (oculto ? '••' : brl(media))}`; svg.append(tm);
     }
     svg.addEventListener('mouseleave', () => { if (dica) dica.hidden = true; for (const x of svg.querySelectorAll('.dia-barra.ativo')) x.classList.remove('ativo'); });
     $('#dia-grafico').replaceChildren(svg, dica || '');
-    $('#dia-grafico').setAttribute('aria-label', `Ganho por dia em ${nomeMes(d.mes).toLowerCase()}${nomeFiltro}. Média ${brl(media)} por dia.`);
+    $('#dia-grafico').setAttribute('aria-label', medida === 'pacotes' ? `Pacotes que entraram por dia em ${nomeMes(d.mes).toLowerCase()}${nomeFiltro}. Média ${Math.round(mediaG)} por dia.` : `Ganho por dia em ${nomeMes(d.mes).toLowerCase()}${nomeFiltro}. Média ${brl(media)} por dia.`);
     $('#dia-legenda').hidden = filtroDia !== 'todas';
 
     // ---------- tabela ----------
