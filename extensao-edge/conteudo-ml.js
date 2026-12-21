@@ -67,8 +67,8 @@
     for (const [tipo, nome] of [['dc', 'delivery'], ['nex', 'nex']]) {
       try {
         const html = await (await fetch(`/processes/places-operations-inventory?criticality=x-medium-000-legacy&type=${tipo}`, { credentials: 'include' })).text();
-        const texto = new DOMParser().parseFromString(html, 'text/html').body.textContent || '';
-        for (const m of texto.matchAll(/\b(4\d{10})\b/g)) codigos.set(m[1], nome);
+        // A lista vem num JSON dentro da página: "items":[{"id":"48667239165","woid":...,"type":"Delivery",...}]
+        for (const m of html.matchAll(/\{"id":"(\d{8,14})","woid":"[^"]*","type":"(Delivery|NEx|[^"]+)"/g)) codigos.set(m[1], nome);
       } catch { /* tela indisponível agora */ }
     }
     return codigos;
