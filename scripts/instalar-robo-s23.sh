@@ -6,9 +6,13 @@ APP="$HOME/gobox-consulta"
 cd "$APP/robo-whatsapp" && npm ci --omit=dev --no-audit --no-fund
 cat > "$HOME/atualizar.sh" << 'EOS'
 #!/data/data/com.termux/files/usr/bin/bash
-# O cron roda sem PATH: sem isto o pm2/node não são achados e nada é reiniciado.
-export PATH="/data/data/com.termux/files/usr/bin:$PATH"
-export PREFIX=/data/data/com.termux/files/usr LD_PRELOAD=/data/data/com.termux/files/usr/lib/libtermux-exec-ld-preload.so TMPDIR=/data/data/com.termux/files/usr/tmp PM2_HOME="$HOME/.pm2"
+# O cron roda sem o ambiente do Termux (PATH e termux-exec): sem isso o pm2/npm não abrem e nada é
+# reiniciado. O script se reabre uma vez com o ambiente certo.
+if [ -z "$GOBOX_AMBIENTE" ]; then
+  export GOBOX_AMBIENTE=1 PATH="/data/data/com.termux/files/usr/bin:$PATH" PREFIX=/data/data/com.termux/files/usr \
+    LD_PRELOAD=/data/data/com.termux/files/usr/lib/libtermux-exec-ld-preload.so TMPDIR=/data/data/com.termux/files/usr/tmp PM2_HOME="$HOME/.pm2"
+  exec /data/data/com.termux/files/usr/bin/bash "$0" "$@"
+fi
 cd "$HOME/gobox-consulta" || exit 1
 git fetch -q origin consulta || exit 0
 if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/consulta)" ]; then

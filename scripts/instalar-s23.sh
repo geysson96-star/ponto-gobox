@@ -38,8 +38,13 @@ pm2 save
 echo "== 5/6 Atualização automática pelo GitHub (a cada 5 min) =="
 cat > "$HOME/atualizar.sh" << EOS
 #!/data/data/com.termux/files/usr/bin/bash
-export PATH="/data/data/com.termux/files/usr/bin:\$PATH"
-export PREFIX=/data/data/com.termux/files/usr LD_PRELOAD=/data/data/com.termux/files/usr/lib/libtermux-exec-ld-preload.so TMPDIR=/data/data/com.termux/files/usr/tmp PM2_HOME="\$HOME/.pm2"
+# O cron roda sem o ambiente do Termux (PATH e termux-exec): sem isso o pm2/npm não abrem e nada é
+# reiniciado. O script se reabre uma vez com o ambiente certo.
+if [ -z "\$GOBOX_AMBIENTE" ]; then
+  export GOBOX_AMBIENTE=1 PATH="/data/data/com.termux/files/usr/bin:\$PATH" PREFIX=/data/data/com.termux/files/usr \
+    LD_PRELOAD=/data/data/com.termux/files/usr/lib/libtermux-exec-ld-preload.so TMPDIR=/data/data/com.termux/files/usr/tmp PM2_HOME="\$HOME/.pm2"
+  exec /data/data/com.termux/files/usr/bin/bash "\$0" "\$@"
+fi
 cd "\$HOME/gobox-consulta" || exit 1
 git fetch -q origin $RAMO || exit 0
 if [ "\$(git rev-parse HEAD)" != "\$(git rev-parse origin/$RAMO)" ]; then
