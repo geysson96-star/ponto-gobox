@@ -230,6 +230,7 @@ function createApp({ config, db, robo = null }) {
   const rotasMl = require('./rotas-ml');
   // Pacotes para ter atenção (parados ou com problema), lidos dos portais pela extensão.
   app.post('/api/extensao/atencao', extensaoLimiter, exigirChaveExtensao, express.json({ limit: '1mb' }), (req, res) => {
+    if (req.body && req.body.erro) { console.error(`[atencao] ${req.body.fonte}: erro na extensão: ${String(req.body.erro).slice(0, 200)}`); return res.json({ ok: false }); }
     try { const r = require('./atencao').registrar(db, req.body || {}); console.log(`[atencao] ${r.fonte}: ${r.itens} pacote(s)`); res.json(r); }
     catch (e) { res.status(e.status || 500).json({ erro: e.message }); }
   });

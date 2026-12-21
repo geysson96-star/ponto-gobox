@@ -174,7 +174,7 @@
         detalhe: it.scan_tracking_number && it.scan_tracking_number !== it.shipment_id ? `Etiqueta ${String(it.scan_tracking_number).slice(0, 30)}` : null
       });
     }
-    await chrome.runtime.sendMessage({ tipo: 'gobox-atencao', fonte: 'shopee', itens });
+    chrome.runtime.sendMessage({ tipo: 'gobox-atencao', fonte: 'shopee', itens });
   }
 
   async function ler() {
@@ -201,7 +201,7 @@
     }
 
     // Pacotes para ter atenção: parados há 4 dias ou mais, perdidos (status 4) ou com status de falha.
-    try { await enviarAtencao(naAgencia); } catch (e) { console.warn('[gobox atenção shopee]', e && e.message); }
+    try { await enviarAtencao(naAgencia); } catch (e) { chrome.runtime.sendMessage({ tipo: 'gobox-atencao', fonte: 'shopee', itens: [], erro: String((e && e.message) || e).slice(0, 200) }); }
 
     // Self-Collection, todos os status: do dia 1 do mês (no mínimo 30 dias) até agora.
     for (const it of await listar('collection', 30, null)) {

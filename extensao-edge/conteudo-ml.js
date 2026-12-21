@@ -100,7 +100,7 @@
       if (proximo === cursor) break;
       cursor = proximo;
     }
-    try { await chrome.runtime.sendMessage({ tipo: 'gobox-atencao', fonte: 'ml', itens: atencao(brutos) }); } catch { /* segue */ }
+    try { chrome.runtime.sendMessage({ tipo: 'gobox-atencao', fonte: 'ml', itens: atencao(brutos) }); } catch (e) { chrome.runtime.sendMessage({ tipo: 'gobox-atencao', fonte: 'ml', itens: [], erro: String((e && e.message) || e).slice(0, 200) }); }
     let financeiro = null;
     try { financeiro = await lerFinanceiro(); } catch { /* sem o acumulado: segue só com os pacotes */ }
     return { pacotes: [...pacotes.values()], modo: 'estoque', financeiro };
