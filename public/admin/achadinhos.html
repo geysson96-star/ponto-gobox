@@ -10,9 +10,9 @@
 <link rel="stylesheet" href="/admin/servidor.css?v=3">
 <link rel="stylesheet" href="/admin/deck.css?v=11">
 <link rel="stylesheet" href="/admin/lojas.css?v=2">
-<link rel="stylesheet" href="/admin/achadinhos.css?v=1">
+<link rel="stylesheet" href="/admin/achadinhos.css?v=2">
 <script src="/voltar-deck.js?v=1" defer></script>
-<script src="/admin/achadinhos.js?v=1" defer></script>
+<script src="/admin/achadinhos.js?v=3" defer></script>
 </head>
 <body class="lj-corpo">
 <header class="lj-topo">
@@ -31,7 +31,8 @@
   <div class="ach-fontes">
     <div class="ach-fonte">
       <h3><span class="ach-dot shopee"></span>Shopee automática</h3>
-      <p class="lj-sub" id="ach-shopee-st">Busca os mais vendidos e os de maior comissão a cada 3 horas, já com o seu link de afiliado.</p>
+      <p class="lj-sub" id="ach-shopee-st">Busca as melhores ofertas a cada 90 minutos, já com o seu link de afiliado.</p>
+      <p class="lj-sub" id="ach-shopee-portal-st"></p>
       <form id="ach-shopee-form" class="lj-form" hidden>
         <p class="lj-sub">No <a href="https://affiliate.shopee.com.br/open_api" target="_blank" rel="noopener">painel de afiliados da Shopee › Open API</a>, copie o App ID e a chave secreta (App Secret).</p>
         <label>App ID <input id="ach-appid" inputmode="numeric" autocomplete="off" required></label>
@@ -39,6 +40,11 @@
         <button class="botao" type="submit">Salvar e buscar ofertas</button>
       </form>
       <button type="button" id="ach-shopee-buscar" class="botao secundario" hidden>Buscar ofertas agora</button>
+    </div>
+    <div class="ach-fonte">
+      <h3><span class="ach-dot ml"></span>Mercado Livre automático</h3>
+      <p class="lj-sub" id="ach-ml-st">Busca as ofertas da Central de afiliados a cada 90 minutos, já com o seu link meli.la.</p>
+      <button type="button" id="ach-ml-buscar" class="botao secundario">Buscar ofertas agora</button>
     </div>
     <div class="ach-fonte">
       <h3><span class="ach-dot outras"></span>Planilhas e links</h3>

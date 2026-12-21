@@ -51,7 +51,10 @@
     const ub = sp.ultimaBusca;
     $('#ach-shopee-st').textContent = sp.configurada
       ? (ub ? (ub.erro ? `Erro na última busca (${hora(ub.em)}): ${ub.erro}` : `Última busca ${hora(ub.em)}: ${ub.vistas} vistas, ${ub.novas} novas na fila. Busca de novo a cada 3 horas.`) : 'Conectada. A primeira busca sai em instantes.')
-      : 'Ainda não conectada: falta o App ID e a chave secreta da Open API de afiliados.';
+      : 'Open API ainda não liberada pela Shopee (opcional). Enquanto isso, as ofertas vêm do portal de afiliados aberto no S23:';
+    const st = (b, nome) => (b ? (b.erro ? `${nome}: erro na última busca (${hora(b.em)}): ${b.erro.split('\n')[0]}` : `${nome}: última busca ${hora(b.em)}, ${b.vistas} vistas, ${b.novas} novas na fila.`) : `${nome}: a primeira busca sai em alguns minutos.`);
+    $('#ach-shopee-portal-st').textContent = sp.configurada ? '' : st(d.shopeePortalBusca, 'Portal de afiliados');
+    $('#ach-ml-st').textContent = st(d.mlBusca, 'Central de afiliados do ML');
     // Fila
     $('#ach-fila').replaceChildren(...(d.fila.length ? d.fila.map((o) => el('li', { class: 'ach-of' },
       o.img ? el('img', { src: o.img, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : el('img', { alt: '' }),
@@ -65,6 +68,11 @@
       `${hora(p.em)} · ${p.loja || ''} · ${p.titulo ? p.titulo.slice(0, 70) : p.chave}${p.ok ? '' : ` — falhou: ${p.erro || ''}`}`)) : [el('li', {}, 'Nada postado ainda.')]));
   }
 
+  $('#ach-ml-buscar').addEventListener('click', async (ev) => {
+    ev.target.disabled = true; aviso('Buscando no Mercado Livre… leva cerca de 1 minuto.');
+    try { const r = await api('/achadinhos/ml/buscar', { method: 'POST' }); aviso(`${r.novas} oferta(s) nova(s) do Mercado Livre na fila.`); carregar(); } catch (e) { aviso(e.message); }
+    ev.target.disabled = false;
+  });
   $('#ach-ativo').addEventListener('change', async (ev) => {
     try { await api('/achadinhos/config', { method: 'PUT', body: { ativo: ev.target.checked } }); aviso(ev.target.checked ? 'Ligado: o robô posta a próxima oferta em até 1 minuto.' : 'Desligado: nada mais será postado.'); carregar(); }
     catch (e) { aviso(e.message); }
