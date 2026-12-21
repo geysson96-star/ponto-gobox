@@ -8,6 +8,7 @@ cat > "$HOME/atualizar.sh" << 'EOS'
 #!/data/data/com.termux/files/usr/bin/bash
 # O cron roda sem PATH: sem isto o pm2/node não são achados e nada é reiniciado.
 export PATH="/data/data/com.termux/files/usr/bin:$PATH"
+export PREFIX=/data/data/com.termux/files/usr LD_PRELOAD=/data/data/com.termux/files/usr/lib/libtermux-exec-ld-preload.so TMPDIR=/data/data/com.termux/files/usr/tmp PM2_HOME="$HOME/.pm2"
 cd "$HOME/gobox-consulta" || exit 1
 git fetch -q origin consulta || exit 0
 if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/consulta)" ]; then

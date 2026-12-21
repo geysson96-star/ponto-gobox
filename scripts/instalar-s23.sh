@@ -39,6 +39,7 @@ echo "== 5/6 Atualização automática pelo GitHub (a cada 5 min) =="
 cat > "$HOME/atualizar.sh" << EOS
 #!/data/data/com.termux/files/usr/bin/bash
 export PATH="/data/data/com.termux/files/usr/bin:\$PATH"
+export PREFIX=/data/data/com.termux/files/usr LD_PRELOAD=/data/data/com.termux/files/usr/lib/libtermux-exec-ld-preload.so TMPDIR=/data/data/com.termux/files/usr/tmp PM2_HOME="\$HOME/.pm2"
 cd "\$HOME/gobox-consulta" || exit 1
 git fetch -q origin $RAMO || exit 0
 if [ "\$(git rev-parse HEAD)" != "\$(git rev-parse origin/$RAMO)" ]; then
