@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="/assets/cubo.png">
 <link rel="stylesheet" href="/base.css">
-<link rel="stylesheet" href="/admin/admin.css?v=20261220ml3">
+<link rel="stylesheet" href="/admin/admin.css?v=20261221at">
 </head>
 <body class="admin">
 
@@ -45,6 +45,7 @@
       <div class="grupo-menu" role="group" aria-labelledby="gm-agencia">
         <span class="titulo-grupo" id="gm-agencia">Agência</span>
         <button type="button" class="item-menu" data-aba="pacotes"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10"/></svg><span>Pacotes na agência</span></button>
+        <button type="button" class="item-menu" data-aba="atencao"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2zM12 10v5M12 18v.5"/></svg><span>Atenção</span><span class="contador" id="contador-atencao" hidden></span></button>
         <button type="button" class="item-menu" data-aba="sacas"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2"/></svg><span>Chegada de sacas</span><span class="contador" id="contador-sacas" hidden></span></button>
         <button type="button" class="item-menu" data-aba="fretes"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16V7h11v9M14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/></svg><span>Cotação de fretes</span></button>
       </div>
@@ -311,6 +312,15 @@
       </section>
     </section>
 
+    <section id="aba-atencao" class="aba" hidden>
+      <div class="cabecalho">
+        <div>
+          <h1>Atenção</h1>
+          <p class="descricao">Pacotes para procurar: parados na agência há dias ou com problema (falha na coleta, falha na entrega, perdido, prazo vencido), lidos direto dos portais da Shopee e do Mercado Livre. Atualiza sozinho.</p>
+        </div>
+      </div>
+      <div id="at-lista"><p class="nota">Carregando…</p></div>
+    </section>
     <section id="aba-sacas" class="aba" hidden>
       <div class="cabecalho">
         <div>
@@ -599,9 +609,10 @@
 </dialog>
 
 <script src="/voltar-deck.js?v=1" defer></script>
-<script src="/admin/admin.js?v=20261219b" defer></script>
+<script src="/admin/admin.js?v=20261221at" defer></script>
 <script src="/admin/financeiro.js?v=20261220ml4" defer></script>
 <script src="/admin/sacas.js?v=20261220" defer></script>
+<script src="/admin/atencao.js?v=1" defer></script>
 <script src="/admin/entregas.js?v=20261220h" defer></script>
 <script src="/admin/acessos.js?v=20261219b" defer></script>
 <script src="/admin/painel.js?v=20261219b" defer></script>

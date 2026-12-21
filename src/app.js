@@ -228,6 +228,11 @@ function createApp({ config, db, robo = null }) {
 
   // Rotas dos motoristas (Monitoramento de entregas do ML), lidas pela extensão no S23.
   const rotasMl = require('./rotas-ml');
+  // Pacotes para ter atenção (parados ou com problema), lidos dos portais pela extensão.
+  app.post('/api/extensao/atencao', extensaoLimiter, exigirChaveExtensao, express.json({ limit: '1mb' }), (req, res) => {
+    try { const r = require('./atencao').registrar(db, req.body || {}); console.log(`[atencao] ${r.fonte}: ${r.itens} pacote(s)`); res.json(r); }
+    catch (e) { res.status(e.status || 500).json({ erro: e.message }); }
+  });
   app.post('/api/extensao/rotas', extensaoLimiter, exigirChaveExtensao, express.json({ limit: '512kb' }), (req, res) => {
     try { const r = rotasMl.registrar(db, req.body || {}); console.log(`[rotas-ml] ${r.rotas} rota(s), ${r.unidades} pacote(s)`); res.json(r); }
     catch (e) { console.error('[rotas-ml] erro', e.message); res.status(e.status || 500).json({ erro: e.message }); }
@@ -784,6 +789,7 @@ function createApp({ config, db, robo = null }) {
     res.json({ fontes: allSourceStatus(db), agora: new Date().toISOString() });
   });
 
+  admin.get('/atencao', requireAdmin, (req, res) => res.json(require('./atencao').listar(db)));
   admin.get('/pacotes', requireAdmin, (req, res) => {
     const pageSize = 50;
     const page = Math.max(1, parseInt(req.query.pagina, 10) || 1);

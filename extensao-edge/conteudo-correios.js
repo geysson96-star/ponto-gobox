@@ -132,5 +132,20 @@
   }
 
   // Mesmo ritmo do Mercado Livre: lê a cada 5 minutos (sem recarregar a página).
-  goboxAgendar('correios', ler, 5);
+  // Sessão vencida: recarrega a página uma vez (no máximo a cada 15 min). Se o login central dos
+  // Correios ainda vale, o portal renova sozinho e o código da agência é preenchido acima.
+  async function lerRenovando() {
+    try { return await ler(); }
+    catch (e) {
+      if (e instanceof GoboxSessaoExpirada) {
+        const { correiosRenovadoEm } = await chrome.storage.local.get('correiosRenovadoEm');
+        if (!correiosRenovadoEm || Date.now() - correiosRenovadoEm > 15 * 60_000) {
+          await chrome.storage.local.set({ correiosRenovadoEm: Date.now() });
+          setTimeout(() => location.assign('/app/'), 2000);
+        }
+      }
+      throw e;
+    }
+  }
+  goboxAgendar('correios', lerRenovando, 5);
 }());

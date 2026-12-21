@@ -547,3 +547,19 @@ a.item-menu { display: flex; align-items: center; gap: 12px; text-decoration: no
 .fin-cartao > .liq-num.fin-lucro { border-top: 1px solid var(--borda); margin-bottom: 8px; padding-top: 8px; font-weight: 700; color: var(--texto); }
 .fin-cartao > .liq-num.fin-lucro b { color: var(--ok-texto); font-size: 16px; }
 .fin-valores-ocultos .fin-cartao > .liq-num b { filter: blur(6px); }
+/* Aba Atenção */
+.at-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.at-filtros .botao { padding: 6px 12px; font-size: 13px; }
+.at-bloco { margin-bottom: 14px; padding: 14px 16px; }
+.at-topo { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.at-topo h2 { margin: 0; font-size: 17px; display: flex; align-items: center; gap: 8px; }
+.at-lista { list-style: none; margin: 0; padding: 0; }
+.at-item { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--borda); }
+.at-dias { flex: none; width: 52px; text-align: center; border-radius: 10px; padding: 6px 0; background: #f9dca4; }
+.at-item.grave .at-dias { background: #f9bebe; }
+.at-dias b { display: block; font-size: 20px; line-height: 1; font-variant-numeric: tabular-nums; }
+.at-dias small { font-size: 11px; }
+.at-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.at-info code { font-size: 15px; font-weight: 700; word-break: break-all; }
+.at-status { font-weight: 600; }
+.at-copiar { flex: none; padding: 6px 10px; font-size: 13px; }

@@ -143,6 +143,40 @@
     return Number(r.data && r.data.total) || 0;
   }
 
+  // Nome de cada status do pedido (fo_status), como o portal mostra.
+  let mapaFo = null;
+  async function nomesFo() {
+    if (mapaFo) return mapaFo;
+    try {
+      const r = await goboxBuscarJson('/sp-api/fo_status/mapping');
+      const lista = (r && r.data && r.data.fo_status_list) || [];
+      mapaFo = Object.fromEntries(lista.map((x) => [String(x.tracking_code), String(x.tracking_status || '')]));
+    } catch { mapaFo = {}; }
+    return mapaFo;
+  }
+  async function enviarAtencao(naAgencia) {
+    const nomes = await nomesFo();
+    const perdidos = await listar('dropoff', 30, '4').catch(() => []);
+    const agora = Date.now() / 1000;
+    const itens = [];
+    const vistos = new Set();
+    for (const it of [...perdidos, ...naAgencia]) {
+      const codigo = goboxNormalizar(it.shipment_id || it.scan_tracking_number);
+      if (!codigo || vistos.has(codigo)) continue;
+      const dias = it.inbound_time ? (agora - Number(it.inbound_time)) / 86400 : 0;
+      const nome = nomes[String(it.fo_status)] || '';
+      const falha = /fail|falha|lost|perd|exception|intercept/i.test(nome) || Number(it.status) === 4;
+      if (dias < 4 && !falha) continue;
+      vistos.add(codigo);
+      itens.push({
+        codigo, tipo: 'drop_off', problema: falha, recebidoEm: it.inbound_time ? new Date(Number(it.inbound_time) * 1000).toISOString() : null,
+        status: Number(it.status) === 4 ? 'Lost in SP (perdido na agência)' : (nome || `status ${it.fo_status}`),
+        detalhe: it.scan_tracking_number && it.scan_tracking_number !== it.shipment_id ? `Etiqueta ${String(it.scan_tracking_number).slice(0, 30)}` : null
+      });
+    }
+    await chrome.runtime.sendMessage({ tipo: 'gobox-atencao', fonte: 'shopee', itens });
+  }
+
   async function ler() {
     await garantirPonto();
     const pacotes = new Map();
@@ -165,6 +199,9 @@
       guardar(it.shipment_id || it.scan_tracking_number, dados);
       if (it.scan_tracking_number && it.scan_tracking_number !== it.shipment_id) guardar(it.scan_tracking_number, dados);
     }
+
+    // Pacotes para ter atenção: parados há 4 dias ou mais, perdidos (status 4) ou com status de falha.
+    try { await enviarAtencao(naAgencia); } catch (e) { console.warn('[gobox atenção shopee]', e && e.message); }
 
     // Self-Collection, todos os status: do dia 1 do mês (no mínimo 30 dias) até agora.
     for (const it of await listar('collection', 30, null)) {

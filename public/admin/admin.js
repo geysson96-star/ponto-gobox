@@ -125,7 +125,7 @@
     if (aba === 'pacotes') { carregarRobo(); carregarFontes(); carregarPacotes(); }
     if (aba === 'importacoes') carregarImportacoes();
     if (aba === 'configuracoes') carregarConfiguracoes();
-    for (const [nome, mod] of [['financeiro', 'goboxFinanceiro'], ['sacas', 'goboxSacas'], ['acessos', 'goboxAcessos'], ['fretes', 'goboxFretes'],
+    for (const [nome, mod] of [['financeiro', 'goboxFinanceiro'], ['sacas', 'goboxSacas'], ['atencao', 'goboxAtencao'], ['acessos', 'goboxAcessos'], ['fretes', 'goboxFretes'],
       ['inicio', 'goboxInicio'], ['motoboys', 'goboxEntregadores'], ['entregas', 'goboxEntregas'], ['site', 'goboxSite'], ['acesso-equipe', 'goboxAcessoEquipe']]) {
       if (window[mod]) window[mod][aba === nome ? 'abrir' : 'fechar']();
     }

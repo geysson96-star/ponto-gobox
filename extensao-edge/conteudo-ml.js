@@ -57,7 +57,29 @@
     };
   }
 
+  // Pacotes para ter atenção no Places: com status de problema (falha na entrega, vencido...)
+  // ou parados há dias (Delivery/NEx 3+, retirada 7+).
+  const NOMES_ML = { failed_delivery: 'Falha na entrega (voltou)', expired: 'Prazo vencido', returned: 'Devolvido', lost: 'Perdido', damaged: 'Avariado', missing: 'Faltando', to_audit: 'Para auditar', audit: 'Para auditar', to_report: 'Para reportar' };
+  function atencao(brutos) {
+    const itens = [];
+    for (const it of brutos) {
+      if (it.volume_type && it.volume_type !== 'shipment') continue;
+      const codigo = goboxNormalizar(it.id); if (!codigo) continue;
+      const rec = dataIso(it.inbound_date);
+      const dias = rec ? (Date.now() - Date.parse(rec)) / 86400_000 : 0;
+      const problemas = [it.status, it.subStatus].filter((x) => x && x !== 'found' && x !== 'available');
+      const limite = it.type === 'pick_up' ? 7 : 3;
+      if (!problemas.length && dias < limite) continue;
+      const tipo = it.type === 'pick_up' ? 'retirada' : it.type === 'nex' ? 'nex' : 'delivery';
+      itens.push({ codigo, tipo, recebidoEm: rec, problema: problemas.length > 0,
+        status: problemas.map((x) => NOMES_ML[x] || x).join(' · ') || 'Parado na agência',
+        detalhe: [it.transaction, it.subStatus].filter(Boolean).join(' / ').slice(0, 120) || null });
+    }
+    return itens;
+  }
+
   async function ler() {
+    const brutos = [];
     const pacotes = new Map();
     let cursor = '1,20';
     let total = Infinity;
@@ -71,12 +93,14 @@
         const c = goboxNormalizar(it.id);
         if (!c) continue;
         pacotes.set(c, { codigo: c, situacao: 'na_agencia', recebidoEm: dataIso(it.inbound_date), saidaEm: null, ...descrever(it) });
+        brutos.push(it);
       }
       if (!Array.isArray(r.cursor) || !r.cursor[0]) break;
       const proximo = r.cursor.join(',');
       if (proximo === cursor) break;
       cursor = proximo;
     }
+    try { await chrome.runtime.sendMessage({ tipo: 'gobox-atencao', fonte: 'ml', itens: atencao(brutos) }); } catch { /* segue */ }
     let financeiro = null;
     try { financeiro = await lerFinanceiro(); } catch { /* sem o acumulado: segue só com os pacotes */ }
     return { pacotes: [...pacotes.values()], modo: 'estoque', financeiro };
