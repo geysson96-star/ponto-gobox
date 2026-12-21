@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#001866">
+<meta name="robots" content="noindex, nofollow">
+<title>Avisos no celular · GoBox</title>
+<link rel="icon" href="/assets/cubo.png">
+<link rel="stylesheet" href="/admin/servidor.css?v=3">
+<link rel="stylesheet" href="/admin/deck.css?v=11">
+<link rel="stylesheet" href="/admin/lojas.css?v=2">
+<script src="/voltar-deck.js?v=1" defer></script>
+<script src="/admin/avisos.js?v=1" defer></script>
+</head>
+<body class="lj-corpo">
+<header class="lj-topo">
+  <div><h1>Avisos no celular</h1><p class="lj-sub">Receba no iPhone (ou em qualquer celular) os alertas do S23.</p></div>
+</header>
+<p id="av-aviso" class="lj-aviso" hidden></p>
+<section class="lj-config">
+  <ol class="lj-passos">
+    <li><b>Instale o app ntfy</b> na App Store e permita as notificações.</li>
+    <li><b>Toque em “Assinar no app”</b> abaixo. Se não abrir, toque em “Copiar o nome”, abra o ntfy, toque no <b>+</b>, cole o nome e toque em <i>Subscribe</i> (deixe “Use another server” desligado).</li>
+    <li><b>Toque em “Mandar aviso de teste”</b> para conferir.</li>
+  </ol>
+  <p class="lj-sub">Nome do canal:</p>
+  <p><code id="av-canal" style="font-size:18px;word-break:break-all">…</code></p>
+  <div class="lj-topo-acoes" style="flex-wrap:wrap;gap:10px">
+    <a id="av-abrir" class="botao" href="#">Assinar no app</a>
+    <button type="button" id="av-copiar" class="botao secundario">Copiar o nome</button>
+    <button type="button" id="av-teste" class="botao secundario">Mandar aviso de teste</button>
+  </div>
+  <p class="lj-sub">Não compartilhe esse nome: quem souber consegue ler os avisos.</p>
+</section>
+</body>
+</html>

@@ -557,6 +557,17 @@ function createApp({ config, db, robo = null }) {
   const lj = () => app.locals.lojasShopee;
   const retornoShopee = () => process.env.SHOPEE_RETORNO || `${String(process.env.SITE_PUBLICO_IG || 'https://rice-outplayed-flanked.ngrok-free.dev').replace(/\/$/, '')}/shopee/callback`;
   const erroJson = (res, e) => res.status(e.status || (e.codigo ? 502 : 500)).json({ erro: e.message });
+  // Avisos no celular (ntfy): mostra o canal só para o dono logado e manda um aviso de teste.
+  const canalAvisos = () => { try { return JSON.parse(require('fs').readFileSync(require('path').join(config.DATA_DIR, 'monitor.json'), 'utf8')).topico || ''; } catch { return ''; } };
+  admin.get('/avisos', requireAdmin, (req, res) => { res.set('Cache-Control', 'no-store'); res.json({ canal: canalAvisos(), servidor: 'ntfy.sh' }); });
+  admin.post('/avisos/teste', requireAdmin, async (req, res) => {
+    const canal = canalAvisos();
+    if (!canal) return res.status(409).json({ erro: 'O canal de avisos ainda não foi configurado no S23.' });
+    try {
+      await fetch(`https://ntfy.sh/${encodeURIComponent(canal)}`, { method: 'POST', headers: { Title: '=?UTF-8?B?' + Buffer.from('Teste do S23 — GoBox').toString('base64') + '?=', Tags: 'white_check_mark' }, body: 'Se este aviso chegou, os alertas do servidor vão chegar aqui também.' });
+      res.json({ ok: true });
+    } catch { res.status(502).json({ erro: 'Não consegui mandar o teste agora.' }); }
+  });
   admin.get('/lojas', requireAdmin, (req, res) => res.json({ configurado: lj().configurado(), app: lj().infoApp(), retorno: retornoShopee(), lojas: lj().lojas(), adicionando: lj().adicionando() }));
   // Central do Vendedor (navegador do S23): ver se há loja logada e abrir janela de login para outra loja.
   admin.post('/lojas/central/verificar', requireAdmin, async (req, res) => { try { res.json({ loja: await lj().verificarCentral(), lojas: lj().lojas() }); } catch (e) { erroJson(res, Object.assign(e, { status: e.status || 409 })); } });
