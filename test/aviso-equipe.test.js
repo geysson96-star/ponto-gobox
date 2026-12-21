@@ -23,6 +23,7 @@ test('resumo dos colaboradores: monta ML e Shopee e manda uma vez por dia na hor
   assert.equal(eq.proximo(db, t(9)), null, 'desligado não manda');
   eq.salvarConfig(db, { ativo: true, hora: 9 });
   assert.equal(eq.proximo(db, t(8)), null, 'antes da hora não manda');
+  assert.equal(eq.proximo(db, t(13)), null, 'fora da janela (ligado à tarde) não manda');
   const a = eq.proximo(db, t(9));
   assert.equal(a.grupo, 'GoBox_Colaboradores');
   assert.equal(a.mensagens.length, 2);

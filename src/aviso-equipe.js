@@ -76,7 +76,8 @@ function proximo(db, agora = Date.now()) {
   if (!forcar) {
     if (!c.ativo || e.ultimoDia === dia) return null;
     const h = local(agora).getUTCHours();
-    if (h < c.hora || h >= 20) return null;
+    // Só na janela da hora marcada (até 3 h depois): ligar à tarde não manda na hora; fica para o dia seguinte.
+    if (h < c.hora || h >= Math.min(c.hora + 3, 20)) return null;
     if (e.falhouEm && agora - Date.parse(e.falhouEm) < 15 * 60_000) return null;
   }
   if (e.enviandoEm && agora - Date.parse(e.enviandoEm) < 10 * 60_000) return null;
