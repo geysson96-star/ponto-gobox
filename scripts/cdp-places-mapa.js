@@ -23,7 +23,7 @@ function chaves(o, pre = '', out = new Set(), prof = 0) {
   await p.goto('https://places.mercadolivre.com.br/operations/home', { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
   const links = await p.$$eval('a[href]', (as) => [...new Set(as.map((a) => a.getAttribute('href')).filter((h) => h && h.startsWith('/')))]);
   console.log('links:', links.join(' '));
-  for (const l of links.slice(0, 25)) {
+  for (const l of links.filter((x) => !/logout|sair|terms/i.test(x)).slice(0, 25)) {
     await p.goto('https://places.mercadolivre.com.br' + l, { waitUntil: 'networkidle', timeout: 40000 }).catch(() => {});
     await p.waitForTimeout(1500);
     console.log('== tela', l, '|', (await p.locator('h1,h2').allInnerTexts().catch(() => [])).slice(0, 3).join(' / '));
