@@ -270,6 +270,16 @@ function createApp({ config, db, robo = null }) {
   // Achadinhos do Dia: o robô pergunta se é hora de postar uma oferta no grupo e depois confirma.
   const achadinhos = require('./achadinhos');
   const achRobo = process.env.NODE_ENV === 'test' ? null : achadinhos.iniciar({ db, dataDir: config.DATA_DIR });
+  const avisoEquipe = require('./aviso-equipe');
+  app.post('/api/aviso-equipe/proximo', extensaoLimiter, exigirChaveExtensao, (req, res) => {
+    const o = avisoEquipe.proximo(db);
+    if (!o) return res.status(204).end();
+    res.json(o);
+  });
+  app.post('/api/aviso-equipe/resultado', extensaoLimiter, exigirChaveExtensao, express.json(), (req, res) => {
+    const b = req.body || {};
+    res.json(avisoEquipe.resultado(db, String(b.id || ''), { ok: b.ok === true, erro: b.erro }));
+  });
   app.post('/api/achadinhos/proximo', extensaoLimiter, exigirChaveExtensao, (req, res) => {
     const o = achadinhos.proximo(db);
     if (!o) return res.status(204).end();
@@ -804,6 +814,9 @@ function createApp({ config, db, robo = null }) {
   });
 
   // Painel dos Achadinhos.
+  admin.get('/aviso-equipe', requireAdmin, (req, res) => res.json(require('./aviso-equipe').resumo(db)));
+  admin.put('/aviso-equipe/config', requireAdmin, express.json(), (req, res) => res.json(require('./aviso-equipe').salvarConfig(db, req.body || {})));
+  admin.post('/aviso-equipe/enviar-agora', requireAdmin, (req, res) => res.json(require('./aviso-equipe').enviarAgora(db)));
   admin.get('/achadinhos', requireAdmin, (req, res) => res.json(require('./achadinhos').resumo(db)));
   admin.put('/achadinhos/config', requireAdmin, express.json(), (req, res) => res.json(require('./achadinhos').salvarConfig(db, req.body || {})));
   admin.post('/achadinhos/importar', requireAdmin, express.text({ type: '*/*', limit: '4mb' }), (req, res) => {
@@ -1002,7 +1015,10 @@ function createApp({ config, db, robo = null }) {
   app.use(express.static(publicDir, {
     index: 'index.html', extensions: ['html'],
     setHeaders: (res, arquivo) => {
-      if (/[\\/]admin[\\/]/.test(arquivo)) res.setHeader('Cache-Control', 'no-cache');
+      // Estilo/script com versão no endereço (?v=…): muda de endereço a cada versão, então pode ficar
+      // guardado no navegador por 10 min (menos idas ao celular-servidor pelo túnel).
+      if (/\.(css|js)$/i.test(arquivo) && res.req && res.req.query && res.req.query.v) res.setHeader('Cache-Control', 'public, max-age=600');
+      else if (/[\\/]admin[\\/]/.test(arquivo)) res.setHeader('Cache-Control', 'no-cache');
       else if (/[\\/]assets[\\/]|\.(png|webp|svg|ico|jpg|woff2)$/i.test(arquivo)) res.setHeader('Cache-Control', 'public, max-age=2592000');
       else if (/\.(css|js)$/i.test(arquivo)) res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
       else res.setHeader('Cache-Control', 'no-cache');

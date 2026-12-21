@@ -48,7 +48,9 @@ function categoria(fonte, i) {
     return 'parado';
   }
   if (/reportar/i.test(i.status || '')) return 'reportar';
-  // Só Delivery Cell volta para rota (nova tentativa). Insucesso de NEx e devoluções aguardam a coleta do ML.
+  // Só Delivery Cell volta para rota (nova tentativa), até o ML dar o prazo por vencido; vencido vai
+  // para a coleta do ML. Insucesso de NEx e devoluções aguardam a coleta do ML.
+  if (i.tipo === 'delivery' && /prazo vencido|expired/i.test(`${i.status || ''} ${i.detalhe || ''}`)) return 'coleta';
   if (i.tipo === 'delivery' && /falha na entrega|voltou da rota/i.test(i.status || '')) return 'nova';
   if (i.tipo === 'delivery') return 'distribuir';
   if (i.tipo === 'retirada') return 'retirada';

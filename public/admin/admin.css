@@ -626,3 +626,8 @@ a.item-menu { display: flex; align-items: center; gap: 12px; text-decoration: no
 .rp-perd { margin-top: 8px; font-size: 13px; }
 .rp-linha { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .rp-pdf { text-decoration: none; background: var(--azul); border-color: var(--azul); color: #fff; }
+
+.eq-previa { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px; padding: 0 20px 20px; }
+.eq-msg { border: 1px solid var(--borda-clara); border-radius: 16px; padding: 14px 16px; background: #F4FBF6; font-size: 14px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; margin: 0; font-family: inherit; }
+.eq-hora { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.eq-hora select, .eq-hora input { font: inherit; padding: 6px 8px; border: 1px solid var(--borda-clara); border-radius: 10px; }

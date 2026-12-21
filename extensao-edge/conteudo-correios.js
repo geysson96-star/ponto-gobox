@@ -82,7 +82,14 @@
   function tipoDo(o) {
     const tp = o && o.tipoPostal ? `${o.tipoPostal.descricao || ''} ${o.tipoPostal.categoria || ''} ${o.tipoPostal.familia || ''}` : '';
     const sv = o && o.servico ? String(o.servico.codigo || '') : '';
-    return /revers/i.test(tp) || SERVICOS_REVERSOS.has(sv) ? 'reversa' : 'envio';
+    if (/revers/i.test(tp) || SERVICOS_REVERSOS.has(sv)) return 'reversa';
+    // Logística reversa de loja (ex.: Shein/JET): o destino do objeto é um galpão de "Logística Reversa".
+    // Só olha se a palavra aparece no destino; nenhum dado é enviado.
+    for (const ev of (o && o.eventos) || []) {
+      const d = ev && ev.destinatario; const e = (d && d.endereco) || ev.endereco || {};
+      if (/revers/i.test(`${(d && d.nome) || ''} ${e.logradouro || ''} ${e.complemento || ''}`)) return 'reversa';
+    }
+    return 'envio';
   }
 
   function corpo(item) {
@@ -139,15 +146,15 @@
     return { pacotes: [...pacotes.values()], modo: 'eventos' };
   }
 
-  // Mesmo ritmo do Mercado Livre: lê a cada 5 minutos (sem recarregar a página).
-  // Sessão vencida: recarrega a página uma vez (no máximo a cada 15 min). Se o login central dos
+  // Lê a cada 3 minutos (sem recarregar a página).
+  // Sessão vencida: recarrega a página uma vez (no máximo a cada 5 min). Se o login central dos
   // Correios ainda vale, o portal renova sozinho e o código da agência é preenchido acima.
   async function lerRenovando() {
     try { return await ler(); }
     catch (e) {
       if (e instanceof GoboxSessaoExpirada) {
         const { correiosRenovadoEm } = await chrome.storage.local.get('correiosRenovadoEm');
-        if (!correiosRenovadoEm || Date.now() - correiosRenovadoEm > 15 * 60_000) {
+        if (!correiosRenovadoEm || Date.now() - correiosRenovadoEm > 5 * 60_000) {
           await chrome.storage.local.set({ correiosRenovadoEm: Date.now() });
           setTimeout(() => location.assign('/app/'), 2000);
         }
@@ -155,5 +162,5 @@
       throw e;
     }
   }
-  goboxAgendar('correios', lerRenovando, 5);
+  goboxAgendar('correios', lerRenovando, 3);
 }());

@@ -52,7 +52,7 @@ async function desenhar() {
 }
 
 async function carregarConfig() {
-  const { servidor = 'http://localhost:3000', chave = '', trocarPontoShopee = true, mcuCorreios = '', recarregarMin = 5 } =
+  const { servidor = 'http://localhost:3000', chave = '', trocarPontoShopee = true, mcuCorreios = '', recarregarMin = 3 } =
     await chrome.storage.local.get(['servidor', 'chave', 'trocarPontoShopee', 'mcuCorreios', 'recarregarMin']);
   $('#recarregar-min').value = String(recarregarMin);
   $('#mcu').value = mcuCorreios;

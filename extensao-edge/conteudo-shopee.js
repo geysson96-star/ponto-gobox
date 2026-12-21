@@ -182,17 +182,18 @@
         ultimoEm: Number(it.outbound_time) ? new Date(Number(it.outbound_time) * 1000).toISOString() : null
       });
     }
-    // Retiradas com prazo vencido, para devolver, ou já no fim do prazo (4º lembrete em diante).
+    // Retiradas com prazo vencido ou já no fim do prazo (4º lembrete em diante), ainda na agência.
+    // Status 8 (devolver) já foi entregue ao motorista da devolução: sai da lista.
     for (const it of retiradas) {
       const st = Number(it.status);
-      if (![5, 7, 8, 69, 70, 71, 62, 63].includes(st)) continue;
+      if (![5, 7, 69, 70, 71, 62, 63].includes(st)) continue;
       const codigo = goboxNormalizar(it.shipment_id || it.scan_tracking_number);
       if (!codigo || vistos.has(codigo)) continue;
       vistos.add(codigo);
       const nome = it.buyer_name || it.recipient_name || it.sender_name;
       const tel = it.buyer_phone || it.recipient_phone || it.sender_phone;
       itens.push({
-        codigo, tipo: 'retirada', problema: [7, 8].includes(st),
+        codigo, tipo: 'retirada', problema: st === 7,
         recebidoEm: it.inbound_time ? new Date(Number(it.inbound_time) * 1000).toISOString() : null,
         ultimoEm: Number(it.outbound_time) ? new Date(Number(it.outbound_time) * 1000).toISOString() : null,
         status: NOMES_RETIRADA[st] || `Retirada (status ${st})`, detalhe: `retirada:${st}`,

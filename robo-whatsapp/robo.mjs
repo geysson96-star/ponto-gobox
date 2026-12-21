@@ -266,7 +266,34 @@ async function cicloAchadinhos() {
   } finally { enviandoAch = false; }
 }
 
+// ---------- 4) resumo diário para o grupo dos colaboradores ----------
+let enviandoEquipe = false;
+async function cicloEquipe() {
+  if (!conectado || enviandoEquipe) return;
+  enviandoEquipe = true;
+  let a = null;
+  try {
+    a = await site('/api/aviso-equipe/proximo');
+    if (!a) return;
+    const jid = await jidDoGrupo(a.grupo);
+    if (!jid) throw new Error(`Grupo "${a.grupo}" não encontrado neste WhatsApp.`);
+    for (const texto of a.mensagens || []) {
+      await sock.sendMessage(jid, { text: texto });
+      await new Promise((r) => setTimeout(r, 3000));
+    }
+    await site('/api/aviso-equipe/resultado', { id: a.id, ok: true });
+    log(`[equipe] resumo do dia enviado para "${a.grupo}"`);
+  } catch (e) {
+    log('[equipe] falhou:', e.message);
+    if (a) {
+      await site('/api/aviso-equipe/resultado', { id: a.id, ok: false, erro: e.message }).catch(() => {});
+      avisarCelular('Resumo dos colaboradores falhou', e.message);
+    }
+  } finally { enviandoEquipe = false; }
+}
+
 iniciar();
 setInterval(cicloSacas, 15_000);
+setInterval(cicloEquipe, 60_000);
 setInterval(cicloAchadinhos, 60_000);
 log(`Robô iniciado. Atendimento ${ATENDER ? 'LIGADO (só números fora da agenda)' : 'desligado'} · grupos: ${GRUPOS.delivery} / ${GRUPOS.nex}`);

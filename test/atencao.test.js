@@ -60,4 +60,5 @@ test('atenção ML: insucesso de NEx vai para coleta; só Delivery Cell entra em
   assert.equal(at.categoria('ml', { tipo: 'delivery', status: 'Voltou da rota (nova tentativa)' }), 'nova');
   assert.equal(at.categoria('ml', { tipo: 'nex', status: 'Para reportar · Falha na entrega (voltou)' }), 'reportar');
   assert.equal(at.categoria('ml', { tipo: 'delivery', status: 'Para distribuir (ainda não saiu em rota)' }), 'distribuir');
+  assert.equal(at.categoria('ml', { tipo: 'delivery', status: 'Falha na entrega (voltou) · Prazo vencido', detalhe: 'delivery_cell / expired' }), 'coleta');
 });

@@ -4,7 +4,7 @@
 // Lê apenas os códigos dos pacotes; nome, telefone e demais dados são ignorados.
 
 /* eslint-disable no-unused-vars */
-const GOBOX_INTERVALO_MIN = 10;
+const GOBOX_INTERVALO_MIN = 3;
 
 function goboxNormalizar(v) {
   if (v === null || v === undefined) return '';
@@ -71,7 +71,7 @@ function goboxAgendar(fonte, ler, intervaloMin = GOBOX_INTERVALO_MIN) {
 
 // Recarrega a página do portal de tempos em tempos para pegar os dados novos
 // (a leitura roda sozinha logo depois de carregar). O tempo é escolhido no popup:
-// ícone GoBox > Configurar > "Recarregar as páginas" (padrão: 5 minutos; 0 = desligado).
+// ícone GoBox > Configurar > "Recarregar as páginas" (padrão: 3 minutos; 0 = desligado).
 // Não recarrega se você mexeu nesta aba no último minuto, para não perder o que estava fazendo.
 (function () {
   // Correios Atende: a leitura já busca os dados novos direto no portal; recarregar a página
@@ -85,7 +85,7 @@ function goboxAgendar(fonte, ler, intervaloMin = GOBOX_INTERVALO_MIN) {
   setInterval(async () => {
     let minutos;
     try {
-      ({ recarregarMin: minutos = 5 } = await chrome.storage.local.get('recarregarMin'));
+      ({ recarregarMin: minutos = 3 } = await chrome.storage.local.get('recarregarMin'));
     } catch { return; } // extensão recarregada: esta aba vai receber a versão nova
     minutos = Number(minutos);
     if (!minutos || minutos <= 0) return;

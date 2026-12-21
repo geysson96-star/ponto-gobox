@@ -135,8 +135,51 @@
       : [el('li', { class: 'sac-vazio' }, 'Nenhum aviso ainda.')]));
   }
 
+  // ---------- Resumo diário para o grupo dos colaboradores ----------
+  async function apiEq(path, opts) {
+    try { return await api(path, opts); } catch (e) { alert(e.message); return null; }
+  }
+  // Texto do WhatsApp (*negrito*, _itálico_) mostrado como prévia, sem HTML vindo de fora.
+  function previaWhats(t) {
+    const pre = el('pre', { class: 'eq-msg' });
+    for (const linha of String(t).split('\n')) {
+      const m = /^\*(.+)\*$/.exec(linha); const i = /^_(.+)_$/.exec(linha);
+      pre.append(m ? el('b', null, m[1]) : i ? el('i', null, i[1]) : linha, '\n');
+    }
+    return pre;
+  }
+  async function carregarEquipe() {
+    let d; try { d = await api('/aviso-equipe'); } catch { return; }
+    const c = d.config;
+    const horas = el('select', { id: 'eq-hora', onchange: async (ev) => { await apiEq('/aviso-equipe/config', { method: 'PUT', body: { hora: Number(ev.target.value) } }); carregarEquipe(); } },
+      ...[6, 7, 8, 9, 10, 11, 12].map((h) => { const o = el('option', { value: h }, `${h}h`); if (h === c.hora) o.selected = true; return o; }));
+    const grupo = el('input', { id: 'eq-grupo', type: 'text', value: c.grupo, size: 22, 'aria-label': 'Nome do grupo',
+      onchange: async (ev) => { await apiEq('/aviso-equipe/config', { method: 'PUT', body: { grupo: ev.target.value } }); carregarEquipe(); } });
+    $('#eq-config').replaceChildren(
+      chave('eq-ativo', 'Enviar todo dia no grupo', c.ativo, async (ev) => {
+        const ligar = ev.target.checked;
+        if (ligar && !confirm(`Ligar o resumo diário? Todo dia às ${c.hora}h o robô do WhatsApp manda no grupo "${c.grupo}" as duas mensagens da prévia abaixo (Mercado Livre e Shopee), com os códigos dos pacotes.`)) { ev.target.checked = false; return; }
+        await apiEq('/aviso-equipe/config', { method: 'PUT', body: { ativo: ligar } }); carregarEquipe();
+      }),
+      el('label', { class: 'eq-hora', for: 'eq-hora' }, 'Horário', horas),
+      el('label', { class: 'eq-hora', for: 'eq-grupo' }, 'Grupo', grupo),
+      el('button', { type: 'button', class: 'botao-secundario', onclick: async (ev) => {
+        if (!confirm(`Mandar agora no grupo "${c.grupo}" as duas mensagens da prévia?`)) return;
+        ev.target.disabled = true;
+        if (await apiEq('/aviso-equipe/enviar-agora', { method: 'POST' })) alert('Na fila: o robô manda em até 1 minuto.');
+        carregarEquipe();
+      } }, 'Enviar agora'),
+      el('p', { class: 'sac-estado' }, c.ativo
+        ? `Ligado: todo dia às ${c.hora}h, com o que estiver na aba Atenção na hora.${d.enviadoHoje ? ' O de hoje já foi enviado.' : ''}`
+        : 'Desligado: confira a prévia abaixo. Nada é enviado até você ligar ou tocar em “Enviar agora”.')
+    );
+    const u = d.ultimo;
+    $('#eq-nota').textContent = d.naFila ? 'Na fila do robô…' : u ? `Último envio: ${quando(u.em)} · ${u.ok ? 'enviado' : `falhou (${u.erro})`}` : 'Ainda não enviado';
+    $('#eq-previa').replaceChildren(...d.previa.map(previaWhats));
+  }
+
   window.goboxSacas = {
-    abrir() { carregar(); clearInterval(timer); timer = setInterval(() => { if (!document.hidden) carregar(); }, 30_000); },
+    abrir() { carregar(); carregarEquipe(); clearInterval(timer); timer = setInterval(() => { if (!document.hidden) carregar(); }, 30_000); },
     fechar() { clearInterval(timer); timer = null; }
   };
 }());
