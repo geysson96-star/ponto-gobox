@@ -33,8 +33,26 @@ function garantir(db) {
 
 const txt = (v, n) => (v === undefined || v === null ? null : String(v).slice(0, n));
 
-function registrar(db, { fonte, itens } = {}, agora = Date.now()) {
-  garantir(db);
+function garantirMarcas(db) {
+  db.exec(`CREATE TABLE IF NOT EXISTS atencao_marcas (fonte TEXT NOT NULL, codigo TEXT NOT NULL, perdido_em TEXT NOT NULL, PRIMARY KEY (fonte, codigo));
+    CREATE TABLE IF NOT EXISTS atencao_resumo (fonte TEXT NOT NULL, chave TEXT NOT NULL, valor TEXT, em TEXT, PRIMARY KEY (fonte, chave));`);
+}
+// Marcar/desmarcar um pacote como perdido (decisão do dono, no painel).
+function marcarPerdido(db, { fonte, codigo, perdido = true } = {}, agora = Date.now()) {
+  garantirMarcas(db);
+  if (!FONTES.has(fonte) || !/^[\w-]{4,40}$/.test(String(codigo || ''))) throw Object.assign(new Error('Pacote inválido.'), { status: 400 });
+  if (perdido) db.prepare('INSERT OR REPLACE INTO atencao_marcas (fonte, codigo, perdido_em) VALUES (?, ?, ?)').run(fonte, String(codigo), new Date(agora).toISOString());
+  else db.prepare('DELETE FROM atencao_marcas WHERE fonte = ? AND codigo = ?').run(fonte, String(codigo));
+  return { ok: true };
+}
+
+function registrar(db, { fonte, itens, resumo } = {}, agora = Date.now()) {
+  garantir(db); garantirMarcas(db);
+  if (resumo && typeof resumo === 'object') {
+    for (const [k, v] of Object.entries(resumo).slice(0, 10)) {
+      db.prepare('INSERT OR REPLACE INTO atencao_resumo (fonte, chave, valor, em) VALUES (?, ?, ?, ?)').run(String(fonte), String(k).slice(0, 40), String(v).slice(0, 200), new Date(agora).toISOString());
+    }
+  }
   if (!FONTES.has(fonte)) throw Object.assign(new Error('Empresa desconhecida.'), { status: 400 });
   if (!Array.isArray(itens) || itens.length > 3000) throw Object.assign(new Error('Lista inválida.'), { status: 400 });
   const em = new Date(agora).toISOString();
@@ -60,16 +78,22 @@ function registrar(db, { fonte, itens } = {}, agora = Date.now()) {
 }
 
 function listar(db, agora = Date.now()) {
-  garantir(db);
+  garantir(db); garantirMarcas(db);
   const linhas = db.prepare('SELECT * FROM atencao').all();
+  const marcas = new Map(db.prepare('SELECT * FROM atencao_marcas').all().map((m) => [`${m.fonte}|${m.codigo}`, m.perdido_em]));
   const out = { shopee: [], ml: [], correios: [], atualizado: {} };
   for (const l of linhas) {
     const dias = l.recebido_em ? Math.floor((agora - Date.parse(l.recebido_em)) / DIA) : null;
     const status = traduzir(l.status);
-    out[l.fonte].push({ codigo: l.codigo, status, statusPortal: l.status, detalhe: l.detalhe, tipo: l.tipo, recebidoEm: l.recebido_em, ultimoEm: l.ultimo_em, cliente: l.cliente, telefone: l.telefone, local: l.local, dias, problema: Boolean(l.problema) || /fail|retry|lost|exception|intercept|perdid|falha/i.test(l.status || '') });
+    out[l.fonte].push({ codigo: l.codigo, status, statusPortal: l.status, detalhe: l.detalhe, tipo: l.tipo, recebidoEm: l.recebido_em, ultimoEm: l.ultimo_em, cliente: l.cliente, telefone: l.telefone, local: l.local, dias, perdidoEm: marcas.get(`${l.fonte}|${l.codigo}`) || null, problema: Boolean(l.problema) || /fail|retry|lost|exception|intercept|perdid|falha/i.test(l.status || '') });
     if (!out.atualizado[l.fonte] || l.atualizado_em > out.atualizado[l.fonte]) out.atualizado[l.fonte] = l.atualizado_em;
   }
   for (const f of ['shopee', 'ml', 'correios']) out[f].sort((a, b) => (b.dias ?? -1) - (a.dias ?? -1));
+  // Marcados como perdidos que já saíram da lista do portal continuam aparecendo.
+  const presentes = new Set(linhas.map((l) => `${l.fonte}|${l.codigo}`));
+  for (const [k, em] of marcas) if (!presentes.has(k)) { const [f, c] = k.split('|'); if (out[f]) out[f].push({ codigo: c, status: 'Marcado como perdido', perdidoEm: em, dias: null, problema: true, foraDoPortal: true }); }
+  out.resumo = {};
+  for (const r of db.prepare('SELECT * FROM atencao_resumo').all()) { out.resumo[r.fonte] = out.resumo[r.fonte] || {}; out.resumo[r.fonte][r.chave] = r.valor; }
   out.retornoMl = retornoMl(db, agora);
   return out;
 }
@@ -93,4 +117,4 @@ function retornoMl(db, agora = Date.now()) {
   return dias;
 }
 
-module.exports = { garantir, registrar, listar, retornoMl };
+module.exports = { garantir, registrar, listar, retornoMl, marcarPerdido };

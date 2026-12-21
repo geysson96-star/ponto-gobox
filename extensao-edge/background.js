@@ -131,12 +131,12 @@ async function enviarDiagnostico(amostra) {
   } catch { /* sem site */ }
 }
 
-async function enviarAtencao(fonte, itens, erro) {
+async function enviarAtencao(fonte, itens, erro, resumo) {
   const { servidor, chave } = await config();
   if (!chave) return;
   try {
     await fetch(`${servidor}/api/extensao/atencao`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${chave}` }, body: JSON.stringify({ fonte, itens, erro })
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${chave}` }, body: JSON.stringify({ fonte, itens, erro, resumo })
     });
   } catch { /* tenta de novo na próxima leitura */ }
 }
@@ -155,7 +155,7 @@ async function enviarRotas(dia, rotas) {
 }
 
 chrome.runtime.onMessage.addListener((msg) => {
-  if (msg && msg.tipo === 'gobox-atencao' && Array.isArray(msg.itens)) enviarAtencao(msg.fonte, msg.itens.slice(0, 3000), msg.erro);
+  if (msg && msg.tipo === 'gobox-atencao' && Array.isArray(msg.itens)) enviarAtencao(msg.fonte, msg.itens.slice(0, 3000), msg.erro, msg.resumo);
   if (msg && msg.tipo === 'gobox-rotas' && Array.isArray(msg.rotas)) enviarRotas(msg.dia, msg.rotas.slice(0, 40));
   if (msg && msg.tipo === 'gobox-diagnostico' && msg.amostra) enviarDiagnostico(msg.amostra);
   if (msg && msg.tipo === 'gobox-sincronizar' && NOMES[msg.fonte]) enviar(msg);

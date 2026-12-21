@@ -25,6 +25,14 @@
       desenhar();
     } catch (e) { $('#at-lista').replaceChildren(el('p', { class: 'nota erro' }, e.message)); }
   }
+  async function marcar(fonte, codigo, perdido) {
+    if (perdido && !window.confirm(`Marcar o pacote ${codigo} como perdido? (Só no painel da GoBox; nada muda no portal.)`)) return;
+    try {
+      const r = await fetch('/admin/api/atencao/perdido', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fonte, codigo, perdido }) });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erro || 'Não deu certo.');
+      await carregar();
+    } catch (e) { window.alert(e.message); }
+  }
   function copiar(c, b) { navigator.clipboard.writeText(c).then(() => { b.textContent = 'Copiado'; setTimeout(() => { b.textContent = 'Copiar'; }, 1500); }).catch(() => {}); }
   function bloco(fonte, nome, itens, { filtrar = true, extra = null, classe = '' } = {}) {
     const lista = filtrar ? itens.filter((i) => (i.dias ?? 0) >= minimo || i.problema) : itens;
@@ -34,11 +42,13 @@
         el('span', { class: 'nota' }, at ? `Lido do portal ${quando(at)}` : 'Ainda não lido do portal')),
       extra,
       lista.length ? el('ul', { class: 'at-lista' }, lista.map((i) => {
-        const b = el('button', { type: 'button', class: 'botao secundario at-copiar', onclick: (ev) => copiar(i.codigo, ev.currentTarget) }, 'Copiar');
+        const b = el('div', { class: 'at-acoes' },
+          el('button', { type: 'button', class: 'botao secundario at-copiar', onclick: (ev) => copiar(i.codigo, ev.currentTarget) }, 'Copiar'),
+          el('button', { type: 'button', class: 'botao secundario at-copiar', onclick: () => marcar(i._fonte || fonte, i.codigo, !i.perdidoEm) }, i.perdidoEm ? 'Desmarcar perdido' : 'Marcar como perdido'));
         return el('li', { class: `at-item ${(i.dias ?? 0) >= 7 ? 'grave' : ''}` },
           el('div', { class: 'at-dias' }, el('b', {}, i.dias ?? '?'), el('small', {}, i.dias === 1 ? 'dia' : 'dias')),
           el('div', { class: 'at-info' }, el('code', {}, i.codigo),
-            el('span', { class: 'at-status' }, i.status || 'Parado na agência', i.statusPortal && i.statusPortal !== i.status ? el('small', { class: 'nota' }, ` (${i.statusPortal})`) : null),
+            el('span', { class: 'at-status' }, i._fonte ? `${i._fonte === 'ml' ? 'Mercado Livre' : 'Shopee'} · ` : '', i.perdidoEm ? `Marcado como perdido em ${quando(i.perdidoEm)} · ` : '', i.status || 'Parado na agência', i.statusPortal && i.statusPortal !== i.status ? el('small', { class: 'nota' }, ` (${i.statusPortal})`) : null),
             (i.cliente || i.telefone || i.local) ? el('span', { class: 'at-cliente' }, [i.cliente, i.telefone ? `tel. ${i.telefone}` : null, i.local ? `local ${i.local}` : null].filter(Boolean).join(' · ')) : null,
             el('small', { class: 'nota' }, `${TIPO[i.tipo] || i.tipo || ''} · entrou ${quando(i.recebidoEm)}${i.ultimoEm ? ` · última movimentação ${quando(i.ultimoEm)}` : ''}${i.detalhe ? ` · ${i.detalhe}` : ''}`)),
           b);
@@ -69,7 +79,11 @@
     const reportar = ml.filter((i) => /reportar/i.test(i.status || ''));
     const falha = ml.filter((i) => !/reportar/i.test(i.status || '') && /falha na entrega|voltou da rota/i.test(i.status || ''));
     const outros = ml.filter((i) => !reportar.includes(i) && !falha.includes(i));
-    const abas = [['falha', 'Falha na entrega / nova tentativa', falha], ['reportar', 'Vencidos (reportar)', reportar], ['outros', 'Outros', outros]];
+    // Perdidos: perdas oficiais do ML, "Lost" da Shopee, marcados à mão e vencidos para reportar há 7+ dias.
+    const ehPerdido = (i) => i.perdidoEm || /perdid|perda oficial|lost/i.test(`${i.status} ${i.statusPortal || ''}`) || (/reportar/i.test(i.status || '') && (i.dias ?? 0) >= 7);
+    const perdidos = [...ml.filter(ehPerdido).map((i) => ({ ...i, _fonte: 'ml' })), ...dados.shopee.filter(ehPerdido).map((i) => ({ ...i, _fonte: 'shopee' }))];
+    const rs = (dados.resumo && dados.resumo.ml) || {};
+    const abas = [['falha', 'Falha na entrega / nova tentativa', falha], ['reportar', 'Vencidos (reportar)', reportar], ['perdidos', 'Perdidos', perdidos], ['outros', 'Outros', outros]];
     const seletor = el('div', { class: 'at-abas', role: 'tablist', 'aria-label': 'Mercado Livre' },
       abas.map(([id, nome, l]) => el('button', { type: 'button', role: 'tab', class: `at-aba ${abaMl === id ? 'ativa' : ''}`, 'aria-selected': String(abaMl === id), onclick: () => { abaMl = id; desenhar(); } }, `${nome} (${l.length})`)));
     const [, nomeAba, listaAba] = abas.find(([id]) => id === abaMl);
@@ -77,7 +91,8 @@
       bloco('ml', 'Mercado Livre · Pacotes vencidos para reportar', reportar, { filtrar: false, classe: 'at-destaque',
         extra: el('p', { class: 'nota' }, 'Os mesmos da tela “Reportar pacotes” do Mercado Livre Places: escaneie ou reporte cada um.') }),
       filtros,
-      bloco('ml', `Mercado Livre · ${nomeAba}`, listaAba, { filtrar: abaMl === 'outros', extra: seletor }),
+      bloco('ml', `Mercado Livre · ${nomeAba}`, listaAba, { filtrar: abaMl === 'outros', extra: [seletor,
+        abaMl === 'perdidos' ? el('p', { class: 'nota' }, `${rs.perdasPeriodo !== undefined ? `Meu desempenho do ML: ${rs.perdasPeriodo} perda(s) do seu estoque${rs.periodo ? ` (${rs.periodo})` : ''}. ` : ''}Aqui entram as perdas oficiais do ML (a lista de cada quinzena aparece quando ela fecha), os perdidos da Shopee, os vencidos para reportar há 7 dias ou mais e os que você marcar como perdido.`) : null] }),
       retorno(),
       bloco('shopee', 'Shopee', dados.shopee));
     const n = dados.shopee.length + dados.ml.length;

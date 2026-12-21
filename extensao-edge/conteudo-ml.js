@@ -96,6 +96,31 @@
     return itens;
   }
 
+  // Perdas (tela Meu desempenho): número do período atual e a lista de cada quinzena fechada.
+  async function perdas() {
+    const resumo = {}; const itens = [];
+    try {
+      const html = await (await fetch('/performance', { credentials: 'include' })).text();
+      const texto = new DOMParser().parseFromString(html, 'text/html').body.textContent || '';
+      const m = texto.replace(/\s+/g, ' ').match(/Perdas\s*(\d+)\s*do seu estoque/i);
+      const per = texto.replace(/\s+/g, ' ').match(/Indicadores de ([^P]{3,40}?) Pacotes/i);
+      if (m) resumo.perdasPeriodo = m[1];
+      if (per) resumo.periodo = per[1].trim();
+    } catch { /* sem a tela */ }
+    try {
+      const html = await (await fetch('/performance/packages', { credentials: 'include' })).text();
+      const i = html.indexOf('"losses":['); const f = html.indexOf(',"lossMonths"', i);
+      if (i >= 0 && f > i) {
+        const lista = JSON.parse(html.slice(i + 9, f));
+        for (const q of lista) for (const pk of q.packages || []) {
+          const codigo = goboxNormalizar(pk.id || pk.shipment_id || pk.shipmentId || pk.label);
+          if (codigo) itens.push({ codigo, tipo: 'delivery', problema: true, status: 'Perda oficial (Meu desempenho do ML)', detalhe: `Quinzena ${q.start} a ${q.end} de ${q.monthName}`, recebidoEm: pk.inbound_date || pk.date || null });
+        }
+      }
+    } catch { /* formato mudou */ }
+    return { resumo, itens };
+  }
+
   async function ler() {
     const brutos = [];
     const pacotes = new Map();
@@ -118,7 +143,7 @@
       if (proximo === cursor) break;
       cursor = proximo;
     }
-    try { chrome.runtime.sendMessage({ tipo: 'gobox-atencao', fonte: 'ml', itens: atencao(brutos, await paraReportar()) }); } catch (e) { chrome.runtime.sendMessage({ tipo: 'gobox-atencao', fonte: 'ml', itens: [], erro: String((e && e.message) || e).slice(0, 200) }); }
+    try { const perd = await perdas(); const itensAt = atencao(brutos, await paraReportar()); itensAt.push(...perd.itens.filter((p) => !itensAt.some((x) => x.codigo === p.codigo))); chrome.runtime.sendMessage({ tipo: 'gobox-atencao', fonte: 'ml', itens: itensAt, resumo: perd.resumo }); } catch (e) { chrome.runtime.sendMessage({ tipo: 'gobox-atencao', fonte: 'ml', itens: [], erro: String((e && e.message) || e).slice(0, 200) }); }
     let financeiro = null;
     try { financeiro = await lerFinanceiro(); } catch { /* sem o acumulado: segue só com os pacotes */ }
     return { pacotes: [...pacotes.values()], modo: 'estoque', financeiro };

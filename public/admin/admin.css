@@ -568,3 +568,4 @@ a.item-menu { display: flex; align-items: center; gap: 12px; text-decoration: no
 .at-abas { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
 .at-aba { border: 1px solid var(--borda); background: transparent; border-radius: 999px; padding: 6px 12px; font-size: 13px; cursor: pointer; color: inherit; }
 .at-aba.ativa { background: var(--azul); border-color: var(--azul); color: #fff; font-weight: 600; }
+.at-acoes { flex: none; display: flex; flex-direction: column; gap: 6px; }

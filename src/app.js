@@ -791,6 +791,9 @@ function createApp({ config, db, robo = null }) {
   });
 
   admin.get('/atencao', requireAdmin, (req, res) => res.json(require('./atencao').listar(db)));
+  admin.post('/atencao/perdido', requireAdmin, express.json(), (req, res) => {
+    try { res.json(require('./atencao').marcarPerdido(db, req.body || {})); } catch (e) { res.status(e.status || 500).json({ erro: e.message }); }
+  });
   admin.get('/pacotes', requireAdmin, (req, res) => {
     const pageSize = 50;
     const page = Math.max(1, parseInt(req.query.pagina, 10) || 1);
