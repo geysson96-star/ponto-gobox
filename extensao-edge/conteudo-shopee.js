@@ -154,7 +154,11 @@
     } catch { mapaFo = {}; }
     return mapaFo;
   }
-  async function enviarAtencao(naAgencia) {
+  // Retiradas (Self-Collection): status do portal → texto. Lembretes = dias passando; 7 = não retirado no prazo.
+  const NOMES_RETIRADA = { 1: 'Pronto para retirada', 2: '1º lembrete enviado', 3: '2º lembrete enviado', 4: '3º lembrete enviado', 5: '4º lembrete enviado',
+    69: '5º lembrete enviado', 70: '6º lembrete enviado', 71: '7º lembrete enviado', 60: 'Prazo de retirada estendido', 61: 'Prazo estendido: 1º lembrete',
+    62: 'Prazo estendido: 2º lembrete', 63: 'Prazo estendido: 3º lembrete', 7: 'Falha na retirada (prazo vencido)', 8: 'Devolver: não retirado no prazo', 68: 'Retirada em espera', 34: 'Chegou na agência' };
+  async function enviarAtencao(naAgencia, retiradas = []) {
     const nomes = await nomesFo();
     const perdidos = await listar('dropoff', 30, '4').catch(() => []);
     const agora = Date.now() / 1000;
@@ -176,6 +180,25 @@
         telefone: it.sender_phone ? String(it.sender_phone).replace(/\D/g, '').slice(-4) : null,
         local: it.storage_id ? String(it.storage_id).slice(0, 40) : null,
         ultimoEm: Number(it.outbound_time) ? new Date(Number(it.outbound_time) * 1000).toISOString() : null
+      });
+    }
+    // Retiradas com prazo vencido, para devolver, ou já no fim do prazo (4º lembrete em diante).
+    for (const it of retiradas) {
+      const st = Number(it.status);
+      if (![5, 7, 8, 69, 70, 71, 62, 63].includes(st)) continue;
+      const codigo = goboxNormalizar(it.shipment_id || it.scan_tracking_number);
+      if (!codigo || vistos.has(codigo)) continue;
+      vistos.add(codigo);
+      const nome = it.buyer_name || it.recipient_name || it.sender_name;
+      const tel = it.buyer_phone || it.recipient_phone || it.sender_phone;
+      itens.push({
+        codigo, tipo: 'retirada', problema: [7, 8].includes(st),
+        recebidoEm: it.inbound_time ? new Date(Number(it.inbound_time) * 1000).toISOString() : null,
+        ultimoEm: Number(it.outbound_time) ? new Date(Number(it.outbound_time) * 1000).toISOString() : null,
+        status: NOMES_RETIRADA[st] || `Retirada (status ${st})`, detalhe: `retirada:${st}`,
+        cliente: nome ? String(nome).slice(0, 60) : null,
+        telefone: tel ? String(tel).replace(/\D/g, '').slice(-4) : null,
+        local: it.storage_id ? String(it.storage_id).slice(0, 40) : null
       });
     }
     chrome.runtime.sendMessage({ tipo: 'gobox-atencao', fonte: 'shopee', itens });
@@ -205,10 +228,11 @@
     }
 
     // Pacotes para ter atenção: parados há 4 dias ou mais, perdidos (status 4) ou com status de falha.
-    try { await enviarAtencao(naAgencia); } catch (e) { chrome.runtime.sendMessage({ tipo: 'gobox-atencao', fonte: 'shopee', itens: [], erro: String((e && e.message) || e).slice(0, 200) }); }
 
     // Self-Collection, todos os status: do dia 1 do mês (no mínimo 30 dias) até agora.
-    for (const it of await listar('collection', 30, null)) {
+    const retiradas = await listar('collection', 30, null);
+    try { await enviarAtencao(naAgencia, retiradas); } catch (e) { chrome.runtime.sendMessage({ tipo: 'gobox-atencao', fonte: 'shopee', itens: [], erro: String((e && e.message) || e).slice(0, 200) }); }
+    for (const it of retiradas) {
       const [situacao, rotulo] = situacaoRetirada(Number(it.status));
       const dados = {
         situacao, rotulo, tipo: 'retirada',

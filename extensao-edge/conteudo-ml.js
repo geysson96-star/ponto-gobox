@@ -83,12 +83,13 @@
       const dias = rec ? (Date.now() - Date.parse(rec)) / 86400_000 : 0;
       const problemas = [...new Set([it.status, it.subStatus].filter((x) => x && !NORMAIS.has(x)))];
       if (reportar.has(codigo)) problemas.unshift('to_report');
+      // Delivery na agência entra sempre (são os "para distribuir"); os outros, se tiverem problema ou estiverem parados.
       const limite = it.type === 'pick_up' ? 7 : 3;
-      if (!problemas.length && dias < limite) continue;
+      if (!problemas.length && it.type !== 'delivery' && dias < limite) continue;
       const tipo = it.type === 'pick_up' ? 'retirada' : it.type === 'nex' ? 'nex' : it.type === 'drop_off' ? 'devolucao' : 'delivery';
       vistos.add(codigo);
       itens.push({ codigo, tipo, recebidoEm: rec, problema: problemas.length > 0,
-        status: problemas.map((x) => NOMES_ML[x] || x).join(' · ') || 'Parado na agência',
+        status: problemas.map((x) => NOMES_ML[x] || x).join(' · ') || (it.type === 'delivery' ? 'Para distribuir (ainda não saiu em rota)' : 'Parado na agência'),
         detalhe: [it.transaction, it.subStatus].filter(Boolean).join(' / ').slice(0, 120) || null });
     }
     // Da tela "para reportar" que não estão mais no estoque: aparecem do mesmo jeito.
@@ -99,6 +100,10 @@
   // Perdas (tela Meu desempenho): número do período atual e a lista de cada quinzena fechada.
   async function perdas() {
     const resumo = {}; const itens = [];
+    try {
+      const w = await (await fetch('/api/operations/widgets/stock', { credentials: 'include' })).json();
+      for (const k of ['total', 'collect', 'deliver', 'distribute', 'dispatch']) if (w && w[k] !== undefined) resumo[`estoque_${k}`] = w[k];
+    } catch { /* sem o resumo */ }
     try {
       const html = await (await fetch('/performance', { credentials: 'include' })).text();
       const texto = new DOMParser().parseFromString(html, 'text/html').body.textContent || '';

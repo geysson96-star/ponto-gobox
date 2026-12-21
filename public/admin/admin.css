@@ -588,3 +588,15 @@ a.item-menu { display: flex; align-items: center; gap: 12px; text-decoration: no
 @media (max-width: 600px) { .at-item { flex-wrap: wrap; } .at-acoes { flex-direction: row; width: 100%; } .at-acoes .botao { flex: 1; } }
 .at-aviso { font-size: 12px; font-weight: 600; color: #7a1010; }
 .at-cartao .at-abas { flex-wrap: nowrap; }
+.at-empresas { display: flex; gap: 8px; margin-bottom: 12px; }
+.at-empresa { flex: 1; display: inline-flex; justify-content: center; align-items: center; gap: 8px; padding: 12px 14px; border-radius: 14px; border: 2px solid var(--borda); background: var(--fundo, #fff); font-size: 16px; font-weight: 700; color: inherit; cursor: pointer; }
+.at-empresa.ativa { border-color: var(--azul); box-shadow: 0 0 0 3px rgba(0, 24, 102, .12); }
+.at-chips { display: flex; gap: 8px; flex-wrap: wrap; padding: 0 16px 10px; }
+.at-chip { display: flex; align-items: baseline; gap: 6px; padding: 6px 10px; border-radius: 10px; background: rgba(0, 24, 102, .05); font-size: 12px; }
+.at-chip b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.at-chip.ruim { background: #f9bebe; }
+/* abinhas como botões que quebram de linha (todas visíveis no celular) */
+.at-cartao .at-abas { flex-wrap: wrap; gap: 6px; padding: 4px 12px 10px; border-bottom: 1px solid var(--borda); overflow: visible; }
+.at-cartao .at-aba { border: 1px solid var(--borda); border-radius: 999px; padding: 7px 12px; }
+.at-cartao .at-aba.ativa { background: var(--azul); border-color: var(--azul); color: #fff; }
+.at-cartao .at-aba.ativa .at-num { background: rgba(255,255,255,.25); color: #fff; }
