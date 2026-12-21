@@ -54,7 +54,7 @@
       : 'Open API ainda não liberada pela Shopee (opcional). Enquanto isso, as ofertas vêm do portal de afiliados aberto no S23:';
     const st = (b, nome) => (b ? (b.erro ? `${nome}: erro na última busca (${hora(b.em)}): ${b.erro.split('\n')[0]}` : `${nome}: última busca ${hora(b.em)}, ${b.vistas} vistas, ${b.novas} novas na fila.`) : `${nome}: a primeira busca sai em alguns minutos.`);
     $('#ach-shopee-portal-st').textContent = sp.configurada ? '' : st(d.shopeePortalBusca, 'Portal de afiliados');
-    $('#ach-ml-st').textContent = st(d.mlBusca, 'Central de afiliados do ML');
+    $('#ach-ml-st').textContent = `${st(d.mlBusca, 'Mercado Livre')} ${st(d.amazonBusca, 'Amazon (Ofertas do dia)')}`;
     // Fila
     $('#ach-fila').replaceChildren(...(d.fila.length ? d.fila.map((o) => el('li', { class: 'ach-of' },
       o.img ? el('img', { src: o.img, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : el('img', { alt: '' }),

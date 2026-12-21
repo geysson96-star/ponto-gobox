@@ -244,7 +244,7 @@ function resumo(db, agora = Date.now()) {
   const ultimos = db.prepare(`SELECT p.em, p.ok, p.erro, o.titulo, o.loja, o.chave FROM ach_posts p LEFT JOIN ach_ofertas o ON o.chave = p.chave ORDER BY p.id DESC LIMIT 15`).all();
   const hoje = diaLocal(agora);
   const postadosHoje = db.prepare("SELECT COUNT(*) AS n FROM ach_posts WHERE ok = 1 AND em >= ?").get(new Date(Date.parse(`${hoje}T00:00:00-03:00`)).toISOString()).n;
-  return { config: cfg, proximoEm: ler(db, 'proximoEm', 0) || null, porLoja, fila, ultimos, postadosHoje, shopeeApi: infoShopee(db), mlBusca: ler(db, 'mlBusca', null), shopeePortalBusca: ler(db, 'shopeePortalBusca', null) };
+  return { config: cfg, proximoEm: ler(db, 'proximoEm', 0) || null, porLoja, fila, ultimos, postadosHoje, shopeeApi: infoShopee(db), mlBusca: ler(db, 'mlBusca', null), shopeePortalBusca: ler(db, 'shopeePortalBusca', null), amazonBusca: ler(db, 'amazonBusca', null) };
 }
 
 function remover(db, chave) { garantir(db); db.prepare('UPDATE ach_ofertas SET ativo = 0 WHERE chave = ?').run(String(chave)); return { ok: true }; }
@@ -314,6 +314,21 @@ async function buscarMercadoLivre(db, opcoes = {}) {
   }
 }
 
+// Amazon pelas Ofertas do dia (navegador do S23 logado na conta de associado).
+async function buscarAmazonOfertas(db, opcoes = {}) {
+  garantir(db);
+  const jaTem = (chave) => Boolean(db.prepare('SELECT 1 FROM ach_ofertas WHERE chave = ?').get(chave));
+  try {
+    const r0 = await require('./achadinhos-amazon').buscarAmazon({ jaTem, ...opcoes });
+    const r = adicionar(db, r0.ofertas, 'amazon-ofertas');
+    gravar(db, 'amazonBusca', { em: new Date().toISOString(), vistas: r0.vistas, ...r });
+    return r;
+  } catch (e) {
+    gravar(db, 'amazonBusca', { em: new Date().toISOString(), erro: e.message });
+    throw e;
+  }
+}
+
 // Shopee pelo portal de afiliados (sem a Open API), com o navegador do S23 logado.
 async function buscarShopeePeloPortal(db, opcoes = {}) {
   garantir(db);
@@ -340,6 +355,12 @@ function iniciar({ db, dataDir, intervaloShopeeMin = 180, intervaloMlMin = 90 } 
     const h = horaLocal(Date.now()); if (h < 6 || h >= 22 || credShopee()) return; // com a Open API, ela é usada
     try { const r = await buscarShopeePeloPortal(db); console.log(`[achadinhos] Shopee (portal): ${r.novas} nova(s)`); } catch (e) { console.error('[achadinhos] Shopee (portal)', e.message); }
   };
+  const buscaAmazon = async () => {
+    const h = horaLocal(Date.now()); if (h < 6 || h >= 22) return;
+    try { const r = await buscarAmazonOfertas(db); console.log(`[achadinhos] Amazon: ${r.novas} nova(s)`); } catch (e) { console.error('[achadinhos] Amazon', e.message); }
+  };
+  setTimeout(buscaAmazon, 9 * 60_000).unref();
+  setInterval(buscaAmazon, 120 * 60_000).unref();
   setTimeout(buscaShopeePortal, 6 * 60_000).unref();
   setInterval(buscaShopeePortal, 90 * 60_000).unref();
   setTimeout(buscaMl, 3 * 60_000).unref();
@@ -350,4 +371,4 @@ function iniciar({ db, dataDir, intervaloShopeeMin = 180, intervaloMlMin = 90 } 
   return { buscarShopeeAgora: busca, buscarMlAgora: buscaMl };
 }
 
-module.exports = { linkDeAfiliado, buscarShopeePeloPortal, buscarMercadoLivre, garantir, config, salvarConfig, lerPlanilha, adicionar, escolher, texto, proximo, resultado, resumo, remover, configurarShopee, infoShopee, buscarShopee, iniciar, _set: (d) => { pastaDados = d; } };
+module.exports = { buscarAmazonOfertas, linkDeAfiliado, buscarShopeePeloPortal, buscarMercadoLivre, garantir, config, salvarConfig, lerPlanilha, adicionar, escolher, texto, proximo, resultado, resumo, remover, configurarShopee, infoShopee, buscarShopee, iniciar, _set: (d) => { pastaDados = d; } };
