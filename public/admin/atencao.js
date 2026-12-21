@@ -38,16 +38,32 @@
           el('div', { class: 'at-dias' }, el('b', {}, i.dias ?? '?'), el('small', {}, i.dias === 1 ? 'dia' : 'dias')),
           el('div', { class: 'at-info' }, el('code', {}, i.codigo),
             el('span', { class: 'at-status' }, i.status || 'Parado na agência', i.statusPortal && i.statusPortal !== i.status ? el('small', { class: 'nota' }, ` (${i.statusPortal})`) : null),
-            el('small', { class: 'nota' }, `${TIPO[i.tipo] || i.tipo || ''} · entrou ${quando(i.recebidoEm)}${i.detalhe ? ` · ${i.detalhe}` : ''}`)),
+            (i.cliente || i.telefone || i.local) ? el('span', { class: 'at-cliente' }, [i.cliente, i.telefone ? `tel. ${i.telefone}` : null, i.local ? `local ${i.local}` : null].filter(Boolean).join(' · ')) : null,
+            el('small', { class: 'nota' }, `${TIPO[i.tipo] || i.tipo || ''} · entrou ${quando(i.recebidoEm)}${i.ultimoEm ? ` · última movimentação ${quando(i.ultimoEm)}` : ''}${i.detalhe ? ` · ${i.detalhe}` : ''}`)),
           b);
       })) : el('p', { class: 'nota' }, 'Nada para conferir agora. 👍'));
+  }
+  // Retorno dos motoristas do ML: falhas de cada dia x pacotes que voltaram para a agência.
+  function retorno() {
+    const dias = dados.retornoMl || [];
+    const dataBr = (d) => d.split('-').reverse().slice(0, 2).join('/');
+    return el('section', { class: 'tabela-bloco at-bloco' },
+      el('div', { class: 'at-topo' }, el('h2', {}, 'Retorno dos motoristas (Mercado Livre)'),
+        el('span', { class: 'nota' }, 'Falhas da rota que tinham que voltar para a agência, últimos 7 dias')),
+      dias.length ? el('ul', { class: 'at-lista' }, dias.map((d) => el('li', { class: `at-item ${d.faltam ? 'grave' : ''}` },
+        el('div', { class: 'at-dias' }, el('b', {}, d.faltam), el('small', {}, d.faltam ? 'faltam' : 'ok')),
+        el('div', { class: 'at-info' },
+          el('span', { class: 'at-status' }, `${dataBr(d.dia)} · ${d.esperado} falha(s) para voltar · ${d.voltaram} voltaram${d.faltam ? ` · faltam ${d.faltam}` : ' · tudo voltou'}`),
+          el('small', { class: 'nota' }, [Object.entries(d.porMotorista).map(([m, n]) => `${m}: ${n} falha(s)`).join(' · '),
+            d.entreguesDepois ? `${d.entreguesDepois} entregue(s) depois em outra rota` : null,
+            d.semBaixa ? `${d.semBaixa} sem baixa` : null].filter(Boolean).join(' · ')))))) : el('p', { class: 'nota' }, 'Sem rotas do Mercado Livre lidas nos últimos 7 dias.'));
   }
   function desenhar() {
     if (!dados) return;
     const filtros = el('div', { class: 'at-filtros', role: 'group', 'aria-label': 'Parados há' },
       el('span', { class: 'nota' }, 'Parados há:'),
       [3, 4, 5, 7].map((d) => el('button', { type: 'button', class: `botao ${d === minimo ? '' : 'secundario'}`, 'aria-pressed': String(d === minimo), onclick: () => { minimo = d; desenhar(); } }, `${d}+ dias`)));
-    $('#at-lista').replaceChildren(filtros, bloco('shopee', 'Shopee', dados.shopee), bloco('ml', 'Mercado Livre', dados.ml));
+    $('#at-lista').replaceChildren(filtros, bloco('shopee', 'Shopee', dados.shopee), bloco('ml', 'Mercado Livre', dados.ml), retorno());
     const n = dados.shopee.length + dados.ml.length;
     const c = $('#contador-atencao'); if (c) { c.textContent = String(n); c.hidden = !n; }
   }

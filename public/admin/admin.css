@@ -563,3 +563,4 @@ a.item-menu { display: flex; align-items: center; gap: 12px; text-decoration: no
 .at-info code { font-size: 15px; font-weight: 700; word-break: break-all; }
 .at-status { font-weight: 600; }
 .at-copiar { flex: none; padding: 6px 10px; font-size: 13px; }
+.at-cliente { font-size: 13px; }

@@ -171,7 +171,11 @@
       itens.push({
         codigo, tipo: 'drop_off', problema: falha, recebidoEm: it.inbound_time ? new Date(Number(it.inbound_time) * 1000).toISOString() : null,
         status: Number(it.status) === 4 ? 'Lost in SP (perdido na agência)' : (nome || `status ${it.fo_status}`),
-        detalhe: it.scan_tracking_number && it.scan_tracking_number !== it.shipment_id ? `Etiqueta ${String(it.scan_tracking_number).slice(0, 30)}` : null
+        detalhe: it.scan_tracking_number && it.scan_tracking_number !== it.shipment_id ? `Etiqueta ${String(it.scan_tracking_number).slice(0, 30)}` : null,
+        cliente: it.sender_name ? String(it.sender_name).slice(0, 60) : null,
+        telefone: it.sender_phone ? String(it.sender_phone).replace(/\D/g, '').slice(-4) : null,
+        local: it.storage_id ? String(it.storage_id).slice(0, 40) : null,
+        ultimoEm: Number(it.outbound_time) ? new Date(Number(it.outbound_time) * 1000).toISOString() : null
       });
     }
     chrome.runtime.sendMessage({ tipo: 'gobox-atencao', fonte: 'shopee', itens });
