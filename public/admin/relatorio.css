@@ -67,3 +67,6 @@ th.grupo { text-align: center; border-bottom: 0; padding-bottom: 0; }
   .bloco { break-inside: avoid; }
 }
 .barra-acoes [hidden] { display: none; }
+
+tr.pico td { font-weight: 700; background: #fff4e5; }
+.barra { display: inline-block; height: 10px; min-width: 2px; border-radius: 3px; background: #001866; vertical-align: middle; }

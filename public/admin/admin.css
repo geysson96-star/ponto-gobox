@@ -671,3 +671,11 @@ a.item-menu { display: flex; align-items: center; gap: 12px; text-decoration: no
 .dia-medida { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--superficie, #eef0f5); gap: 2px; }
 .dia-medida button { border: 0; background: transparent; font: inherit; font-size: 14px; font-weight: 600; padding: 7px 14px; border-radius: 999px; color: var(--texto-2); cursor: pointer; }
 .dia-medida button[aria-selected="true"] { background: var(--branco, #fff); color: var(--azul); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+
+.rp-picos { margin-top: 14px; }
+.rp-horas { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.rp-horas li { display: grid; grid-template-columns: 38px 1fr 48px; align-items: center; gap: 8px; font-size: 13px; }
+.rp-horas i { display: block; height: 12px; border-radius: 4px; background: var(--azul); opacity: .55; }
+.rp-horas li.pico i { opacity: 1; background: #f57c2b; }
+.rp-horas li.pico span, .rp-horas li.pico b { font-weight: 700; }
+.rp-horas b { text-align: right; font-weight: 500; }

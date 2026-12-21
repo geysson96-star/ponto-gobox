@@ -205,6 +205,40 @@ function garantirIndicesRelatorio(db) {
   } catch { /* sem tabela de pacotes (testes) */ }
 }
 
+// Horários de pico: a que horas os pacotes chegam na agência (por empresa) e a que horas os compradores
+// vêm retirar, no horário da Bahia, e o movimento por dia da semana. Só conta quem tem hora de verdade
+// (recebido_em vindo do portal), não a hora em que o sistema viu o pacote.
+const DIAS_SEMANA = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+function picos(db, ini, fim) {
+  const horas = Array.from({ length: 24 }, (_, h) => ({ h, shopee: 0, ml: 0, correios: 0, total: 0, retiradas: 0 }));
+  const semana = DIAS_SEMANA.map((nome, d) => ({ d, nome, entraram: 0, retiradas: 0, dias: 0 }));
+  try {
+    for (const r of db.prepare(`SELECT source AS f, CAST(strftime('%H', datetime(recebido_em, '-3 hours')) AS INTEGER) AS h,
+        CAST(strftime('%w', datetime(recebido_em, '-3 hours')) AS INTEGER) AS w, COUNT(*) AS n FROM packages
+        WHERE recebido_em >= ? AND recebido_em < ? AND (volume IS NULL OR volume = 'shipment') GROUP BY 1, 2, 3`).all(ini, fim)) {
+      if (r.h === null || !horas[r.h]) continue;
+      if (horas[r.h][r.f] !== undefined) horas[r.h][r.f] += r.n;
+      horas[r.h].total += r.n; semana[r.w].entraram += r.n;
+    }
+    for (const r of db.prepare(`SELECT CAST(strftime('%H', datetime(saida_em, '-3 hours')) AS INTEGER) AS h,
+        CAST(strftime('%w', datetime(saida_em, '-3 hours')) AS INTEGER) AS w, COUNT(*) AS n FROM packages
+        WHERE tipo = 'retirada' AND situacao = 'retirado' AND saida_em >= ? AND saida_em < ? GROUP BY 1, 2`).all(ini, fim)) {
+      if (r.h === null || !horas[r.h]) continue;
+      horas[r.h].retiradas += r.n; semana[r.w].retiradas += r.n;
+    }
+  } catch { /* sem tabela de pacotes */ }
+  // Quantas vezes cada dia da semana aparece no período (para a média).
+  for (let t = Date.parse(ini); t < Date.parse(fim); t += DIA) semana[new Date(t - 3 * 3600_000 + 12 * 3600_000).getUTCDay()].dias += 1;
+  for (const w of semana) { w.mediaEntraram = w.dias ? Math.round(w.entraram / w.dias) : 0; w.mediaRetiradas = w.dias ? Math.round(w.retiradas / w.dias) : 0; }
+  const balcao = (x) => x.total + x.retiradas;
+  const top = [...horas].filter((x) => balcao(x) > 0).sort((a, b) => balcao(b) - balcao(a)).slice(0, 3).map((x) => x.h);
+  const topEmp = {};
+  for (const f of ['shopee', 'ml', 'correios']) { const m = [...horas].sort((a, b) => b[f] - a[f])[0]; topEmp[f] = m && m[f] ? m.h : null; }
+  const topRet = [...horas].sort((a, b) => b.retiradas - a.retiradas)[0];
+  const diaForte = [...semana].sort((a, b) => (b.mediaEntraram + b.mediaRetiradas) - (a.mediaEntraram + a.mediaRetiradas))[0];
+  return { horas, semana, top, porEmpresa: topEmp, retiradas: topRet && topRet.retiradas ? topRet.h : null, diaMaisForte: diaForte && (diaForte.entraram || diaForte.retiradas) ? diaForte.nome : null };
+}
+
 function relatorio(db, de, ate) {
   garantir(db); garantirMarcas(db); garantirHist(db); garantirIndicesRelatorio(db);
   const ini = new Date(`${de}T00:00:00-03:00`).toISOString();
@@ -252,7 +286,7 @@ function relatorio(db, de, ate) {
       for (const r of qSai.all(a0, a1)) (serie[k] = serie[k] || {})[r.f] = { ...(serie[k][r.f] || {}), sairam: r.n };
     }
   } catch { /* sem tabela de pacotes */ }
-  return { de, ate, empresas, porMes, serie: Object.keys(serie).sort().map((k) => ({ k, ...serie[k] })) };
+  return { de, ate, empresas, porMes, picos: picos(db, ini, fim), serie: Object.keys(serie).sort().map((k) => ({ k, ...serie[k] })) };
 }
 
-module.exports = { garantir, registrar, listar, retornoMl, marcarPerdido, resolver, relatorio, categoria };
+module.exports = { garantir, registrar, listar, retornoMl, marcarPerdido, resolver, relatorio, picos, categoria };

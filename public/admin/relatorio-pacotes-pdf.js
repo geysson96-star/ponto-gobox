@@ -57,6 +57,20 @@
         ${d.serie.map((l) => { const te = EMP.reduce((t, e) => t + ((l[e.id] && l[e.id].entraram) || 0), 0); const ts = EMP.reduce((t, e) => t + ((l[e.id] && l[e.id].sairam) || 0), 0);
           return `<tr><td>${rotulo(l.k)}</td>${EMP.map((e) => `<td>${num(l[e.id] && l[e.id].entraram)}</td><td>${num(l[e.id] && l[e.id].sairam)}</td>`).join('')}<td><b>${num(te)}</b></td><td><b>${num(ts)}</b></td></tr>`; }).join('')}
       </tbody></table></div></section>` : '';
+    // Horários de pico (hora da Bahia): chegada por empresa e retiradas dos compradores.
+    const pc = d.picos;
+    const faixa = pc ? pc.horas.filter((x) => x.h >= 6 && x.h <= 22) : [];
+    const maxH = Math.max(1, ...faixa.map((x) => x.total + x.retiradas));
+    const hh = (h) => (h === null || h === undefined ? '—' : `${String(h).padStart(2, '0')}h`);
+    const picos = pc && faixa.some((x) => x.total || x.retiradas) ? `<section class="bloco quebra">
+      <h2>Horários de pico</h2>
+      <p class="sub">Mais movimento no balcão: <b>${pc.top.map(hh).join(', ')}</b> · Shopee ${hh(pc.porEmpresa.shopee)} · Mercado Livre ${hh(pc.porEmpresa.ml)} · Correios ${hh(pc.porEmpresa.correios)} · Retiradas ${hh(pc.retiradas)}${pc.diaMaisForte ? ` · Dia mais forte: ${esc(pc.diaMaisForte)}` : ''}</p>
+      <table><thead><tr><th>Hora</th><th>Shopee</th><th>Mercado Livre</th><th>Correios</th><th>Retiradas</th><th>Movimento</th></tr></thead><tbody>
+        ${faixa.map((x) => `<tr${pc.top.includes(x.h) ? ' class="pico"' : ''}><td>${hh(x.h)}</td><td>${num(x.shopee)}</td><td>${num(x.ml)}</td><td>${num(x.correios)}</td><td>${num(x.retiradas)}</td><td><span class="barra" style="width:${Math.round(((x.total + x.retiradas) / maxH) * 100)}%"></span></td></tr>`).join('')}
+      </tbody></table>
+      <table><thead><tr><th>Dia da semana</th><th>Chegam (média)</th><th>Retiradas (média)</th></tr></thead><tbody>
+        ${pc.semana.map((w) => `<tr><td>${esc(w.nome)}</td><td>${num(w.mediaEntraram)}</td><td>${num(w.mediaRetiradas)}</td></tr>`).join('')}
+      </tbody></table></section>` : '';
     $('#folha').innerHTML = `
       <header class="cab">
         <div><img src="/assets/wordmark.webp" alt="GoBox"><h1>Relatório de pacotes</h1></div>
@@ -71,6 +85,7 @@
         <div class="kpi"><small>Perdidos</small><b>${num(tot.perdidos)}</b><span>no período</span></div>
       </div>
       ${EMP.map(empresa).join('')}
+      ${picos}
       ${serie}
       <footer class="rodape"><span>GoBox · Tobias Barreto/SE</span><span>${esc(location.host)}</span></footer>`;
     document.title = `Relatório de pacotes ${dataBr(d.de)} a ${dataBr(d.ate)} · GoBox`;

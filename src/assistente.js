@@ -129,6 +129,14 @@ function contexto(db, fontes) {
     return { semana: s.semana, valores: s.config, porEntregador: s.linhas.map((l) => ({ nome: l.nome, levou: l.levou, entregues: l.entregues, voltaram: l.voltaram, emRota: l.emRota, aPagar: l.aPagar, pagoEm: l.pagoEm })),
       total: s.total, conferenciaHoje: { ...s.conferencia, semEntregador: s.conferencia.semEntregador.length, naoEncontrados: s.conferencia.naoEncontrados.length, voltaram: s.conferencia.voltaram.length } };
   });
+  tentar('horariosDePicoUltimos30Dias', () => {
+    const fim = new Date(); const ini = new Date(fim.getTime() - 30 * 86400_000);
+    const p = require('./atencao').picos(db, ini.toISOString(), fim.toISOString());
+    return { horasMaisMovimentadasNoBalcao: p.top.map((h) => `${h}h`), picoPorEmpresa: Object.fromEntries(Object.entries(p.porEmpresa).map(([k, h]) => [k, h === null ? null : `${h}h`])),
+      picoDasRetiradas: p.retiradas === null ? null : `${p.retiradas}h`, diaDaSemanaMaisForte: p.diaMaisForte,
+      porHora: p.horas.filter((x) => x.total || x.retiradas).map((x) => ({ hora: `${x.h}h`, chegaram: x.total, shopee: x.shopee, mercadoLivre: x.ml, correios: x.correios, retiradas: x.retiradas })),
+      mediaPorDiaDaSemana: p.semana.map((w) => ({ dia: w.nome, chegam: w.mediaEntraram, retiradas: w.mediaRetiradas })) };
+  });
   tentar('pacotesNaAgencia', () => Object.fromEntries(db.prepare('SELECT source, COUNT(*) n FROM packages WHERE active = 1 GROUP BY source').all().map((r) => [r.source, r.n])));
   tentar('portais', () => (fontes ? fontes() : []).map((f) => ({ nome: f.name, situacao: f.state, ultimaLeitura: f.lastSuccessAt })));
   tentar('sacasHoje', () => {

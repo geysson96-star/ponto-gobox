@@ -48,7 +48,21 @@
         Object.keys(e.atencao).length ? el('ul', { class: 'rp-lista' }, el('li', { class: 'rp-sub' }, 'Passaram pela Atenção'),
           Object.values(e.atencao).map((a) => el('li', {}, el('span', {}, a.nome), el('b', {}, `${num(a.entraram)}`), el('small', {}, `${num(a.resolvidos)} resolvidos${a.noPainel ? ` (${a.noPainel} à mão)` : ''} · ${num(a.abertos)} em aberto`)))) : el('p', { class: 'nota' }, 'Nada passou pela Atenção neste período.'),
         e.perdidos.length ? el('details', { class: 'rp-perd' }, el('summary', {}, `Ver os ${e.perdidos.length} perdidos`),
-          el('ul', {}, e.perdidos.map((p) => el('li', {}, el('code', {}, p.codigo), ` · ${p.status || ''} · desde ${new Date(p.entrou_em).toLocaleDateString('pt-BR')}${p.saiu_em ? ` · ${p.como}` : ' · em aberto'}`)))) : null))));
+          el('ul', {}, e.perdidos.map((p) => el('li', {}, el('code', {}, p.codigo), ` · ${p.status || ''} · desde ${new Date(p.entrou_em).toLocaleDateString('pt-BR')}${p.saiu_em ? ` · ${p.como}` : ' · em aberto'}`)))) : null))),
+      picos(d.picos));
+  }
+  // Horários de pico do período (hora da Bahia): barras por hora, das 6h às 22h.
+  function picos(pc) {
+    if (!pc) return null;
+    const faixa = pc.horas.filter((x) => x.h >= 6 && x.h <= 22);
+    if (!faixa.some((x) => x.total || x.retiradas)) return null;
+    const max = Math.max(1, ...faixa.map((x) => x.total + x.retiradas));
+    const hh = (h) => (h === null || h === undefined ? '—' : `${String(h).padStart(2, '0')}h`);
+    return el('article', { class: 'rp-emp rp-picos' },
+      el('h3', {}, 'Horários de pico'),
+      el('p', { class: 'nota' }, `Mais movimento: ${pc.top.map(hh).join(', ')} · Shopee ${hh(pc.porEmpresa.shopee)} · ML ${hh(pc.porEmpresa.ml)} · Correios ${hh(pc.porEmpresa.correios)} · retiradas ${hh(pc.retiradas)}${pc.diaMaisForte ? ` · dia mais forte: ${pc.diaMaisForte}` : ''}`),
+      el('ul', { class: 'rp-horas' }, faixa.map((x) => el('li', { class: pc.top.includes(x.h) ? 'pico' : '', title: `${hh(x.h)}: ${num(x.total)} chegaram (Shopee ${num(x.shopee)}, ML ${num(x.ml)}, Correios ${num(x.correios)}) · ${num(x.retiradas)} retiradas` },
+        el('span', {}, hh(x.h)), el('i', { style: `width:${Math.max(1, Math.round(((x.total + x.retiradas) / max) * 100))}%` }), el('b', {}, num(x.total + x.retiradas))))));
   }
   for (const b of document.querySelectorAll('.rp-per')) b.addEventListener('click', () => carregar(b.dataset.per).catch(() => {}));
   let aberto = false;

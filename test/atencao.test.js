@@ -78,3 +78,19 @@ test('relatório: série por dia e por mês no horário da Bahia', () => {
   assert.deepEqual(ano.serie.map((x) => x.k), ['2026-11', '2026-12']);
   assert.equal(ano.empresas.ml.entraram.delivery, 1);
 });
+
+test('relatório: horários de pico por hora (Bahia) e por dia da semana', () => {
+  const os = require('node:os'); const path = require('node:path'); const fs = require('node:fs');
+  const db = require('../src/db').openDb(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pico')), 'x.sqlite'));
+  const ins = db.prepare('INSERT INTO packages (source, code, first_seen_at, last_updated_at, tipo, recebido_em, saida_em, situacao) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+  for (let i = 0; i < 5; i += 1) ins.run('shopee', `S${i}`, 'x', 'x', 'drop_off', '2026-12-14T13:30:00Z', null, 'na_agencia'); // seg 10h30 na Bahia
+  ins.run('ml', 'M1', 'x', 'x', 'delivery', '2026-12-14T19:10:00Z', null, 'na_agencia'); // 16h
+  ins.run('ml', 'M2', 'x', 'x', 'delivery', '2026-12-14T19:40:00Z', null, 'na_agencia');
+  ins.run('ml', 'R1', 'x', 'x', 'retirada', '2026-12-10T12:00:00Z', '2026-12-15T20:00:00Z', 'retirado'); // retirou ter 17h
+  const r = at.relatorio(db, '2026-12-01', '2026-12-21');
+  assert.equal(r.picos.top[0], 10);
+  assert.equal(r.picos.horas[10].shopee, 5);
+  assert.equal(r.picos.porEmpresa.ml, 16);
+  assert.equal(r.picos.retiradas, 17);
+  assert.equal(r.picos.diaMaisForte, 'Segunda');
+});
