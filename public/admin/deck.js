@@ -106,8 +106,14 @@
       if (!j.online) return ['erro', 'caiu'];
       const t = svc(d, 'tunel-midia'); return t && t.online ? ['ok', 'no ar'] : ['alerta', 'só na rede de casa'];
     } },
+    { id: 'achadinhos', nome: 'Achadinhos', icone: 'loja', cor: 'azul', link: '/admin/achadinhos.html', estado: (d) => {
+      const a = d.achadinhos; if (!a) return ['alerta', 'sem dados'];
+      if (!a.ativo) return ['alerta', 'desligado'];
+      if (a.falhou) return ['erro', 'última falhou'];
+      return [a.fila ? 'ok' : 'alerta', `${a.hoje} hoje · ${a.fila} na fila`];
+    } },
     { id: 'loja', nome: 'Lojas Shopee', icone: 'loja', cor: 'shopee', link: '/admin/lojas.html', estado: (d) => {
-      const l = d.lojasShopee; if (!l || !l.configurado) return ['alerta', 'falta ligar o app'];
+      const l = d.lojasShopee; if (!l) return ['alerta', 'sem dados'];
       if (!l.lojas.length) return ['alerta', 'nenhuma loja'];
       if (l.lojas.some((x) => x.erro)) return ['erro', 'loja com erro'];
       const v = l.lojas.reduce((a, x) => a + ((x.vendasHoje && x.vendasHoje.qtd) || 0), 0);

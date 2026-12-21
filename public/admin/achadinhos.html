@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#001866">
+<meta name="robots" content="noindex, nofollow">
+<title>Achadinhos do Dia · GoBox</title>
+<link rel="icon" href="/assets/cubo.png">
+<link rel="stylesheet" href="/admin/servidor.css?v=3">
+<link rel="stylesheet" href="/admin/deck.css?v=11">
+<link rel="stylesheet" href="/admin/lojas.css?v=2">
+<link rel="stylesheet" href="/admin/achadinhos.css?v=1">
+<script src="/voltar-deck.js?v=1" defer></script>
+<script src="/admin/achadinhos.js?v=1" defer></script>
+</head>
+<body class="lj-corpo">
+<header class="lj-topo">
+  <div><h1>Achadinhos do Dia</h1><p class="lj-sub">Ofertas de afiliado postadas sozinhas no grupo do WhatsApp, com foto.</p></div>
+  <div class="lj-topo-acoes">
+    <label class="ach-liga"><input type="checkbox" id="ach-ativo"><span class="ach-trilho" aria-hidden="true"></span><span id="ach-ativo-txt">Desligado</span></label>
+    <button type="button" id="ach-agora" class="botao secundario">Postar agora</button>
+  </div>
+</header>
+<p id="ach-aviso" class="lj-aviso" hidden></p>
+
+<section class="ach-status" id="ach-status" aria-live="polite"></section>
+
+<section class="lj-config">
+  <h2>Abastecer ofertas</h2>
+  <div class="ach-fontes">
+    <div class="ach-fonte">
+      <h3><span class="ach-dot shopee"></span>Shopee automática</h3>
+      <p class="lj-sub" id="ach-shopee-st">Busca os mais vendidos e os de maior comissão a cada 3 horas, já com o seu link de afiliado.</p>
+      <form id="ach-shopee-form" class="lj-form" hidden>
+        <p class="lj-sub">No <a href="https://affiliate.shopee.com.br/open_api" target="_blank" rel="noopener">painel de afiliados da Shopee › Open API</a>, copie o App ID e a chave secreta (App Secret).</p>
+        <label>App ID <input id="ach-appid" inputmode="numeric" autocomplete="off" required></label>
+        <label>Chave secreta (App Secret) <input id="ach-segredo" type="password" autocomplete="off" required></label>
+        <button class="botao" type="submit">Salvar e buscar ofertas</button>
+      </form>
+      <button type="button" id="ach-shopee-buscar" class="botao secundario" hidden>Buscar ofertas agora</button>
+    </div>
+    <div class="ach-fonte">
+      <h3><span class="ach-dot outras"></span>Planilhas e links</h3>
+      <p class="lj-sub">Mercado Livre, Amazon, Shein, AliExpress, cupons: envie a planilha (CSV) do painel de afiliados ou cole os links de afiliado, um por linha.</p>
+      <input type="file" id="ach-arquivo" accept=".csv,.txt,text/csv,text/plain" multiple>
+      <textarea id="ach-links" rows="3" placeholder="https://meli.la/...&#10;https://amzn.to/..."></textarea>
+      <button type="button" id="ach-importar" class="botao">Adicionar à fila</button>
+    </div>
+  </div>
+</section>
+
+<section class="lj-config">
+  <h2>Próximas ofertas</h2>
+  <p class="lj-sub">As melhores primeiro (desconto, vendas e comissão), alternando as lojas. Sem ofertas novas, o robô repete as mais antigas.</p>
+  <ul class="ach-fila" id="ach-fila"></ul>
+</section>
+
+<section class="lj-config">
+  <h2>Horários</h2>
+  <form id="ach-config" class="ach-cfg">
+    <label>Postar a cada <input id="ach-min" type="number" min="10" max="240"> a <input id="ach-max" type="number" min="10" max="360"> min</label>
+    <label>Das <input id="ach-inicio" type="number" min="0" max="23"> h às <input id="ach-fim" type="number" min="1" max="24"> h</label>
+    <label>Cupons às <input id="ach-cupons" placeholder="12, 19"> h</label>
+    <button class="botao secundario" type="submit">Salvar horários</button>
+  </form>
+</section>
+
+<section class="lj-config">
+  <h2>Últimas postagens</h2>
+  <ul class="ach-ultimos" id="ach-ultimos"></ul>
+</section>
+</body>
+</html>

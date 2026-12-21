@@ -50,7 +50,7 @@ function createApp({ config, db, robo = null }) {
       useDefaults: true,
       directives: {
         'default-src': ["'self'"],
-        'img-src': ["'self'", 'data:', 'https://*.susercontent.com'],
+        'img-src': ["'self'", 'data:', 'https://*.susercontent.com', 'https://*.mlstatic.com', 'https://*.media-amazon.com', 'https://*.ltwebstatic.com', 'https://*.alicdn.com'],
         'script-src': ["'self'"],
         'style-src': ["'self'"],
         'form-action': ["'self'"],
@@ -267,6 +267,18 @@ function createApp({ config, db, robo = null }) {
     res.json({ situacao: a.situacao });
   });
 
+  // Achadinhos do Dia: o robô pergunta se é hora de postar uma oferta no grupo e depois confirma.
+  const achadinhos = require('./achadinhos');
+  const achRobo = process.env.NODE_ENV === 'test' ? null : achadinhos.iniciar({ db, dataDir: config.DATA_DIR });
+  app.post('/api/achadinhos/proximo', extensaoLimiter, exigirChaveExtensao, (req, res) => {
+    const o = achadinhos.proximo(db);
+    if (!o) return res.status(204).end();
+    res.json(o);
+  });
+  app.post('/api/achadinhos/resultado', extensaoLimiter, exigirChaveExtensao, express.json(), (req, res) => {
+    const b = req.body || {};
+    res.json(achadinhos.resultado(db, String(b.chave || ''), { ok: b.ok === true, erro: b.erro }));
+  });
   // Robô do WhatsApp (roda no mesmo celular): resposta automática ao cliente, só com dados públicos.
   app.post('/api/robo/responder', extensaoLimiter, exigirChaveExtensao, async (req, res) => {
     try { res.json(await require('./atendimento').responder(db, req.body || {})); }
@@ -537,6 +549,7 @@ function createApp({ config, db, robo = null }) {
     s.negocio = negocio;
     try { s.instagram = app.locals.instagram.situacao(); } catch { s.instagram = null; }
     try { s.lojasShopee = { configurado: app.locals.lojasShopee.configurado(), lojas: app.locals.lojasShopee.lojas() }; } catch { s.lojasShopee = null; }
+    try { const r = require('./achadinhos').resumo(db); s.achadinhos = { ativo: r.config.ativo, hoje: r.postadosHoje, fila: Object.values(r.porLoja).reduce((t, l) => t + l.novas, 0), falhou: r.ultimos.length > 0 && !r.ultimos[0].ok }; } catch { s.achadinhos = null; }
     try { s.pedidosPendentes = require('./pedidos').listar(config.DATA_DIR).filter((p) => p.status === 'pendente' || p.status === 'fazendo').length; } catch { s.pedidosPendentes = 0; }
     try {
       const st = JSON.parse(require('fs').readFileSync(require('path').join(config.DATA_DIR, 'robo-whatsapp-status.json'), 'utf8'));
@@ -790,6 +803,29 @@ function createApp({ config, db, robo = null }) {
     res.json({ fontes: allSourceStatus(db), agora: new Date().toISOString() });
   });
 
+  // Painel dos Achadinhos.
+  admin.get('/achadinhos', requireAdmin, (req, res) => res.json(require('./achadinhos').resumo(db)));
+  admin.put('/achadinhos/config', requireAdmin, express.json(), (req, res) => res.json(require('./achadinhos').salvarConfig(db, req.body || {})));
+  admin.post('/achadinhos/importar', requireAdmin, express.text({ type: '*/*', limit: '4mb' }), (req, res) => {
+    const ach = require('./achadinhos');
+    const lista = ach.lerPlanilha(String(req.body || ''));
+    if (!lista.length) return res.status(400).json({ erro: 'Não encontrei ofertas nessa planilha. Use o CSV do painel de afiliados ou uma lista de links (um por linha).' });
+    res.json({ lidas: lista.length, ...ach.adicionar(db, lista, String(req.query.origem || 'planilha').slice(0, 40)) });
+  });
+  admin.delete('/achadinhos/oferta', requireAdmin, (req, res) => res.json(require('./achadinhos').remover(db, String(req.query.chave || ''))));
+  admin.post('/achadinhos/shopee', requireAdmin, express.json(), (req, res) => {
+    try { res.json(require('./achadinhos').configurarShopee((req.body || {}).appId, (req.body || {}).segredo)); }
+    catch (e) { res.status(e.status || 500).json({ erro: e.message }); }
+  });
+  admin.post('/achadinhos/shopee/buscar', requireAdmin, async (req, res) => {
+    try { res.json(await require('./achadinhos').buscarShopee(db)); } catch (e) { res.status(502).json({ erro: e.message }); }
+  });
+  admin.post('/achadinhos/postar-agora', requireAdmin, (req, res) => {
+    require('./achadinhos').salvarConfig(db, {});
+    const ach = require('./achadinhos');
+    db.prepare("INSERT OR REPLACE INTO ach_estado (k, v) VALUES ('proximoEm', '0')").run();
+    res.json({ ok: true, config: ach.config(db) });
+  });
   admin.get('/atencao', requireAdmin, (req, res) => res.json(require('./atencao').listar(db)));
   admin.post('/atencao/perdido', requireAdmin, express.json(), (req, res) => {
     try { res.json(require('./atencao').marcarPerdido(db, req.body || {})); } catch (e) { res.status(e.status || 500).json({ erro: e.message }); }

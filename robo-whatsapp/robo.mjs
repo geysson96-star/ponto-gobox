@@ -241,6 +241,31 @@ http.createServer((req, res) => {
     } catch (e) { responder(500, { erro: e.message }); }
   });
 }).listen(Number(process.env.ROBO_PORTA || 3901), '127.0.0.1');
+// ---------- 3) Achadinhos do Dia: posta a oferta que o site mandar, no grupo pelo endereço (jid) ----------
+let enviandoAch = false;
+async function cicloAchadinhos() {
+  if (!conectado || enviandoAch) return;
+  enviandoAch = true;
+  let a = null;
+  try {
+    a = await site('/api/achadinhos/proximo');
+    if (!a) return;
+    try { await sock.groupMetadata(a.grupo); } catch { throw new Error('Este WhatsApp não está no grupo dos Achadinhos.'); }
+    let enviado = false;
+    if (a.imagem) {
+      try { await sock.sendMessage(a.grupo, { image: { url: a.imagem }, caption: a.texto }); enviado = true; }
+      catch (e) { log('[achadinhos] imagem falhou, vai só o texto:', e.message); }
+    }
+    if (!enviado) await sock.sendMessage(a.grupo, { text: a.texto });
+    await site('/api/achadinhos/resultado', { chave: a.chave, ok: true });
+    log(`[achadinhos] oferta postada (${a.loja})`);
+  } catch (e) {
+    log('[achadinhos] falhou:', e.message);
+    if (a) await site('/api/achadinhos/resultado', { chave: a.chave, ok: false, erro: e.message }).catch(() => {});
+  } finally { enviandoAch = false; }
+}
+
 iniciar();
 setInterval(cicloSacas, 15_000);
+setInterval(cicloAchadinhos, 60_000);
 log(`Robô iniciado. Atendimento ${ATENDER ? 'LIGADO (só números fora da agenda)' : 'desligado'} · grupos: ${GRUPOS.delivery} / ${GRUPOS.nex}`);
