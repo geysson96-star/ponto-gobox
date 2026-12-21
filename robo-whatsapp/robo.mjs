@@ -268,7 +268,7 @@ async function cicloAchadinhos() {
   } finally { enviandoAch = false; }
 }
 
-// ---------- 4) resumo diário para o grupo dos colaboradores ----------
+// ---------- 4) resumo diário para o grupo dos colaboradores (aba Sacas do painel) ----------
 let enviandoEquipe = false;
 async function cicloEquipe() {
   if (!conectado || enviandoEquipe) return;
