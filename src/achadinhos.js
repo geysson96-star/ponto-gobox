@@ -227,7 +227,7 @@ function resumo(db, agora = Date.now()) {
   const ultimos = db.prepare(`SELECT p.em, p.ok, p.erro, o.titulo, o.loja, o.chave FROM ach_posts p LEFT JOIN ach_ofertas o ON o.chave = p.chave ORDER BY p.id DESC LIMIT 15`).all();
   const hoje = diaLocal(agora);
   const postadosHoje = db.prepare("SELECT COUNT(*) AS n FROM ach_posts WHERE ok = 1 AND em >= ?").get(new Date(Date.parse(`${hoje}T00:00:00-03:00`)).toISOString()).n;
-  return { config: cfg, proximoEm: ler(db, 'proximoEm', 0) || null, porLoja, fila, ultimos, postadosHoje, shopeeApi: infoShopee(db) };
+  return { config: cfg, proximoEm: ler(db, 'proximoEm', 0) || null, porLoja, fila, ultimos, postadosHoje, shopeeApi: infoShopee(db), mlBusca: ler(db, 'mlBusca', null) };
 }
 
 function remover(db, chave) { garantir(db); db.prepare('UPDATE ach_ofertas SET ativo = 0 WHERE chave = ?').run(String(chave)); return { ok: true }; }
@@ -282,13 +282,34 @@ async function buscarShopee(db, { paginas = 2, fetchFn = fetch } = {}) {
   return r;
 }
 
-function iniciar({ db, dataDir, intervaloShopeeMin = 180 } = {}) {
+// Mercado Livre pela Central de afiliados (navegador do S23 logado na conta de afiliado).
+async function buscarMercadoLivre(db, opcoes = {}) {
+  garantir(db);
+  const jaTem = (chave) => Boolean(db.prepare('SELECT 1 FROM ach_ofertas WHERE chave = ?').get(chave));
+  try {
+    const r0 = await require('./achadinhos-ml').buscarMl({ jaTem, ...opcoes });
+    const r = adicionar(db, r0.ofertas, 'ml-afiliados');
+    gravar(db, 'mlBusca', { em: new Date().toISOString(), vistas: r0.vistas, ...r });
+    return r;
+  } catch (e) {
+    gravar(db, 'mlBusca', { em: new Date().toISOString(), erro: e.message });
+    throw e;
+  }
+}
+
+function iniciar({ db, dataDir, intervaloShopeeMin = 180, intervaloMlMin = 90 } = {}) {
   pastaDados = dataDir;
   garantir(db);
+  const buscaMl = async () => {
+    const h = horaLocal(Date.now()); if (h < 6 || h >= 22) return;
+    try { const r = await buscarMercadoLivre(db); console.log(`[achadinhos] Mercado Livre: ${r.novas} nova(s)`); } catch (e) { console.error('[achadinhos] Mercado Livre', e.message); }
+  };
+  setTimeout(buscaMl, 3 * 60_000).unref();
+  setInterval(buscaMl, intervaloMlMin * 60_000).unref();
   const busca = async () => { if (!credShopee()) return; try { const r = await buscarShopee(db); console.log(`[achadinhos] Shopee: ${r.novas} nova(s), ${r.atualizadas} atualizada(s)`); } catch (e) { console.error('[achadinhos] Shopee', e.message); gravar(db, 'shopeeBusca', { em: new Date().toISOString(), erro: e.message }); } };
   setTimeout(busca, 60_000).unref();
   setInterval(busca, intervaloShopeeMin * 60_000).unref();
-  return { buscarShopeeAgora: busca };
+  return { buscarShopeeAgora: busca, buscarMlAgora: buscaMl };
 }
 
-module.exports = { garantir, config, salvarConfig, lerPlanilha, adicionar, escolher, texto, proximo, resultado, resumo, remover, configurarShopee, infoShopee, buscarShopee, iniciar, _set: (d) => { pastaDados = d; } };
+module.exports = { buscarMercadoLivre, garantir, config, salvarConfig, lerPlanilha, adicionar, escolher, texto, proximo, resultado, resumo, remover, configurarShopee, infoShopee, buscarShopee, iniciar, _set: (d) => { pastaDados = d; } };

@@ -833,6 +833,9 @@ function createApp({ config, db, robo = null }) {
     try { res.json(require('./achadinhos').configurarShopee((req.body || {}).appId, (req.body || {}).segredo)); }
     catch (e) { res.status(e.status || 500).json({ erro: e.message }); }
   });
+  admin.post('/achadinhos/ml/buscar', requireAdmin, async (req, res) => {
+    try { res.json(await require('./achadinhos').buscarMercadoLivre(db)); } catch (e) { res.status(502).json({ erro: e.message }); }
+  });
   admin.post('/achadinhos/shopee/buscar', requireAdmin, async (req, res) => {
     try { res.json(await require('./achadinhos').buscarShopee(db)); } catch (e) { res.status(502).json({ erro: e.message }); }
   });
