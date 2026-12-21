@@ -15,7 +15,7 @@
   }
   const quando = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Bahia' }) : '—');
   const TIPO = { drop_off: 'Envio', retirada: 'Retirada', delivery: 'Delivery', nex: 'NEx', devolucao: 'Devolução' };
-  let dados = null; let minimo = 4; let timer = null;
+  let dados = null; let minimo = 4; let timer = null; let abaMl = 'falha';
 
   async function carregar() {
     try {
@@ -26,12 +26,13 @@
     } catch (e) { $('#at-lista').replaceChildren(el('p', { class: 'nota erro' }, e.message)); }
   }
   function copiar(c, b) { navigator.clipboard.writeText(c).then(() => { b.textContent = 'Copiado'; setTimeout(() => { b.textContent = 'Copiar'; }, 1500); }).catch(() => {}); }
-  function bloco(fonte, nome, itens) {
-    const lista = itens.filter((i) => (i.dias ?? 0) >= minimo || i.problema);
+  function bloco(fonte, nome, itens, { filtrar = true, extra = null, classe = '' } = {}) {
+    const lista = filtrar ? itens.filter((i) => (i.dias ?? 0) >= minimo || i.problema) : itens;
     const at = dados.atualizado[fonte];
-    return el('section', { class: 'tabela-bloco at-bloco' },
+    return el('section', { class: `tabela-bloco at-bloco ${classe}` },
       el('div', { class: 'at-topo' }, el('h2', {}, `${nome} `, el('span', { class: 'contador' }, String(lista.length))),
         el('span', { class: 'nota' }, at ? `Lido do portal ${quando(at)}` : 'Ainda não lido do portal')),
+      extra,
       lista.length ? el('ul', { class: 'at-lista' }, lista.map((i) => {
         const b = el('button', { type: 'button', class: 'botao secundario at-copiar', onclick: (ev) => copiar(i.codigo, ev.currentTarget) }, 'Copiar');
         return el('li', { class: `at-item ${(i.dias ?? 0) >= 7 ? 'grave' : ''}` },
@@ -63,7 +64,22 @@
     const filtros = el('div', { class: 'at-filtros', role: 'group', 'aria-label': 'Parados há' },
       el('span', { class: 'nota' }, 'Parados há:'),
       [3, 4, 5, 7].map((d) => el('button', { type: 'button', class: `botao ${d === minimo ? '' : 'secundario'}`, 'aria-pressed': String(d === minimo), onclick: () => { minimo = d; desenhar(); } }, `${d}+ dias`)));
-    $('#at-lista').replaceChildren(filtros, bloco('shopee', 'Shopee', dados.shopee), bloco('ml', 'Mercado Livre', dados.ml), retorno());
+    // Mercado Livre separado: vencidos para reportar (em destaque no topo), falha/nova tentativa e outros.
+    const ml = dados.ml;
+    const reportar = ml.filter((i) => /reportar/i.test(i.status || ''));
+    const falha = ml.filter((i) => !/reportar/i.test(i.status || '') && /falha na entrega|voltou da rota/i.test(i.status || ''));
+    const outros = ml.filter((i) => !reportar.includes(i) && !falha.includes(i));
+    const abas = [['falha', 'Falha na entrega / nova tentativa', falha], ['reportar', 'Vencidos (reportar)', reportar], ['outros', 'Outros', outros]];
+    const seletor = el('div', { class: 'at-abas', role: 'tablist', 'aria-label': 'Mercado Livre' },
+      abas.map(([id, nome, l]) => el('button', { type: 'button', role: 'tab', class: `at-aba ${abaMl === id ? 'ativa' : ''}`, 'aria-selected': String(abaMl === id), onclick: () => { abaMl = id; desenhar(); } }, `${nome} (${l.length})`)));
+    const [, nomeAba, listaAba] = abas.find(([id]) => id === abaMl);
+    $('#at-lista').replaceChildren(
+      bloco('ml', 'Mercado Livre · Pacotes vencidos para reportar', reportar, { filtrar: false, classe: 'at-destaque',
+        extra: el('p', { class: 'nota' }, 'Os mesmos da tela “Reportar pacotes” do Mercado Livre Places: escaneie ou reporte cada um.') }),
+      filtros,
+      bloco('ml', `Mercado Livre · ${nomeAba}`, listaAba, { filtrar: abaMl === 'outros', extra: seletor }),
+      retorno(),
+      bloco('shopee', 'Shopee', dados.shopee));
     const n = dados.shopee.length + dados.ml.length;
     const c = $('#contador-atencao'); if (c) { c.textContent = String(n); c.hidden = !n; }
   }
