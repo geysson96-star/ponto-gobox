@@ -569,3 +569,22 @@ a.item-menu { display: flex; align-items: center; gap: 12px; text-decoration: no
 .at-aba { border: 1px solid var(--borda); background: transparent; border-radius: 999px; padding: 6px 12px; font-size: 13px; cursor: pointer; color: inherit; }
 .at-aba.ativa { background: var(--azul); border-color: var(--azul); color: #fff; font-weight: 600; }
 .at-acoes { flex: none; display: flex; flex-direction: column; gap: 6px; }
+/* Atenção — cartões por empresa com abinhas */
+.at-cartao { padding: 0; margin-bottom: 16px; overflow: hidden; }
+.at-cab { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 16px 6px; }
+.at-cab h2 { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+.at-cartao .at-abas { display: flex; gap: 4px; padding: 0 12px; margin: 0; border-bottom: 1px solid var(--borda); overflow-x: auto; }
+.at-cartao .at-aba { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: transparent; padding: 10px 12px; font-size: 14px; font-weight: 600; color: var(--texto-suave); white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.at-cartao .at-aba.ativa { color: var(--azul); border-bottom-color: var(--azul); background: transparent; }
+.at-num { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--borda); color: var(--texto); font-size: 12px; text-align: center; }
+.at-aba.alerta .at-num { background: #f9bebe; color: #7a1010; }
+.at-painel { padding: 8px 16px 14px; }
+.at-ajuda { margin: 4px 0 8px; }
+.at-vazio { padding: 18px 0; text-align: center; color: var(--texto-suave); }
+.at-filtros .at-aba { border: 1px solid var(--borda); border-radius: 999px; padding: 5px 11px; font-size: 13px; background: transparent; cursor: pointer; color: inherit; }
+.at-filtros .at-aba.ativa { background: var(--azul); border-color: var(--azul); color: #fff; }
+.at-retorno { margin: 6px 0 12px; padding: 10px 12px; border-radius: 12px; background: rgba(0, 24, 102, 0.04); }
+.at-retorno h3 { margin: 0 0 4px; font-size: 14px; }
+@media (max-width: 600px) { .at-item { flex-wrap: wrap; } .at-acoes { flex-direction: row; width: 100%; } .at-acoes .botao { flex: 1; } }
+.at-aviso { font-size: 12px; font-weight: 600; color: #7a1010; }
+.at-cartao .at-abas { flex-wrap: nowrap; }
