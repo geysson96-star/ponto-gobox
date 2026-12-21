@@ -10,7 +10,7 @@ const limpa = (o) => JSON.parse(JSON.stringify(o, (k, v) => (SENS.test(k) && typ
   const b = await chromium.connectOverCDP('http://127.0.0.1:9222');
   const ctx = b.contexts()[0];
   for (const p of ctx.pages()) console.log('aba:', p.url().slice(0, 90));
-  if (ctx.pages().some((p) => /mercadolivre\.com\.br\/login/.test(p.url()))) { console.log('ML AINDA DESLOGADO'); return; }
+  // segue: a aba de login pode ter ficado aberta mesmo com a conta já entrando
   const p = await ctx.newPage();
   const vistos = [];
   p.on('response', async (r) => {
@@ -21,6 +21,8 @@ const limpa = (o) => JSON.parse(JSON.stringify(o, (k, v) => (SENS.test(k) && typ
   for (const u of ['https://places.mercadolivre.com.br/operations/inventory-hub']) {
     await p.goto(u, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
     await p.waitForTimeout(3000);
+    console.log('url após abrir:', p.url().slice(0, 100));
+    if (/login/.test(p.url())) { console.log('PLACES DESLOGADO'); break; }
     const links = await p.$$eval('a[href]', (as) => as.map((a) => a.href)).catch(() => []);
     console.log('links:', links.filter((h) => !/logout|sair/i.test(h)).slice(0, 15).join(' '));
     for (const l of links.filter((h) => /inventory|criticality|report/i.test(h) && !/logout|sair/i.test(h)).slice(0, 4)) {
