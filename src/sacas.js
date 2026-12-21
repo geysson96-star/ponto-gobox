@@ -8,7 +8,7 @@
 //  - percebe quando um envio passa a "recebido" e cria UM aviso para o grupo dos entregadores;
 //  - separa por tipo: Delivery (para entregar) e Next (Mercado Envios Extra), cada um no seu grupo;
 //  - o primeiro envio que chega no dia é a M1; os que chegam depois são M2;
-//  - entrega os avisos prontos ao n8n, que manda no WhatsApp e confirma o envio.
+//  - entrega os avisos prontos ao robô do WhatsApp do S23, que manda no grupo e confirma o envio.
 //
 // Tudo fica na tabela settings (chave "__sacas"), que o site já copia para o Firebase:
 // se o servidor do Render reiniciar, ele não esquece o que já avisou.
@@ -19,7 +19,7 @@ const eventos = require('./eventos');
 const CHAVE = '__sacas';
 const FUSO = 'America/Bahia';
 const AVISOS_GUARDADOS = 60;
-const RESERVA_EXPIRA_MIN = 10;   // n8n pegou e não confirmou: marca como falhou
+const RESERVA_EXPIRA_MIN = 10;   // robô pegou e não confirmou: marca como falhou
 
 const PADRAO = {
   ativo: false,        // false = modo teste: as mensagens aparecem no painel, nada é enviado
@@ -297,7 +297,7 @@ function expirarReservas(dados, agora) {
   for (const a of dados.avisos) {
     if (a.situacao === 'enviando' && agora - Date.parse(a.reservadoEm) >= min(RESERVA_EXPIRA_MIN)) {
       a.situacao = 'falhou';
-      a.erro = 'O n8n pegou o aviso e não confirmou o envio.';
+      a.erro = 'O robô do WhatsApp pegou o aviso e não confirmou o envio.';
       mudou = true;
     }
   }
@@ -318,7 +318,7 @@ function comTexto(dados, a) {
   };
 }
 
-// n8n: pega o próximo aviso pronto (e o reserva para não sair duas vezes).
+// Robô do WhatsApp: pega o próximo aviso pronto (e o reserva para não sair duas vezes).
 function reservarProximo(db, { agora = Date.now() } = {}) {
   const dados = ler(db, agora);
   let mudou = expirarReservas(dados, agora);
@@ -328,7 +328,7 @@ function reservarProximo(db, { agora = Date.now() } = {}) {
   return a ? comTexto(dados, a) : null;
 }
 
-// n8n: confirma o resultado do envio.
+// Robô do WhatsApp: confirma o resultado do envio.
 function confirmar(db, id, { ok, erro } = {}, { agora = Date.now() } = {}) {
   const dados = ler(db, agora);
   const a = dados.avisos.find((x) => x.id === id);
@@ -385,7 +385,7 @@ function reenviarHoje(db, { agora = Date.now() } = {}) {
   return { novos: n };
 }
 
-// Painel: reenviar um aviso (volta para a fila do n8n).
+// Painel: reenviar um aviso (volta para a fila do robô).
 function reenviar(db, id) {
   const dados = ler(db, null);
   const a = dados.avisos.find((x) => x.id === id);

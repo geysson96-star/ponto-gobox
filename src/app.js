@@ -253,7 +253,7 @@ function createApp({ config, db, robo = null }) {
     res.json({ ok: true });
   });
 
-  // n8n: pega o próximo aviso pronto para o grupo e depois confirma se saiu.
+  // Robô do WhatsApp: pega o próximo aviso pronto para o grupo e depois confirma se saiu.
   // Usa a mesma chave da extensão.
   app.post('/api/sacas/proximo', extensaoLimiter, exigirChaveExtensao, (req, res) => {
     const aviso = sacas.reservarProximo(db);

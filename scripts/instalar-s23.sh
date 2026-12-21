@@ -1,6 +1,6 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # Instala TUDO no celular-servidor (Galaxy S23 + Termux da F-Droid):
-# site da GoBox, túnel público, navegador invisível com a extensão,
+# site da GoBox, túnel público, navegador (com tela, via VNC) com a extensão,
 # atualização automática pelo GitHub e religamento quando o celular reinicia.
 #
 # Uso (no Termux):
@@ -32,7 +32,7 @@ echo "== 4/6 Ligando site, túnel e navegador =="
 for n in gobox-site tunel navegador; do pm2 delete "$n" >/dev/null 2>&1 || true; done
 pm2 start npm --name gobox-site -- start
 pm2 start cloudflared --name tunel -- tunnel --no-autoupdate --url http://localhost:3000
-pm2 start scripts/navegador-s23.js --name navegador
+pm2 start scripts/navegador-tela-s23.sh --name navegador --interpreter bash
 pm2 save
 
 echo "== 5/6 Atualização automática pelo GitHub (a cada 5 min) =="
@@ -42,7 +42,7 @@ cd "\$HOME/gobox-consulta" || exit 1
 git fetch -q origin $RAMO || exit 0
 if [ "\$(git rev-parse HEAD)" != "\$(git rev-parse origin/$RAMO)" ]; then
   git reset -q --hard origin/$RAMO
-  npm ci --omit=dev && pm2 restart gobox-site navegador
+  npm ci --omit=dev && pm2 restart gobox-site
   echo "\$(date) atualizado para \$(git rev-parse --short HEAD)" >> "\$HOME/atualizacoes.log"
 fi
 EOS

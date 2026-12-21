@@ -99,8 +99,6 @@
         lista(fonte, atual.itens, atual.vazio)));
   }
 
-  const txt = (i) => `${i.status || ''} ${i.statusPortal || ''}`;
-  const perdido = (i) => i.perdidoEm || /perda oficial|perdid|lost/i.test(txt(i));
 
   function filtroDias() {
     return el('div', { class: 'at-filtros', role: 'group', 'aria-label': 'Parados há' },
