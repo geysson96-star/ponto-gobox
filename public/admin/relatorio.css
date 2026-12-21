@@ -66,3 +66,4 @@ th.grupo { text-align: center; border-bottom: 0; padding-bottom: 0; }
   .quebra { break-before: page; }
   .bloco { break-inside: avoid; }
 }
+.barra-acoes [hidden] { display: none; }

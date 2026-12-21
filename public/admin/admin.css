@@ -624,3 +624,5 @@ a.item-menu { display: flex; align-items: center; gap: 12px; text-decoration: no
 .rp-lista li small { width: 100%; color: var(--texto-suave); }
 .rp-lista .rp-sub { font-weight: 700; color: var(--texto-suave); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
 .rp-perd { margin-top: 8px; font-size: 13px; }
+.rp-linha { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rp-pdf { text-decoration: none; background: var(--azul); border-color: var(--azul); color: #fff; }

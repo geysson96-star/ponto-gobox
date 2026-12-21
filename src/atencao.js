@@ -208,7 +208,22 @@ function relatorio(db, de, ate) {
     }
     e.perdidos = db.prepare("SELECT codigo, status, entrou_em, saiu_em, como FROM atencao_hist WHERE fonte = ? AND categoria = 'perdido' AND entrou_em >= ? AND entrou_em < ? ORDER BY entrou_em").all(f, ini, fim);
   }
-  return { de, ate, empresas };
+  // Série dia a dia (ou mês a mês em períodos de mais de 62 dias): entraram e saíram por empresa.
+  const dias = Math.round((Date.parse(fim) - Date.parse(ini)) / DIA);
+  const porMes = dias > 62;
+  const fmt = porMes ? '%Y-%m' : '%Y-%m-%d';
+  const serie = {};
+  const chave = (col) => `strftime('${fmt}', datetime(${col}, '-3 hours'))`;
+  try {
+    for (const r of db.prepare(`SELECT source AS f, ${chave('COALESCE(recebido_em, first_seen_at)')} AS k, COUNT(*) AS n FROM packages
+        WHERE COALESCE(recebido_em, first_seen_at) >= ? AND COALESCE(recebido_em, first_seen_at) < ? AND (volume IS NULL OR volume = 'shipment') GROUP BY 1, 2`).all(ini, fim)) {
+      (serie[r.k] = serie[r.k] || {})[r.f] = { ...(serie[r.k][r.f] || {}), entraram: r.n };
+    }
+    for (const r of db.prepare(`SELECT source AS f, ${chave('saida_em')} AS k, COUNT(*) AS n FROM packages WHERE saida_em >= ? AND saida_em < ? GROUP BY 1, 2`).all(ini, fim)) {
+      (serie[r.k] = serie[r.k] || {})[r.f] = { ...(serie[r.k][r.f] || {}), sairam: r.n };
+    }
+  } catch { /* sem tabela de pacotes */ }
+  return { de, ate, empresas, porMes, serie: Object.keys(serie).sort().map((k) => ({ k, ...serie[k] })) };
 }
 
 module.exports = { garantir, registrar, listar, retornoMl, marcarPerdido, resolver, relatorio, categoria };

@@ -35,7 +35,8 @@
     const linhas = (obj) => Object.entries(obj).map(([t, n]) => el('li', {}, el('span', {}, TIPO[t] || t), el('b', {}, num(n))));
     const soma = (obj) => Object.values(obj).reduce((t, n) => t + n, 0);
     $('#rp-corpo').replaceChildren(
-      el('p', { class: 'nota' }, `De ${dataBr(d.de)} a ${dataBr(d.ate)}`),
+      el('p', { class: 'nota rp-linha' }, `De ${dataBr(d.de)} a ${dataBr(d.ate)}`,
+        el('a', { class: 'rp-per rp-pdf', href: `/admin/relatorio-pacotes.html?de=${d.de}&ate=${d.ate}`, target: '_blank', rel: 'noopener' }, 'Salvar em PDF')),
       el('div', { class: 'rp-grade' }, Object.entries(d.empresas).map(([f, e]) => el('article', { class: 'rp-emp' },
         el('h3', {}, el('span', { class: `fin-ponto ${f}` }), e.nome),
         el('div', { class: 'rp-totais' },

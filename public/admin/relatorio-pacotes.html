@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relatório de pacotes · GoBox</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/assets/cubo.png">
+<link rel="stylesheet" href="/base.css">
+<link rel="stylesheet" href="/admin/relatorio.css?v=2">
+</head>
+<body>
+<div class="barra-acoes">
+  <a href="/admin/#pacotes" class="rel-btn">‹ Voltar ao painel</a>
+  <label class="rel-ano">Período
+    <select id="periodo">
+      <option value="semana">Esta semana</option>
+      <option value="mes" selected>Este mês</option>
+      <option value="mesPassado">Mês passado</option>
+      <option value="ano">Este ano</option>
+      <option value="livre">Escolher datas</option>
+    </select>
+  </label>
+  <span id="datas" class="rel-ano" hidden><input type="date" id="de" aria-label="De"> a <input type="date" id="ate" aria-label="Até"></span>
+  <button type="button" id="imprimir" class="rel-btn primario">Salvar em PDF</button>
+</div>
+<main class="folha" id="folha" aria-live="polite">
+  <p class="carregando">Montando o relatório…</p>
+</main>
+<script src="/admin/relatorio-pacotes-pdf.js?v=1" defer></script>
+</body>
+</html>
