@@ -152,7 +152,7 @@
     let d; try { d = await api('/aviso-equipe'); } catch { return; }
     const c = d.config;
     const horas = el('select', { id: 'eq-hora', onchange: async (ev) => { await apiEq('/aviso-equipe/config', { method: 'PUT', body: { hora: Number(ev.target.value) } }); carregarEquipe(); } },
-      ...[6, 7, 8, 9, 10, 11, 12].map((h) => { const o = el('option', { value: h }, `${h}h`); if (h === c.hora) o.selected = true; return o; }));
+      ...Array.from({ length: 16 }, (_, i) => i + 6).map((h) => { const o = el('option', { value: h }, `${h}h`); if (h === c.hora) o.selected = true; return o; }));
     const grupo = el('input', { id: 'eq-grupo', type: 'text', value: c.grupo, size: 22, 'aria-label': 'Nome do grupo',
       onchange: async (ev) => { await apiEq('/aviso-equipe/config', { method: 'PUT', body: { grupo: ev.target.value } }); carregarEquipe(); } });
     $('#eq-config').replaceChildren(

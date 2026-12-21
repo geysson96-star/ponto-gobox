@@ -2,7 +2,7 @@
 // Resumo diário para o grupo de WhatsApp dos colaboradores (padrão: "GoBox_Colaboradores").
 // Uma vez por dia (padrão 9h, horário da Bahia) monta duas mensagens com o que está na aba Atenção:
 //  - Mercado Livre: reportar, para distribuir, nova tentativa, para coleta, retirada vencida, perdidos;
-//  - Shopee: retirada vencida, falha na coleta, parados, perdidos.
+//  - Shopee: retirada vencida, falha na coleta, perdidos.
 // O robô do WhatsApp do S23 pega a mensagem em /api/aviso-equipe/proximo e manda no grupo.
 const atencao = require('./atencao');
 
@@ -18,7 +18,7 @@ function config(db) { return { ...CONFIG_PADRAO, ...ler(db, 'config', {}) }; }
 function salvarConfig(db, c = {}) {
   const atual = config(db);
   if (typeof c.ativo === 'boolean') atual.ativo = c.ativo;
-  if (Number.isInteger(Number(c.hora)) && Number(c.hora) >= 5 && Number(c.hora) <= 20) atual.hora = Number(c.hora);
+  if (Number.isInteger(Number(c.hora)) && Number(c.hora) >= 5 && Number(c.hora) <= 21) atual.hora = Number(c.hora);
   if (typeof c.grupo === 'string' && c.grupo.trim()) atual.grupo = c.grupo.trim().slice(0, 80);
   gravar(db, 'config', atual);
   return atual;
@@ -49,14 +49,14 @@ function montar(db, agora = Date.now()) {
     bloco('Reportar (vencidos)', 'Escanear na tela "Pacotes para reportar" do Places', de('ml', 'reportar'), (i) => `${i.codigo} (${TIPO_ML[i.tipo] || i.tipo || 'ML'})`),
     bloco('Para distribuir', 'Chegaram e ainda não entraram em rota: separar e colocar em rota', de('ml', 'distribuir'), (i) => `${i.codigo}${i.recebidoEm ? ` · chegou ${dm(i.recebidoEm)}` : ''}`),
     bloco('Nova tentativa', 'Voltaram da rota: o motorista bipa de novo e sai em rota', de('ml', 'nova'), (i) => `${i.codigo}${comDias(i)}`),
-    bloco('Para coleta do ML', 'Separar para o motorista da coleta', de('ml', 'coleta'), (i) => `${i.codigo} (${TIPO_ML[i.tipo] || i.tipo || 'ML'})`),
+    // Para coleta: só os que precisam ser procurados (insucesso, prazo vencido); devoluções comuns já ficam separadas.
+    bloco('Para coleta do ML', 'Procurar e separar para o motorista da coleta', de('ml', 'coleta').filter((i) => i.problema), (i) => `${i.codigo} (${TIPO_ML[i.tipo] || i.tipo || 'ML'})`),
     bloco('Retirada vencida', 'O comprador não retirou no prazo', de('ml', 'retirada'), (i) => `${i.codigo}${comDias(i)}`),
     bloco('Perdidos', 'Procurar na agência', de('ml', 'perdido'), (i) => i.codigo)
   ].filter(Boolean);
   const sp = [
     bloco('Retirada vencida', 'O comprador não retirou: separar para devolver', de('shopee', 'retirada'), (i) => `${i.codigo}${i.status ? ` · ${i.status}` : ''}`),
     bloco('Falha na coleta', 'O motorista da Shopee não levou: separar para a próxima coleta', de('shopee', 'falha'), (i) => `${i.codigo}${comDias(i)}`),
-    bloco('Parados', 'Na agência há 4 dias ou mais: procurar e conferir', de('shopee', 'parado'), (i) => `${i.codigo}${comDias(i)}`),
     bloco('Perdidos', 'Procurar na agência', de('shopee', 'perdido'), (i) => i.codigo)
   ].filter(Boolean);
 
@@ -77,7 +77,7 @@ function proximo(db, agora = Date.now()) {
     if (!c.ativo || e.ultimoDia === dia) return null;
     const h = local(agora).getUTCHours();
     // Só na janela da hora marcada (até 3 h depois): ligar à tarde não manda na hora; fica para o dia seguinte.
-    if (h < c.hora || h >= Math.min(c.hora + 3, 20)) return null;
+    if (h < c.hora || h >= Math.min(c.hora + 3, 23)) return null;
     if (e.falhouEm && agora - Date.parse(e.falhouEm) < 15 * 60_000) return null;
   }
   if (e.enviandoEm && agora - Date.parse(e.enviandoEm) < 10 * 60_000) return null;

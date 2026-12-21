@@ -79,27 +79,6 @@
   }
   const lista = (fonte, itens, vazio) => (itens.length ? el('ul', { class: 'at-lista' }, itens.map((i) => item(fonte, i))) : el('p', { class: 'at-vazio' }, vazio));
 
-  // Cartão com abinhas: [{ id, nome, itens, ajuda, vazio, extra }]
-  function cartao(fonte, titulo, abas, topo = null) {
-    const atual = abas.find((a) => a.id === estado[fonte]) || abas[0];
-    const at = dados.atualizado[fonte];
-    return el('section', { class: `tabela-bloco at-cartao at-${fonte}` },
-      el('header', { class: 'at-cab' },
-        el('h2', {}, el('span', { class: `fin-ponto ${fonte}` }), titulo),
-        el('span', { class: 'nota' }, at ? `Lido do portal ${quando(at)}` : 'Ainda não lido do portal')),
-      topo,
-      el('div', { class: 'at-abas', role: 'tablist', 'aria-label': titulo },
-        abas.map((a) => el('button', {
-          type: 'button', role: 'tab', class: `at-aba ${a.id === atual.id ? 'ativa' : ''} ${a.itens.length && a.alerta ? 'alerta' : ''}`,
-          'aria-selected': String(a.id === atual.id), onclick: () => { estado[fonte] = a.id; desenhar(); }
-        }, a.icone ? icone(a.icone) : null, a.nome, el('span', { class: 'at-num' }, String(a.itens.length))))),
-      el('div', { class: 'at-painel', role: 'tabpanel' },
-        atual.ajuda ? el('p', { class: 'nota at-ajuda' }, atual.ajuda) : null,
-        atual.extra || null,
-        lista(fonte, atual.itens, atual.vazio)));
-  }
-
-
   function filtroDias() {
     return el('div', { class: 'at-filtros', role: 'group', 'aria-label': 'Parados há' },
       el('span', { class: 'nota' }, 'Parados há:'),
@@ -121,16 +100,6 @@
             d.entreguesDepois ? `${d.entreguesDepois} entregue(s) depois` : null, d.semBaixa ? `${d.semBaixa} sem baixa` : null].filter(Boolean).join(' · ')))))));
   }
 
-  // Números do próprio portal (tela inicial do Places).
-  function resumoMl() {
-    const r = (dados.resumo && dados.resumo.ml) || {};
-    if (r.estoque_total === undefined) return null;
-    const chip = (rot, v, cls = '') => el('div', { class: `at-chip ${cls}` }, el('b', {}, v ?? '—'), el('span', {}, rot));
-    return el('div', { class: 'at-chips' },
-      chip('no estoque', r.estoque_total), chip('para coleta do ML', r.estoque_collect), chip('para compradores', r.estoque_deliver),
-      chip('para distribuir', r.estoque_distribute), r.perdasPeriodo !== undefined ? chip('perda(s) no período', r.perdasPeriodo, Number(r.perdasPeriodo) ? 'ruim' : '') : null);
-  }
-
   // Mercado Livre no mesmo formato da tela inicial do Places: "Reportar pacotes" em destaque e, abaixo,
   // Para coleta, Para compradores, Para distribuir e Para transportadores (os números são os do Places).
   function cartaoMl(g) {
@@ -140,7 +109,7 @@
     const at = dados.atualizado.ml;
     const linhas = [
       { id: 'coleta', nome: 'Para coleta', n: num(r.estoque_collect, g.mlColeta.length + g.mlRetirada.length), un: 'pacotes', itens: ordem([...g.mlRetirada, ...g.mlColeta]),
-        tags: [g.mlRetirada.length ? `${g.mlRetirada.length} retirada(s) vencida(s)` : null, g.mlColeta.filter((i) => i.problema).length ? `${g.mlColeta.filter((i) => i.problema).length} com insucesso` : null],
+        tags: [g.mlRetirada.length ? `${g.mlRetirada.length} retirada${g.mlRetirada.length === 1 ? '' : 's'} vencida${g.mlRetirada.length === 1 ? '' : 's'}` : null, g.mlColeta.filter((i) => i.problema).length ? `${g.mlColeta.filter((i) => i.problema).length} com insucesso` : null],
         ajuda: 'Separar para o motorista da coleta do ML: devoluções, Next com insucesso, Delivery com prazo vencido e retiradas vencidas.', vazio: 'Nada aguardando a coleta.' },
       { id: 'compradores', nome: 'Para compradores', n: num(r.estoque_deliver, g.mlCompradores.length), un: 'pacotes', itens: ordem(g.mlCompradores), tags: [],
         ajuda: 'Retiradas aguardando o comprador, ainda no prazo. Quando o prazo vence, o pacote passa para "Para coleta".', vazio: 'Nenhuma retirada aguardando.' },
@@ -152,25 +121,31 @@
       { id: 'perdidos', nome: 'Perdidos', n: g.mlPerdidos.length, un: 'pacotes', itens: g.mlPerdidos, tags: [], alerta: true,
         ajuda: 'Perdas oficiais do ML (Meu desempenho) e os que você marcar como perdido.', vazio: 'Nenhum pacote perdido.' }
     ];
-    const aberto = estado.mlAberto;
-    const abrir = (id) => { estado.mlAberto = aberto === id ? null : id; desenhar(); };
+    return cartaoLinhas('ml', 'Mercado Livre', at ? `Lido do Places ${quando(at)} · ${num(r.estoque_total, '—')} no estoque` : 'Ainda não lido do portal',
+      { nome: 'Reportar pacotes', n: g.mlReportar.length, texto: (n) => (n ? `Você tem ${n} vencido${n === 1 ? '' : 's'} para escanear` : 'Nenhum vencido'),
+        ajuda: 'Procure o pacote e escaneie na tela "Reportar pacotes" do Places; se não achar, reporte.', itens: g.mlReportar, vazio: 'Nenhum vencido.' }, linhas);
+  }
+
+  // Cartão vertical (mesmo formato para as duas empresas): destaque opcional no topo e linhas que abrem.
+  function cartaoLinhas(fonte, titulo, sub, banner, linhas) {
+    const chave = `${fonte}Aberto`;
+    const aberto = estado[chave];
+    const abrir = (id) => { estado[chave] = aberto === id ? null : id; desenhar(); };
     const seta = (aberta) => el('span', { class: `at-seta ${aberta ? 'aberta' : ''}`, 'aria-hidden': 'true' }, '›');
     const painel = (l) => el('div', { class: 'at-painel' },
       el('p', { class: 'nota at-ajuda' }, l.ajuda), l.extra || null,
-      l.itens ? lista('ml', l.itens, l.vazio) : null);
-    const nRep = g.mlReportar.length;
-    return el('section', { class: 'tabela-bloco at-cartao at-ml' },
-      el('header', { class: 'at-cab' },
-        el('h2', {}, el('span', { class: 'fin-ponto ml' }), 'Mercado Livre'),
-        el('span', { class: 'nota' }, at ? `Lido do Places ${quando(at)} · ${num(r.estoque_total, '—')} no estoque` : 'Ainda não lido do portal')),
-      nRep || aberto === 'reportar' ? el('div', { class: 'at-banner-caixa' },
-        el('button', { type: 'button', class: 'at-banner', 'aria-expanded': String(aberto === 'reportar'), onclick: () => abrir('reportar') },
-          el('span', {}, el('b', {}, 'Reportar pacotes'), el('small', {}, nRep ? `Você tem ${nRep} vencido${nRep === 1 ? '' : 's'} para escanear` : 'Nenhum vencido')), seta(aberto === 'reportar')),
-        aberto === 'reportar' ? painel({ ajuda: 'Procure o pacote e escaneie na tela "Reportar pacotes" do Places; se não achar, reporte.', itens: g.mlReportar, vazio: 'Nenhum vencido.' }) : null) : null,
+      l.itens ? lista(fonte, l.itens, l.vazio) : null);
+    const plural = (n, un) => `${n} ${n === 1 ? un.replace(/s$/, '') : un}`;
+    return el('section', { class: `tabela-bloco at-cartao at-${fonte}` },
+      el('header', { class: 'at-cab' }, el('h2', {}, el('span', { class: `fin-ponto ${fonte}` }), titulo), el('span', { class: 'nota' }, sub)),
+      banner && (banner.n || aberto === 'banner') ? el('div', { class: 'at-banner-caixa' },
+        el('button', { type: 'button', class: 'at-banner', 'aria-expanded': String(aberto === 'banner'), onclick: () => abrir('banner') },
+          el('span', {}, el('b', {}, banner.nome), el('small', {}, banner.texto(banner.n))), seta(aberto === 'banner')),
+        aberto === 'banner' ? painel(banner) : null) : null,
       el('ul', { class: 'at-places' }, linhas.map((l) => el('li', {},
         el('button', { type: 'button', class: 'at-linha', 'aria-expanded': String(aberto === l.id), onclick: () => abrir(l.id) },
           el('span', { class: 'at-linha-txt' }, el('b', {}, l.nome),
-            el('small', {}, `${l.n} ${l.n === 1 ? l.un.replace(/s$/, '') : l.un}`, ...l.tags.filter(Boolean).map((t) => el('span', { class: `at-tag ${l.alerta ? 'alerta' : ''}` }, t)))),
+            el('small', {}, plural(l.n, l.un), ...l.tags.filter(Boolean).map((t) => el('span', { class: `at-tag ${l.alerta && l.n ? 'alerta' : ''}` }, t)))),
           seta(aberto === l.id)),
         aberto === l.id ? painel(l) : null))));
   }
@@ -190,11 +165,15 @@
 
     const cartoes = {
       ml: () => cartaoMl({ mlReportar, mlColeta, mlRetirada, mlCompradores, mlDistribuir, mlNova, mlPerdidos }),
-      shopee: () => cartao('shopee', 'Shopee', [
-        { id: 'retirada', icone: 'retirada', nome: 'Retirada vencida', itens: spRetirada, alerta: true, ajuda: 'O cliente não retirou no prazo (falha na retirada) ou já está no fim do prazo (4º lembrete em diante). O que fazer: separe para devolver.', vazio: 'Nenhuma retirada vencida.' },
-        { id: 'falha', icone: 'falha', nome: 'Falha na coleta', itens: spFalha, alerta: true, ajuda: 'A Shopee não conseguiu coletar o envio ou vai tentar de novo. O que fazer: deixe separado para a próxima coleta.', vazio: 'Nenhuma falha na coleta.' },
-        { id: 'parados', icone: 'parado', nome: 'Parados', itens: spParados, ajuda: 'Envios parados na agência há dias. O que fazer: procure e confira se foram expedidos.', vazio: `Nenhum envio parado há ${estado.minimo}+ dias.`, extra: filtroDias() },
-        { id: 'perdidos', icone: 'perdido', nome: 'Perdidos', itens: spPerdidos, alerta: true, ajuda: '“Lost in SP” da Shopee e os que você marcar como perdido.', vazio: 'Nenhum pacote perdido.' }
+      shopee: () => cartaoLinhas('shopee', 'Shopee', dados.atualizado.shopee ? `Lido do SPX ${quando(dados.atualizado.shopee)}` : 'Ainda não lido do portal', null, [
+        { id: 'retirada', nome: 'Retirada vencida', n: spRetirada.length, un: 'pacotes', itens: spRetirada, tags: [], alerta: true,
+          ajuda: 'O comprador não retirou e o prazo já venceu. Separe para devolver.', vazio: 'Nenhuma retirada vencida.' },
+        { id: 'falha', nome: 'Falha na coleta', n: spFalha.length, un: 'pacotes', itens: spFalha, tags: [], alerta: true,
+          ajuda: 'O motorista da Shopee não levou. Deixe separado para a próxima coleta.', vazio: 'Nenhuma falha na coleta.' },
+        { id: 'parados', nome: 'Parados', n: spParados.length, un: 'pacotes', itens: spParados, tags: [`há ${estado.minimo}+ dias`], extra: filtroDias(),
+          ajuda: 'Envios parados na agência há dias. Procure e confira se foram expedidos.', vazio: `Nenhum envio parado há ${estado.minimo}+ dias.` },
+        { id: 'perdidos', nome: 'Perdidos', n: spPerdidos.length, un: 'pacotes', itens: spPerdidos, tags: [], alerta: true,
+          ajuda: '"Lost in SP" da Shopee e os que você marcar como perdido. Procure na agência.', vazio: 'Nenhum pacote perdido.' }
       ])
     };
     const totalMl = mlReportar.length + mlDistribuir.length + mlNova.length + mlRetirada.length + mlPerdidos.length;
