@@ -6,6 +6,8 @@ APP="$HOME/gobox-consulta"
 cd "$APP/robo-whatsapp" && npm ci --omit=dev --no-audit --no-fund
 cat > "$HOME/atualizar.sh" << 'EOS'
 #!/data/data/com.termux/files/usr/bin/bash
+# O cron roda sem PATH: sem isto o pm2/node não são achados e nada é reiniciado.
+export PATH="/data/data/com.termux/files/usr/bin:$PATH"
 cd "$HOME/gobox-consulta" || exit 1
 git fetch -q origin consulta || exit 0
 if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/consulta)" ]; then
