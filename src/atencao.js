@@ -50,7 +50,7 @@ function registrar(db, { fonte, itens } = {}, agora = Date.now()) {
       const ult = it.ultimoEm && !Number.isNaN(Date.parse(it.ultimoEm)) ? new Date(it.ultimoEm).toISOString() : null;
       // Telefone: só os 4 últimos dígitos ficam guardados.
       const dig = String(it.telefone || '').replace(/\D/g, '');
-      const tel = dig.length >= 4 ? `•••• ${dig.slice(-4)}` : null;
+      const tel = dig.length >= 3 ? `•••• ${dig.slice(-4)}` : null;
       ins.run(fonte, codigo, txt(it.status, 80), txt(it.detalhe, 160), txt(it.tipo, 20), rec, em, it.problema ? 1 : 0, txt(it.cliente, 60), tel, ult, txt(it.local, 40));
       n += 1;
     }
