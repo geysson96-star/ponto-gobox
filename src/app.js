@@ -667,6 +667,7 @@ function createApp({ config, db, robo = null }) {
   admin.get('/entregas/ml', requireAdmin, entregasRota((req) => require('./rotas-ml').resumo(db, req.query.semana ? String(req.query.semana) : null)));
   admin.put('/entregas/ml/config', requireAdmin, entregasRota((req) => require('./rotas-ml').salvarConfigMl(db, req.body || {})));
   admin.put('/entregas/ml/dia', requireAdmin, entregasRota((req) => require('./rotas-ml').editarDia(db, req.body || {})));
+  admin.get('/entregas/ml/retorno', requireAdmin, entregasRota(() => require('./rotas-ml').retornoMotoristas(db)));
   admin.post('/entregas/ml/pagar', requireAdmin, entregasRota((req) => require('./rotas-ml').pagar(db, req.body || {})));
   admin.post('/entregas/ml/desfazer-pagamento', requireAdmin, entregasRota((req) => require('./rotas-ml').desfazerPagamento(db, String((req.body || {}).motorista || ''))));
   admin.put('/entregas/ml/ajuste', requireAdmin, entregasRota((req) => require('./rotas-ml').ajustar(db, req.body || {})));

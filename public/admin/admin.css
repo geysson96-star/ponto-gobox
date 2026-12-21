@@ -653,3 +653,11 @@ a.item-menu { display: flex; align-items: center; gap: 12px; text-decoration: no
 .at-seta { font-size: 24px; line-height: 1; color: var(--texto-suave, #888); transition: transform .15s; }
 .at-seta.aberta { transform: rotate(90deg); }
 .at-places .at-painel { padding-top: 0; }
+
+.etg-ret { display: grid; gap: 10px; margin-bottom: 16px; }
+.etg-ret-dia { border: 1px solid var(--borda); border-radius: 12px; padding: 10px 12px; }
+.etg-ret-dia.falta { border-color: #f9bebe; background: #fff6f6; }
+.etg-ret-dia header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+.etg-ret-dia ul { margin: 0; padding-left: 18px; font-size: 14px; }
+.etg-ret-dia code { font-size: 12px; }
+.ok-txt { color: var(--ok-texto); } .erro-txt { color: #a01818; font-weight: 600; }

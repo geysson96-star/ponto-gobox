@@ -258,13 +258,21 @@ function resumo(db, semanaIni, agora = Date.now()) {
       v.auto = { entregues: v.entregues, falhas: v.falhas }; v.entregues = ed.entregues; v.falhas = ed.falhas; v.editado = ed.nota || true;
     }
   }
+  // Pacotes que o motorista ainda não devolveu (insucessos da semana que não voltaram para a agência).
+  const faltaDevolver = new Map();
+  try {
+    for (const d of retornoMotoristas(db, agora, 14)) {
+      if (d.dia < ini || d.dia > fim || d.hoje) continue;
+      for (const m of d.motoristas) if (m.faltam) faltaDevolver.set(m.motorista, (faltaDevolver.get(m.motorista) || 0) + m.faltam);
+    }
+  } catch { /* sem conferência */ }
   const ajustes = new Map(db.prepare('SELECT motorista, valor, nota FROM ml_ajustes WHERE semana = ?').all(ini).map((a) => [a.motorista, a]));
   const lista = [...porMotorista.values()].map((x) => {
     // Ajuste da semana: conta enquanto a semana não foi paga inteira.
     const a = x.pagoAte && x.pagoAte >= fim ? null : ajustes.get(x.motorista);
     for (const d of dias) if (x.pagoAte && d <= x.pagoAte) x.dias[d].pago = true;
     const valor = Math.round(x.valor * 100) / 100;
-    return { ...x, valor, valorPago: Math.round(x.valorPago * 100) / 100, ajuste: a ? a.valor : 0, notaAjuste: a ? a.nota || '' : '', aPagar: Math.round((valor + (a ? a.valor : 0)) * 100) / 100 };
+    return { ...x, faltaDevolver: faltaDevolver.get(x.motorista) || 0, valor, valorPago: Math.round(x.valorPago * 100) / 100, ajuste: a ? a.valor : 0, notaAjuste: a ? a.nota || '' : '', aPagar: Math.round((valor + (a ? a.valor : 0)) * 100) / 100 };
   });
   return {
     semana: { inicio: ini, fim }, hoje, config: cfg, ml: configMl(db), motoristas: lista,
@@ -362,6 +370,50 @@ function conferencia(db, dia, agora = Date.now()) {
   return { dia, rotas: lista, falhas, semBaixa, abertas, retorno };
 }
 
+// Retorno dos insucessos por motorista, dia a dia (a conferência que roda sempre, a cada leitura):
+// falhas que o ML registrou na rota x o que o motorista informou no link x pacotes que voltaram de fato
+// para a agência (com os códigos). Cada pacote que voltou conta para o dia de rota mais recente antes da
+// volta (no máximo 2 dias antes). O ML não liga o pacote da rota ao código, então com mais de um motorista
+// com falha no mesmo dia os códigos ficam no dia, sem dono.
+function retornoMotoristas(db, agora = Date.now(), nDias = 7) {
+  garantir(db);
+  const hoje = entregas.hoje(agora);
+  const dias = [];
+  for (let i = 0; i < nDias; i += 1) dias.push(new Date(Date.parse(`${hoje}T12:00:00Z`) - i * 86400_000).toISOString().slice(0, 10));
+  const confs = new Map(dias.map((d) => [d, conferencia(db, d, agora)]));
+  const comFalha = dias.filter((d) => confs.get(d).rotas.some((r) => r.falhas > 0 || r.informados > 0));
+  let voltas = [];
+  try {
+    const ini = new Date(`${dias[dias.length - 1]}T00:00:00-03:00`).toISOString();
+    voltas = db.prepare("SELECT code, voltou_em FROM packages WHERE source = 'ml' AND voltou_em >= ? AND COALESCE(tipo, 'delivery') = 'delivery' ORDER BY voltou_em").all(ini);
+  } catch { /* sem tabela de pacotes */ }
+  const porDia = new Map(dias.map((d) => [d, []]));
+  for (const v of voltas) {
+    const dv = new Date(Date.parse(v.voltou_em) - 3 * 3600_000).toISOString().slice(0, 10);
+    const d = comFalha.find((x) => x <= dv && Date.parse(`${dv}T12:00:00Z`) - Date.parse(`${x}T12:00:00Z`) <= 2 * 86400_000);
+    if (d) porDia.get(d).push(v.code);
+  }
+  return dias.map((dia) => {
+    const c = confs.get(dia);
+    const codigos = porDia.get(dia);
+    const comFalhaNoDia = c.rotas.filter((r) => r.falhas > 0 || r.informados > 0);
+    const sozinho = comFalhaNoDia.length === 1 ? comFalhaNoDia[0].motorista : null;
+    const motoristas = c.rotas.map((r) => {
+      const minhas = c.falhas.filter((f) => f.motorista === r.motorista);
+      const entreguesDepois = minhas.filter((f) => /^entregue/.test(f.destino)).length;
+      const teve = r.falhas > 0 || r.informados > 0;
+      const meus = teve && sozinho === r.motorista ? codigos : (teve ? null : []);
+      // Esperado de volta: o maior entre o que o ML registrou e o que o motorista disse no link.
+      const esperado = Math.max(r.falhas, r.informados || 0);
+      const faltam = meus === null ? null : Math.max(0, esperado - entreguesDepois - meus.length);
+      return { motorista: r.motorista, entregues: r.entregues, falhas: r.falhas, informados: r.informados, confere: r.confere, esperado, entreguesDepois, voltaram: meus === null ? null : meus.length, codigos: meus, faltam };
+    }).filter((m) => m.entregues || m.falhas || m.informados);
+    const totalFalhas = motoristas.reduce((a, m) => a + m.esperado, 0);
+    const depois = motoristas.reduce((a, m) => a + m.entreguesDepois, 0);
+    return { dia, hoje: dia === hoje, motoristas, codigos, faltamDia: Math.max(0, totalFalhas - depois - codigos.length), semDono: comFalhaNoDia.length > 1 };
+  }).filter((d) => d.motoristas.length);
+}
+
 // Aviso no celular (ntfy) uma vez por dia, às 21:30: resumo das rotas e pacotes sem baixa.
 function avisoDiario(db, dataDir, agora = Date.now(), fetchFn = fetch) {
   const local = new Date(agora - 3 * 3600_000);
@@ -423,4 +475,4 @@ function relatorioSemanal(db, dataDir, agora = Date.now(), fetchFn = fetch) {
   return true;
 }
 
-module.exports = { pagar, desfazerPagamento, pagoAte, sincronizarPessoas, paraMotorista, editarDia, informarInsucessos, informado, motoristaDoNome, totalMes, edicao, relatorioSemanal, textoRelatorio, garantir, registrar, resumo, conferencia, avisoDiario, configMl, salvarConfigMl, ajustar };
+module.exports = { retornoMotoristas, pagar, desfazerPagamento, pagoAte, sincronizarPessoas, paraMotorista, editarDia, informarInsucessos, informado, motoristaDoNome, totalMes, edicao, relatorioSemanal, textoRelatorio, garantir, registrar, resumo, conferencia, avisoDiario, configMl, salvarConfigMl, ajustar };

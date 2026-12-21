@@ -60,6 +60,20 @@ function montar(db, agora = Date.now()) {
     bloco('Perdidos', 'Procurar na agência', de('shopee', 'perdido'), (i) => i.codigo)
   ].filter(Boolean);
 
+  // Retorno da rota de ontem: cada motorista com insucesso tem que ter devolvido os pacotes.
+  let retorno = null;
+  try {
+    const ontem = new Date(agora - FUSO_MS - 86400_000).toISOString().slice(0, 10);
+    const d = require('./rotas-ml').retornoMotoristas(db, agora, 3).find((x) => x.dia === ontem);
+    const comFalha = d ? d.motoristas.filter((m) => m.falhas || m.informados) : [];
+    if (comFalha.length) {
+      retorno = [`*Retorno da rota de ontem (${dm(new Date(Date.parse(`${ontem}T12:00:00Z`)).toISOString())})*`, '_Conferir se cada motorista devolveu os pacotes que não entregou_',
+        ...comFalha.map((m) => `• ${m.motorista}: ${m.falhas} insucesso${m.falhas === 1 ? '' : 's'} no ML${m.informados === null ? ' (não informou no link)' : ` (informou ${m.informados})`}${m.voltaram === null ? '' : ` · voltaram ${m.voltaram}`}${m.entreguesDepois ? ` · ${m.entreguesDepois} entregue(s) depois` : ''}${m.faltam ? ` · *falta devolver ${m.faltam}*` : m.voltaram === null ? '' : ' · ok'}`),
+        d.semDono && d.faltamDia ? `• No total faltam ${d.faltamDia} pacote(s) voltar` : null].filter(Boolean).join('\n');
+    }
+  } catch { /* sem rotas */ }
+  if (retorno) ml.push(retorno);
+
   return [
     `*Mercado Livre — tarefas de ${hoje}*\n\n${ml.length ? ml.join('\n\n') : 'Nada pendente hoje.'}${velho('ml')}`,
     `*Shopee — tarefas de ${hoje}*\n\n${sp.length ? sp.join('\n\n') : 'Nada pendente hoje.'}${velho('shopee')}`

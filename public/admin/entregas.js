@@ -124,6 +124,7 @@
           el('span', { class: 'chip ok' }, `${m.entregues} entregues`),
           el('span', { class: `chip ${m.falhas ? 'atencao' : ''}` }, `${m.falhas} insucessos`),
           m.semBaixa ? el('span', { class: 'chip erro' }, `${m.semBaixa} sem baixa`) : null,
+          m.faltaDevolver ? el('span', { class: 'chip erro', title: 'Insucessos da semana que não voltaram para a agência (o maior entre o ML e o que ele informou)' }, `falta devolver ${m.faltaDevolver}`) : null,
           el('button', { type: 'button', class: 'chip botao', title: m.notaAjuste || 'Somar ou descontar um valor na semana', onclick: () => ajustarMl(d.semana.inicio, m) }, m.ajuste ? `ajuste ${m.ajuste > 0 ? '+' : ''}${brl(m.ajuste)}` : '+ ajuste'),
           m.aPagar > 0 ? el('button', { type: 'button', class: 'chip botao ok', onclick: () => pagarMl({ motorista: m.motorista }, `${m.motorista}: ${brl(m.aPagar)}`) }, 'Paguei') : null,
           m.pagoAte ? el('button', { type: 'button', class: 'chip botao', title: 'Volta o pagamento anterior', onclick: () => desfazerMl(m.motorista) }, 'Desfazer pagamento') : null),
@@ -142,7 +143,23 @@
       $('#etg-ml-pagar-todos').hidden = !(d.total > 0);
       if (!$('#etg-ml-dia').value) $('#etg-ml-dia').value = d.hoje >= d.semana.inicio && d.hoje <= d.semana.fim ? d.hoje : d.semana.fim;
       carregarMlConf();
+      carregarRetorno();
     } catch (e) { aviso(e.message); }
+  }
+  async function carregarRetorno() {
+    let dias; try { dias = await api('/entregas/ml/retorno'); } catch { return; }
+    const box = $('#etg-ml-retorno');
+    if (!dias.length) { box.replaceChildren(el('p', { class: 'nota' }, 'Nenhuma rota do Mercado Livre nos últimos 7 dias.')); return; }
+    box.replaceChildren(...dias.map((d) => el('article', { class: `etg-ret-dia${d.faltamDia ? ' falta' : ''}` },
+      el('header', {}, el('strong', {}, `${DS[new Date(d.dia + 'T12:00:00Z').getUTCDay()]} ${dm(d.dia)}${d.hoje ? ' · hoje (rota em andamento)' : ''}`),
+        el('span', { class: `chip ${d.faltamDia ? 'erro' : 'ok'}` }, d.faltamDia ? `falta devolver ${d.faltamDia}` : 'tudo certo')),
+      el('ul', {}, d.motoristas.map((m) => el('li', {},
+        el('b', {}, m.motorista),
+        el('span', {}, ` · ${m.entregues} entregues · ${m.falhas} insucesso${m.falhas === 1 ? '' : 's'} no ML`),
+        el('span', { class: m.informados === null ? 'nota' : m.confere ? 'ok-txt' : 'erro-txt' }, m.informados === null ? ' · não informou no link' : ` · informou ${m.informados}${m.confere ? '' : ' (diferente)'}`),
+        m.falhas ? el('span', {}, m.voltaram === null ? ' · voltaram: ver o dia' : ` · voltaram ${m.voltaram}${m.entreguesDepois ? ` · ${m.entreguesDepois} entregue(s) depois` : ''}`) : null,
+        m.faltam ? el('span', { class: 'erro-txt' }, ` · falta devolver ${m.faltam}`) : null))),
+      d.codigos.length ? el('p', { class: 'nota' }, `Voltaram para a agência${d.semDono ? ' (mais de um motorista com falha nesse dia)' : ''}: `, ...d.codigos.map((c) => el('code', {}, c + ' '))) : null)));
   }
   // "Paguei": zera o que o motorista tinha a receber até hoje (os pacotes continuam no histórico).
   async function pagarMl(alvo, texto) {

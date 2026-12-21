@@ -101,3 +101,27 @@ test('rotas ML: "Paguei" zera o a pagar até o dia e dá para desfazer', () => {
   r = ml.resumo(db, '2026-12-20', T('2026-12-22', 22));
   assert.ok(r.motoristas[0].aPagar > antes);
 });
+
+test('rotas ML: retorno dos insucessos por motorista (ML x informado x voltou)', () => {
+  const { openDb } = require('../src/db');
+  const db = openDb(':memory:');
+  const rotaP = (id, nome, unis) => ({ routeId: id, driverId: 'd' + nome, driverName: nome, status: 'close', unidades: unis.map(([u, s]) => ({ id: u, status: s })) });
+  ml.registrar(db, { dia: '2026-12-19', rotas: [rotaP('700', 'Rob', [['71', 'delivered'], ['72', 'failed'], ['73', 'failed']])] }, T('2026-12-19', 21));
+  ml.informarInsucessos(db, '2026-12-19', 'Rob', 2, T('2026-12-19', 22));
+  db.prepare("INSERT INTO packages (source, code, first_seen_at, last_updated_at, tipo, voltou_em) VALUES ('ml', '48800000001', ?, ?, 'delivery', ?)").run('2026-12-18T10:00:00Z', '2026-12-19T23:30:00Z', '2026-12-19T23:30:00Z');
+  const r = ml.retornoMotoristas(db, T('2026-12-20', 10), 3);
+  const d = r.find((x) => x.dia === '2026-12-19');
+  assert.equal(d.motoristas[0].falhas, 2);
+  assert.equal(d.motoristas[0].informados, 2);
+  assert.equal(d.motoristas[0].voltaram, 1);
+  assert.deepEqual(d.motoristas[0].codigos, ['48800000001']);
+  assert.equal(d.motoristas[0].faltam, 1);
+  const eq = require('../src/aviso-equipe');
+  assert.match(eq.montar(db, T('2026-12-20', 9))[0], /Retorno da rota de ontem[\s\S]*Rob: 2 insucessos no ML \(informou 2\) · voltaram 1 · \*falta devolver 1\*/);
+  // Disse que voltaram 3 (mais que o ML): o esperado passa a ser 3.
+  ml.informarInsucessos(db, '2026-12-19', 'Rob', 3, T('2026-12-19', 23));
+  const d2 = ml.retornoMotoristas(db, T('2026-12-20', 10), 3).find((x) => x.dia === '2026-12-19');
+  assert.equal(d2.motoristas[0].faltam, 2);
+  const sem = ml.resumo(db, '2026-12-13', T('2026-12-20', 10));
+  assert.equal(sem.motoristas[0].faltaDevolver, 2);
+});
