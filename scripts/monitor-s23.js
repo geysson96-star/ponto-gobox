@@ -3,6 +3,9 @@
 // - um portal falha (ex.: login expirou) ou fica atrasado, e quando volta;
 // - um serviço (site, túnel, navegador, tela) cai;
 // - o endereço público do túnel muda;
+// - uma aba de portal fica presa na página "sem internet" (ele mesmo recupera);
+// - o link público para de responder (religa o ngrok);
+// - o próprio celular congela ou fica sem internet (alarme agendado no ntfy, ver "batimento");
 // - a bateria fica baixa fora da tomada ou o celular esquenta.
 // Uso: pm2 start scripts/monitor-s23.js --name monitor
 const fs = require('node:fs');
@@ -10,6 +13,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const config = require('../src/config');
 const servidor = require('../src/servidor');
+const abas = require('../src/abas-portais');
 
 const ARQ = path.join(config.DATA_DIR, 'monitor.json');
 const INTERVALO = 2 * 60_000;
@@ -45,27 +49,81 @@ async function mudou(chave, ruim, tituloRuim, textoRuim, tituloBom, textoBom, pr
   else if (tituloBom) await avisar(tituloBom, textoBom, 'low', 'white_check_mark');
 }
 
+// Só avisa se o problema durar algumas passadas (soluço de internet se resolve sozinho).
+const seguidas = {};
+function persistente(chave, ruim, vezes) {
+  seguidas[chave] = ruim ? (seguidas[chave] || 0) + 1 : 0;
+  return seguidas[chave] >= vezes || (ruim && Boolean(estado.alertas[chave]));
+}
+
+// Alarme de "S23 parou": fica agendado no ntfy para daqui a 25 min e é empurrado para a frente
+// enquanto o monitor roda. Se o celular congelar ou ficar sem internet, ninguém empurra e o aviso chega.
+const BATIMENTO_CADA = 10 * 60_000;
+let batimentoEm = 0;
+async function batimento() {
+  if (Date.now() - batimentoEm < BATIMENTO_CADA) return;
+  const r = await fetch(`https://ntfy.sh/${TOPICO}/s23-parado`, {
+    method: 'POST',
+    headers: { Title: `=?UTF-8?B?${Buffer.from('S23 parou de responder').toString('base64')}?=`, Priority: 'urgent', Tags: 'rotating_light', In: '25m' },
+    body: 'O servidor está sem dar sinal há uns 25 minutos: congelado, desligado ou sem internet. Site, robôs e Achadinhos param. Veja se está na tomada e no Wi-Fi e acenda a tela.',
+    signal: AbortSignal.timeout(15_000)
+  });
+  if (!r.ok) throw new Error(`ntfy respondeu ${r.status}`);
+  batimentoEm = Date.now();
+}
+
+// Link público: se falhar 3 vezes seguidas com a internet boa, religa o ngrok (no máximo a cada 20 min).
+let ngrokReligadoEm = 0;
+async function linkPublico() {
+  const fixo = process.env.SITE_FIXO; if (!fixo) return;
+  let ok = false;
+  try {
+    const r = await fetch(`${fixo.replace(/\/$/, '')}/api/status`, { headers: { 'ngrok-skip-browser-warning': '1' }, signal: AbortSignal.timeout(20_000) });
+    ok = r.ok;
+  } catch { /* fora */ }
+  const internet = ok || await fetch('https://ntfy.sh/v1/health', { signal: AbortSignal.timeout(10_000) }).then((r) => r.ok, () => false);
+  if (!internet) return;
+  const ruim = persistente('link', !ok, 3);
+  if (ruim && Date.now() - ngrokReligadoEm > 20 * 60_000) {
+    ngrokReligadoEm = Date.now();
+    require('node:child_process').execFile('pm2', ['restart', 'ngrok'], { timeout: 30_000 }, () => console.log('[monitor] link público fora: ngrok religado'));
+  }
+  await mudou('link', ruim, 'Link público fora do ar', 'O site está no ar no S23, mas o endereço da internet não responde. Religuei o ngrok.', 'Link público: voltou', 'O endereço da internet respondeu de novo.');
+}
+
 async function passada() {
+  // Abas dos portais: recupera as que caíram e descobre o motivo.
+  let motivo = {};
+  try {
+    const d = await abas.vigiar();
+    motivo = d.situacao;
+    for (const a of d.acoes) console.log(`[monitor] aba ${a.portal}: ${a.tipo} ${a.ok ? 'ok' : 'falhou (' + a.erro + ')'}`);
+  } catch (e) { console.warn('[monitor] abas:', e.message); }
+
   // Portais (situação pública do próprio site)
   try {
     const r = await fetch(`http://127.0.0.1:${PORTA}/api/status`);
     const { fontes = [] } = await r.json();
     for (const f of fontes) {
-      const ruim = f.situacao === 'falhou' || f.situacao === 'desatualizado';
-      await mudou(`fonte:${f.id}`, ruim,
-        `${f.nome}: ${f.situacao === 'falhou' ? 'falhou' : 'atrasado'}`,
-        f.situacao === 'falhou' ? 'Provável login expirado. Entre pelo TigerVNC e faça login de novo.' : 'Sem leitura nova há algum tempo. Quase sempre é login vencido no portal: entre pelo TigerVNC e faça login de novo.',
+      const chave = `fonte:${f.id}`;
+      const login = motivo[f.id] === 'login';
+      const parado = f.situacao === 'falhou' || f.situacao === 'desatualizado';
+      const ruim = persistente(chave, parado || login, login ? 2 : 5);
+      await mudou(chave, ruim,
+        login ? `${f.nome}: login venceu` : `${f.nome}: sem leitura`,
+        login ? 'O portal pediu login de novo. Entre pelo TigerVNC e faça o login; o resto volta sozinho.' : 'Há uns 10 minutos sem ler. O S23 está tentando recuperar sozinho; se não voltar em meia hora, olhe pelo TigerVNC.',
         `${f.nome}: voltou ao normal`, 'Leitura em dia de novo.');
     }
+    persistente('site', false, 2);
     await mudou('site', false, '', '', 'Site: voltou', 'O site respondeu de novo.');
   } catch {
-    await mudou('site', true, 'Site fora do ar', 'O site do celular não está respondendo.', 'Site: voltou', 'O site respondeu de novo.', 'urgent');
+    await mudou('site', persistente('site', true, 2), 'Site fora do ar', 'O site do celular não está respondendo.', 'Site: voltou', 'O site respondeu de novo.', 'urgent');
   }
 
   // Serviços do pm2
   for (const s of await servidor.servicos()) {
     if (s.nome === 'monitor') continue;
-    await mudou(`svc:${s.nome}`, !s.online, `Serviço parado: ${s.nome}`, `Situação: ${s.situacao}. O pm2 tenta religar sozinho.`, `Serviço voltou: ${s.nome}`, 'Online de novo.');
+    await mudou(`svc:${s.nome}`, persistente(`svc:${s.nome}`, !s.online, 2), `Serviço parado: ${s.nome}`, `Situação: ${s.situacao}. O pm2 tenta religar sozinho.`, `Serviço voltou: ${s.nome}`, 'Online de novo.');
   }
 
   // Endereço público
@@ -85,7 +143,14 @@ async function passada() {
   }
 }
 
-async function ciclo() { try { await passada(); } catch (e) { console.warn('[monitor] erro:', e.message); } }
+let rodando = false;
+async function ciclo() {
+  if (rodando) return;
+  rodando = true;
+  for (const f of [batimento, passada, linkPublico]) { try { await f(); } catch (e) { console.warn(`[monitor] ${f.name}:`, e.message); } }
+  rodando = false;
+}
 setTimeout(ciclo, 30_000);
 setInterval(ciclo, INTERVALO);
-avisar('Monitor do servidor ligado', 'Você vai receber aqui os avisos do celular-servidor da GoBox.', 'low', 'robot');
+if (Date.now() - (estado.ligadoEm || 0) > 12 * 3600_000) avisar('Monitor do servidor ligado', 'Você vai receber aqui os avisos do celular-servidor da GoBox.', 'low', 'robot');
+estado.ligadoEm = Date.now(); gravarEstado(estado);

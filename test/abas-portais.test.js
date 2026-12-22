@@ -1,0 +1,35 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const { decidir, PORTAIS } = require('../src/abas-portais');
+
+const aba = (id, extra = {}) => { const p = PORTAIS.find((x) => x.id === id); return { id: 'T' + id, url: p.url, href: p.url, respondeu: true, ...extra }; };
+const todas = (troca = {}) => PORTAIS.map((p) => aba(p.id, troca[p.id]));
+
+test('tudo aberto e respondendo: não mexe em nada', () => {
+  const d = decidir(todas(), {});
+  assert.deepEqual(d.acoes, []);
+  assert.deepEqual(d.situacao, { shopee: 'ok', ml: 'ok', sacas: 'ok', correios: 'ok' });
+});
+test('aba presa na página "sem internet" volta para o portal', () => {
+  const d = decidir(todas({ shopee: { href: 'chrome-error://chromewebdata/' }, ml: { href: 'chrome-error://chromewebdata/' } }), {});
+  assert.deepEqual(d.acoes.map((a) => [a.tipo, a.portal]), [['recarregar', 'shopee'], ['recarregar', 'ml']]);
+  assert.equal(d.situacao.shopee, 'sem_internet');
+});
+test('tela de login não é recarregada nem ganha outra aba', () => {
+  const d = decidir([aba('shopee'), aba('ml'), aba('sacas'), { id: 'C', url: 'https://auth.correios.com.br/login?x=1', href: 'https://auth.correios.com.br/login?x=1', respondeu: true }], {});
+  assert.deepEqual(d.acoes, []);
+  assert.equal(d.situacao.correios, 'login');
+});
+test('aba fechada é reaberta uma vez, sem abrir várias', () => {
+  const m = {}; const abas = todas().filter((a) => a.id !== 'Tml');
+  assert.deepEqual(decidir(abas, m, 1e12).acoes.map((a) => a.tipo), ['abrir']);
+  assert.deepEqual(decidir(abas, m, 1e12 + 120_000).acoes, []);
+});
+test('aba travada só é trocada depois de 3 vezes sem responder', () => {
+  const m = {}; const abas = todas({ ml: { respondeu: false, href: '' } });
+  assert.equal(decidir(abas, m).acoes.length, 0);
+  assert.equal(decidir(abas, m).acoes.length, 0);
+  assert.deepEqual(decidir(abas, m).acoes.map((a) => [a.tipo, a.portal]), [['trocar', 'ml']]);
+  assert.equal(decidir(todas(), m).acoes.length, 0);
+});
