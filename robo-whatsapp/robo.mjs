@@ -185,7 +185,7 @@ async function iniciar() {
           try { log(`[grupos] ${tipo}: "${nome}" ${await jidDoGrupo(nome) ? 'encontrado' : 'NÃO encontrado neste WhatsApp'}`); }
           catch (e) { log('[grupos] erro ao listar:', e.message); }
         }
-        try { log('[grupos] grupos deste WhatsApp:', [...gruposCache.porNome.keys()].slice(0, 40).map((n) => `"${n}"`).join(', ') || '(nenhum)'); } catch { /* sem lista */ }
+        try { log(`[grupos] ${gruposCache.porNome.size} grupos neste WhatsApp`); } catch { /* sem lista */ }
       }, 3000);
     }
     if (connection === 'close') {
