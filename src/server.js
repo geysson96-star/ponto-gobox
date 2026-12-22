@@ -82,7 +82,11 @@ let server;
     console.log('[persistência] desligada (sem PONTO_EMAIL/PONTO_SENHA).');
     require('./contabilidade').registrarNotasIniciais(db);
   }
-  server = app.listen(config.PORT, () => {
+  // No celular o site só atende o próprio aparelho (o app GoBox e o ngrok). Assim, quem está no mesmo
+  // Wi-Fi não chega nele direto. Para abrir na rede local, SITE_NA_REDE=1 no .env.
+  const soLocal = String(process.env.PREFIX || '').includes('com.termux') && process.env.SITE_NA_REDE !== '1';
+  if (soLocal || process.env.COPIA_DIARIA === '1') require('./backup-diario').iniciar(db, config.DATA_DIR);
+  server = app.listen(config.PORT, soLocal ? '127.0.0.1' : undefined, () => {
   console.log(`GoBox consulta rodando em http://localhost:${config.PORT}`);
   console.log(`Pasta de entrada: ${config.INBOX_DIR}`);
   if (robo) {

@@ -22,6 +22,7 @@
     desenhar(await r.json());
     // Aviso do iPhone abre direto na aba: servidor.html#ver=correios
     const m = location.hash.match(/^#ver=([a-z-]+)$/); if (primeira && m) window.goboxVer(m[1]);
+    await seguranca();
     primeira = false;
   }
 
@@ -136,6 +137,26 @@
   }
   $('#reg-servico').addEventListener('change', registros);
   $('#reg-servico').closest('details').addEventListener('toggle', (e) => { if (e.target.open) registros(); });
+  // ---------- segurança ----------
+  const seg = async (c, m) => { const r = await fetch('/admin/api/seguranca' + c, { method: m || 'GET', credentials: 'same-origin' }); const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.erro || 'Não deu certo.'); return d; };
+  const dataBr = (iso) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  let copias = []; let liberado = false;
+  async function seguranca() {
+    let d; try { d = await seg(''); } catch { return; }
+    copias = d.copias; liberado = d.liberado;
+    const linhas = [[d.errosSenha ? `${d.errosSenha} senha(s) errada(s) nos últimos 15 minutos` : 'Nenhuma tentativa de senha agora', !d.errosSenha], [d.bloqueios ? `${d.bloqueios} robô(s) de ataque barrado(s)` : 'Nenhum robô de ataque barrado', true],
+      [copias.length ? `Última cópia dos dados: ${copias[0].dia.split('-').reverse().join('/')} (${copias[0].mb} MB)` : 'Ainda não há cópia dos dados', copias.length > 0]];
+    const box = $('#seg-resumo'); box.innerHTML = '';
+    for (const [t, ok] of linhas) box.append(el('div', 'seg-linha ' + (ok ? 'ok' : 'alerta'), `<span class="ponto"></span>${esc(t)}`));
+    if (d.aparelhos.length) { const x = el('details', 'seg-ap', `<summary>${d.aparelhos.length} aparelho(s) já entraram no painel</summary>`); for (const a of d.aparelhos) x.append(el('div', 'seg-linha', `${esc(a.nome)}<time>último acesso ${dataBr(a.ultimo)}</time>`)); box.append(x); }
+    if (location.hash === '#seguranca' && primeira) $('#seguranca').scrollIntoView();
+  }
+  const ocupar = async (b, f) => { const s = b.querySelector('small'); const antes = s.textContent; b.disabled = true; s.textContent = 'Fazendo…'; try { s.textContent = await f(); } catch (e) { s.textContent = e.message; } setTimeout(() => { s.textContent = antes; b.disabled = false; }, 5000); seguranca(); };
+  $('#seg-copiar').addEventListener('click', (e) => ocupar(e.currentTarget, async () => { const d = await seg('/copiar', 'POST'); return `Pronto: ${d.copia.mb} MB guardados.`; }));
+  const baixar = () => { if (copias.length) location.href = `/admin/api/seguranca/copia/${copias[0].nome}`; };
+  $('#seg-baixar').addEventListener('click', async () => { await seguranca(); if (!copias.length) { alert('Ainda não há cópia. Toque em “Guardar uma cópia” primeiro.'); return; } if (liberado) baixar(); else window.goboxConfirmarSenha(baixar); });
+  $('#seg-sair').addEventListener('click', async () => { if (!confirm('Sair de todos os aparelhos, inclusive deste e do painel da equipe?')) return; try { await seg('/sair-de-todos', 'POST'); location.reload(); } catch (e) { alert(e.message); } });
+
   document.addEventListener('gobox-atualizar', () => rodar());
   let primeira = true;
   function rodar() { carregar().catch((e) => { $('#resumo').textContent = e.message; $('#resumo').className = 'resumo erro'; }); }

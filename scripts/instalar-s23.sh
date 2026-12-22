@@ -31,7 +31,8 @@ grep -q '^EXTENSAO_CHAVE=.' .env || echo "AVISO: EXTENSAO_CHAVE vazia: o navegad
 echo "== 4/6 Ligando site, túnel e navegador =="
 for n in gobox-site tunel navegador; do pm2 delete "$n" >/dev/null 2>&1 || true; done
 pm2 start npm --name gobox-site -- start
-pm2 start cloudflared --name tunel -- tunnel --no-autoupdate --url http://localhost:3000
+# Endereço público: o fixo do ngrok (SITE_FIXO no .env). O túnel do cloudflared só entra se não houver o fixo.
+grep -q '^SITE_FIXO=.' .env || pm2 start cloudflared --name tunel -- tunnel --no-autoupdate --url http://localhost:3000
 pm2 start scripts/navegador-tela-s23.sh --name navegador --interpreter bash
 pm2 save
 

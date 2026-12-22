@@ -3,7 +3,7 @@
 (function () {
   const $ = (s) => document.querySelector(s);
   const vivo = $('#vivo'); const tela = $('#vivo-tela'); const area = $('#vivo-area'); const ctx = tela.getContext('2d');
-  let ws = null; let vista = { w: 1366, h: 800 }; let celular = null; let zoom = 1; let pedido = null; let ultimoToque = 0; let fechando = false;
+  let ws = null; let vista = { w: 1366, h: 800 }; let celular = null; let zoom = 1; let pedido = null; let ultimoToque = 0; let fechando = false; let depois = null;
   const msg = (t) => { $('#vivo-msg').textContent = t || ''; };
   const manda = (o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); else msg('A conexão caiu. Escolha a aba de novo.'); };
   const api = async (url, corpo) => {
@@ -52,7 +52,7 @@
       if (d.t === 'dialogo') { $('#vivo-dialogo p').textContent = d.msg; $('#vivo-dialogo').hidden = false; }
     };
   }
-  function fechar() { fechando = true; if (ws) ws.close(); ws = null; vivo.hidden = true; document.body.classList.remove('com-vivo'); pedido = null; $('#vivo-texto').value = ''; if (location.hash.startsWith('#ver=')) history.replaceState(null, '', location.pathname); document.dispatchEvent(new Event('gobox-atualizar')); }
+  function fechar() { fechando = true; depois = null; $('#vivo-senha').hidden = true; if (ws) ws.close(); ws = null; vivo.hidden = true; document.body.classList.remove('com-vivo'); pedido = null; $('#vivo-texto').value = ''; if (location.hash.startsWith('#ver=')) history.replaceState(null, '', location.pathname); document.dispatchEvent(new Event('gobox-atualizar')); }
 
   const aplicarZoom = () => { tela.style.width = `${zoom * 100}%`; };
   tela.addEventListener('click', (e) => {
@@ -79,8 +79,10 @@
   document.querySelectorAll('#vivo-dialogo button').forEach((b) => b.addEventListener('click', () => { manda({ t: 'dialogo', ok: b.dataset.ok === '1' }); $('#vivo-dialogo').hidden = true; }));
   $('#vivo-senha').addEventListener('submit', async (e) => {
     e.preventDefault(); $('#vivo-erro').textContent = '';
-    try { await api('/admin/api/navegador/liberar', { senha: $('#vivo-pw').value }); $('#vivo-pw').value = ''; abrir(); } catch (er) { $('#vivo-erro').textContent = er.message; }
+    try { await api('/admin/api/navegador/liberar', { senha: $('#vivo-pw').value }); $('#vivo-pw').value = ''; if (depois) { const f = depois; depois = null; $('#vivo-senha').hidden = true; fechar(); f(); } else abrir(); } catch (er) { $('#vivo-erro').textContent = er.message; }
   });
   $('#abrir-navegador').addEventListener('click', () => abrir(null));
   window.goboxVer = abrir;
+  // Outras partes da central que também pedem a senha (baixar cópia).
+  window.goboxConfirmarSenha = (f) => { depois = f; vivo.hidden = false; document.body.classList.add('com-vivo'); area.hidden = true; $('#vivo-base').hidden = true; $('#vivo-senha').hidden = false; msg(''); $('#vivo-pw').focus(); };
 }());

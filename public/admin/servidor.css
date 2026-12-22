@@ -98,3 +98,4 @@ button.cartao:focus-visible, .acao:focus-visible, .botao:focus-visible, .vivo bu
 
 button, input, select { font-family: inherit; }
 .av-canal { font-size: 18px; word-break: break-all; } .av-acoes { flex-wrap: wrap; gap: 10px; }
+.seg-linha { display: flex; align-items: center; gap: 4px; padding: 7px 0; font-size: 14px; line-height: 1.4; } .seg-linha time { margin-left: auto; font-size: 12px; color: var(--suave); } .seg-ap summary { padding: 10px 0 4px; font-size: 14px; color: var(--azul); font-weight: 500; cursor: pointer; } #seguranca .cartao { background: #fff; margin-bottom: 8px; }

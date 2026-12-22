@@ -11,10 +11,10 @@
 <link rel="manifest" href="/admin/servidor.webmanifest">
 <link rel="icon" href="/assets/cubo.png">
 <link rel="apple-touch-icon" href="/assets/cubo.png">
-<link rel="stylesheet" href="/admin/servidor.css?v=4">
+<link rel="stylesheet" href="/admin/servidor.css?v=5">
 <script src="/voltar-deck.js?v=1" defer></script>
-<script src="/admin/servidor.js?v=3" defer></script>
-<script src="/admin/ao-vivo.js?v=1" defer></script>
+<script src="/admin/servidor.js?v=4" defer></script>
+<script src="/admin/ao-vivo.js?v=2" defer></script>
 </head>
 <body>
 <header class="topo">
@@ -58,6 +58,16 @@
   <section>
     <h2>Resolver um problema</h2>
     <div id="acoes" class="acoes"></div>
+  </section>
+
+  <section id="seguranca">
+    <h2>Segurança</h2>
+    <div class="cartao" id="seg-resumo"></div>
+    <div class="acoes">
+      <button type="button" class="acao" id="seg-copiar"><b>Guardar uma cópia dos dados agora</b><small id="seg-copia-txt">A cópia sai sozinha todo dia de madrugada e ficam as 14 últimas.</small></button>
+      <button type="button" class="acao" id="seg-baixar"><b>Baixar a última cópia</b><small>Para guardar no iPhone ou no computador. Pede a senha do painel.</small></button>
+      <button type="button" class="acao" id="seg-sair"><b>Sair de todos os aparelhos</b><small>Use se perder um celular ou desconfiar de alguém. Você entra de novo com a senha.</small></button>
+    </div>
   </section>
 
   <section>

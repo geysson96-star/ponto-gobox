@@ -30,6 +30,9 @@ function createApp({ config, db, robo = null }) {
   const app = express();
   app.disable('x-powered-by');
   if (config.TRUST_PROXY) app.set('trust proxy', 1);
+  // Barra robôs de ataque e excesso de pedidos antes de qualquer outra coisa.
+  const escudo = require('./escudo').criar({ db, config });
+  app.use(escudo.filtro);
   // Filmes e músicas (Jellyfin do S23) no mesmo endereço fixo do site: /filmes.
   // Antes de tudo: o Jellyfin tem login e segurança próprios, e vídeo não deve ser recompactado.
   const jellyfin = require('./proxy-jellyfin');
@@ -504,9 +507,11 @@ function createApp({ config, db, robo = null }) {
     if (!config.ADMIN_USER || !config.ADMIN_PASSWORD_HASH) {
       return res.status(503).json({ erro: 'Acesso administrativo não configurado no servidor.' });
     }
+    if (!escudo.podeTentar(req)) return res.status(429).json({ erro: 'O painel está recebendo muitas tentativas de senha. Entre por um aparelho que você já usou, ou espere 15 minutos.' });
     const ok = await auth.checkCredentials(config, usuario, senha);
-    if (!ok) return res.status(401).json({ erro: 'Usuário ou senha incorretos.' });
+    if (!ok) { escudo.errou(req); return res.status(401).json({ erro: 'Usuário ou senha incorretos.' }); }
     auth.createSession(db, config, res);
+    escudo.entrou(req, res);
     return res.json({ ok: true });
   });
 
@@ -596,8 +601,19 @@ function createApp({ config, db, robo = null }) {
     try { res.json({ liberado: true, abas: await aoVivo.abas(), lugares: aoVivo.LUGARES.map(({ id, nome }) => ({ id, nome })) }); } catch { res.status(502).json({ erro: 'O navegador do S23 não respondeu. Toque em “Religar o navegador”.' }); }
   });
   admin.post('/navegador/liberar', requireAdmin, loginLimiter, async (req, res) => {
-    if (!await auth.checkCredentials(config, config.ADMIN_USER, (req.body || {}).senha)) return res.status(403).json({ erro: 'Senha incorreta.' });
+    if (!await auth.checkCredentials(config, config.ADMIN_USER, (req.body || {}).senha)) { escudo.errou(req); return res.status(403).json({ erro: 'Senha incorreta.' }); }
     aoVivo.liberar(req); return res.json({ ok: true });
+  });
+
+  // Segurança e cópias do banco (na central do servidor).
+  const copias = require('./backup-diario');
+  admin.get('/seguranca', requireAdmin, (req, res) => { res.set('Cache-Control', 'no-store'); res.json({ ...escudo.situacao(), copias: copias.lista(config.DATA_DIR), liberado: aoVivo.liberado(req) }); });
+  admin.post('/seguranca/sair-de-todos', requireAdmin, (req, res) => { console.log('[segurança] saiu de todos os aparelhos, pelo painel'); res.json(escudo.sairDeTodos()); });
+  admin.post('/seguranca/copiar', requireAdmin, (req, res) => { try { res.json({ copia: copias.copiar(db, config.DATA_DIR), copias: copias.lista(config.DATA_DIR) }); } catch (e) { res.status(500).json({ erro: `Não consegui copiar: ${e.message}.` }); } });
+  admin.get('/seguranca/copia/:nome', requireAdmin, (req, res) => {
+    if (!aoVivo.liberado(req)) return res.status(403).json({ erro: 'Confirme a senha do painel antes de baixar.' });
+    const arq = copias.caminho(config.DATA_DIR, String(req.params.nome)); if (!arq) return res.status(404).json({ erro: 'Cópia não encontrada.' });
+    return res.set('Cache-Control', 'no-store').download(arq);
   });
 
   // ---------- Entregadores ----------
