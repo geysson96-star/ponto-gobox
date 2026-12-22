@@ -361,7 +361,7 @@ p.fin-origem { margin: 0; }
 .dia-barra:hover .dia-alvo { fill: rgba(0, 24, 102, .06); }
 .dia-rotulo { font-size: 11px; fill: var(--texto-suave); text-anchor: middle; }
 .fin-valores-ocultos .dia-svg rect:not(.dia-alvo) { opacity: .25; }
-.tabela-rolagem { overflow-x: auto; padding: 0 10px 6px; }
+.tabela-rolagem { position: relative; overflow-x: auto; padding: 0 10px 6px; }
 .dia-tabela { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; min-width: 620px; }
 .dia-tabela th, .dia-tabela td { padding: 9px 10px; text-align: right; border-top: 1px solid var(--borda-clara); white-space: nowrap; }
 .dia-tabela thead th { border-top: none; font-size: 12px; font-weight: 600; color: var(--texto-suave); }
@@ -679,3 +679,5 @@ a.item-menu { display: flex; align-items: center; gap: 12px; text-decoration: no
 .rp-horas li.pico i { opacity: 1; background: #f57c2b; }
 .rp-horas li.pico span, .rp-horas li.pico b { font-weight: 700; }
 .rp-horas b { text-align: right; font-weight: 500; }
+@media (max-width: 480px) { .eq-hora { flex-wrap: wrap; max-width: 100%; } .eq-hora input, .eq-hora select { max-width: 100%; min-width: 0; } }
+.etg-qr { margin: 0 0 12px; }

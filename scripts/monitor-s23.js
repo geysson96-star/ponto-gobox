@@ -11,6 +11,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { execFile } = require('node:child_process');
 const config = require('../src/config');
 const servidor = require('../src/servidor');
 const abas = require('../src/abas-portais');
@@ -28,11 +29,14 @@ const TOPICO = process.env.NTFY_TOPICO || estado.topico;
 estado.alertas = estado.alertas || {};
 console.log(`[monitor] alertas no app ntfy, tópico: ${TOPICO}`);
 
-async function avisar(titulo, texto, prioridade = 'default', tags = '') {
+const PAINEL = process.env.SITE_FIXO ? `${process.env.SITE_FIXO.replace(/\/$/, '')}/admin/servidor.html` : '';
+async function avisar(titulo, texto, prioridade = 'default', tags = '', abrir = '') {
+  estado.historico = [...(estado.historico || []), { em: new Date().toISOString(), titulo, texto, ruim: tags === 'warning' }].slice(-40);
+  gravarEstado(estado);
   try {
     await fetch(`https://ntfy.sh/${TOPICO}`, {
       method: 'POST',
-      headers: { Title: `=?UTF-8?B?${Buffer.from(titulo).toString('base64')}?=`, Priority: prioridade, Tags: tags },
+      headers: { Title: `=?UTF-8?B?${Buffer.from(titulo).toString('base64')}?=`, Priority: prioridade, Tags: tags, ...(PAINEL ? { Click: PAINEL + abrir } : {}) },
       body: texto
     });
     console.log(`[monitor] aviso: ${titulo} — ${texto}`);
@@ -40,12 +44,12 @@ async function avisar(titulo, texto, prioridade = 'default', tags = '') {
 }
 
 // Avisa só quando a situação muda (não repete o mesmo alerta).
-async function mudou(chave, ruim, tituloRuim, textoRuim, tituloBom, textoBom, prioridade = 'high') {
+async function mudou(chave, ruim, tituloRuim, textoRuim, tituloBom, textoBom, prioridade = 'high', abrir = '') {
   const antes = Boolean(estado.alertas[chave]);
   if (ruim === antes) return;
   estado.alertas[chave] = ruim;
   gravarEstado(estado);
-  if (ruim) await avisar(tituloRuim, textoRuim, prioridade, 'warning');
+  if (ruim) await avisar(tituloRuim, textoRuim, prioridade, 'warning', abrir);
   else if (tituloBom) await avisar(tituloBom, textoBom, 'low', 'white_check_mark');
 }
 
@@ -72,23 +76,30 @@ async function batimento() {
   batimentoEm = Date.now();
 }
 
-// Link público: se falhar 3 vezes seguidas com a internet boa, religa o ngrok (no máximo a cada 20 min).
+// Link público: pergunta ao próprio ngrok (porta local 4040) se o endereço está de pé.
+// Não testa pela internet porque o plano grátis tem limite de 20 mil acessos por mês.
 let ngrokReligadoEm = 0;
 async function linkPublico() {
-  const fixo = process.env.SITE_FIXO; if (!fixo) return;
-  let ok = false;
-  try {
-    const r = await fetch(`${fixo.replace(/\/$/, '')}/api/status`, { headers: { 'ngrok-skip-browser-warning': '1' }, signal: AbortSignal.timeout(20_000) });
-    ok = r.ok;
-  } catch { /* fora */ }
-  const internet = ok || await fetch('https://ntfy.sh/v1/health', { signal: AbortSignal.timeout(10_000) }).then((r) => r.ok, () => false);
+  if (!process.env.SITE_FIXO) return;
+  const internet = await fetch('https://ntfy.sh/v1/health', { signal: AbortSignal.timeout(10_000) }).then((r) => r.ok, () => false);
   if (!internet) return;
+  const ok = await fetch('http://127.0.0.1:4040/api/tunnels', { signal: AbortSignal.timeout(8_000) }).then((r) => r.json()).then((j) => (j.tunnels || []).length > 0, () => false);
   const ruim = persistente('link', !ok, 3);
   if (ruim && Date.now() - ngrokReligadoEm > 20 * 60_000) {
     ngrokReligadoEm = Date.now();
-    require('node:child_process').execFile('pm2', ['restart', 'ngrok'], { timeout: 30_000 }, () => console.log('[monitor] link público fora: ngrok religado'));
+    execFile('pm2', ['restart', 'ngrok'], { timeout: 30_000 }, () => console.log('[monitor] link público fora: ngrok religado'));
   }
   await mudou('link', ruim, 'Link público fora do ar', 'O site está no ar no S23, mas o endereço da internet não responde. Religuei o ngrok.', 'Link público: voltou', 'O endereço da internet respondeu de novo.');
+}
+
+// "Não durma": segura o processador do celular acordado com a tela apagada, mesmo fora da tomada.
+// Sem isso o Android congela tudo (22/12, 11:15–14:15: a trava tinha se perdido numa partida manual).
+// Pedir de novo não faz mal: se já estiver ligada, o Termux ignora.
+let acordadoEm = 0;
+async function naoDormir() {
+  if (!String(process.env.PREFIX || '').includes('com.termux') || Date.now() - acordadoEm < 10 * 60_000) return;
+  acordadoEm = Date.now();
+  await new Promise((ok) => execFile('termux-wake-lock', [], { timeout: 15_000 }, (e) => { if (e) console.warn('[monitor] termux-wake-lock:', e.message); ok(); }));
 }
 
 async function passada() {
@@ -97,6 +108,7 @@ async function passada() {
   try {
     const d = await abas.vigiar();
     motivo = d.situacao;
+    if (JSON.stringify(motivo) !== JSON.stringify(estado.portais)) { estado.portais = motivo; gravarEstado(estado); }
     for (const a of d.acoes) console.log(`[monitor] aba ${a.portal}: ${a.tipo} ${a.ok ? 'ok' : 'falhou (' + a.erro + ')'}`);
   } catch (e) { console.warn('[monitor] abas:', e.message); }
 
@@ -111,8 +123,8 @@ async function passada() {
       const ruim = persistente(chave, parado || login, login ? 2 : 5);
       await mudou(chave, ruim,
         login ? `${f.nome}: login venceu` : `${f.nome}: sem leitura`,
-        login ? 'O portal pediu login de novo. Entre pelo TigerVNC e faça o login; o resto volta sozinho.' : 'Há uns 10 minutos sem ler. O S23 está tentando recuperar sozinho; se não voltar em meia hora, olhe pelo TigerVNC.',
-        `${f.nome}: voltou ao normal`, 'Leitura em dia de novo.');
+        login ? 'O portal pediu login de novo. Toque aqui para abrir a aba e entrar pelo celular; o resto volta sozinho.' : 'Há uns 10 minutos sem ler. O S23 está tentando recuperar sozinho; toque para ver a aba.',
+        `${f.nome}: voltou ao normal`, 'Leitura em dia de novo.', 'high', `#ver=${f.id}`);
     }
     persistente('site', false, 2);
     await mudou('site', false, '', '', 'Site: voltou', 'O site respondeu de novo.');
@@ -136,18 +148,26 @@ async function passada() {
   // Bateria e temperatura (precisa do app Termux:API)
   const b = await servidor.bateria();
   if (b) {
-    // Fora da tomada, com a tela apagada, o Android congela o Termux (foi o que parou tudo em 22/12, 11:15–14:15).
-    await mudou('tomada', !b.carregando, 'S23 fora da tomada', `Bateria em ${b.nivel}%. Fora da tomada o Android pode congelar o servidor (site, robôs e Achadinhos param). Ligue o carregador.`, 'S23 na tomada', 'Carregando de novo.', 'urgent');
-    await mudou('bateria', b.nivel < 25 && !b.carregando, `Bateria em ${b.nivel}%`, 'O celular-servidor está fora da tomada.', 'Bateria: ok', 'Na tomada de novo.');
+    await mudou('tomada', !b.carregando, 'S23 fora da tomada', `Bateria em ${b.nivel}%. O servidor continua rodando na bateria; ligue o carregador quando puder.`, 'S23 na tomada', 'Carregando de novo.', 'default');
+    await mudou('bateria', b.nivel < 25 && !b.carregando, `Bateria em ${b.nivel}%: ligue o carregador`, 'O S23 está fora da tomada e vai desligar quando a bateria acabar. Aí tudo para.', 'Bateria: ok', 'Na tomada de novo.', 'urgent');
     await mudou('calor', b.temperatura >= 45, `Celular quente: ${Math.round(b.temperatura)} °C`, 'Deixe em lugar ventilado, longe do sol.', 'Temperatura: ok', 'Esfriou.');
   }
+}
+
+// Registros do pm2 não passam de 15 MB cada (o pm2 só acrescenta; aqui o arquivo é esvaziado).
+let faxinaEm = 0;
+async function faxina() {
+  if (Date.now() - faxinaEm < 6 * 3600_000) return;
+  faxinaEm = Date.now();
+  const pasta = path.join(require('node:os').homedir(), '.pm2', 'logs');
+  for (const f of fs.readdirSync(pasta)) { const a = path.join(pasta, f); if (f.endsWith('.log') && fs.statSync(a).size > 15e6) { fs.truncateSync(a, 0); console.log('[monitor] registro esvaziado:', f); } }
 }
 
 let rodando = false;
 async function ciclo() {
   if (rodando) return;
   rodando = true;
-  for (const f of [batimento, passada, linkPublico]) { try { await f(); } catch (e) { console.warn(`[monitor] ${f.name}:`, e.message); } }
+  for (const f of [naoDormir, batimento, passada, linkPublico, faxina]) { try { await f(); } catch (e) { console.warn(`[monitor] ${f.name}:`, e.message); } }
   rodando = false;
 }
 setTimeout(ciclo, 30_000);

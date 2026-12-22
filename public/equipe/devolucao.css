@@ -1,0 +1,33 @@
+:root { --az: #001866; --la: #FF1F06; --ok: #1E7B3C; --al: #9A5B00; --er: #C41A05; --bo: #DFE3EC; --su: #5A6275; }
+* { box-sizing: border-box; } [hidden] { display: none !important; }
+body { margin: 0; font-family: Poppins, -apple-system, "Segoe UI", Roboto, sans-serif; color: #14192B; background: #F4F6FB; }
+button, input { font: inherit; }
+button:focus-visible, a:focus-visible, input:focus-visible, .dv-foto:focus-within { outline: 3px solid #9DB2FF; outline-offset: 2px; }
+.dv-topo { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; padding: calc(env(safe-area-inset-top) + 8px) 14px 8px; background: #fff; border-bottom: 1px solid var(--bo); }
+.dv-topo strong { color: var(--az); font-size: 17px; } .dv-topo span { text-align: right; font-size: 13px; color: var(--su); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dv-voltar { justify-self: start; min-height: 44px; display: grid; place-items: center; color: var(--az); text-decoration: none; font-weight: 500; font-size: 15px; }
+.dv { max-width: 1080px; margin: 0 auto; padding: 14px; display: grid; gap: 14px; }
+.dv-camera { position: relative; aspect-ratio: 4 / 3; max-height: 46vh; width: 100%; background: #0D1430; border-radius: 18px; overflow: hidden; }
+.dv-camera video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dv-mira { position: absolute; inset: 14% 20%; border: 3px solid rgba(255,255,255,.85); border-radius: 18px; pointer-events: none; }
+.dv-camera.certo { box-shadow: 0 0 0 5px #35B368; } .dv-camera.aviso { box-shadow: 0 0 0 5px #F2A900; } .dv-camera.ruim { box-shadow: 0 0 0 5px var(--la); }
+.dv-abrir { position: absolute; inset: 0; margin: auto; width: 210px; height: 56px; border: 0; border-radius: 16px; background: #fff; color: var(--az); font-weight: 600; font-size: 17px; }
+.dv-luz { position: absolute; right: 10px; bottom: 10px; height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: rgba(255,255,255,.92); color: var(--az); font-weight: 600; }
+.dv-passo { margin: 12px 0 10px; font-size: 18px; font-weight: 600; color: var(--az); }
+.dv-form { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; }
+.dv-form input#codigo { min-width: 0; height: 48px; border: 1px solid var(--bo); border-radius: 12px; padding: 0 12px; font-size: 16px; background: #fff; }
+.dv-form button, .dv-foto { height: 48px; padding: 0 16px; border-radius: 12px; display: grid; place-items: center; font-weight: 600; font-size: 15px; cursor: pointer; }
+.dv-form button { background: var(--az); color: #fff; border: 0; } .dv-foto { background: #fff; color: var(--az); border: 1px solid var(--bo); } .dv-foto input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.dv-msg { min-height: 24px; margin: 10px 0 0; font-size: 15px; font-weight: 500; } .dv-msg.ok { color: var(--ok); } .dv-msg.alerta { color: var(--al); } .dv-msg.erro { color: var(--er); }
+.dv-lado { display: grid; gap: 14px; align-content: start; }
+.dv-cartao { background: #fff; border: 1px solid var(--bo); border-radius: 18px; padding: 16px; } .dv-cartao h2 { margin: 0; font-size: 19px; color: var(--az); } .dv-cartao p { margin: 4px 0 0; font-size: 14px; line-height: 1.45; color: var(--su); } .dv-cartao summary { min-height: 28px; cursor: pointer; font-weight: 500; font-size: 15px; }
+.dv-nomes { display: grid; gap: 8px; margin-top: 12px; } .dv-nomes button { min-height: 48px; padding: 8px 14px; text-align: left; border: 1px solid var(--bo); background: #fff; border-radius: 12px; font-size: 15px; font-weight: 500; }
+.dv-texto { border: 0; background: none; color: var(--az); min-height: 44px; margin-top: 6px; font-weight: 500; }
+.dv-pessoa { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.dv-secundario { min-height: 44px; padding: 0 16px; border: 1px solid var(--bo); border-radius: 12px; background: #fff; color: var(--az); font-weight: 600; flex: none; }
+.dv-conta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0; } .dv-conta div { background: #F4F6FB; border-radius: 12px; padding: 10px; } .dv-conta b { display: block; font-size: 26px; line-height: 1.2; font-variant-numeric: tabular-nums; } .dv-conta span { font-size: 13px; color: var(--su); }
+.dv-conta .falta { background: #FFF1EE; } .dv-conta .falta b { color: var(--er); } .dv-conta .certo { background: #EAF7EF; } .dv-conta .certo b { color: var(--ok); }
+.dv-itens { list-style: none; margin: 0; padding: 0; } .dv-itens li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--bo); }
+.dv-itens strong { font-size: 16px; font-variant-numeric: tabular-nums; } .dv-itens small { display: block; font-size: 13px; color: var(--su); } .dv-itens small.pend { color: var(--al); } .dv-itens small.feito { color: var(--ok); }
+.dv-itens button { min-height: 44px; padding: 0 10px; border: 0; background: none; color: var(--su); font-size: 14px; text-decoration: underline; }
+@media (min-width: 820px) { .dv { grid-template-columns: 1fr 1fr; } .dv-camera { max-height: 60vh; } }

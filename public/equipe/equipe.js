@@ -206,7 +206,7 @@
         card('agencia', 'Pacotes na agência', num(p.total), [`Shopee ${num(pf.shopee)} · ML ${num(pf.ml)} · Correios ${num(pf.correios)}`]),
         card('sacas', 'Sacas Delivery hoje', num(del), [`${num(nex)} sacas Next · ${chegaram} de ${s.envios.length} ${s.envios.length === 1 ? 'envio chegou' : 'envios chegaram'}`]),
         card('sacas', 'Mensagens dos grupos', pend ? `${pend} para enviar` : 'Em dia', [s.envioLigado ? 'Toque para ver e enviar' : 'Envio desligado pelo administrador'], pend > 0),
-        card('bipar', 'Etiquetas de clientes', 'Bipar', ['Dar baixa quando o cliente entregar']));
+        el('a', { class: 'eq-card', href: '/equipe/devolucao.html' }, el('span', { class: 'eq-card-tit' }, 'Devolução dos entregadores'), el('b', {}, 'Ler QR'), el('small', {}, 'Leia o QR da pessoa e os pacotes que voltaram')));
     } catch (e) { $('#resumo').replaceChildren(el('p', { class: 'nota erro' }, e.message)); }
   }
   $('#form-rapido').addEventListener('submit', (ev) => {
@@ -216,61 +216,6 @@
     $('#codigo').value = v; $('#codigo-rapido').value = '';
     trocarTela('buscar');
     $('#form-buscar').requestSubmit();
-  });
-
-  // ---------- início ----------
-  async function carregarInicio() {
-    const h = new Date().getHours();
-    $('#saudacao').textContent = `${h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'}${$('#quem').textContent ? `, ${$('#quem').textContent}` : ''}`;
-    try {
-      const [p, s] = await Promise.all([api('/pacotes'), api('/sacas')]);
-      marcarBadge(s);
-      const pf = p.porFonte || {};
-      const del = s.envios.reduce((t, e) => t + (e.delivery ? e.delivery.sacas : 0), 0);
-      const nex = s.envios.reduce((t, e) => t + (e.next ? e.next.sacas : 0), 0);
-      const chegaram = s.envios.filter((e) => e.status === 'recebido').length;
-      const pend = pendencias(s);
-      const card = (tela, titulo, valor, linhas, alerta) => el('button', { type: 'button', class: `eq-card${alerta ? ' alerta' : ''}`, onclick: () => trocarTela(tela) },
-        el('span', { class: 'eq-card-tit' }, titulo), el('b', {}, valor), ...linhas.map((l) => el('small', {}, l)));
-      $('#resumo').replaceChildren(
-        card('agencia', 'Pacotes na agência', num(p.total), [`Shopee ${num(pf.shopee)} · ML ${num(pf.ml)} · Correios ${num(pf.correios)}`]),
-        card('sacas', 'Sacas Delivery hoje', num(del), [`${num(nex)} sacas Next · ${chegaram} de ${s.envios.length} ${s.envios.length === 1 ? 'envio chegou' : 'envios chegaram'}`]),
-        card('sacas', 'Mensagens dos grupos', pend ? `${pend} para enviar` : 'Em dia', [s.envioLigado ? 'Toque para ver e enviar' : 'Envio desligado pelo administrador'], pend > 0),
-        card('bipar', 'Etiquetas de clientes', 'Bipar', ['Dar baixa quando o cliente entregar']));
-    } catch (e) { $('#resumo').replaceChildren(el('p', { class: 'nota erro' }, e.message)); }
-  }
-  $('#form-rapido').addEventListener('submit', (ev) => {
-    ev.preventDefault();
-    const v = $('#codigo-rapido').value.trim();
-    if (!v) return;
-    $('#codigo').value = v; $('#codigo-rapido').value = '';
-    trocarTela('buscar');
-    $('#form-buscar').requestSubmit();
-  });
-
-  // ---------- bipar ----------
-  const TEXTO_BIPE = { baixa: 'Baixa feita', ja_bipado: 'Já tinha sido bipado', desconhecido: 'Etiqueta não encontrada' };
-  $('#form-bipar').addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    const campo = $('#etiqueta');
-    const codigo = campo.value.trim();
-    if (!codigo) return;
-    campo.value = '';
-    const li = el('li', { class: 'eq-bipe' }, el('strong', {}, codigo), el('span', { class: 'nota' }, 'Enviando…'));
-    $('#lista-bipados').prepend(li);
-    try {
-      const r = await api('/etiquetas/bipar', { method: 'POST', body: { codigo } });
-      li.className = `eq-bipe ${r.situacao}`;
-      const detalhe = r.situacao === 'baixa'
-        ? `${r.cliente || 'Cliente'}${r.loja ? ` · ${r.loja}` : ''} · faltam ${num(r.faltam)}`
-        : r.situacao === 'ja_bipado' ? `${r.cliente || ''} · em ${quando(r.entregueEm)}` : 'Confira se é etiqueta de cliente cadastrado.';
-      li.replaceChildren(el('strong', {}, r.codigo || codigo), el('span', { class: 'eq-bipe-sit' }, TEXTO_BIPE[r.situacao] || r.situacao), el('span', { class: 'nota' }, detalhe),
-        r.situacao === 'baixa' ? el('button', { type: 'button', class: 'botao-texto', onclick: async () => {
-          try { await api('/etiquetas/desfazer', { method: 'POST', body: { codigo: r.codigo } }); li.className = 'eq-bipe desfeito'; li.querySelector('.eq-bipe-sit').textContent = 'Baixa desfeita'; li.querySelector('button').remove(); }
-          catch (e) { window.alert(e.message); }
-        } }, 'Desfazer') : null);
-    } catch (e) { li.className = 'eq-bipe desconhecido'; li.querySelector('.nota').textContent = e.message; }
-    campo.focus();
   });
 
   // ---------- início ----------

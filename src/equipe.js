@@ -279,6 +279,17 @@ function criarRotas({ db, config }) {
     } catch (e) { return res.status(409).json({ erro: e.message }); }
   });
 
+  // Devolução por QR Code (tela /equipe/devolucao.html). O dono também entra com o login do painel.
+  const dv = require('./devolucoes');
+  const quem = (req) => { const c = contaLogada(db, req); return c ? c.nome : (require('./auth').isAuthenticated(db, req) ? 'Administrador' : null); };
+  const exigirQuem = (req, res, next) => { req.quem = quem(req); return req.quem ? next() : res.status(401).json({ erro: 'Sessão expirada. Entre novamente.' }); };
+  const dvRota = (fn) => (req, res) => { try { res.json(fn(req)); } catch (e) { if (!e.status) console.error('[devolução]', e.message); res.status(e.status || 500).json({ erro: e.status ? e.message : 'Não consegui registrar agora. Tente de novo.' }); } };
+  r.get('/devolucao', exigirQuem, dvRota((req) => ({ quem: req.quem, motoristas: dv.motoristas(db) })));
+  r.get('/devolucao/motorista', exigirQuem, dvRota((req) => dv.doMotorista(db, String(req.query.nome || ''))));
+  r.post('/devolucao/entregador', exigirQuem, dvRota((req) => { const i = dv.identificar(db, (req.body || {}).texto); return i.motorista ? { ...i, ...dv.doMotorista(db, i.motorista) } : i; }));
+  r.post('/devolucao/vincular', exigirQuem, dvRota((req) => { const b = req.body || {}; const i = dv.vincular(db, b.chave, b.motorista); return dv.doMotorista(db, i.motorista); }));
+  r.post('/devolucao/pacote', exigirQuem, dvRota((req) => { const b = req.body || {}; return dv.lerPacote(db, { motorista: b.motorista, texto: String(b.texto || '').slice(0, 2000), origem: 'agencia', por: req.quem }); }));
+  r.delete('/devolucao/:id', exigirQuem, dvRota((req) => dv.desfazer(db, req.params.id)));
 
   return r;
 }

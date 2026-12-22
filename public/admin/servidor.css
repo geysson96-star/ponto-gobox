@@ -47,3 +47,54 @@ h1 { color: var(--azul); }
 details.servidor summary { background: #fff; }
 .botao { background: var(--azul); }
 .cartao.destaque .valor { color: #fff; }
+
+/* Central do servidor (v4) */
+body { max-width: 720px; margin-inline: auto; }
+body.com-vivo { overflow: hidden; }
+.redondo { display: grid; place-items: center; }
+.redondo svg, .vivo-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#login label, .vivo-senha label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; }
+button.cartao { display: block; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+button.cartao > span { display: block; } button.cartao .ponto { display: inline-block; }
+button.cartao:focus-visible, .acao:focus-visible, .botao:focus-visible, .vivo button:focus-visible { outline: 3px solid #9DB2FF; outline-offset: 2px; }
+.botao.largo { width: 100%; margin-top: 12px; }
+.problemas { display: grid; gap: 8px; margin-top: 4px; }
+.problema { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 14px; border-radius: 14px; background: #FFF1EE; border: 1px solid #F5B8AD; color: #7A1204; font-size: 14px; font-weight: 500; }
+.problema .botao { flex: none; background: var(--erro); }
+.grade + .lista { margin-top: 12px; }
+.acoes { display: grid; gap: 8px; }
+.acao { text-align: left; font: inherit; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--borda); background: #fff; color: var(--texto); min-height: 56px; cursor: pointer; }
+.acao b { display: block; font-size: 15px; font-weight: 600; color: var(--azul); } .acao small { display: block; font-size: 13px; line-height: 1.4; color: var(--suave); margin-top: 2px; }
+.acao:disabled { opacity: .7; }
+.avisos { list-style: none; margin: 0; padding: 0; } .avisos li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px 0; border-bottom: 1px solid var(--borda); font-size: 14px; }
+.avisos li:nth-child(n+9) { display: none; }
+.avisos time { font-size: 12px; color: var(--suave); } .avisos p { grid-column: 1 / -1; margin: 0; font-size: 13px; line-height: 1.4; color: var(--suave); } .avisos .ruim b { color: var(--erro); }
+.link { display: inline-block; padding: 12px 0; color: var(--azul); font-size: 14px; font-weight: 500; }
+.atalhos { margin-top: 10px; } .atalhos a { min-height: 48px; justify-content: center; padding: 10px 6px; }
+.reg-escolha { display: flex; flex-direction: column; gap: 6px; font-size: 13px; margin: 12px 0 8px; } .reg-escolha select { height: 44px; border-radius: 12px; border: 1px solid var(--borda); background: #fff; font: inherit; font-size: 16px; padding: 0 10px; }
+.registro { margin: 0; max-height: 320px; overflow: auto; background: #0F1530; color: #DDE4FF; border-radius: 12px; padding: 12px; font: 12px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-word; }
+.ajuda { font-size: 13px; color: var(--suave); line-height: 1.5; }
+.codigos { list-style: none; margin: 0; padding: 0; } .codigos li { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--borda); font-size: 14px; }
+.codigos code { grid-column: 1; font-size: 13px; color: var(--azul); word-break: break-word; user-select: all; -webkit-user-select: all; } .codigos button { grid-column: 2; grid-row: 1 / span 2; }
+
+.vivo { position: fixed; inset: 0; z-index: 50; background: #fff; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); }
+.vivo-topo { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--borda); }
+.vivo-topo select { min-width: 0; height: 44px; border-radius: 12px; border: 1px solid var(--borda); background: #fff; font: inherit; font-size: 16px; padding: 0 8px; color: var(--texto); }
+.vivo-btn { min-width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--borda); background: #fff; color: var(--azul); font: inherit; font-size: 14px; font-weight: 600; padding: 0 12px; display: grid; place-items: center; }
+.vivo-btn.forte { background: var(--azul); border-color: var(--azul); color: #fff; }
+.vivo-area { flex: 1; min-height: 0; overflow: auto; position: relative; background: #E9EBF2; -webkit-overflow-scrolling: touch; }
+.vivo-area canvas { display: block; width: 100%; height: auto; touch-action: pan-x pan-y; }
+.toque { position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; background: rgba(0,24,102,.28); pointer-events: none; }
+.vivo-msg { margin: 0; padding: 0 14px; font-size: 14px; color: var(--suave); } .vivo-msg:not(:empty) { padding-block: 12px; }
+.vivo-base { border-top: 1px solid var(--borda); padding: 8px 10px calc(env(safe-area-inset-bottom) + 8px); background: #fff; }
+.vivo-base form { display: grid; grid-template-columns: 1fr auto; gap: 8px; } .vivo-base input { min-width: 0; height: 44px; border-radius: 12px; border: 1px solid var(--borda); padding: 0 12px; font: inherit; font-size: 16px; }
+.no-campo .vivo-base input { border-color: var(--azul); box-shadow: 0 0 0 2px #C9D2F0; }
+.vivo-teclas { display: flex; gap: 6px; overflow-x: auto; padding-top: 8px; } .vivo-teclas button { flex: none; height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--borda); background: var(--cartao); color: var(--texto); font: inherit; font-size: 13px; font-weight: 500; }
+.vivo-teclas button[aria-pressed=true] { background: var(--azul); color: #fff; }
+.vivo-senha { display: flex; flex-direction: column; gap: 12px; padding: 24px 18px; max-width: 420px; width: 100%; margin: 0 auto; } .vivo-senha h2 { margin: 0; font-size: 20px; text-transform: none; letter-spacing: 0; color: var(--azul); } .vivo-senha p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--suave); } .vivo-senha .erro { color: var(--erro); }
+.vivo-senha input { height: 46px; border-radius: 12px; border: 1px solid var(--borda); padding: 0 12px; font-size: 16px; } .vivo-senha .fora { position: absolute; left: -9999px; }
+.vivo-dialogo { position: absolute; inset: auto 14px 30% 14px; background: #fff; border-radius: 16px; padding: 16px; box-shadow: 0 10px 40px rgba(0,24,102,.25); } .vivo-dialogo p { margin: 0 0 12px; font-size: 14px; } .vivo-dialogo div { display: flex; gap: 8px; justify-content: flex-end; }
+@media (min-width: 640px) { .grade { grid-template-columns: repeat(3, 1fr); } .acoes { grid-template-columns: 1fr 1fr; } }
+
+button, input, select { font-family: inherit; }
+.av-canal { font-size: 18px; word-break: break-all; } .av-acoes { flex-wrap: wrap; gap: 10px; }

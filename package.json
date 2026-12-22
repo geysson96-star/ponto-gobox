@@ -20,8 +20,11 @@
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.3",
     "helmet": "^8.3.0",
+    "jsqr": "^1.4.0",
     "multer": "^2.5.0",
-    "playwright-core": "^1.64.1"
+    "playwright-core": "^1.64.1",
+    "qrcode": "^1.5.4",
+    "ws": "^8.23.4"
   },
   "private": true,
   "engines": {

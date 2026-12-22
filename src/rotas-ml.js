@@ -388,7 +388,13 @@ function retornoMotoristas(db, agora = Date.now(), nDias = 7) {
     voltas = db.prepare("SELECT code, voltou_em FROM packages WHERE source = 'ml' AND voltou_em >= ? AND COALESCE(tipo, 'delivery') = 'delivery' ORDER BY voltou_em").all(ini);
   } catch { /* sem tabela de pacotes */ }
   const porDia = new Map(dias.map((d) => [d, []]));
+  // Devoluções lidas por QR: aqui se sabe exatamente quem devolveu cada pacote.
+  const dv = require('./devolucoes'); dv.garantir(db);
+  const lidas = db.prepare("SELECT codigo, motorista, dia_rota, origem FROM devolucoes WHERE dia_rota >= ?").all(dias[dias.length - 1])
+    .filter((x) => x.origem === 'agencia' || dv.voltouNoMl(dv.noSistema(db, x.codigo), x.dia_rota));
+  const donoLido = new Map(lidas.map((x) => [x.codigo, x]));
   for (const v of voltas) {
+    if (donoLido.has(v.code)) continue; // já tem dono pela leitura
     const dv = new Date(Date.parse(v.voltou_em) - 3 * 3600_000).toISOString().slice(0, 10);
     const d = comFalha.find((x) => x <= dv && Date.parse(`${dv}T12:00:00Z`) - Date.parse(`${x}T12:00:00Z`) <= 2 * 86400_000);
     if (d) porDia.get(d).push(v.code);
@@ -402,7 +408,8 @@ function retornoMotoristas(db, agora = Date.now(), nDias = 7) {
       const minhas = c.falhas.filter((f) => f.motorista === r.motorista);
       const entreguesDepois = minhas.filter((f) => /^entregue/.test(f.destino)).length;
       const teve = r.falhas > 0 || r.informados > 0;
-      const meus = teve && sozinho === r.motorista ? codigos : (teve ? null : []);
+      const doQr = lidas.filter((x) => x.dia_rota === dia && x.motorista === r.motorista).map((x) => x.codigo);
+      const meus = teve && sozinho === r.motorista ? [...new Set([...codigos, ...doQr])] : (doQr.length ? doQr : (teve ? null : []));
       // Esperado de volta: o maior entre o que o ML registrou e o que o motorista disse no link.
       const esperado = Math.max(r.falhas, r.informados || 0);
       const faltam = meus === null ? null : Math.max(0, esperado - entreguesDepois - meus.length);
@@ -410,7 +417,9 @@ function retornoMotoristas(db, agora = Date.now(), nDias = 7) {
     }).filter((m) => m.entregues || m.falhas || m.informados);
     const totalFalhas = motoristas.reduce((a, m) => a + m.esperado, 0);
     const depois = motoristas.reduce((a, m) => a + m.entreguesDepois, 0);
-    return { dia, hoje: dia === hoje, motoristas, codigos, faltamDia: Math.max(0, totalFalhas - depois - codigos.length), semDono: comFalhaNoDia.length > 1 };
+    const qrDoDia = lidas.filter((x) => x.dia_rota === dia).map((x) => x.codigo);
+    const todos = [...new Set([...codigos, ...qrDoDia])];
+    return { dia, hoje: dia === hoje, motoristas, codigos: todos, soltos: codigos, lidosPorQr: qrDoDia.length, faltamDia: Math.max(0, totalFalhas - depois - todos.length), semDono: comFalhaNoDia.length > 1 && codigos.length > 0 };
   }).filter((d) => d.motoristas.length);
 }
 

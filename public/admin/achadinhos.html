@@ -49,8 +49,8 @@
     <div class="ach-fonte">
       <h3><span class="ach-dot outras"></span>Planilhas e links</h3>
       <p class="lj-sub">Mercado Livre, Amazon, Shein, AliExpress, cupons: envie a planilha (CSV) do painel de afiliados ou cole os links de afiliado, um por linha.</p>
-      <input type="file" id="ach-arquivo" accept=".csv,.txt,text/csv,text/plain" multiple>
-      <textarea id="ach-links" rows="3" placeholder="https://meli.la/...&#10;https://amzn.to/..."></textarea>
+      <input type="file" id="ach-arquivo" aria-label="Planilha de links de afiliado" accept=".csv,.txt,text/csv,text/plain" multiple>
+      <textarea id="ach-links" aria-label="Links de afiliado, um por linha" rows="3" placeholder="https://meli.la/...&#10;https://amzn.to/..."></textarea>
       <button type="button" id="ach-importar" class="botao">Adicionar à fila</button>
     </div>
   </div>
@@ -65,8 +65,8 @@
 <section class="lj-config">
   <h2>Horários</h2>
   <form id="ach-config" class="ach-cfg">
-    <label>Postar a cada <input id="ach-min" type="number" min="10" max="240"> a <input id="ach-max" type="number" min="10" max="360"> min</label>
-    <label>Das <input id="ach-inicio" type="number" min="0" max="23"> h às <input id="ach-fim" type="number" min="1" max="24"> h</label>
+    <label>Postar a cada <input id="ach-min" type="number" min="10" max="240"> a <input id="ach-max" aria-label="Intervalo máximo em minutos" type="number" min="10" max="360"> min</label>
+    <label>Das <input id="ach-inicio" type="number" min="0" max="23"> h às <input id="ach-fim" aria-label="Hora de parar" type="number" min="1" max="24"> h</label>
     <label>Cupons às <input id="ach-cupons" placeholder="12, 19"> h</label>
     <button class="botao secundario" type="submit">Salvar horários</button>
   </form>

@@ -56,7 +56,7 @@ function createApp({ config, db, robo = null }) {
         'form-action': ["'self'"],
         'frame-ancestors': ["'self'"],
         'frame-src': ["'self'"],
-        'connect-src': ["'self'"],
+        'connect-src': ["'self'", (req) => `wss://${String(req.headers.host || '').replace(/[^\w.:-]/g, '')}`],
         'media-src': ["'self'", 'blob:'],
         'object-src': ["'none'"],
         'base-uri': ["'self'"]
@@ -70,6 +70,8 @@ function createApp({ config, db, robo = null }) {
     : /^\/admin\/api\/(contabilidade|entregadores|site)\b/.test(req.path) ? jsonContabilidade(req, res, next) : jsonPequeno(req, res, next)));
 
   const publicDir = path.join(config.ROOT, 'public');
+  // Leitor de QR para quem não tem um no navegador (iPhone). Vem do próprio site.
+  app.get('/vendor/jsqr.js', (req, res) => res.set('Cache-Control', 'public, max-age=604800').sendFile(require.resolve('jsqr/dist/jsQR.js')));
 
   // Painel do ponto (aba Ponto do admin) e aba Contabilidade: falam direto com o Firebase
   // do Ponto GoBox e abrem dentro do painel (iframe da mesma origem).
@@ -422,6 +424,7 @@ function createApp({ config, db, robo = null }) {
   app.get('/api/rota/:token', rotaLimiter, rotaJson((req) => {
     const d = entregas.painelEntregador(db, String(req.params.token));
     try { d.ml = require('./rotas-ml').paraMotorista(db, entregas.pessoaDoToken(db, String(req.params.token))); } catch { d.ml = null; }
+    if (d.ml) { try { d.devolucao = require('./devolucoes').doMotorista(db, d.ml.motorista); } catch { d.devolucao = null; } }
     return d;
   }));
   // O motorista informa só a quantidade de insucessos do dia (o resto vem do ML).
@@ -433,6 +436,16 @@ function createApp({ config, db, robo = null }) {
     ml.informarInsucessos(db, info.dia, info.motorista, (req.body || {}).quantidade);
     const d = entregas.painelEntregador(db, String(req.params.token)); d.ml = ml.paraMotorista(db, p); return d;
   }));
+  // Devolução pelo próprio entregador (fica "declarada" até a agência ler ou o ML mostrar a volta) e o QR dele.
+  const motoristaDoLink = (req) => { const p = entregas.pessoaDoToken(db, String(req.params.token)); const m = p.ml || require('./rotas-ml').motoristaDoNome(db, p.nome); if (!m) throw Object.assign(new Error('Seu nome ainda não apareceu nas rotas do Mercado Livre.'), { status: 409 }); return m; };
+  app.post('/api/rota/:token/devolver', rotaLimiter, auth.sameOrigin, rotaJson((req) => require('./devolucoes').lerPacote(db, { motorista: motoristaDoLink(req), texto: String((req.body || {}).texto || '').slice(0, 2000), origem: 'link', por: 'link' })));
+  app.delete('/api/rota/:token/devolver/:id', rotaLimiter, auth.sameOrigin, rotaJson((req) => require('./devolucoes').desfazer(db, req.params.id, { motorista: motoristaDoLink(req) })));
+  app.get('/api/rota/:token/qr.svg', rotaLimiter, async (req, res) => {
+    try {
+      const p = entregas.pessoaDoToken(db, String(req.params.token));
+      res.set('Cache-Control', 'no-store').type('image/svg+xml').send(await require('qrcode').toString(require('./devolucoes').qrDaPessoa(p), { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }));
+    } catch (e) { res.status(e.status || 500).end(); }
+  });
   app.post('/api/rota/:token/pegar', rotaLimiter, auth.sameOrigin, rotaJson((req) => entregas.pegar(db, String(req.params.token), req.body || {})));
   app.post('/api/rota/:token/marcar', rotaLimiter, auth.sameOrigin, rotaJson((req) => entregas.marcar(db, String(req.params.token), req.body || {})));
   app.delete('/api/rota/:token/pacote/:codigo', rotaLimiter, auth.sameOrigin, rotaJson((req) => entregas.remover(db, String(req.params.token), String(req.params.codigo))));
@@ -557,6 +570,9 @@ function createApp({ config, db, robo = null }) {
     try { negocio.naAgencia = db.prepare("SELECT COUNT(*) n FROM packages WHERE active = 1 AND COALESCE(situacao, 'na_agencia') = 'na_agencia'").get().n; } catch { /* sem pacotes */ }
     try { const c = entregas.conferencia(db, entregas.hoje()); negocio.rota = { levados: c.pegos, entregues: c.entregues, emRota: c.emRota, saiuMl: c.automatico.sairamParaRota }; } catch { /* sem entregas */ }
     s.negocio = negocio;
+    // Motivo de cada portal (login vencido, sem internet…) e últimos avisos, gravados pelo monitor.
+    try { const m = JSON.parse(require('fs').readFileSync(require('path').join(config.DATA_DIR, 'monitor.json'), 'utf8')); s.motivos = m.portais || {}; s.avisos = (m.historico || []).slice(-15).reverse(); } catch { s.motivos = {}; s.avisos = []; }
+    s.acoes = require('./servidor-acoes').lista();
     try { s.instagram = app.locals.instagram.situacao(); } catch { s.instagram = null; }
     try { s.lojasShopee = { configurado: app.locals.lojasShopee.configurado(), lojas: app.locals.lojasShopee.lojas() }; } catch { s.lojasShopee = null; }
     try { const r = require('./achadinhos').resumo(db); s.achadinhos = { ativo: r.config.ativo, hoje: r.postadosHoje, fila: Object.values(r.porLoja).reduce((t, l) => t + l.novas, 0), falhou: r.ultimos.length > 0 && !r.ultimos[0].ok }; } catch { s.achadinhos = null; }
@@ -566,6 +582,22 @@ function createApp({ config, db, robo = null }) {
       s.whatsapp = { conectado: !!st.conectado, em: st.em, precisaQr: !!st.precisaQr };
     } catch { s.whatsapp = null; }
     res.json(s);
+  });
+
+  // Central do servidor: botões prontos, registros e navegador ao vivo.
+  const servidorAcoes = require('./servidor-acoes'); const aoVivo = require('./navegador-ao-vivo');
+  app.locals.navegadorAoVivo = aoVivo.criar({ db });
+  const respErro = (res, e) => res.status(e.status || 502).json({ erro: e.message || 'Não deu certo.' });
+  admin.post('/servidor/acao', requireAdmin, async (req, res) => { try { res.json(await servidorAcoes.executar(String((req.body || {}).acao || ''))); } catch (e) { respErro(res, e); } });
+  admin.get('/servidor/registros/:nome', requireAdmin, (req, res) => { try { res.set('Cache-Control', 'no-store'); res.json(servidorAcoes.registros(String(req.params.nome))); } catch (e) { respErro(res, e); } });
+  admin.get('/navegador', requireAdmin, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!aoVivo.liberado(req)) return res.json({ liberado: false, lugares: aoVivo.LUGARES.map(({ id, nome }) => ({ id, nome })) });
+    try { res.json({ liberado: true, abas: await aoVivo.abas(), lugares: aoVivo.LUGARES.map(({ id, nome }) => ({ id, nome })) }); } catch { res.status(502).json({ erro: 'O navegador do S23 não respondeu. Toque em “Religar o navegador”.' }); }
+  });
+  admin.post('/navegador/liberar', requireAdmin, loginLimiter, async (req, res) => {
+    if (!await auth.checkCredentials(config, config.ADMIN_USER, (req.body || {}).senha)) return res.status(403).json({ erro: 'Senha incorreta.' });
+    aoVivo.liberar(req); return res.json({ ok: true });
   });
 
   // ---------- Entregadores ----------

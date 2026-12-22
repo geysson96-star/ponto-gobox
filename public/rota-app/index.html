@@ -9,8 +9,9 @@
 <title>Minha rota · GoBox</title>
 <link rel="icon" href="/assets/cubo.png">
 <link rel="stylesheet" href="/base.css">
-<link rel="stylesheet" href="/rota-app/rota.css?v=2">
-<script src="/rota-app/rota.js?v=3" defer></script>
+<link rel="stylesheet" href="/rota-app/rota.css?v=4">
+<script src="/leitor-qr.js?v=1" defer></script>
+<script src="/rota-app/rota.js?v=4" defer></script>
 </head>
 <body>
 <header class="rt-topo">
@@ -32,6 +33,28 @@
       <button type="submit" class="rt-btn primario">Enviar</button>
     </form>
     <p class="rt-nota" id="ml-conf"></p>
+  </section>
+
+  <section class="rt-bloco" id="devolver" hidden>
+    <h1>Pacotes que vou devolver</h1>
+    <p class="rt-nota" id="dv-numeros"></p>
+    <form id="dv-form" class="rt-form" autocomplete="off">
+      <input id="dv-codigo" inputmode="numeric" autocapitalize="off" spellcheck="false" placeholder="Número do pacote" aria-label="Número do pacote">
+      <button type="submit" class="rt-btn primario">Adicionar</button>
+    </form>
+    <button type="button" id="dv-camera" class="rt-btn camera">Ler com a câmera</button>
+    <div id="dv-leitor" class="rt-leitor" hidden>
+      <video id="dv-video" playsinline muted></video>
+      <button type="button" id="dv-fechar" class="rt-btn">Fechar câmera</button>
+    </div>
+    <p class="rt-nota" id="dv-msg" role="status"></p>
+    <ul id="dv-lista" class="rt-lista"></ul>
+  </section>
+
+  <section class="rt-bloco" id="meu-qr" hidden>
+    <h1>Meu QR Code</h1>
+    <p class="rt-nota">Mostre na GoBox na hora de devolver os pacotes.</p>
+    <img id="qr-img" alt="Meu QR Code da GoBox" width="220" height="220">
   </section>
 
   <section class="rt-bloco" id="bipar">

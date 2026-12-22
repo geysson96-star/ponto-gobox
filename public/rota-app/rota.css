@@ -57,3 +57,11 @@ html, body { overflow-x: hidden; }
 .rt-ml-label { width: 100%; font-weight: 600; font-size: 15px; }
 .rt-ml .rt-form { flex-wrap: wrap; }
 .rt-ml input[type=number] { max-width: 120px; font-size: 20px; text-align: center; }
+
+#qr-img { display: block; margin: 12px auto 4px; width: 220px; height: 220px; }
+#dv-msg:empty { display: none; }
+.rt-item small.pend { color: #9A5B00; }
+/* Valor a receber em linha própria no celular: "R$ 135,00" não cabia em um terço da tela. */
+@media (max-width: 480px) { .rt-semana { grid-template-columns: 1fr 1fr !important; } .rt-semana .destaque { grid-column: 1 / -1; order: -1; } }
+#dv-codigo::placeholder { text-transform: none; font-family: inherit; }
+#dv-msg { margin-top: 10px; }

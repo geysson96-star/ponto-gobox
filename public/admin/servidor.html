@@ -3,76 +3,127 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#001866">
+<meta name="theme-color" content="#FFFFFF">
 <meta name="robots" content="noindex, nofollow">
-<title>GoBox</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="GoBox">
+<title>Servidor · GoBox</title>
 <link rel="manifest" href="/admin/servidor.webmanifest">
 <link rel="icon" href="/assets/cubo.png">
 <link rel="apple-touch-icon" href="/assets/cubo.png">
-<link rel="stylesheet" href="/admin/servidor.css?v=3">
+<link rel="stylesheet" href="/admin/servidor.css?v=4">
+<script src="/voltar-deck.js?v=1" defer></script>
+<script src="/admin/servidor.js?v=3" defer></script>
+<script src="/admin/ao-vivo.js?v=1" defer></script>
 </head>
 <body>
 <header class="topo">
   <div>
     <h1>GoBox</h1>
-    <p id="resumo" class="resumo">Carregando…</p>
+    <p id="resumo" class="resumo" role="status">Carregando…</p>
   </div>
-  <button id="atualizar" class="redondo" aria-label="Atualizar">⟳</button>
+  <button id="atualizar" class="redondo" type="button" aria-label="Atualizar">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6"/></svg>
+  </button>
 </header>
 
 <form id="login" class="cartao" hidden>
   <h2>Entrar</h2>
-  <input id="usuario" autocomplete="username" placeholder="Usuário" required>
-  <input id="senha" type="password" autocomplete="current-password" placeholder="Senha" required>
-  <p id="erro-login" class="erro"></p>
+  <label>Usuário<input id="usuario" autocomplete="username" autocapitalize="off" required></label>
+  <label>Senha<input id="senha" type="password" autocomplete="current-password" required></label>
+  <p id="erro-login" class="erro" role="alert"></p>
   <button class="botao">Entrar</button>
 </form>
 
 <main id="painel" hidden>
+  <section id="problemas" class="problemas" aria-live="polite" hidden></section>
+
+  <section>
+    <h2>Portais</h2>
+    <div id="fontes" class="grade"></div>
+    <button type="button" class="botao largo" id="abrir-navegador">Ver o navegador do servidor</button>
+  </section>
+
   <section>
     <h2>Hoje</h2>
     <div id="hoje" class="grade"></div>
   </section>
+
   <section>
-    <h2>Atalhos</h2>
-    <nav class="atalhos" aria-label="Atalhos">
-      <a href="/admin/assistente.html"><span>🎙️</span>Assistente</a>
-      <a href="/admin/deck.html"><span>🎛️</span>Deck</a>
-      <a href="/admin/#financeiro"><span>📊</span>Faturamento</a>
-      <a href="/admin/#entregas"><span>🛵</span>Entregas</a>
-      <a href="/admin/#sacas"><span>👜</span>Sacas</a>
-      <a href="/admin/#pacotes"><span>📦</span>Pacotes</a>
-      <a href="/admin/#ponto"><span>⏱️</span>Ponto</a>
-      <a href="/admin/#notas"><span>🧾</span>Notas</a>
-      <a href="/"><span>🔎</span>Consulta</a>
-      <a href="/admin/"><span>☰</span>Painel</a>
-    </nav>
+    <h2>Celular-servidor</h2>
+    <div id="celular" class="grade"></div>
+    <div id="servicos" class="lista"></div>
   </section>
+
   <section>
-    <h2>Portais</h2>
-    <div id="fontes" class="grade"></div>
+    <h2>Resolver um problema</h2>
+    <div id="acoes" class="acoes"></div>
   </section>
+
+  <section>
+    <h2>Últimos avisos</h2>
+    <ol id="avisos" class="avisos"></ol>
+    <a class="link" href="/admin/avisos.html">Receber estes avisos no iPhone</a>
+  </section>
+
   <details class="servidor">
-    <summary>Servidor (celular)</summary>
-    <section>
-      <h2>Serviços no celular</h2>
-      <div id="servicos" class="lista"></div>
-    </section>
-    <section>
-      <h2>Celular</h2>
-      <div id="celular" class="grade"></div>
-    </section>
+    <summary>Ir para outra tela</summary>
+    <nav class="atalhos" aria-label="Atalhos">
+      <a href="/admin/">Painel</a><a href="/admin/#financeiro">Faturamento</a><a href="/admin/#entregas">Entregas</a>
+      <a href="/admin/#sacas">Sacas</a><a href="/admin/#atencao">Atenção</a><a href="/admin/#ponto">Ponto</a>
+      <a href="/admin/achadinhos.html">Achadinhos</a><a href="/admin/lojas.html">Lojas</a><a href="/admin/assistente.html">Assistente</a>
+    </nav>
   </details>
+
+  <details class="servidor">
+    <summary>Registros dos serviços</summary>
+    <label class="reg-escolha">Serviço<select id="reg-servico"></select></label>
+    <pre id="reg-texto" class="registro" tabindex="0">Escolha um serviço.</pre>
+  </details>
+
+  <details class="servidor">
+    <summary>Códigos para digitar no Termux do S23</summary>
+    <p class="ajuda">Use só se este link não abrir. No S23, abra o Termux, cole um destes e toque em Enter.</p>
+    <ul id="codigos" class="codigos"></ul>
+  </details>
+
   <section>
-    <h2>Endereço público</h2>
+    <h2>Endereço do site</h2>
     <div class="cartao endereco">
       <a id="endereco" href="#" target="_blank" rel="noopener">—</a>
-      <button id="copiar" class="botao pequeno">Copiar</button>
+      <button id="copiar" type="button" class="botao pequeno">Copiar</button>
     </div>
   </section>
-  <p class="rodape">Atualiza sozinho a cada 30 s</p>
 </main>
-<script src="/voltar-deck.js?v=1" defer></script>
-<script src="/admin/servidor.js?v=2"></script>
+
+<div id="vivo" class="vivo" role="dialog" aria-modal="true" aria-label="Navegador do servidor" hidden>
+  <div class="vivo-topo">
+    <button type="button" id="vivo-fechar" class="vivo-btn">Fechar</button>
+    <select id="vivo-aba" aria-label="Aba do navegador"></select>
+    <button type="button" id="vivo-recarregar" class="vivo-btn" aria-label="Recarregar a página"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6"/></svg></button>
+  </div>
+  <form id="vivo-senha" class="vivo-senha" hidden>
+    <h2>Confirme a senha do painel</h2>
+    <p>Esta tela controla os portais já logados. A confirmação vale 30 minutos.</p>
+    <input type="text" autocomplete="username" class="fora" id="vivo-usuario" tabindex="-1" aria-hidden="true">
+    <label>Senha do painel<input id="vivo-pw" type="password" autocomplete="current-password" required></label>
+    <p id="vivo-erro" class="erro" role="alert"></p>
+    <button class="botao largo">Continuar</button>
+  </form>
+  <div id="vivo-area" class="vivo-area" hidden><canvas id="vivo-tela" width="1366" height="800"></canvas></div>
+  <p id="vivo-msg" class="vivo-msg" role="status"></p>
+  <div id="vivo-dialogo" class="vivo-dialogo" hidden><p></p><div><button type="button" class="vivo-btn" data-ok="0">Cancelar</button><button type="button" class="vivo-btn forte" data-ok="1">OK</button></div></div>
+  <div id="vivo-base" class="vivo-base" hidden>
+    <form id="vivo-digitar">
+      <input id="vivo-texto" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Toque num campo da tela e digite aqui" aria-label="Texto para digitar na página">
+      <button class="vivo-btn forte">Digitar</button>
+    </form>
+    <div class="vivo-teclas">
+      <button type="button" data-k="Enter">Enter</button><button type="button" data-k="Tab">Próximo campo</button><button type="button" data-k="Backspace">Apagar</button>
+      <button type="button" data-f="limpar">Limpar campo</button><button type="button" data-f="cima">Subir</button><button type="button" data-f="baixo">Descer</button>
+      <button type="button" data-f="voltar">Voltar</button><button type="button" data-f="zoom">Zoom</button><button type="button" data-f="modo" aria-pressed="false">Ajustar ao celular</button>
+    </div>
+  </div>
+</div>
 </body>
 </html>

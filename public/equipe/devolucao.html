@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#FFFFFF">
+<title>Devolução · GoBox</title>
+<link rel="icon" href="/assets/cubo.png">
+<link rel="stylesheet" href="/base.css">
+<link rel="stylesheet" href="/equipe/devolucao.css?v=1">
+<script src="/leitor-qr.js?v=1" defer></script>
+<script src="/equipe/devolucao.js?v=1" defer></script>
+</head>
+<body>
+<header class="dv-topo">
+  <a href="/equipe/" class="dv-voltar" id="voltar">Voltar</a>
+  <strong>Devolução</strong>
+  <span id="quem"></span>
+</header>
+<main class="dv">
+  <section class="dv-leitor" aria-label="Leitor">
+    <div class="dv-camera" id="caixa">
+      <video id="video" playsinline muted></video>
+      <div class="dv-mira" aria-hidden="true"></div>
+      <button type="button" id="abrir" class="dv-abrir">Abrir a câmera</button>
+      <button type="button" id="luz" class="dv-luz" hidden>Luz</button>
+    </div>
+    <p class="dv-passo" id="passo" role="status">1. Leia o QR Code do entregador</p>
+    <form id="form" class="dv-form" autocomplete="off">
+      <input id="codigo" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Ou digite / use o leitor" aria-label="Código">
+      <button type="submit">Ler</button>
+      <label class="dv-foto">Foto<input type="file" id="foto" accept="image/*"></label>
+    </form>
+    <p class="dv-msg" id="msg" role="alert"></p>
+  </section>
+
+  <section class="dv-lado">
+    <div id="vincular" class="dv-cartao" hidden>
+      <h2>De quem é este QR?</h2>
+      <p>É a primeira vez que ele aparece. Escolha uma vez e o sistema lembra.</p>
+      <div id="nomes" class="dv-nomes"></div>
+      <button type="button" class="dv-texto" id="cancelar-vinculo">Cancelar</button>
+    </div>
+    <div id="pessoa" class="dv-cartao" hidden>
+      <div class="dv-pessoa">
+        <div><h2 id="nome"></h2><p id="rota"></p></div>
+        <button type="button" class="dv-secundario" id="trocar">Terminar</button>
+      </div>
+      <div class="dv-conta" id="conta"></div>
+      <ul id="itens" class="dv-itens"></ul>
+    </div>
+    <details id="sem-qr" class="dv-cartao">
+      <summary>O entregador está sem o QR</summary>
+      <div id="lista-nomes" class="dv-nomes"></div>
+    </details>
+  </section>
+</main>
+</body>
+</html>

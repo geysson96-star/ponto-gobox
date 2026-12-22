@@ -1,0 +1,173 @@
+'use strict';
+// Navegador do S23 ao vivo, para operar pelo iPhone (tela /admin/servidor.html).
+//
+// Mostra UMA aba por vez (a imagem vem do próprio Chromium, só quando muda) e repassa toque,
+// texto e teclas. É a pessoa que faz o login; aqui nada do que ela digita é guardado nem registrado.
+//
+// Segurança: precisa estar logado no painel E confirmar a senha do painel (vale 30 min), porque
+// quem controla essa tela controla os portais logados. Só abre os portais da lista, nunca um endereço livre.
+const crypto = require('node:crypto');
+const { WebSocketServer } = require('ws');
+const { PORTAIS } = require('./abas-portais');
+const auth = require('./auth');
+
+const PORTA = Number(process.env.NAVEGADOR_PORTA || 9222);
+const LIBERADO_MS = 30 * 60_000;
+const OCIOSO_MS = 10 * 60_000;
+const EXTRAS = [
+  { id: 'loja', nome: 'Central da Shopee', host: 'seller.shopee.com.br', url: 'https://seller.shopee.com.br/portal/product/list/live/all' },
+  { id: 'afiliado-shopee', nome: 'Afiliado Shopee', host: 'affiliate.shopee.com.br', url: 'https://affiliate.shopee.com.br/dashboard' },
+  { id: 'afiliado-ml', nome: 'Afiliado Mercado Livre', host: 'www.mercadolivre.com.br', url: 'https://www.mercadolivre.com.br/afiliados/hub' },
+  { id: 'afiliado-amazon', nome: 'Afiliado Amazon', host: 'associados.amazon.com.br', url: 'https://associados.amazon.com.br/home' }
+];
+const LUGARES = [...PORTAIS, ...EXTRAS];
+const TECLAS = {
+  Enter: { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' }, Tab: { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 },
+  Backspace: { key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 }, Escape: { key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 },
+  ArrowUp: { key: 'ArrowUp', code: 'ArrowUp', windowsVirtualKeyCode: 38 }, ArrowDown: { key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 },
+  ArrowLeft: { key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37 }, ArrowRight: { key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 }
+};
+
+// ---------- liberação (confirmação da senha) ----------
+const liberados = new Map(); // hash da sessão -> validade
+const idSessao = (req) => {
+  const m = String(req.headers.cookie || '').match(new RegExp(`(?:^|;\\s*)${auth.COOKIE}=([^;]+)`));
+  return m ? crypto.createHash('sha256').update(m[1]).digest('hex') : null;
+};
+function liberar(req, agora = Date.now()) { const id = idSessao(req); if (id) liberados.set(id, agora + LIBERADO_MS); }
+function liberado(req, agora = Date.now()) {
+  for (const [k, v] of liberados) if (v < agora) liberados.delete(k);
+  const id = idSessao(req); return Boolean(id && liberados.has(id));
+}
+
+// ---------- abas ----------
+async function http(caminho, metodo = 'GET') {
+  const r = await fetch(`http://127.0.0.1:${PORTA}${caminho}`, { method: metodo, signal: AbortSignal.timeout(10_000) });
+  if (!r.ok) throw new Error('navegador respondeu ' + r.status);
+  return r.json();
+}
+const semBusca = (u) => { try { const x = new URL(u); return x.host + (x.pathname === '/' ? '' : x.pathname); } catch { return ''; } };
+function nomeAba(t) { let h = ''; try { h = new URL(t.url).host; } catch { /* sem endereço */ } const l = LUGARES.find((p) => p.host === h); return l ? l.nome : (t.title || h || 'Aba').slice(0, 60); }
+async function abas() {
+  return (await http('/json/list')).filter((t) => t.type === 'page' && /^https?:/.test(t.url))
+    .map((t) => ({ id: t.id, nome: nomeAba(t), endereco: semBusca(t.url).slice(0, 80), lugar: (LUGARES.find((p) => { try { return p.host === new URL(t.url).host; } catch { return false; } }) || {}).id || null, login: /login|auth|signin|account/i.test(t.url) }));
+}
+async function abrirLugar(id) {
+  const p = LUGARES.find((x) => x.id === id);
+  if (!p) throw Object.assign(new Error('Lugar desconhecido.'), { status: 400 });
+  const lista = await http('/json/list');
+  const loginDe = { correios: /(auth|cas)\.correios\.com\.br/, shopee: /accounts?\.[a-z.]*shopee\.com\.br/, ml: /mercadolivre\.com(\.br)?\/(jms|login)/, sacas: /mercadolivre\.com(\.br)?\/(jms|login)/ }[id];
+  const achada = lista.find((t) => t.type === 'page' && loginDe && loginDe.test(t.url))
+    || lista.find((t) => { try { return t.type === 'page' && new URL(t.url).host === p.host; } catch { return false; } });
+  return achada ? achada.id : (await http(`/json/new?${encodeURIComponent(p.url)}`, 'PUT')).id;
+}
+
+// ---------- sessão ao vivo ----------
+const num = (v, max) => Math.max(0, Math.min(max, Number(v) || 0));
+function sessao(cliente) {
+  let cdp = null; let seq = 0; const espera = new Map(); let quadro = null; let mandando = false; let vista = { w: 1366, h: 800 }; let ocioso; let atual = null;
+  const json = (o) => { if (cliente.readyState === 1) cliente.send(JSON.stringify(o)); };
+  const cmd = (method, params = {}) => new Promise((ok) => {
+    if (!cdp || cdp.readyState !== 1) return ok(null);
+    const id = ++seq; espera.set(id, ok); setTimeout(() => { if (espera.delete(id)) ok(null); }, 15_000).unref();
+    cdp.send(JSON.stringify({ id, method, params }));
+  });
+  const vivo = () => { clearTimeout(ocioso); ocioso = setTimeout(() => { json({ t: 'fim', motivo: 'Fechei por ficar 10 minutos sem uso.' }); cliente.close(); }, OCIOSO_MS); };
+  const fecharCdp = () => { if (cdp) { try { cdp.close(); } catch { /* já fechou */ } } cdp = null; espera.clear(); };
+  // Manda o quadro mais novo; se o iPhone estiver lento, descarta os antigos em vez de enfileirar.
+  function entregar() {
+    if (!quadro || mandando || cliente.readyState !== 1 || cliente.bufferedAmount > 400_000) return;
+    mandando = true; const q = quadro; quadro = null;
+    cliente.send(q, { binary: true }, () => { setTimeout(() => { mandando = false; entregar(); }, 180); });
+  }
+  async function entrar(abaId, celular) {
+    fecharCdp();
+    const t = (await http('/json/list')).find((x) => x.id === abaId && x.type === 'page');
+    if (!t) { json({ t: 'erro', msg: 'Essa aba foi fechada. Escolha outra.' }); return; }
+    atual = abaId;
+    if (celular == null) celular = /login|auth|signin|account/i.test(t.url); // tela de login: já abre no tamanho do celular
+    const meu = new WebSocket(t.webSocketDebuggerUrl); cdp = meu;
+    meu.onmessage = (m) => {
+      let d; try { d = JSON.parse(m.data); } catch { return; }
+      if (d.id) { const f = espera.get(d.id); if (f) { espera.delete(d.id); f(d.result || null); } return; }
+      if (d.method === 'Page.screencastFrame') {
+        quadro = Buffer.from(d.params.data, 'base64');
+        const md = d.params.metadata || {}; if (md.deviceWidth && (md.deviceWidth !== vista.w || md.deviceHeight !== vista.h)) { vista = { w: md.deviceWidth, h: md.deviceHeight }; json({ t: 'tamanho', ...vista }); }
+        entregar(); cmd('Page.screencastFrameAck', { sessionId: d.params.sessionId });
+      }
+      if (d.method === 'Page.frameNavigated' && !d.params.frame.parentId) json({ t: 'pagina', endereco: semBusca(d.params.frame.url) });
+      if (d.method === 'Page.javascriptDialogOpening') json({ t: 'dialogo', msg: String(d.params.message || '').slice(0, 300) });
+    };
+    meu.onclose = () => { if (cdp === meu) json({ t: 'erro', msg: 'A aba fechou ou o navegador reiniciou.' }); };
+    await new Promise((ok, falha) => { meu.onopen = ok; meu.onerror = () => falha(new Error('Não consegui abrir a aba.')); });
+    await cmd('Page.enable'); await cmd('Page.bringToFront');
+    await modo(celular);
+    json({ t: 'aberta', id: abaId, nome: nomeAba(t), endereco: semBusca(t.url), celular: Boolean(celular) });
+    await foto();
+  }
+  async function modo(celular) {
+    if (celular) await cmd('Emulation.setDeviceMetricsOverride', { width: 480, height: 860, deviceScaleFactor: 1.5, mobile: false });
+    else await cmd('Emulation.clearDeviceMetricsOverride');
+    const m = await cmd('Page.getLayoutMetrics'); const v = m && (m.cssVisualViewport || m.visualViewport);
+    if (v) vista = { w: Math.round(v.clientWidth), h: Math.round(v.clientHeight) };
+    json({ t: 'tamanho', ...vista });
+    await cmd('Page.stopScreencast');
+    await cmd('Page.startScreencast', { format: 'jpeg', quality: 60, maxWidth: celular ? 720 : 1366, maxHeight: celular ? 1290 : 1000, everyNthFrame: 1 });
+  }
+  async function foto() { const r = await cmd('Page.captureScreenshot', { format: 'jpeg', quality: 60 }); if (r && r.data) { quadro = Buffer.from(r.data, 'base64'); entregar(); } }
+  async function campo() {
+    const r = await cmd('Runtime.evaluate', { returnByValue: true, expression: '(()=>{let e=document.activeElement;while(e&&e.shadowRoot&&e.shadowRoot.activeElement)e=e.shadowRoot.activeElement;if(!e)return null;if(e.tagName==="INPUT")return /^(button|submit|checkbox|radio|image)$/.test(e.type)?null:e.type;return e.tagName==="TEXTAREA"||e.isContentEditable?"text":null})()' });
+    json({ t: 'campo', tipo: (r && r.result && r.result.value) || null });
+  }
+  async function tecla(k) {
+    const d = TECLAS[k]; if (!d) return;
+    await cmd('Input.dispatchKeyEvent', { type: d.text ? 'keyDown' : 'rawKeyDown', ...d }); await cmd('Input.dispatchKeyEvent', { type: 'keyUp', key: d.key, code: d.code, windowsVirtualKeyCode: d.windowsVirtualKeyCode });
+  }
+  let fila = Promise.resolve();
+  cliente.on('message', (dados, binario) => {
+    if (binario || dados.length > 4000) return;
+    let m; try { m = JSON.parse(dados.toString()); } catch { return; }
+    vivo();
+    fila = fila.then(async () => {
+      if (m.t === 'aba') return entrar(String(m.id || ''), m.celular);
+      if (m.t === 'lugar') return entrar(await abrirLugar(String(m.id || '')), m.celular);
+      if (m.t === 'modo') return modo(m.celular);
+      if (m.t === 'toque') {
+        const x = num(m.x, vista.w); const y = num(m.y, vista.h);
+        await cmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+        await cmd('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: m.duplo ? 2 : 1 });
+        await cmd('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: m.duplo ? 2 : 1 });
+        await new Promise((r) => setTimeout(r, 150)); return campo();
+      }
+      if (m.t === 'rolar') return cmd('Input.dispatchMouseEvent', { type: 'mouseWheel', x: num(m.x, vista.w), y: num(m.y, vista.h), deltaX: 0, deltaY: Math.max(-2000, Math.min(2000, Number(m.dy) || 0)) });
+      if (m.t === 'texto') { await cmd('Input.insertText', { text: String(m.v || '').slice(0, 1000) }); return; }
+      if (m.t === 'tecla') return tecla(String(m.k));
+      if (m.t === 'limpar') { await cmd('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 2, commands: ['selectAll'] }); return tecla('Backspace'); }
+      if (m.t === 'recarregar') return cmd('Page.reload');
+      if (m.t === 'voltar') { const h = await cmd('Page.getNavigationHistory'); if (h && h.currentIndex > 0) await cmd('Page.navigateToHistoryEntry', { entryId: h.entries[h.currentIndex - 1].id }); return; }
+      if (m.t === 'dialogo') return cmd('Page.handleJavaScriptDialog', { accept: Boolean(m.ok) });
+      if (m.t === 'foto') return foto();
+    }).catch((e) => json({ t: 'erro', msg: e.message }));
+  });
+  cliente.on('close', () => { clearTimeout(ocioso); fecharCdp(); });
+  cliente.on('error', () => {});
+  vivo();
+  return { atual: () => atual };
+}
+
+function criar({ db }) {
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 8192 });
+  let ativos = 0;
+  function upgrade(req, socket, head) {
+    const negar = (c) => { socket.write(`HTTP/1.1 ${c} \r\nConnection: close\r\n\r\n`); socket.destroy(); };
+    let origem = null; try { origem = new URL(String(req.headers.origin || '')).host; } catch { /* sem origem */ }
+    if (origem !== (req.headers['x-forwarded-host'] || req.headers.host) && origem !== req.headers.host) return negar('403 Forbidden');
+    if (!auth.isAuthenticated(db, req)) return negar('401 Unauthorized');
+    if (!liberado(req)) return negar('403 Forbidden');
+    if (ativos >= 3) return negar('429 Too Many Requests');
+    wss.handleUpgrade(req, socket, head, (ws) => { ativos += 1; ws.on('close', () => { ativos -= 1; }); sessao(ws); });
+  }
+  return { upgrade };
+}
+
+module.exports = { criar, abas, liberar, liberado, LUGARES };

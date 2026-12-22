@@ -48,6 +48,7 @@
   }
   function mostrar(d) {
     mostrarMl(d.ml);
+    mostrarDevolucao(d.devolucao || null);
     $('#bipar').hidden = Boolean(d.ml);
     if (d.ml) { $('#nome').textContent = d.nome; $('#erro').hidden = true; return mostrarSemanaMl(d); }
     $('#nome').textContent = d.nome;
@@ -111,36 +112,34 @@
     $('#codigo').focus();
   });
 
-  // Leitura pela câmera (Chrome no Android tem leitor de código de barras embutido).
-  let stream = null; let lendo = false; const vistos = new Map();
-  if ('BarcodeDetector' in window && navigator.mediaDevices) {
-    $('#camera').hidden = false;
-    $('#camera').addEventListener('click', async () => {
-      try {
-        const det = new window.BarcodeDetector();
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-        const v = $('#video'); v.srcObject = stream; await v.play();
-        $('#leitor').hidden = false; $('#camera').hidden = true; lendo = true;
-        const passo = async () => {
-          if (!lendo) return;
-          try {
-            for (const c of await det.detect(v)) {
-              const cod = String(c.rawValue || '').trim();
-              if (cod && Date.now() - (vistos.get(cod) || 0) > 5000) { vistos.set(cod, Date.now()); enviar([cod]); }
-            }
-          } catch { /* quadro sem código */ }
-          setTimeout(passo, 350);
-        };
-        passo();
-      } catch { toast('Não consegui abrir a câmera. Digite o código.'); }
-    });
-    $('#fechar-camera').addEventListener('click', fecharCamera);
+  // Leitura pela câmera: Android e iPhone (leitor-qr.js).
+  function camera(botao, caixa, video, fecharBt, aoLer) {
+    const l = window.LeitorQr.criar({ video: $(video), aoLer });
+    const fechar = () => { l.fechar(); $(caixa).hidden = true; $(botao).hidden = false; };
+    $(botao).addEventListener('click', async () => { $(caixa).hidden = false; $(botao).hidden = true; try { await l.abrir(); } catch (e) { fechar(); toast(e.message); } });
+    $(fecharBt).addEventListener('click', fechar);
+    addEventListener('pagehide', () => l.fechar());
   }
-  function fecharCamera() {
-    lendo = false;
-    if (stream) stream.getTracks().forEach((t) => t.stop());
-    stream = null; $('#leitor').hidden = true; $('#camera').hidden = false;
+  $('#camera').hidden = false;
+  camera('#camera', '#leitor', '#video', '#fechar-camera', (t) => { window.LeitorQr.som('ok'); enviar([soCodigo(t)]); });
+  // QR da etiqueta do ML vem com mais dados: aproveita só o número do envio.
+  function soCodigo(t) { const m = String(t).match(/(?:^|\D)(4\d{10})(?:\D|$)/); if (m) return m[1]; try { const j = JSON.parse(t); return String(j.id || t); } catch { return String(t); } }
+
+  // ---------- devolução ----------
+  const DV = { ok: 'Adicionado', repetido: 'Já estava na lista', nao_encontrado: 'Adicionado. A GoBox vai conferir', outra_empresa: 'Adicionado', com_outro: 'Outro entregador já devolveu este pacote', confirmado: 'Confirmado' };
+  function mostrarDevolucao(d) {
+    $('#devolver').hidden = !d; $('#meu-qr').hidden = false; if (!$('#qr-img').src) $('#qr-img').src = `/api/rota/${encodeURIComponent(token)}/qr.svg`;
+    if (!d) return;
+    $('#dv-numeros').textContent = d.esperado === null ? 'Leia ou digite cada pacote que você não entregou.' : d.faltam ? `Você tem ${d.esperado} para devolver. Falta a GoBox confirmar ${d.faltam}.` : d.esperado ? 'Tudo devolvido e confirmado.' : 'Nenhum pacote para devolver.';
+    $('#dv-lista').replaceChildren(...d.itens.map((i) => el('li', { class: 'rt-item' }, el('div', {}, el('code', {}, i.codigo), el('small', { class: i.origem === 'agencia' || i.baixaMl ? null : 'pend' }, i.origem === 'agencia' || i.baixaMl ? 'Confirmado pela GoBox' : 'Entregue na GoBox para confirmar')),
+      i.origem === 'link' && i.podeDesfazer && !i.baixaMl ? el('div', { class: 'rt-acoes' }, el('button', { type: 'button', class: 'mini', onclick: async () => { try { mostrarDevolucao(await api(`/devolver/${i.id}`, { method: 'DELETE' })); } catch (e) { toast(e.message); } } }, 'Tirar')) : null)));
   }
+  async function devolver(texto) {
+    try { const r = await api('/devolver', { method: 'POST', body: { texto } }); window.LeitorQr.som(r.situacao === 'ok' ? 'ok' : r.situacao === 'com_outro' ? 'erro' : 'alerta'); $('#dv-msg').textContent = `${r.codigo}: ${DV[r.situacao] || 'Adicionado'}`; mostrarDevolucao(r); }
+    catch (e) { window.LeitorQr.som('erro'); $('#dv-msg').textContent = e.message; }
+  }
+  camera('#dv-camera', '#dv-leitor', '#dv-video', '#dv-fechar', devolver);
+  $('#dv-form').addEventListener('submit', (ev) => { ev.preventDefault(); const c = $('#dv-codigo'); const v = c.value.trim(); c.value = ''; if (v) devolver(v); });
 
   async function carregar() {
     try { mostrar(await api('')); }
