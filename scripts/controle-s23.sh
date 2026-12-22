@@ -12,7 +12,8 @@ touch "$FEITOS"
 avisar() { [ -n "$TOPICO" ] && curl -s -m 10 -H "Title: Controle remoto" -d "$1" "ntfy.sh/$TOPICO" >/dev/null; }
 while true; do
   cd "$DIR" || exit 1
-  if git fetch -q origin s23-controle 2>/dev/null; then
+  # timeout: uma conexão presa não pode travar o canal para sempre (ficou parado de 21/12 23:17 a 22/12 14:15).
+  if timeout 60 git fetch -q origin s23-controle 2>/dev/null; then
     git reset -q --hard origin/s23-controle
     if [ ! -f PAUSADO ]; then
       mkdir -p resultados
@@ -27,7 +28,7 @@ while true; do
         tail -c 60000 "resultados/$id.log" > "resultados/$id.tmp" && mv "resultados/$id.tmp" "resultados/$id.log"
         git add "resultados/$id.log" && git commit -qm "resultado $id"
         enviado=0
-        for i in 1 2 3; do git push -q origin HEAD:s23-controle && { enviado=1; break; }; git pull -q --rebase origin s23-controle; done
+        for i in 1 2 3; do timeout 60 git push -q origin HEAD:s23-controle && { enviado=1; break; }; timeout 60 git pull -q --rebase origin s23-controle; done
         [ "$enviado" = 1 ] || { cp "resultados/$id.log" "$HOME/controle-$id.log"; echo "[controle] não consegui enviar o resultado de $id ao GitHub (cópia em ~/controle-$id.log)"; }
         avisar "Executei o comando $id"
       done
@@ -39,7 +40,7 @@ while true; do
   if [ -f "$D/pedidos-claude.json" ] && ! cmp -s "$D/pedidos-claude.json" "$DIR/pedidos.json"; then
     antes=$(grep -c '"pendente"' "$DIR/pedidos.json" 2>/dev/null || echo 0)
     cp "$D/pedidos-claude.json" "$DIR/pedidos.json"
-    git add pedidos.json && git commit -qm "pedidos para o Claude" && { git push -q origin HEAD:s23-controle || { git pull -q --rebase origin s23-controle && git push -q origin HEAD:s23-controle; }; }
+    git add pedidos.json && git commit -qm "pedidos para o Claude" && { timeout 60 git push -q origin HEAD:s23-controle || { timeout 60 git pull -q --rebase origin s23-controle && timeout 60 git push -q origin HEAD:s23-controle; }; }
     agora=$(grep -c '"pendente"' "$DIR/pedidos.json")
     [ "$agora" -gt "$antes" ] && avisar "Pedido novo para o Claude no GoBox Deck"
   fi

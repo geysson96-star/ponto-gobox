@@ -78,6 +78,8 @@ async function passada() {
   // Bateria e temperatura (precisa do app Termux:API)
   const b = await servidor.bateria();
   if (b) {
+    // Fora da tomada, com a tela apagada, o Android congela o Termux (foi o que parou tudo em 22/12, 11:15–14:15).
+    await mudou('tomada', !b.carregando, 'S23 fora da tomada', `Bateria em ${b.nivel}%. Fora da tomada o Android pode congelar o servidor (site, robôs e Achadinhos param). Ligue o carregador.`, 'S23 na tomada', 'Carregando de novo.', 'urgent');
     await mudou('bateria', b.nivel < 25 && !b.carregando, `Bateria em ${b.nivel}%`, 'O celular-servidor está fora da tomada.', 'Bateria: ok', 'Na tomada de novo.');
     await mudou('calor', b.temperatura >= 45, `Celular quente: ${Math.round(b.temperatura)} °C`, 'Deixe em lugar ventilado, longe do sol.', 'Temperatura: ok', 'Esfriou.');
   }
