@@ -180,12 +180,15 @@ function criar({ dataDir, fetchFn = fetch, agora = () => Date.now(), central = n
         total += await cicloLoja(loja);
         // Com o reimpulsionar desligado o ciclo não fala com a Shopee: confere a conexão mesmo assim.
         if (ehCentral(loja) && !(loja.auto && loja.fila.length)) await central.status(loja.sessao);
-        loja.erro = null;
-        if (tinhaErro) { loja.avisadoEm = null; avisarDono(`Loja voltou a funcionar — ${nome}`, 'A loja da Shopee está conectada de novo e o reimpulsionar voltou a rodar.', 'white_check_mark'); }
+        loja.erro = null; loja.falhasSeguidas = 0;
+        if (tinhaErro && loja.avisadoEm) { loja.avisadoEm = null; avisarDono(`Loja voltou a funcionar — ${nome}`, 'A loja da Shopee está conectada de novo e o reimpulsionar voltou a rodar.', 'white_check_mark'); }
       } catch (e) {
         loja.erro = e.message; console.error('[lojas-shopee]', nome, e.message);
+        loja.falhasSeguidas = (loja.falhasSeguidas || 0) + 1;
+        // Problema passageiro (navegador do S23 ocupado): só avisa se continuar por 3 voltas (~30 min).
+        if (e.temporario && loja.falhasSeguidas < 3) continue;
         // Avisa na hora em que quebra e repete a cada 6 h enquanto continuar com problema.
-        if (!tinhaErro || !loja.avisadoEm || agora() - loja.avisadoEm > 6 * 3600_000) {
+        if (!loja.avisadoEm || agora() - loja.avisadoEm > 6 * 3600_000) {
           loja.avisadoEm = agora();
           const titulo = e.desconectada ? `Shopee desconectou — ${nome}` : `Loja com problema — ${nome}`;
           const texto = e.desconectada ? `${e.message}\nO reimpulsionar está parado até você entrar de novo.` : `${e.message}\nO reimpulsionar está parado; o S23 tenta de novo a cada 10 minutos.`;

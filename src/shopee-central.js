@@ -31,8 +31,14 @@ function criar({ cdpUrl = process.env.CDP_URL || 'http://127.0.0.1:9222', conect
     process.env.PLAYWRIGHT_HOST_PLATFORM_OVERRIDE = process.env.PLAYWRIGHT_HOST_PLATFORM_OVERRIDE || 'ubuntu24.04-arm64';
     process.env.PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = '1';
     const { chromium } = require('playwright-core');
-    try { return await chromium.connectOverCDP(cdpUrl, { timeout: 15_000 }); }
-    catch { throw erro('O navegador do S23 não está aberto (serviço "navegador").', { desconectada: true }); }
+    // Com o celular ocupado a conexão pode demorar: espera mais e tenta de novo antes de desistir.
+    // Navegador lento não é a Shopee que saiu da conta: o erro é temporário.
+    try { return await chromium.connectOverCDP(cdpUrl, { timeout: 60_000 }); }
+    catch {
+      await new Promise((r) => setTimeout(r, 5000));
+      try { return await chromium.connectOverCDP(cdpUrl, { timeout: 90_000 }); }
+      catch { throw erro('O navegador do S23 não respondeu (serviço "navegador" ocupado ou fechado).', { temporario: true }); }
+    }
   }
 
   const DESLOGOU = 'A Shopee saiu da conta no S23. Entre de novo pelo VNC (login por SMS).';
