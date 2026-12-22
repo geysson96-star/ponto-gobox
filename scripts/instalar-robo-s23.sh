@@ -25,6 +25,7 @@ if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/consulta)" ]; then
   git diff --quiet "$ANTES" HEAD -- extensao-edge scripts/navegador-tela-s23.sh || pm2 restart navegador >/dev/null
   git diff --quiet "$ANTES" HEAD -- robo-whatsapp src/config.js || pm2 restart robo >/dev/null 2>&1
   git diff --quiet "$ANTES" HEAD -- scripts/controle-s23.sh || pm2 restart controle >/dev/null 2>&1
+  git diff --quiet "$ANTES" HEAD -- scripts/monitor-s23.js src/servidor.js || pm2 restart monitor >/dev/null 2>&1
   echo "$(date) atualizado para $(git rev-parse --short HEAD)" >> "$HOME/atualizacoes.log"
 fi
 EOS
