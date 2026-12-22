@@ -41,7 +41,7 @@ async function bateria() {
   if (!txt) return null;
   try {
     const b = JSON.parse(txt);
-    return { nivel: b.percentage, carregando: /CHARGING|FULL/.test(String(b.status)) || b.plugged !== 'UNPLUGGED', temperatura: b.temperature, saude: b.health };
+    return { nivel: b.percentage, carregando: b.plugged ? b.plugged !== 'UNPLUGGED' : /^(CHARGING|FULL)$/.test(String(b.status)), temperatura: b.temperature, saude: b.health };
   } catch { return null; }
 }
 
