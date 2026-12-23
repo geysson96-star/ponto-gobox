@@ -36,16 +36,22 @@ function lerPm2(txt) {
   } catch { return []; }
 }
 
-let ultimaBateria = null; // o Android às vezes demora a responder: vale a última leitura por 15 minutos
+// O Android às vezes leva vários segundos para dizer a bateria. A tela não espera: usa a última leitura
+// (vale 15 minutos) e a próxima é buscada por trás.
+let ultimaBateria = null; let lendoBateria = null;
+function lerBateria() {
+  lendoBateria = lendoBateria || rodar('termux-battery-status', [], 20_000).then((txt) => {
+    try {
+      const b = JSON.parse(txt);
+      ultimaBateria = { em: Date.now(), b: { nivel: b.percentage, carregando: b.plugged ? b.plugged !== 'UNPLUGGED' : /^(CHARGING|FULL)$/.test(String(b.status)), temperatura: b.temperature, saude: b.health } };
+    } catch { /* sem resposta agora */ }
+  }).finally(() => { lendoBateria = null; });
+  return lendoBateria;
+}
 async function bateria() {
-  const antiga = () => (ultimaBateria && Date.now() - ultimaBateria.em < 15 * 60_000 ? ultimaBateria.b : null);
-  const txt = await rodar('termux-battery-status', [], 5000);
-  if (!txt) return antiga();
-  try {
-    const b = JSON.parse(txt);
-    const x = { nivel: b.percentage, carregando: b.plugged ? b.plugged !== 'UNPLUGGED' : /^(CHARGING|FULL)$/.test(String(b.status)), temperatura: b.temperature, saude: b.health };
-    ultimaBateria = { b: x, em: Date.now() }; return x;
-  } catch { return antiga(); }
+  const idade = ultimaBateria ? Date.now() - ultimaBateria.em : Infinity;
+  if (idade > 60_000) { const l = lerBateria(); if (idade > 15 * 60_000) await Promise.race([l, new Promise((r) => { setTimeout(r, 1200).unref(); })]); }
+  return ultimaBateria && Date.now() - ultimaBateria.em < 15 * 60_000 ? ultimaBateria.b : null;
 }
 
 function enderecoPublico() {
