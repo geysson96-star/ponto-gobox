@@ -2,7 +2,7 @@
 // Painel do celular-servidor: portais, serviços, bateria e endereço público.
 (function () {
   const $ = (s) => document.querySelector(s);
-  const NOMES = { 'gobox-site': 'Site', ngrok: 'Link da internet', tunel: 'Túnel antigo', navegador: 'Navegador dos portais', tela: 'Tela do navegador', monitor: 'Avisos', robo: 'Robô do WhatsApp', controle: 'Canal de manutenção', jellyfin: 'Filmes e músicas' };
+  const NOMES = { 'gobox-site': 'Site', ngrok: 'Link da internet', dominio: 'Domínio próprio', tunel: 'Túnel antigo', navegador: 'Navegador dos portais', tela: 'Tela do navegador', monitor: 'Avisos', robo: 'Robô do WhatsApp', controle: 'Canal de manutenção', jellyfin: 'Filmes e músicas' };
   const CODIGOS = [['Ligar tudo depois de reiniciar o celular', 'termux-wake-lock; pm2 resurrect'], ['Religar tudo', 'pm2 restart all'], ['Ver o que está no ar', 'pm2 ls'], ['Religar só o link da internet', 'pm2 restart ngrok'], ['Religar o robô do WhatsApp', 'pm2 restart robo'], ['Ver o QR do WhatsApp', 'pm2 logs robo'], ['Buscar atualização', 'bash ~/atualizar.sh'], ['Trocar a senha do painel', 'cd ~/gobox-consulta && bash scripts/trocar-senha-painel.sh']];
   const SIT = { atualizado: ['ok', 'Em dia'], desatualizado: ['alerta', 'Atrasado'], falhou: ['erro', 'Falhou'], sem_dados: ['alerta', 'Sem dados'] };
 
@@ -137,7 +137,7 @@
     b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(c); b.textContent = 'Copiado'; } catch { b.textContent = 'Segure para copiar'; } setTimeout(() => { b.textContent = 'Copiar'; }, 1800); });
     li.append(b); $('#codigos').append(li);
   }
-  for (const n of ['gobox-site', 'robo', 'navegador', 'monitor', 'ngrok', 'jellyfin', 'controle']) $('#reg-servico').append(new Option(NOMES[n] || n, n));
+  for (const n of ['gobox-site', 'robo', 'navegador', 'monitor', 'ngrok', 'dominio', 'jellyfin', 'controle']) $('#reg-servico').append(new Option(NOMES[n] || n, n));
   async function registros() {
     const t = $('#reg-texto'); t.textContent = 'Lendo…';
     try { const r = await fetch(`/admin/api/servidor/registros/${$('#reg-servico').value}`, { credentials: 'same-origin' }); const d = await r.json(); t.textContent = r.ok ? [...(d.error.length ? ['— Erros —', ...d.error, ''] : []), '— Atividade —', ...d.out].join('\n') : d.erro; t.scrollTop = t.scrollHeight; } catch { t.textContent = 'Não consegui ler agora.'; }
@@ -163,6 +163,28 @@
   const baixar = () => { if (copias.length) location.href = `/admin/api/seguranca/copia/${copias[0].nome}`; };
   $('#seg-baixar').addEventListener('click', async () => { await seguranca(); if (!copias.length) { alert('Ainda não há cópia. Toque em “Guardar uma cópia” primeiro.'); return; } if (liberado) baixar(); else window.goboxConfirmarSenha(baixar); });
   $('#seg-sair').addEventListener('click', async () => { if (!confirm('Sair de todos os aparelhos, inclusive deste e do painel da equipe?')) return; try { await seg('/sair-de-todos', 'POST'); location.reload(); } catch (e) { alert(e.message); } });
+
+  // ---------- domínio próprio ----------
+  const dom = async (c, corpo) => { const r = await fetch('/admin/api/dominio' + c, { method: corpo === undefined ? 'GET' : 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: corpo === undefined ? undefined : JSON.stringify(corpo) }); const d = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(d.erro || 'Sem resposta. Tente de novo.'), { senha: d.senha }); return d; };
+  function mostrarDominio(d) {
+    $('#dom-uso').hidden = !d.dominio; $('#dom-passos').hidden = d.emUso; $('#dom-form').hidden = d.emUso; $('#dom-voltar').hidden = !d.emUso;
+    $('#dom-txt').textContent = d.emUso ? `https://${d.dominio} está em uso. O endereço antigo também continua funcionando.` : d.dominio ? `${d.dominio} está configurado, mas ainda não respondeu.` : '';
+    if (d.dominio) $('#dom-nome').value = d.dominio;
+    const pode = d.autorizado || d.temCodigo || $('#dom-codigo').value; $('#dom-ligar').hidden = !pode; $('#dom-autorizar').hidden = Boolean(d.autorizado || d.temCodigo); if (pode) $('#dom-link').hidden = true; $('#dom-codigo').placeholder = d.temCodigo ? 'Já guardado. Cole só se mudou' : 'cloudflared … eyJ…';
+    if (d.ok === true) $('#dom-msg').textContent = 'Pronto. O site já responde pelo domínio novo e vai reiniciar em alguns segundos.'; else if (d.motivo) $('#dom-msg').textContent = d.motivo;
+  }
+  const domFazer = async (b, txt, f) => { const antes = b.textContent; b.disabled = true; b.textContent = txt; $('#dom-msg').textContent = ''; try { mostrarDominio(await f()); } catch (e) { if (e.senha) window.goboxConfirmarSenha(() => domFazer(b, txt, f)); else $('#dom-msg').textContent = e.message; } b.disabled = false; b.textContent = antes; };
+  $('#dominio').addEventListener('toggle', (e) => { if (e.target.open) dom('').then(mostrarDominio, () => {}); });
+  $('#dom-form').addEventListener('submit', (e) => { e.preventDefault(); const corpo = { dominio: $('#dom-nome').value, codigo: $('#dom-codigo').value }; domFazer($('#dom-ligar'), 'Ligando… leva até 1 minuto', async () => { const d = await dom('', corpo); $('#dom-codigo').value = ''; return d; }); });
+  $('#dom-codigo').addEventListener('input', () => { $('#dom-ligar').hidden = !$('#dom-codigo').value; });
+  // Abre a permissão da Cloudflare e espera: quando a pessoa autoriza, liga sozinho.
+  let esperaDom = null;
+  function esperarDom(n) { clearTimeout(esperaDom); if (n <= 0 || $('#dom-link').hidden) return; esperaDom = setTimeout(async () => { let d = null; try { d = await dom(''); } catch { /* tenta de novo */ } if (d && d.autorizado) { mostrarDominio(d); $('#dom-msg').textContent = 'Autorizado. Ligando o domínio…'; $('#dom-form').requestSubmit(); } else esperarDom(n - 1); }, 4000); }
+  $('#dom-autorizar').addEventListener('click', (e) => domFazer(e.currentTarget, 'Preparando…', async () => {
+    const r = await dom('/autorizar', {}); const d = await dom(''); if (r.link) { $('#dom-link').href = r.link; $('#dom-link').hidden = false; setTimeout(() => { $('#dom-autorizar').hidden = true; $('#dom-msg').textContent = 'Toque em abrir, entre na Cloudflare, escolha o domínio e toque em Authorize. Depois volte aqui: o resto é sozinho.'; }, 0); esperarDom(200); } return d;
+  }));
+  $('#dom-conferir').addEventListener('click', (e) => domFazer(e.currentTarget, 'Conferindo…', () => dom('/conferir', {})));
+  $('#dom-voltar').addEventListener('click', (e) => { if (confirm('Voltar a usar o endereço antigo? O domínio próprio para de abrir o site.')) domFazer(e.currentTarget, 'Voltando…', () => dom('/voltar', {})); });
 
   document.addEventListener('gobox-atualizar', () => rodar());
   let primeira = true;

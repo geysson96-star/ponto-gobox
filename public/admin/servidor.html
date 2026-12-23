@@ -11,9 +11,9 @@
 <link rel="manifest" href="/admin/servidor.webmanifest">
 <link rel="icon" href="/assets/cubo.png">
 <link rel="apple-touch-icon" href="/assets/cubo.png">
-<link rel="stylesheet" href="/admin/servidor.css?v=6">
+<link rel="stylesheet" href="/admin/servidor.css?v=8">
 <script src="/voltar-deck.js?v=1" defer></script>
-<script src="/admin/servidor.js?v=6" defer></script>
+<script src="/admin/servidor.js?v=8" defer></script>
 <script src="/admin/ao-vivo.js?v=2" defer></script>
 </head>
 <body>
@@ -105,6 +105,27 @@
       <a id="endereco" href="#" target="_blank" rel="noopener">—</a>
       <button id="copiar" type="button" class="botao pequeno">Copiar</button>
     </div>
+    <details class="servidor" id="dominio">
+      <summary>Usar um domínio próprio</summary>
+      <div id="dom-uso" hidden><p class="ajuda" id="dom-txt"></p><div class="dom-botoes"><button type="button" class="botao pequeno" id="dom-conferir">Conferir agora</button><button type="button" class="botao pequeno" id="dom-voltar">Voltar ao endereço antigo</button></div></div>
+      <div id="dom-passos">
+        <p class="ajuda">Tira a tela de aviso do ngrok e o limite de acessos. O domínio custa por ano; a Cloudflare é grátis.</p>
+        <ol class="dom-lista">
+          <li><b>Compre</b> o domínio. <a href="https://registro.br/novo-dominio/?fqdn=goboxtobias.com.br" target="_blank" rel="noopener">Abrir o goboxtobias.com.br no registro.br</a>. Titular: CNPJ da GoBox.</li>
+          <li><b>Coloque na Cloudflare</b>, que é grátis. <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">Criar a conta</a>, adicionar o domínio e escolher o plano Free. Ela mostra dois servidores DNS.</li>
+          <li><b>Troque os servidores DNS</b> no registro.br pelos dois da Cloudflare e espere ela avisar que o domínio está ativo.</li>
+          <li><b>Autorize o servidor</b> e escolha o domínio na página que abrir. O servidor cria o resto sozinho.</li>
+        </ol>
+      </div>
+      <form id="dom-form" class="dom-form" autocomplete="off">
+        <label>Domínio<input id="dom-nome" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="goboxtobias.com.br" value="goboxtobias.com.br" required></label>
+        <button type="button" class="botao largo" id="dom-autorizar">Autorizar na Cloudflare</button>
+        <a class="botao largo" id="dom-link" target="_blank" rel="noopener" hidden>Abrir a página da Cloudflare</a>
+        <button class="botao largo" id="dom-ligar" hidden>Ligar o domínio</button>
+        <details class="dom-mao"><summary>Já criei o túnel e tenho o código</summary><label>Código do túnel (o comando inteiro serve)<input id="dom-codigo" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label></details>
+      </form>
+      <p id="dom-msg" class="ajuda" role="status"></p>
+    </details>
   </section>
 </main>
 

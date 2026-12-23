@@ -78,7 +78,7 @@ async function batimento() {
 
 // Link público: pergunta ao próprio ngrok (porta local 4040) se o endereço está de pé.
 // Não testa pela internet porque o plano grátis tem limite de 20 mil acessos por mês.
-let ngrokReligadoEm = 0;
+let ngrokReligadoEm = 0; let dominioReligadoEm = 0;
 async function linkPublico() {
   if (!process.env.SITE_FIXO) return;
   const internet = await fetch('https://ntfy.sh/v1/health', { signal: AbortSignal.timeout(10_000) }).then((r) => r.ok, () => false);
@@ -88,6 +88,13 @@ async function linkPublico() {
   if (ruim && Date.now() - ngrokReligadoEm > 20 * 60_000) {
     ngrokReligadoEm = Date.now();
     execFile('pm2', ['restart', 'ngrok'], { timeout: 30_000 }, () => console.log('[monitor] link público fora: ngrok religado'));
+  }
+  // Domínio próprio: confere de verdade pela internet (a Cloudflare não cobra por acesso).
+  if (!/ngrok/.test(process.env.SITE_FIXO)) {
+    const dOk = await fetch(`${process.env.SITE_FIXO.replace(/\/$/, '')}/saude`, { signal: AbortSignal.timeout(15_000) }).then((r) => r.ok, () => false);
+    const dRuim = persistente('dominio', !dOk, 3);
+    if (dRuim && Date.now() - dominioReligadoEm > 20 * 60_000) { dominioReligadoEm = Date.now(); execFile('pm2', ['restart', 'dominio'], { timeout: 30_000 }, () => console.log('[monitor] domínio fora: túnel religado')); }
+    await mudou('dominio', dRuim, 'Domínio fora do ar', 'O site está no ar no S23, mas o seu domínio não responde. Religuei o túnel. Confira também se o domínio não venceu no Registro.br.', 'Domínio: voltou', 'O seu domínio respondeu de novo.');
   }
   await mudou('link', ruim, 'Link público fora do ar', 'O site está no ar no S23, mas o endereço da internet não responde. Religuei o ngrok.', 'Link público: voltou', 'O endereço da internet respondeu de novo.');
 }
