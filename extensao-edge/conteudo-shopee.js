@@ -69,6 +69,12 @@
     return itens;
   }
 
+  // Listas pequenas (na agência agora, perdidos): de 15 em 15 dias, bem menos consultas ao portal.
+  async function listarCurta(tipoLista, dias, status) {
+    const agora = Math.floor(Date.now() / 1000); const inicio = agora - dias * DIA; const itens = [];
+    for (let fim = agora; fim > inicio; fim -= 15 * DIA) itens.push(...await listarPeriodo(tipoLista, Math.max(inicio, fim - 15 * DIA), fim, status));
+    return itens;
+  }
   async function listarPeriodo(tipoLista, de, ate, status) {
     const itens = [];
     let total = Infinity;
@@ -158,9 +164,8 @@
   const NOMES_RETIRADA = { 1: 'Pronto para retirada', 2: '1º lembrete enviado', 3: '2º lembrete enviado', 4: '3º lembrete enviado', 5: '4º lembrete enviado',
     69: '5º lembrete enviado', 70: '6º lembrete enviado', 71: '7º lembrete enviado', 60: 'Prazo de retirada estendido', 61: 'Prazo estendido: 1º lembrete',
     62: 'Prazo estendido: 2º lembrete', 63: 'Prazo estendido: 3º lembrete', 7: 'Falha na retirada (prazo vencido)', 8: 'Devolver: não retirado no prazo', 68: 'Retirada em espera', 34: 'Chegou na agência' };
-  async function enviarAtencao(naAgencia, retiradas = []) {
+  async function enviarAtencao(naAgencia, retiradas = [], perdidos = []) {
     const nomes = await nomesFo();
-    const perdidos = await listar('dropoff', 30, '4').catch(() => []);
     const agora = Date.now() / 1000;
     const itens = [];
     const vistos = new Set();
@@ -215,7 +220,10 @@
 
     // Lista para a consulta pública: na agência (30 dias) e expedidos recentes (3 dias).
     // O financeiro usa os totais do mês (abaixo), não esta lista.
-    const naAgencia = await listar('dropoff', 30, '2,5,6');
+    // Na agência: 75 dias para trás, lista COMPLETA. O que o site tem como "na agência" e não está
+    // aqui já saiu (o site confere e fecha; antes ficavam pacotes fantasmas).
+    const naAgencia = await listarCurta('dropoff', 75, '2,5,6');
+    const perdidos = await listarCurta('dropoff', 75, '4');
     const enviados = await listar('dropoff', 3, '3');
     for (const it of [...enviados, ...naAgencia]) {
       const st = Number(it.status);
@@ -234,7 +242,7 @@
 
     // Self-Collection, todos os status: do dia 1 do mês (no mínimo 30 dias) até agora.
     const retiradas = await listar('collection', 30, null);
-    try { await enviarAtencao(naAgencia, retiradas); } catch (e) { chrome.runtime.sendMessage({ tipo: 'gobox-atencao', fonte: 'shopee', itens: [], erro: String((e && e.message) || e).slice(0, 200) }); }
+    try { await enviarAtencao(naAgencia, retiradas, perdidos.filter((x) => Number(x.inbound_time) > Date.now() / 1000 - 30 * DIA)); } catch (e) { chrome.runtime.sendMessage({ tipo: 'gobox-atencao', fonte: 'shopee', itens: [], erro: String((e && e.message) || e).slice(0, 200) }); }
     for (const it of retiradas) {
       const [situacao, rotulo] = situacaoRetirada(Number(it.status));
       const dados = {
@@ -261,7 +269,12 @@
         };
       } catch { /* sem os totais: o painel conta pela lista */ }
     }
-    return { pacotes: [...pacotes.values()], modo: 'eventos', financeiro };
+    const codigos = (l) => [...new Set(l.flatMap((it) => [it.shipment_id, it.scan_tracking_number]).map((c) => goboxNormalizar(c)).filter(Boolean))];
+    const conferencia = [
+      { tipos: ['drop_off', 'devolucao'], presentes: codigos(naAgencia), total: naAgencia.length, perdidos: codigos(perdidos), dias: 75 },
+      { tipos: ['retirada'], presentes: codigos(retiradas.filter((it) => situacaoRetirada(Number(it.status))[0] === 'na_agencia')), total: retiradas.filter((it) => situacaoRetirada(Number(it.status))[0] === 'na_agencia').length, dias: 30 }
+    ];
+    return { pacotes: [...pacotes.values()], modo: 'eventos', financeiro, conferencia };
   }
 
   goboxAgendar('shopee', ler);

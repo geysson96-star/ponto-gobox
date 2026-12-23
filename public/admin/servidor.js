@@ -52,6 +52,9 @@
       if (cls !== 'ok') problemas.push({ nome: `${f.nome}: ${motivo && MOT[motivo] ? MOT[motivo].toLowerCase() : txt.toLowerCase()}`, ver: f.id, botao: motivo === 'login' ? 'Fazer login' : 'Ver a aba' });
       const c = el('button', 'cartao ' + cls); c.type = 'button';
       c.append(el('span', 'titulo', esc(f.nome)), el('span', 'valor', `<span class="ponto"></span>${esc(txt)}`), el('span', 'detalhe', `Última leitura ${ha(f.ultima)}`));
+      // Conferência: o que o portal tem na agência × o que o site mostra.
+      const GR = { drop_off: 'Envios', retirada: 'Retiradas', envio: 'Na agência', estoque: 'Na agência' };
+      for (const k of (d.conferencia || []).filter((x) => x.fonte === f.id)) c.append(el('span', 'detalhe conf ' + (k.ok ? 'ok' : 'dif'), `${GR[k.grupo] || k.grupo}: ${Number(k.portal)} no portal, ${Number(k.site)} no site ${k.ok ? '✓' : '⚠'}`));
       c.addEventListener('click', () => window.goboxVer(f.id));
       fontes.append(c);
     }

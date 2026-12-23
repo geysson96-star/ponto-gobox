@@ -15,6 +15,11 @@ body { background: var(--superficie); }
 .rt-btn.primario { height: 54px; background: var(--azul); color: #fff; border-color: var(--azul); }
 .rt-btn.camera { width: 100%; margin-top: 10px; }
 .rt-leitor { margin-top: 10px; display: grid; gap: 8px; }
+.rt-visor { position: relative; }
+.rt-visor-msg { position: absolute; left: 8px; right: 8px; bottom: 8px; margin: 0; padding: 10px 12px; border-radius: 10px; background: rgba(0, 0, 0, .78); color: #fff; font-weight: 600; font-size: 15px; text-align: center; }
+.rt-visor-msg[data-tipo=ok] { background: #0a7a3b; }
+.rt-visor-msg[data-tipo=alerta] { background: #8a5a00; }
+.rt-visor-msg[data-tipo=erro] { background: #b3261e; }
 .rt-leitor video { width: 100%; border-radius: 12px; background: #000; max-height: 46vh; object-fit: cover; }
 .rt-avisos { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
 .rt-avisos li { padding: 8px 12px; border-radius: 10px; font-size: 14px; background: var(--ok-fundo); color: var(--ok-texto); }
@@ -65,3 +70,4 @@ html, body { overflow-x: hidden; }
 @media (max-width: 480px) { .rt-semana { grid-template-columns: 1fr 1fr !important; } .rt-semana .destaque { grid-column: 1 / -1; order: -1; } }
 #dv-codigo::placeholder { text-transform: none; font-family: inherit; }
 #dv-msg { margin-top: 10px; }
+#dv-lista { margin-top: 10px; } #dv-form { margin-top: 10px; } #dv-form .rt-btn { height: 54px; }

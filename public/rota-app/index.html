@@ -9,9 +9,9 @@
 <title>Minha rota · GoBox</title>
 <link rel="icon" href="/assets/cubo.png">
 <link rel="stylesheet" href="/base.css">
-<link rel="stylesheet" href="/rota-app/rota.css?v=4">
-<script src="/leitor-qr.js?v=1" defer></script>
-<script src="/rota-app/rota.js?v=4" defer></script>
+<link rel="stylesheet" href="/rota-app/rota.css?v=5">
+<script src="/leitor-qr.js?v=2" defer></script>
+<script src="/rota-app/rota.js?v=5" defer></script>
 </head>
 <body>
 <header class="rt-topo">
@@ -38,16 +38,19 @@
   <section class="rt-bloco" id="devolver" hidden>
     <h1>Pacotes que vou devolver</h1>
     <p class="rt-nota" id="dv-numeros"></p>
-    <form id="dv-form" class="rt-form" autocomplete="off">
-      <input id="dv-codigo" inputmode="numeric" autocapitalize="off" spellcheck="false" placeholder="Número do pacote" aria-label="Número do pacote">
-      <button type="submit" class="rt-btn primario">Adicionar</button>
-    </form>
-    <button type="button" id="dv-camera" class="rt-btn camera">Ler com a câmera</button>
+    <button type="button" id="dv-camera" class="rt-btn primario camera">Escanear com a câmera</button>
     <div id="dv-leitor" class="rt-leitor" hidden>
-      <video id="dv-video" playsinline muted></video>
-      <button type="button" id="dv-fechar" class="rt-btn">Fechar câmera</button>
+      <div class="rt-visor">
+        <video id="dv-video" playsinline muted></video>
+        <p id="dv-visor" class="rt-visor-msg" role="status">Aponte para o QR ou o código de barras</p>
+      </div>
+      <button type="button" id="dv-fechar" class="rt-btn">Terminei</button>
     </div>
-    <p class="rt-nota" id="dv-msg" role="status"></p>
+    <p class="rt-nota" id="dv-msg"></p>
+    <form id="dv-form" class="rt-form" autocomplete="off">
+      <input id="dv-codigo" inputmode="numeric" autocapitalize="off" spellcheck="false" placeholder="Ou digite o número" aria-label="Número do pacote">
+      <button type="submit" class="rt-btn">Adicionar</button>
+    </form>
     <ul id="dv-lista" class="rt-lista"></ul>
   </section>
 

@@ -42,15 +42,17 @@
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
   }
 
+  // Do dia 1º do mês, ou de 21 dias atrás se for mais cedo: sem isso, o que foi captado no fim do
+  // mês passado e coletado depois ficava para sempre como "na agência".
+  function inicioLeitura(agora = new Date()) {
+    const dia1 = new Date(agora.getFullYear(), agora.getMonth(), 1); const v21 = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() - 21);
+    return v21 < dia1 ? v21 : dia1;
+  }
   function blocosDoMes(agora = new Date()) {
-    const blocos = [];
-    const hojeDia = agora.getDate();
-    for (let ini = 1; ini <= hojeDia; ini += MAX_DIAS_POR_PESQUISA) {
-      const fim = Math.min(ini + MAX_DIAS_POR_PESQUISA - 1, hojeDia);
-      blocos.push([
-        ymd(new Date(agora.getFullYear(), agora.getMonth(), ini)),
-        ymd(new Date(agora.getFullYear(), agora.getMonth(), fim))
-      ]);
+    const blocos = []; const hoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
+    for (let ini = inicioLeitura(agora); ini <= hoje; ini = new Date(ini.getFullYear(), ini.getMonth(), ini.getDate() + MAX_DIAS_POR_PESQUISA)) {
+      const fim = new Date(ini.getFullYear(), ini.getMonth(), ini.getDate() + MAX_DIAS_POR_PESQUISA - 1);
+      blocos.push([ymd(ini), ymd(fim < hoje ? fim : hoje)]);
     }
     return blocos;
   }
@@ -143,7 +145,8 @@
         }
       }
     }
-    return { pacotes: [...pacotes.values()], modo: 'eventos' };
+    const naAgencia = [...pacotes.values()].filter((p) => p.situacao === 'na_agencia').map((p) => p.codigo);
+    return { pacotes: [...pacotes.values()], modo: 'eventos', conferencia: [{ tipos: ['envio', 'reversa'], presentes: naAgencia, total: naAgencia.length, desde: inicioLeitura().toISOString() }] };
   }
 
   // Lê a cada 3 minutos (sem recarregar a página).

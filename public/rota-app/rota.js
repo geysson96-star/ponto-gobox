@@ -134,9 +134,11 @@
     $('#dv-lista').replaceChildren(...d.itens.map((i) => el('li', { class: 'rt-item' }, el('div', {}, el('code', {}, i.codigo), el('small', { class: i.origem === 'agencia' || i.baixaMl ? null : 'pend' }, i.origem === 'agencia' || i.baixaMl ? 'Confirmado pela GoBox' : 'Entregue na GoBox para confirmar')),
       i.origem === 'link' && i.podeDesfazer && !i.baixaMl ? el('div', { class: 'rt-acoes' }, el('button', { type: 'button', class: 'mini', onclick: async () => { try { mostrarDevolucao(await api(`/devolver/${i.id}`, { method: 'DELETE' })); } catch (e) { toast(e.message); } } }, 'Tirar')) : null)));
   }
+  let lidos = 0;
+  const visor = (t, tipo) => { $('#dv-msg').textContent = t; $('#dv-visor').textContent = `${t}${lidos ? ` · ${lidos} lido(s)` : ''}`; $('#dv-visor').dataset.tipo = tipo; };
   async function devolver(texto) {
-    try { const r = await api('/devolver', { method: 'POST', body: { texto } }); window.LeitorQr.som(r.situacao === 'ok' ? 'ok' : r.situacao === 'com_outro' ? 'erro' : 'alerta'); $('#dv-msg').textContent = `${r.codigo}: ${DV[r.situacao] || 'Adicionado'}`; mostrarDevolucao(r); }
-    catch (e) { window.LeitorQr.som('erro'); $('#dv-msg').textContent = e.message; }
+    try { const r = await api('/devolver', { method: 'POST', body: { texto } }); window.LeitorQr.som(r.situacao === 'ok' ? 'ok' : r.situacao === 'com_outro' ? 'erro' : 'alerta'); lidos += r.situacao === 'ok' || r.situacao === 'nao_encontrado' || r.situacao === 'outra_empresa' ? 1 : 0; visor(`${r.codigo}: ${DV[r.situacao] || 'Adicionado'}`, r.situacao === 'com_outro' ? 'erro' : r.situacao === 'repetido' ? 'alerta' : 'ok'); mostrarDevolucao(r); }
+    catch (e) { window.LeitorQr.som('erro'); visor(e.message, 'erro'); }
   }
   camera('#dv-camera', '#dv-leitor', '#dv-video', '#dv-fechar', devolver);
   $('#dv-form').addEventListener('submit', (ev) => { ev.preventDefault(); const c = $('#dv-codigo'); const v = c.value.trim(); c.value = ''; if (v) devolver(v); });

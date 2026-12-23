@@ -107,6 +107,7 @@ function lerPacote(db, { motorista, texto, origem = 'agencia', por = '' }, agora
   garantir(db); require('./rotas-ml').configMl(db);
   const nome = txt(motorista, 80); if (!motoristas(db).some((m) => m.nome === nome)) throw erro('Leia primeiro o QR do entregador.');
   if (/^GOBOX:E:/i.test(String(texto || '').trim())) throw erro('Esse é o QR do entregador. Agora leia os pacotes.', 409);
+  if (/^\d{44}$/.test(String(texto || '').trim())) throw erro('Esse é o código da nota fiscal. Leia o de cima (11 números) ou o QR.');
   const codigo = codigoPacote(texto); if (!codigo) throw erro('Não entendi esse código. Tente de novo ou digite o número.');
   const hoje = entregas.hoje(agora); const diaRota = diaDaRota(db, nome, hoje); const s = noSistema(db, codigo);
   const iso = new Date(agora).toISOString();

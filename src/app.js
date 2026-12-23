@@ -54,7 +54,7 @@ function createApp({ config, db, robo = null }) {
       directives: {
         'default-src': ["'self'"],
         'img-src': ["'self'", 'data:', 'https://*.susercontent.com', 'https://*.mlstatic.com', 'https://*.media-amazon.com', 'https://*.ltwebstatic.com', 'https://*.alicdn.com'],
-        'script-src': ["'self'"],
+        'script-src': ["'self'", "'wasm-unsafe-eval'"], // leitor de código de barras (WebAssembly do próprio site)
         'style-src': ["'self'"],
         'form-action': ["'self'"],
         'frame-ancestors': ["'self'"],
@@ -74,6 +74,9 @@ function createApp({ config, db, robo = null }) {
 
   const publicDir = path.join(config.ROOT, 'public');
   // Leitor de QR para quem não tem um no navegador (iPhone). Vem do próprio site.
+  const zx = path.join(__dirname, '..', 'node_modules', 'zxing-wasm');
+  app.get('/vendor/zxing.js', (req, res) => res.set('Cache-Control', 'public, max-age=604800').sendFile(path.join(zx, 'dist/iife/reader/index.js')));
+  app.get('/vendor/zxing.wasm', (req, res) => res.set('Cache-Control', 'public, max-age=604800').type('application/wasm').sendFile(path.join(zx, 'dist/reader/zxing_reader.wasm')));
   app.get('/vendor/jsqr.js', (req, res) => res.set('Cache-Control', 'public, max-age=604800').sendFile(require.resolve('jsqr/dist/jsQR.js')));
 
   // Painel do ponto (aba Ponto do admin) e aba Contabilidade: falam direto com o Firebase
@@ -178,6 +181,11 @@ function createApp({ config, db, robo = null }) {
       // Shopee: total expedido e retiradas do mês, direto do portal.
       if (fonte === 'shopee' && b.financeiro) {
         try { financeiro.salvarTotaisShopee(db, b.financeiro); } catch { /* formato inesperado: ignora */ }
+      }
+      // Confere com a lista completa do portal: fecha o que consta aqui e não existe mais lá.
+      if (Array.isArray(b.conferencia)) {
+        try { const c = require('./conferencia').conciliar(db, fonte, b.conferencia, Date.now(), new Set(codigos.keys())); if (c.fechados) console.log(`[conferência] ${fonte}: ${c.fechados} pacote(s) que já não estavam no portal foram fechados`); }
+        catch (e) { console.warn('[conferência]', fonte, e.message); }
       }
       const modo = b.modo === 'eventos' ? 'eventos' : 'estoque';
       const recebidos = codigos.size;
@@ -562,6 +570,7 @@ function createApp({ config, db, robo = null }) {
       id: f.id, nome: f.name, situacao: f.state, ultima: f.lastSuccessAt,
       erro: f.lastImport && f.lastImport.status === 'falhou' ? f.lastImport.error_message : null
     }));
+    try { s.conferencia = require('./conferencia').situacao(db); } catch { s.conferencia = []; }
     const sac = sacas.resumo(db);
     s.sacas = { envios: sac.envios.length, falhas: sac.avisos.filter((a) => a.situacao === 'falhou').length };
     // Números do dia para a tela inicial do celular.
@@ -588,6 +597,8 @@ function createApp({ config, db, robo = null }) {
     } catch { s.whatsapp = null; }
     res.json(s);
   });
+
+  admin.get('/conferencia', requireAdmin, (req, res) => res.json(require('./conferencia').situacao(db)));
 
   // Central do servidor: botões prontos, registros e navegador ao vivo.
   const servidorAcoes = require('./servidor-acoes'); const aoVivo = require('./navegador-ao-vivo');
