@@ -601,7 +601,7 @@ function createApp({ config, db, robo = null }) {
     try { const f = financeiro.resumo(db); Object.assign(negocio, { mes: f.mes, totalMes: f.total, liquidoMes: f.liquido, pacotesMes: f.pacotes }); } catch { /* sem resumo */ }
     try { negocio.naAgencia = db.prepare("SELECT COUNT(*) n FROM packages WHERE active = 1 AND COALESCE(situacao, 'na_agencia') = 'na_agencia'").get().n; } catch { /* sem pacotes */ }
     try { const c = entregas.conferencia(db, entregas.hoje()); negocio.rota = { levados: c.pegos, entregues: c.entregues, emRota: c.emRota, saiuMl: c.automatico.sairamParaRota }; } catch { /* sem entregas */ }
-    s.negocio = negocio;
+    s.negocio = negocio; try { s.dominio = require('./dominio').situacao(); } catch { s.dominio = null; }
     // Motivo de cada portal (login vencido, sem internet…) e últimos avisos, gravados pelo monitor.
     try { const m = JSON.parse(require('fs').readFileSync(require('path').join(config.DATA_DIR, 'monitor.json'), 'utf8')); s.motivos = m.portais || {}; s.avisos = (m.historico || []).slice(-15).reverse(); } catch { s.motivos = {}; s.avisos = []; }
     s.acoes = require('./servidor-acoes').lista();

@@ -11,9 +11,9 @@
 <link rel="manifest" href="/admin/servidor.webmanifest">
 <link rel="icon" href="/assets/cubo.png">
 <link rel="apple-touch-icon" href="/assets/cubo.png">
-<link rel="stylesheet" href="/admin/servidor.css?v=8">
+<link rel="stylesheet" href="/admin/servidor.css?v=9">
 <script src="/voltar-deck.js?v=1" defer></script>
-<script src="/admin/servidor.js?v=8" defer></script>
+<script src="/admin/servidor.js?v=9" defer></script>
 <script src="/admin/ao-vivo.js?v=2" defer></script>
 </head>
 <body>
@@ -105,9 +105,10 @@
       <a id="endereco" href="#" target="_blank" rel="noopener">—</a>
       <button id="copiar" type="button" class="botao pequeno">Copiar</button>
     </div>
+    <p class="ajuda" id="dom-validade" hidden></p>
     <details class="servidor" id="dominio">
-      <summary>Usar um domínio próprio</summary>
-      <div id="dom-uso" hidden><p class="ajuda" id="dom-txt"></p><div class="dom-botoes"><button type="button" class="botao pequeno" id="dom-conferir">Conferir agora</button><button type="button" class="botao pequeno" id="dom-voltar">Voltar ao endereço antigo</button></div></div>
+      <summary id="dom-titulo">Usar um domínio próprio</summary>
+      <div id="dom-uso" hidden><p class="ajuda" id="dom-txt"></p><div class="dom-botoes"><button type="button" class="botao pequeno" id="dom-conferir">Conferir agora</button><button type="button" class="botao pequeno" id="dom-voltar">Voltar ao endereço anterior</button></div></div>
       <div id="dom-passos">
         <p class="ajuda">Tira a tela de aviso do ngrok e o limite de acessos. O domínio custa por ano; a Cloudflare é grátis.</p>
         <ol class="dom-lista">

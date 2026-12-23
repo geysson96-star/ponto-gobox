@@ -106,3 +106,4 @@ button, input, select { font-family: inherit; }
 .dom-form { display: grid; gap: 12px; margin-top: 12px; } .dom-form label { display: grid; gap: 6px; font-size: 14px; } .dom-form input { min-height: 46px; padding: 0 12px; border: 1px solid #d2d2d7; border-radius: 12px; font-size: 16px; min-width: 0; width: 100%; }
 .dom-botoes { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
 #dom-form [hidden] { display: none; } #dom-link { text-align: center; text-decoration: none; display: grid; place-items: center; } .dom-mao summary { min-height: 40px; display: flex; align-items: center; font-size: 14px; }
+a.botao:not([hidden]) { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; box-sizing: border-box; }
