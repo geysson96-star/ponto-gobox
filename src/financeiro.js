@@ -175,14 +175,15 @@ function salvarMedalha(db, mes, entrada) {
 // ---------- contagem automática ----------
 // Um pacote pode estar guardado com dois códigos (ex.: Shopee guarda o ID do envio
 // e o código de rastreio); external_id junta os dois para não contar em dobro.
-// Cache da contagem por mês: refaz só quando algum pacote mudou (ou depois de 1 minuto).
+// Cache da contagem por mês: refaz só quando algum pacote mudou e já passaram 3 minutos (o tempo entre as leituras dos portais).
 // Num servidor fraco a contagem de ~50 mil pacotes trava tudo por alguns segundos.
+const CACHE_MS = process.env.NODE_ENV === 'test' ? 60_000 : 3 * 60_000;
 let versaoPacotes = 0;
 require('./eventos').on('pacotes', () => { versaoPacotes += 1; });
 const cacheContagem = new Map();
 function contar(db, mes) {
   const c = cacheContagem.get(mes);
-  if (c && c.db === db && (c.versao === versaoPacotes || Date.now() - c.em < 60_000)) return c.res;
+  if (c && c.db === db && (c.versao === versaoPacotes || Date.now() - c.em < CACHE_MS)) return c.res;
   const res = contarAgora(db, mes);
   cacheContagem.set(mes, { db, versao: versaoPacotes, em: Date.now(), res });
   if (cacheContagem.size > 24) cacheContagem.delete(cacheContagem.keys().next().value);
@@ -492,7 +493,7 @@ const cacheDias = new Map();
 function diaADia(db, mes = mesAtual()) {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) throw new Error('Mês inválido.');
   const c = cacheDias.get(mes);
-  if (c && c.db === db && (c.versao === versaoPacotes || Date.now() - c.em < 60_000)) return c.res;
+  if (c && c.db === db && (c.versao === versaoPacotes || Date.now() - c.em < CACHE_MS)) return c.res;
   const res = calcularDias(db, mes);
   cacheDias.set(mes, { db, versao: versaoPacotes, em: Date.now(), res });
   if (cacheDias.size > 24) cacheDias.delete(cacheDias.keys().next().value);

@@ -28,6 +28,7 @@ mkdir -p "$PERFIL"
 # O Chromium guarda uma cópia do background da extensão e às vezes não pega a versão nova.
 # Limpa os service workers (só caches; logins e cookies ficam) para sempre carregar a extensão atual.
 rm -rf "$PERFIL/Default/Service Worker"
+# A primeira aba é a que fica na frente: a do Places é leve (a da Shopee gasta um núcleo só de ficar visível).
 exec chromium-browser \
   --no-sandbox \
   --user-data-dir="$PERFIL" \
@@ -37,7 +38,7 @@ exec chromium-browser \
   --remote-debugging-address=127.0.0.1 --remote-debugging-port=9222 \
   --window-position=0,0 --window-size=1366,800 \
   --lang=pt-BR \
-  https://sp.spx.shopee.com.br/order-management/drop-off \
   https://places.mercadolivre.com.br/ \
+  https://sp.spx.shopee.com.br/order-management/drop-off \
   https://envios.mercadolivre.com.br/logistics/dist-ops/reports/inbound \
   https://correiosatende.correios.com.br/app/

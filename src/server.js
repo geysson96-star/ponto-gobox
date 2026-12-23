@@ -107,7 +107,8 @@ function fecharMeses() {
     const atual = fin.mesAtual();
     const [a, m] = atual.split('-').map(Number);
     const anterior = m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, '0')}`;
-    for (const mes of [anterior, atual]) fin.registrarFechamento(db, fin.resumo(db, mes));
+    // Um mês de cada vez, com intervalo, para não segurar o site.
+    [anterior, atual].forEach((mes, i) => setTimeout(() => { try { fin.registrarFechamento(db, fin.resumo(db, mes)); } catch (e) { console.warn('[financeiro] não guardei o fechamento:', e.message); } }, i * 15_000).unref());
   } catch (e) { console.warn('[financeiro] não guardei o fechamento:', e.message); }
 }
 setTimeout(fecharMeses, 2 * 60_000).unref();
