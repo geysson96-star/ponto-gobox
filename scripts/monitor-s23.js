@@ -154,6 +154,19 @@ async function passada() {
   }
 }
 
+// HD do servidor de filmes: ligou ou tirou, religa o Jellyfin com a pasta certa e avisa.
+async function hdDosFilmes() {
+  const casa = require('node:os').homedir(); const sh = path.join(__dirname, 'jellyfin-s23.sh'); const arq = path.join(casa, '.hd-atual');
+  if (!fs.existsSync(path.join(casa, '.adb-alvo')) || !fs.existsSync(arq)) return;
+  const hd = await new Promise((ok) => execFile('bash', [sh, 'hd'], { timeout: 20_000 }, (e, out) => ok(e ? null : String(out).trim())));
+  if (hd === null) return; // sem resposta do Android: não conclui nada
+  const antes = fs.readFileSync(arq, 'utf8').trim(); if (hd === antes) { hdMudou = 0; return; }
+  if ((hdMudou += 1) < 2) return; // confirma na leitura seguinte
+  hdMudou = 0; await new Promise((ok) => execFile('pm2', ['restart', 'jellyfin'], { timeout: 60_000 }, ok));
+  await avisar(hd ? 'HD ligado' : 'HD desligado', hd ? 'As pastas Filmes, Series e Musicas do HD já aparecem no servidor de filmes.' : 'O HD saiu ou perdeu energia. Os filmes dele somem até ligar de novo. Confira o cabo e o hub.', hd ? 'default' : 'high', hd ? 'floppy_disk' : 'warning');
+}
+let hdMudou = 0;
+
 // Registros do pm2 não passam de 15 MB cada (o pm2 só acrescenta; aqui o arquivo é esvaziado).
 let faxinaEm = 0;
 async function faxina() {
@@ -167,7 +180,7 @@ let rodando = false;
 async function ciclo() {
   if (rodando) return;
   rodando = true;
-  for (const f of [naoDormir, batimento, passada, linkPublico, faxina]) { try { await f(); } catch (e) { console.warn(`[monitor] ${f.name}:`, e.message); } }
+  for (const f of [naoDormir, batimento, passada, linkPublico, hdDosFilmes, faxina]) { try { await f(); } catch (e) { console.warn(`[monitor] ${f.name}:`, e.message); } }
   rodando = false;
 }
 setTimeout(ciclo, 30_000);

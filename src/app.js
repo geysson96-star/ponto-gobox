@@ -618,6 +618,18 @@ function createApp({ config, db, robo = null }) {
 
   admin.get('/conferencia', requireAdmin, (req, res) => res.json(require('./conferencia').situacao(db)));
 
+  // Manual do dono (só logado) e QR para reconectar o WhatsApp do robô.
+  app.get('/admin/manual', (req, res) => { res.set('Cache-Control', 'no-store'); if (!auth.isAuthenticated(db, req)) return res.redirect('/admin/servidor.html'); return res.sendFile(path.join(__dirname, 'manual-dono.html')); });
+  admin.get('/whatsapp-qr', requireAdmin, async (req, res) => {
+    res.set('Cache-Control', 'no-store'); const fs = require('node:fs');
+    let conectado = false; try { conectado = Boolean(JSON.parse(fs.readFileSync(path.join(config.DATA_DIR, 'robo-whatsapp-status.json'), 'utf8')).conectado); } catch { /* sem robô */ }
+    if (conectado) return res.json({ conectado: true });
+    try {
+      const a = path.join(config.DATA_DIR, 'robo-whatsapp-qr.txt'); if (Date.now() - fs.statSync(a).mtimeMs > 90_000) return res.json({ conectado: false });
+      return res.json({ conectado: false, svg: await require('qrcode').toString(fs.readFileSync(a, 'utf8'), { type: 'svg', margin: 2 }) });
+    } catch { return res.json({ conectado: false }); }
+  });
+
   // Central do servidor: botões prontos, registros e navegador ao vivo.
   const servidorAcoes = require('./servidor-acoes'); const aoVivo = require('./navegador-ao-vivo');
   app.locals.navegadorAoVivo = aoVivo.criar({ db });
@@ -688,7 +700,7 @@ function createApp({ config, db, robo = null }) {
   admin.post('/lojas/:id/impulsionar', requireAdmin, jsonPequeno, async (req, res) => { try { res.json({ impulsionados: await lj().impulsionarAgora(req.params.id, (req.body || {}).itens) }); } catch (e) { erroJson(res, e); } });
   admin.delete('/lojas/:id', requireAdmin, (req, res) => { lj().remover(req.params.id); res.json({ ok: true }); });
 
-  // Filmes e músicas (Jellyfin no S23): o link público muda quando o túnel reinicia, então lê o atual do log.
+  // Filmes e músicas (Jellyfin no S23), no Wi-Fi da casa. O link público antigo muda quando o túnel reinicia, então lê o atual do log.
   function linkMidia() {
     const fs = require('node:fs');
     const pasta = path.join(process.env.HOME || '', '.pm2', 'logs');
@@ -702,9 +714,10 @@ function createApp({ config, db, robo = null }) {
     return url;
   }
   admin.get('/midia', requireAdmin, (req, res) => res.json({ link: linkMidia() || null }));
-  admin.get('/midia/ir', requireAdmin, (req, res) => {
+  admin.get('/midia/ir', requireAdmin, async (req, res) => {
     // Endereço fixo: /filmes no próprio site. Sem ele, cai no túnel do Jellyfin (muda a cada reinício).
-    if (process.env.SITE_FIXO) return res.redirect('/filmes/');
+    const m = await require('./servidor').midia().catch(() => null);
+    if (m && m.endereco) return res.redirect(m.endereco);
     const u = linkMidia(); if (!u) return res.status(503).send('Servidor de filmes fora do ar.'); res.redirect(u);
   });
 

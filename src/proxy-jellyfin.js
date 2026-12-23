@@ -7,7 +7,10 @@ const net = require('node:net');
 const ALVO_HOST = '127.0.0.1';
 const ALVO_PORTA = Number(process.env.JELLYFIN_PORTA || 8096);
 
+// O link do ngrok é grátis e tem 1 GB por mês: um filme derrubaria o site inteiro. Por ele, não passa vídeo.
+const PELO_NGROK = (req) => /\.ngrok(-free)?\.(app|dev|io)$/i.test(String(req.headers['x-forwarded-host'] || req.headers.host || '').split(':')[0]) && process.env.FILMES_PELO_NGROK !== '1';
 function httpProxy(req, res) {
+  if (PELO_NGROK(req)) return res.status(403).type('text').send('Filmes e músicas não passam por este endereço: o plano gratuito dele tem 1 GB por mês e um filme só tiraria o site do ar.\n\nNo Wi-Fi da loja, abra o endereço que aparece em Servidor > Filmes e músicas.');
   // A configuração inicial (criar o administrador) só pela rede de casa: http://IP-DO-S23:8096/filmes
   if (/\/startup/i.test(req.originalUrl) && req.headers['x-forwarded-for']) {
     return res.status(403).type('text').send('A primeira configuração do servidor de filmes só pode ser feita pelo Wi-Fi de casa.');

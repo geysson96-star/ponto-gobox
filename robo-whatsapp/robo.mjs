@@ -79,6 +79,10 @@ let sock = null;
 let conectado = false;
 // Situação da conexão, lida pelo site (tela Deck): conectado ou não, desde quando.
 const STATUS_ARQ = path.join(config.DATA_DIR, 'robo-whatsapp-status.json');
+// QR para conectar o WhatsApp, mostrado no painel (/admin/whatsapp.html). Vale segundos e some ao conectar.
+const QR_ARQ = path.join(config.DATA_DIR, 'robo-whatsapp-qr.txt');
+function gravarQr(qr) { try { if (qr) fs.writeFileSync(QR_ARQ, qr, { mode: 0o600 }); else fs.rmSync(QR_ARQ, { force: true }); } catch { /* sem disco */ } }
+let avisouQr = 0;
 function gravarStatus(extra) { try { fs.writeFileSync(STATUS_ARQ, JSON.stringify({ conectado, em: new Date().toISOString(), contatos: contatos.size, ...extra })); } catch { /* sem disco */ } }
 let gruposCache = { em: 0, porNome: new Map() };
 async function jidDoGrupo(nome) {
@@ -159,13 +163,14 @@ async function iniciar() {
   sock.ev.on('creds.update', saveCreds);
   sock.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
     if (qr) {
-      gravarStatus({ precisaQr: true });
-      log('Escaneie com o WhatsApp da GoBox: Configurações > Aparelhos conectados > Conectar aparelho');
+      gravarStatus({ precisaQr: true }); gravarQr(qr);
+      log('Precisa do QR: painel > Servidor > Conectar o WhatsApp (ou leia aqui: WhatsApp da GoBox > Aparelhos conectados > Conectar aparelho)');
       qrcode.generate(qr, { small: true });
-      avisarCelular('Robô do WhatsApp', 'Precisa conectar: no PC rode "pm2 logs robo" e escaneie o QR Code com o WhatsApp da GoBox.');
+      // O QR muda a cada poucos segundos: um aviso a cada 6 horas basta.
+      if (Date.now() - avisouQr > 6 * 3600_000) { avisouQr = Date.now(); avisarCelular('Robô do WhatsApp', 'Precisa conectar de novo. Abra o painel › Servidor › Conectar o WhatsApp e leia o QR com o WhatsApp da GoBox.'); }
     }
     if (connection === 'open') {
-      conectado = true; log('Conectado ao WhatsApp.'); gruposCache.em = 0; gravarStatus();
+      conectado = true; gravarQr(null); avisouQr = 0; log('Conectado ao WhatsApp.'); gruposCache.em = 0; gravarStatus();
       setTimeout(async () => { try { const g = await sock.groupMetadata('120363431704608762@g.us'); log(`[achadinhos] grupo encontrado: "${g.subject}" (${g.participants.length} participantes)`); } catch (e) { log('[achadinhos] grupo dos Achadinhos NÃO encontrado neste WhatsApp:', e.message); } }, 8000);
       // Confere se está no grupo dos colaboradores.
       setTimeout(async () => { try { const jid = await jidDoGrupo(process.env.ROBO_GRUPO_EQUIPE || 'GoBox_Colaboradores'); log(jid ? '[equipe] grupo dos colaboradores encontrado' : '[equipe] grupo dos colaboradores NÃO encontrado neste WhatsApp'); } catch (e) { log('[equipe] não consegui listar os grupos:', e.message); } }, 12000);
@@ -194,7 +199,7 @@ async function iniciar() {
       if (cod === DisconnectReason.loggedOut) {
         log('O WhatsApp desconectou este aparelho. Apagando a sessão; vai pedir QR de novo.');
         fs.rmSync(SESSAO, { recursive: true, force: true });
-        avisarCelular('Robô do WhatsApp desconectado', 'O aparelho foi desconectado. Rode "pm2 logs robo" e escaneie o QR de novo.');
+        avisarCelular('Robô do WhatsApp desconectado', 'O aparelho foi desconectado. Abra o painel › Servidor › Conectar o WhatsApp e leia o QR com o WhatsApp da GoBox.');
       } else log('Conexão caiu (código', cod, '). Reconectando…');
       setTimeout(iniciar, 5000);
     }

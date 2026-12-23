@@ -27,28 +27,7 @@ proot-distro login debian --shared-tmp -- bash -c '
   apt-get install -y -q --no-install-recommends jellyfin-server jellyfin-web jellyfin-ffmpeg7 || apt-get install -y -q jellyfin
   mkdir -p /var/lib/jellyfin /var/cache/jellyfin /var/log/jellyfin
 '
-mkdir -p ~/bin
-cat > ~/bin/jellyfin-s23.sh <<'EOS'
-#!/data/data/com.termux/files/usr/bin/bash
-# Pastas de mídia do celular e de qualquer HD/pendrive ligado (/storage/<id>) ficam visíveis dentro do Debian.
-# O Android não deixa o .NET vigiar arquivos por inotify: usa leitura periódica no lugar.
-exec proot-distro login debian --shared-tmp --bind /storage:/storage \
-  --env DOTNET_USE_POLLING_FILE_WATCHER=1 --env DOTNET_hostBuilder__reloadConfigOnChange=false \
-  --env DOTNET_GCHeapHardLimit=0x30000000 -- \
-  /usr/bin/jellyfin --datadir /var/lib/jellyfin --cachedir /var/cache/jellyfin --logdir /var/log/jellyfin \
-  --webdir /usr/share/jellyfin/web --ffmpeg /usr/lib/jellyfin-ffmpeg/ffmpeg
-EOS
-chmod +x ~/bin/jellyfin-s23.sh
 pm2 delete jellyfin >/dev/null 2>&1 || true
-pm2 start ~/bin/jellyfin-s23.sh --name jellyfin --interpreter bash
-# Link pela internet: túnel próprio do Cloudflare para a porta 8096.
-# (antigo) túnel próprio; com SITE_FIXO o Jellyfin fica em /filmes do site
-cat > ~/bin/tunel-jellyfin.sh <<'EOS'
-#!/data/data/com.termux/files/usr/bin/bash
-exec cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8096
-EOS
-chmod +x ~/bin/tunel-jellyfin.sh
-pm2 delete tunel-midia >/dev/null 2>&1 || true
-pm2 start ~/bin/tunel-jellyfin.sh --name tunel-midia --interpreter bash
+pm2 start "$HOME/gobox-consulta/scripts/jellyfin-s23.sh" --name jellyfin --interpreter bash
 pm2 save
 echo "== $(date '+%d/%m %H:%M') fim OK"

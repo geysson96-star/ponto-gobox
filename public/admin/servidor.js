@@ -74,8 +74,12 @@
       if (ruim) problemas.push({ nome: `Bateria em ${b.nivel}%: ligue o carregador` });
       card('Bateria', `${b.nivel}%`, `${b.carregando ? 'Na tomada' : 'Fora da tomada'}${b.temperatura != null ? ` · ${Math.round(b.temperatura)} °C` : ''}`, ruim ? 'erro' : '');
     } else card('Bateria', '—', 'Sem leitura agora');
-    if (d.whatsapp) { if (!d.whatsapp.conectado) problemas.push({ nome: d.whatsapp.precisaQr ? 'WhatsApp desconectado: precisa ler o QR' : 'WhatsApp desconectado', acao: 'religar-robo', botao: 'Religar o robô' }); card('WhatsApp', d.whatsapp.conectado ? 'Conectado' : 'Desligado', 'Robô e Achadinhos', d.whatsapp.conectado ? '' : 'erro'); }
+    if (d.whatsapp) { if (!d.whatsapp.conectado) problemas.push(d.whatsapp.precisaQr ? { nome: 'WhatsApp desconectado: precisa ler o QR', link: '/admin/whatsapp.html', botao: 'Conectar' } : { nome: 'WhatsApp desconectado', acao: 'religar-robo', botao: 'Religar o robô' }); card('WhatsApp', d.whatsapp.conectado ? 'Conectado' : 'Desligado', 'Robô e Achadinhos', d.whatsapp.conectado ? '' : 'erro'); }
     if (d.achadinhos) card('Achadinhos', d.achadinhos.ativo ? `${d.achadinhos.hoje} hoje` : 'Pausado', `${d.achadinhos.fila} ofertas na fila`, d.achadinhos.falhou ? 'alerta' : '');
+    if (d.midia) {
+      const m = d.midia; const c = el(m.online && m.endereco ? 'a' : 'div', 'cartao ' + (m.online ? '' : 'alerta')); if (m.endereco && m.online) { c.href = m.endereco; c.target = '_blank'; c.rel = 'noopener'; c.style.textDecoration = 'none'; c.style.color = 'inherit'; }
+      c.append(el('div', 'titulo', 'Filmes e músicas'), el('div', 'valor', !m.online ? 'Fora do ar' : m.configurado ? 'No ar' : 'Falta criar seu usuário'), el('div', 'detalhe', `${m.hd ? `HD: ${m.hd.livreGb} GB livres de ${m.hd.totalGb}` : 'Sem HD ligado'} · só no Wi-Fi da loja: ${m.endereco || ''}`)); cel.append(c);
+    }
     if (d.disco) card('Espaço livre', `${Math.round(d.disco.livreGb)} GB`, `de ${Math.round(d.disco.totalGb)} GB · ligado há ${d.ligadoHaHoras < 48 ? `${Math.round(d.ligadoHaHoras)} h` : `${Math.floor(d.ligadoHaHoras / 24)} dias`}`);
 
     const lista = $('#servicos'); lista.innerHTML = '';
@@ -99,7 +103,7 @@
     const pr = $('#problemas'); pr.innerHTML = ''; pr.hidden = !problemas.length;
     for (const x of problemas) {
       const l = el('div', 'problema', `<span>${esc(x.nome)}</span>`);
-      if (x.botao) { const b = el('button', 'botao pequeno', esc(x.botao)); b.type = 'button'; b.addEventListener('click', () => (x.ver ? window.goboxVer(x.ver) : executar(x.acao, x.botao, b))); l.append(b); }
+      if (x.botao) { const b = el('button', 'botao pequeno', esc(x.botao)); b.type = 'button'; b.addEventListener('click', () => (x.link ? (location.href = x.link) : x.ver ? window.goboxVer(x.ver) : executar(x.acao, x.botao, b))); l.append(b); }
       pr.append(l);
     }
 

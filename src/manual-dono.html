@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex, nofollow">
+<title>Manual do dono · GoBox</title>
+<link rel="icon" href="/assets/cubo.png"><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/admin/manual.css?v=1"><script src="/admin/manual.js?v=1" defer></script>
+</head>
+<body>
+<header><a href="/admin/servidor.html">Voltar</a><h1>Manual do dono</h1><button type="button" id="imprimir">Imprimir ou salvar em PDF</button></header>
+<main>
+<p class="intro">Tudo aqui funciona sem o Claude. O site, o robô, os avisos e o Ponto rodam no seu S23 e em contas suas. Sem a assinatura, o que para é só criar coisa nova. Guarde este manual em PDF fora do celular-servidor.</p>
+
+<nav aria-label="Assuntos"><a href="#avisos">Chegou um aviso</a><a href="#parou">Tudo parou</a><a href="#ponto">Funcionários e ponto</a><a href="#devolucao">Devolução dos entregadores</a><a href="#pacotes">Pacote que não existe</a><a href="#copia">Cópia e troca de celular</a><a href="#filmes">Filmes e músicas</a><a href="#contas">Suas contas</a><a href="#tecnico">Para um programador</a></nav>
+
+<section id="avisos"><h2>Chegou um aviso no celular</h2>
+<table>
+<tr><th>Aviso</th><th>O que fazer</th></tr>
+<tr><td>Login venceu (Shopee, Mercado Livre ou Correios)</td><td>Toque no aviso. Abre a tela do servidor: confirme a senha do painel, toque no campo, digite o login e entre. A leitura volta sozinha em alguns minutos.</td></tr>
+<tr><td>Sem leitura</td><td>Espere 10 minutos, ele tenta sozinho. Se continuar: Servidor › Resolver um problema › Recuperar os portais.</td></tr>
+<tr><td>WhatsApp desconectado</td><td>Servidor › Religar o robô. Se pedir QR, toque em Conectar e leia com o WhatsApp do número da GoBox (abra a tela em outro aparelho, como o computador).</td></tr>
+<tr><td>S23 fora da tomada</td><td>Ele continua funcionando na bateria. Abaixo de 25% chega outro aviso: ligue o carregador.</td></tr>
+<tr><td>O S23 parou</td><td>Ele está desligado ou sem internet há mais de 25 minutos. Veja "Tudo parou".</td></tr>
+<tr><td>Celular quente</td><td>Tire da capa e do sol. Acima de 45 °C ele pode se desligar.</td></tr>
+<tr><td>Senha errada várias vezes ou entrada de aparelho novo</td><td>Se foi você ou alguém da equipe, ignore. Se não: Servidor › Segurança › Sair de todos os aparelhos, e troque a senha do painel.</td></tr>
+</table></section>
+
+<section id="parou"><h2>Tudo parou</h2>
+<ol>
+<li>O S23 está ligado e no Wi-Fi? O servidor só existe com internet. Se ele sair da loja, tudo para até ele achar outra rede.</li>
+<li>Desligou ou reiniciou? Ligue e espere 3 minutos: ele liga tudo sozinho.</li>
+<li>Continua parado? No S23, abra o Termux, digite <code>pm2 resurrect</code> e Enter. Depois <code>pm2 ls</code>: todos devem aparecer como "online".</li>
+<li>Um só está parado? <code>pm2 restart gobox-site</code> (troque pelo nome que aparece na lista).</li>
+<li>Depois de uma atualização ficou estranho? <code>bash ~/atualizar.sh</code> busca a última versão de novo.</li>
+</ol></section>
+
+<section id="ponto"><h2>Funcionários e ponto</h2>
+<ul>
+<li><b>Colocar alguém:</b> Ponto › Equipe › Novo funcionário. Escolha integral ou meio período e o código que ele vai digitar.</li>
+<li><b>Tirar alguém:</b> Ponto › Equipe › o nome › Excluir › Só desativar. O código para de funcionar e o histórico fica guardado.</li>
+<li><b>Mudar horário ou escala:</b> Ponto › Equipe › Horários. Escolha a data em que passa a valer: o que já passou não muda. Trocas de um dia só: Ponto › Escala › toque no dia.</li>
+<li><b>Esqueceu de bater a saída:</b> o sistema lança a saída no horário normal dele. Para corrigir: Ponto › Relatório › o nome › o dia.</li>
+<li><b>Esqueceu a volta do almoço:</b> no Relatório aparece o botão Corrigir pausa.</li>
+<li><b>Aplicativo do Ponto:</b> atualiza sozinho. Não precisa instalar de novo.</li>
+</ul></section>
+
+<section id="devolucao"><h2>Devolução dos entregadores</h2>
+<ol>
+<li>Painel › Entregas › Devolução por QR Code: copie o link e abra num celular que não seja o do entregador.</li>
+<li>Abrir a câmera, ler o QR do aplicativo do Mercado Livre do entregador, depois ler cada pacote. No fim, Terminar.</li>
+<li>"Dar entrada também no Mercado Livre" faz o servidor digitar os mesmos códigos na conta da agência. Se o Mercado Livre mudar a tela dele e isso falhar, a leitura continua valendo aqui e você recebe os pacotes pelo aplicativo do Mercado Livre. Para desligar, escolha "Não".</li>
+<li>Se o link vazar: Trocar o link.</li>
+</ol></section>
+
+<section id="pacotes"><h2>Pacote que aparece aqui e não existe</h2>
+<p>Em Servidor, cada portal mostra quantos pacotes há <b>no portal</b> e <b>no site</b>. Com ✓ está igual. Com ⚠, espere a próxima leitura (até 10 minutos): o site fecha sozinho o que saiu. Se um portal pediu login, a conta dele fica parada até você entrar.</p></section>
+
+<section id="copia"><h2>Cópia dos dados e troca de celular</h2>
+<ul>
+<li>Toda madrugada sai uma cópia e ficam as 14 últimas, <b>dentro do S23</b>. Uma vez por mês baixe uma: Servidor › Segurança › Baixar a última cópia. Se o S23 quebrar ou for roubado, é ela que salva.</li>
+<li><b>Voltar uma cópia:</b> no Termux, <code>pm2 stop gobox-site</code>, <code>cp ~/gobox-consulta/data/copias/NOME.sqlite ~/gobox-consulta/data/gobox.sqlite</code>, <code>rm -f ~/gobox-consulta/data/gobox.sqlite-wal ~/gobox-consulta/data/gobox.sqlite-shm</code>, <code>pm2 start gobox-site</code>. Para ver os nomes: <code>ls ~/gobox-consulta/data/copias</code>.</li>
+<li><b>Cópia do servidor inteiro</b> (logins, robô e configurações): no Termux, <code>bash ~/gobox-consulta/scripts/backup-s23.sh</code>. O arquivo fica em Downloads. Passe para o computador e guarde bem: ele contém os seus acessos.</li>
+<li><b>Celular novo:</b> instale Termux, Termux:API e Termux:Boot pela F-Droid, ponha essa cópia em Downloads e siga o começo do arquivo <code>scripts/restaurar-s23.sh</code>.</li>
+</ul></section>
+
+<section id="filmes"><h2>Filmes e músicas</h2>
+<ol>
+<li>Primeira vez, no Wi-Fi da loja: Servidor › Filmes e músicas › abra o endereço e crie o seu usuário administrador.</li>
+<li>Adicione as pastas: <code>/midia/HD/Filmes</code>, <code>/midia/HD/Series</code> e <code>/midia/HD/Musicas</code> (sem HD: <code>/midia/Celular/…</code>).</li>
+<li>Crie um usuário para cada pessoa em Painel › Usuários.</li>
+<li>HD: formato exFAT, num hub USB-C com entrada de energia própria, para o S23 carregar ao mesmo tempo. Ligou, em 2 minutos aparece.</li>
+<li>No iPhone: aplicativo Jellyfin para filmes e Finamp para músicas, os dois com o mesmo usuário.</li>
+</ol></section>
+
+<section id="contas"><h2>Suas contas</h2>
+<p>Guarde o login destas contas num lugar seguro. Perder uma delas é o que mais dá trabalho.</p>
+<table>
+<tr><th>Conta</th><th>Para que serve</th><th>Se parar</th></tr>
+<tr><td>GitHub (geysson96-star)</td><td>Guarda o código do site e publica o Ponto. Ative a verificação em duas etapas.</td><td>O site continua. Só não atualiza.</td></tr>
+<tr><td>Google Firebase</td><td>Dados do Ponto</td><td>O Ponto não abre</td></tr>
+<tr><td>Google Gemini</td><td>Respostas do assistente e do robô</td><td>O robô responde só o que é automático</td></tr>
+<tr><td>ngrok</td><td>Endereço do site na internet (até você ter domínio próprio)</td><td>O site só abre dentro do Wi-Fi do S23</td></tr>
+<tr><td>ntfy</td><td>Avisos no iPhone</td><td>Você fica sem avisos, o resto funciona</td></tr>
+</table></section>
+
+<section id="tecnico"><h2>Para um programador</h2>
+<ul>
+<li>Código: repositório <code>ponto-gobox</code>. Ramo <code>consulta</code> = site e servidor (Node.js, Express, SQLite); ramo <code>main</code> = Ponto (web e Android). O README explica como rodar.</li>
+<li>O S23 busca o ramo <code>consulta</code> a cada 5 minutos (<code>~/atualizar.sh</code>). Enviar para o ramo é publicar. Antes, rode <code>npm test</code>.</li>
+<li>Serviços (pm2): gobox-site, robo, navegador e tela (Chromium com a extensão que lê os portais), monitor, ngrok, jellyfin e controle.</li>
+<li><b>controle</b> é o canal que o Claude usa para trabalhar no S23. Sem o Claude, desligue: <code>pm2 delete controle && pm2 save</code>.</li>
+<li>Senhas e chaves ficam só no arquivo <code>~/gobox-consulta/.env</code> do S23. Nunca no GitHub.</li>
+</ul></section>
+</main>
+</body></html>

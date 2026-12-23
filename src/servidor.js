@@ -72,8 +72,17 @@ function disco() {
   } catch { return null; }
 }
 
+// Filmes e músicas (Jellyfin): endereço no Wi-Fi, se já foi configurado, e o HD.
+async function midia() {
+  let endereco = null;
+  try { const w = Object.entries(os.networkInterfaces()).filter(([n]) => /^(wlan|swlan|eth|en|rndis)/.test(n)).flatMap(([, l]) => l).find((x) => x.family === 'IPv4' && !x.internal); if (w) endereco = `http://${w.address}:8096/filmes/`; } catch { /* sem rede */ }
+  let hd = null;
+  try { const u = fs.readFileSync(path.join(os.homedir(), '.hd-atual'), 'utf8').trim(); if (u) { const s = fs.statfsSync(`/storage/${u}`); hd = { totalGb: Math.round(s.blocks * s.bsize / 1e9), livreGb: Math.round(s.bavail * s.bsize / 1e9) }; } } catch { /* sem HD */ }
+  try { const r = await fetch('http://127.0.0.1:8096/filmes/System/Info/Public', { signal: AbortSignal.timeout(3000) }); const j = await r.json(); return { online: true, configurado: Boolean(j.StartupWizardCompleted), endereco, hd }; } catch { return { online: false, configurado: false, endereco, hd }; }
+}
+
 async function situacao() {
-  const [svc, bat] = await Promise.all([servicos(), bateria()]);
+  const [svc, bat, mid] = await Promise.all([servicos(), bateria(), midia()]);
   return {
     noCelular: String(process.env.PREFIX || '').includes('com.termux'),
     agora: new Date().toISOString(),
@@ -82,8 +91,9 @@ async function situacao() {
     disco: disco(),
     bateria: bat,
     servicos: svc,
+    midia: mid,
     enderecoPublico: enderecoPublico()
   };
 }
 
-module.exports = { situacao, servicos, bateria, enderecoPublico };
+module.exports = { midia, situacao, servicos, bateria, enderecoPublico };
