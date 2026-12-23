@@ -34,7 +34,7 @@ label.ck{display:flex;gap:12px;align-items:center;font-size:17px}label.ck input{
 <script>
 (function () {
   var G = window.GoBox, m = document.getElementById('m'), ultimo = '', mostrar = false, erroPar = '', pareando = false, digitado = '';
-  var aba = 'rota', falhou = false, nav = document.getElementById('nav'), ICONE = { rota: 'M5 19a2 2 0 1 0 4 0 2 2 0 0 0-4 0M15 5a2 2 0 1 0 4 0 2 2 0 0 0-4 0M9 19h6a4 4 0 0 0 0-8H9a4 4 0 0 1 0-8h6', devolver: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3', semana: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4' };
+  var aba = 'rota', caminho = '', falhou = false, nav = document.getElementById('nav'), ICONE = { rota: 'M5 19a2 2 0 1 0 4 0 2 2 0 0 0-4 0M15 5a2 2 0 1 0 4 0 2 2 0 0 0-4 0M9 19h6a4 4 0 0 0 0-8H9a4 4 0 0 1 0-8h6', devolver: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3', semana: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4' };
   function el(t, a, f) { var e = document.createElement(t); a = a || {}; Object.keys(a).forEach(function (k) { if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), a[k]); else if (a[k] === true) e.setAttribute(k, ''); else if (a[k] !== false && a[k] != null) e.setAttribute(k, a[k]); }); [].concat(f == null ? [] : f).forEach(function (x) { if (x != null && x !== false) e.append(x); }); return e; }
   function hora(ms) { return new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }
   function acao(o) { G.acao(JSON.stringify(o)); }
@@ -43,6 +43,7 @@ label.ck{display:flex;gap:12px;align-items:center;font-size:17px}label.ck input{
 
   // Menu de baixo: a rota é desta tela; as outras são páginas da GoBox, que o app abre entre o cabeçalho e o menu.
   function abas(e) { var p = (e && e.paginas) || {}; return !G.abrir || !(p.devolver || p.semana) ? [] : [['rota', 'Rota'], p.devolver && ['devolver', 'Devolver'], p.semana && ['semana', 'Minha semana']].filter(Boolean); }
+  function posicionar() { G.abrir(caminho, Math.round(document.querySelector('header').offsetHeight), Math.round(nav.offsetHeight)); }
   function redesenhar() { ultimo = ''; desenhar(JSON.parse(G.estado())); }
   function ir(a) { aba = a; falhou = false; redesenhar(); window.scrollTo(0, 0); }
   function menu(e) {
@@ -50,14 +51,15 @@ label.ck{display:flex;gap:12px;align-items:center;font-size:17px}label.ck input{
     nav.hidden = !l.length; document.body.className = l.length ? 'menu' : '';
     nav.replaceChildren.apply(nav, l.map(function (x) { var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), c = document.createElementNS('http://www.w3.org/2000/svg', 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); c.setAttribute('d', ICONE[x[0]]); s.append(c); return el('button', { 'aria-current': x[0] === aba ? 'page' : null, onclick: function () { if (aba !== x[0] || falhou) ir(x[0]); } }, [s, x[1]]); }));
     if (!G.abrir) return false;
-    if (aba === 'rota' || falhou) G.fechar(); else G.abrir(e.paginas[aba], Math.round(document.querySelector('header').offsetHeight), Math.round(nav.offsetHeight));
+    if (aba === 'rota' || falhou) G.fechar(); else { caminho = e.paginas[aba]; posicionar(); }
     if (aba === 'rota') return false;
     por(falhou ? [el('h1', {}, 'Não abriu'), el('p', {}, 'Verifique a internet do celular e tente de novo.'), el('button', { class: 'pri', onclick: function () { ir(aba); } }, 'Tentar de novo')] : [el('p', { class: 'nota' }, 'Abrindo…')]);
     return true;
   }
   window.voltar = function () { ir('rota'); };
   window.paginaFalhou = function () { falhou = true; redesenhar(); };
-  window.addEventListener('resize', redesenhar);
+  // Só reposiciona a página aberta: redesenhar aqui tiraria o foco de quem está digitando (o teclado muda o tamanho).
+  window.addEventListener('resize', function () { if (aba !== 'rota' && !falhou) posicionar(); });
 
   function telaCodigo() {
     var i = el('input', { type: 'text', inputmode: 'numeric', maxlength: 9, placeholder: '0000 0000', 'aria-label': 'Código da GoBox', autocomplete: 'off', oninput: function () { digitado = this.value; } }); i.value = digitado;
