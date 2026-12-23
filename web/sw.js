@@ -1,5 +1,5 @@
 // Guarda a tela de ponto no celular para abrir mesmo sem internet.
-const CACHE = "ponto-gobox-v6";
+const CACHE = "ponto-gobox-v7";
 const ESSENCIAIS = ["ponto.html", "logo.png", "cube.png", "gobox-logo.js"];
 
 self.addEventListener("install", e => {
