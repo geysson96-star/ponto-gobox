@@ -132,6 +132,9 @@
     }
     // Ponto e Folha: carregam só quando abertas pela primeira vez (entram sozinhas, sem login).
     if (aba === 'ponto' && !$('#ponto-frame').getAttribute('src')) $('#ponto-frame').setAttribute('src', '/admin/ponto/');
+    // O mapa só fica aberto (e recebendo GPS) enquanto a aba está na tela.
+    const mapa = $('#monitoramento-frame');
+    if (aba === 'monitoramento') { if (!mapa.getAttribute('src')) mapa.setAttribute('src', '/admin/monitoramento/'); } else if (mapa.getAttribute('src')) { mapa.removeAttribute('src'); try { mapa.contentWindow.location.replace('about:blank'); } catch { /* já fechado */ } }
     if (parte) {
       const f = $('#contabilidade-frame');
       if (!f.getAttribute('src')) f.setAttribute('src', `/admin/contabilidade/#${parte}`);

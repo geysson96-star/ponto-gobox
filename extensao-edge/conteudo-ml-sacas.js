@@ -270,7 +270,7 @@
 
   // ---------- rotas dos motoristas (Monitoramento de entregas) ----------
   // Lê as rotas do dia e, em cada uma, a situação de cada pacote (entregue, falha, pendente).
-  // Endereços não são lidos nem enviados: só ids, motorista e situação.
+  // Do endereço vai só o ponto no mapa e o bairro; o resto não é enviado.
   async function lerRotas() {
     try {
       const lista = await goboxBuscarJson('/logistics/dist-ops/api/monitoring/search');
@@ -278,17 +278,22 @@
       const rotas = [];
       for (const r of lista.slice(0, 40)) {
         const d = await goboxBuscarJson(`/logistics/dist-ops/api/monitoring/routes/${encodeURIComponent(r.routeId)}`);
-        const unidades = [];
+        const unidades = []; const paradas = [];
         for (const st of (d && d.stops) || []) for (const u of st.transportUnits || []) unidades.push({ id: u.id, status: u.status });
+        // Para o mapa do Monitoramento: ordem, ponto e bairro. Nome, rua e número do cliente não são enviados.
+        for (const st of (d && d.stops) || []) {
+          const g = st.address && st.address.geolocation;
+          if (g && g.latitude && g.longitude) paradas.push({ id: st.id, seq: st.sequence, lat: g.latitude, lng: g.longitude, bairro: st.address.neighborhood || '', unidades: (st.transportUnits || []).map((u) => u.id) });
+        }
         rotas.push({ routeId: r.routeId, driverId: r.driverId, driverName: r.driverName, licensePlate: r.licensePlate,
-          status: r.status, delivered: r.delivered, pending: r.pending, failed: r.failed, unidades });
+          status: r.status, delivered: r.delivered, pending: r.pending, failed: r.failed, unidades, paradas });
       }
       console.log('[gobox rotas] lidas', rotas.length);
       if (rotas.length) await chrome.runtime.sendMessage({ tipo: 'gobox-rotas', dia: hoje(), rotas });
     } catch (e) { console.warn('[gobox rotas]', e && e.message); }
   }
   setTimeout(lerRotas, 20_000);
-  setInterval(lerRotas, 10 * 60_000);
+  setInterval(lerRotas, 5 * 60_000);
 
   // ---------- diagnóstico: formato das respostas da página, sem dados de clientes ----------
   const SENSIVEL = /(address|street|addr|name|nome|phone|tel|receiver|buyer|lat|lng|lon|document|doc_|cpf|cnpj|email|zip|cep|token|cookie)/i;

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GoBox Entregador</title>
+<style>
+:root{--azul:#001866;--azul2:#E6E9F3;--lar:#FF1F06;--txt:#1D1D1F;--t2:#5A5A60;--b:#DADADF;--ok:#1E7B3C}
+*{box-sizing:border-box}body{margin:0;font-family:Roboto,system-ui,sans-serif;color:var(--txt);background:#fff;font-size:17px;line-height:1.4;-webkit-tap-highlight-color:transparent}
+header{background:var(--azul);color:#fff;padding:16px 18px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+header b{font-size:20px}header span{font-size:14px;text-align:right}
+main{padding:18px;display:grid;gap:16px;max-width:560px;margin:auto}
+h1{font-size:24px;line-height:1.2;margin:4px 0 0}p{margin:0}.nota{color:var(--t2);font-size:15px}
+button{font:600 18px/1.2 inherit;font-family:inherit;min-height:60px;border-radius:16px;border:2px solid var(--b);background:#fff;color:var(--azul);padding:12px 18px;width:100%}
+button.pri{background:var(--azul);border-color:var(--azul);color:#fff}button.fim{background:#fff;border-color:#B42318;color:#B42318}button:disabled{opacity:.45}
+input[type=text]{font:600 30px/1 inherit;font-family:inherit;letter-spacing:.12em;text-align:center;height:68px;border:2px solid var(--b);border-radius:16px;width:100%}
+.estado{border-radius:18px;padding:18px;background:#F3F3F5;display:grid;gap:4px}.estado strong{font-size:22px}.estado.on{background:#E8F5EC;color:#0F5528}.estado.av{background:#FFF4E0;color:#7A4300}
+.num{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.num div{border:1px solid var(--b);border-radius:14px;padding:12px 4px;font-size:14px;color:var(--t2)}.num b{display:block;font-size:28px;color:var(--txt)}
+ul{list-style:none;margin:0;padding:0}li.pa{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--b)}li.pa i{flex:none;width:36px;height:36px;border-radius:50%;background:var(--azul);color:#fff;display:grid;place-items:center;font:600 15px inherit;font-style:normal}
+li.pa.entregue i{background:var(--ok)}li.pa.falhou i{background:#B8650B}li.pa div{flex:1}li.pa small{display:block;color:var(--t2);font-size:14px}li.pa button{width:auto;min-height:48px;font-size:15px;padding:8px 14px}
+.termo li{padding:8px 0 8px 18px;position:relative;font-size:16px}.termo li::before{content:"";position:absolute;left:0;top:18px;width:8px;height:8px;border-radius:50%;background:var(--lar)}
+label.ck{display:flex;gap:12px;align-items:center;font-size:17px}label.ck input{width:26px;height:26px;flex:none}.erro{color:#B42318;font-size:16px}
+#conf{position:fixed;inset:0;background:rgba(0,15,69,.55);display:grid;align-items:end}#conf[hidden]{display:none}#conf>div{background:#fff;border-radius:22px 22px 0 0;padding:22px 18px;display:grid;gap:12px}
+</style>
+</head>
+<body>
+<header><b>GoBox Entregador</b><span id="lig"></span></header>
+<main id="m"></main>
+<div id="conf" hidden><div><h1 id="c-t"></h1><p id="c-p"></p><button class="fim" id="c-s"></button><button id="c-n">Voltar</button></div></div>
+<script>
+(function () {
+  var G = window.GoBox, m = document.getElementById('m'), ultimo = '', mostrar = false, erroPar = '', pareando = false;
+  function el(t, a, f) { var e = document.createElement(t); a = a || {}; Object.keys(a).forEach(function (k) { if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), a[k]); else if (a[k] === true) e.setAttribute(k, ''); else if (a[k] !== false && a[k] != null) e.setAttribute(k, a[k]); }); [].concat(f == null ? [] : f).forEach(function (x) { if (x != null && x !== false) e.append(x); }); return e; }
+  function hora(ms) { return new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }
+  function acao(o) { G.acao(JSON.stringify(o)); }
+  function confirmar(t, p, s, f) { var c = document.getElementById('conf'); document.getElementById('c-t').textContent = t; document.getElementById('c-p').textContent = p; var b = document.getElementById('c-s'); b.textContent = s; b.onclick = function () { c.hidden = true; f(); }; document.getElementById('c-n').onclick = function () { c.hidden = true; }; c.hidden = false; }
+  function por(l) { m.replaceChildren.apply(m, l.filter(Boolean)); }
+
+  function telaCodigo() {
+    var i = el('input', { type: 'text', inputmode: 'numeric', maxlength: 9, placeholder: '0000 0000', 'aria-label': 'Código da GoBox', autocomplete: 'off' });
+    por([el('h1', {}, 'Digite o código da GoBox'), el('p', { class: 'nota' }, 'O código tem 8 números e aparece no painel da GoBox, em Monitoramento › Aparelhos.'), i,
+      erroPar ? el('p', { class: 'erro', role: 'alert' }, erroPar) : null,
+      el('button', { class: 'pri', disabled: pareando, onclick: function () { var c = i.value.replace(/\D/g, ''); if (c.length !== 8) { erroPar = 'O código tem 8 números.'; ultimo = ''; desenhar(JSON.parse(G.estado())); return; } pareando = true; erroPar = ''; this.disabled = true; this.textContent = 'Conectando…'; acao({ t: 'parear', codigo: c }); } }, pareando ? 'Conectando…' : 'Conectar')]);
+  }
+  function telaPermissao(l, e) {
+    var fundo = l.permissao === 'fundo';
+    por([el('h1', {}, fundo ? 'Falta um passo' : 'Permita a localização'), el('p', {}, fundo ? 'Na próxima tela, escolha “Permitir o tempo todo”. É para o celular da agência voltar a funcionar sozinho depois de reiniciar.' : 'O app precisa da localização exata para acompanhar as entregas. Na próxima tela, escolha “Exata” e “Durante o uso do app”.'),
+      el('p', { class: 'nota' }, e.modo === 'agencia' ? 'A localização só é registrada no horário de trabalho.' : 'A localização só é registrada com o botão “Em serviço” ligado.'),
+      el('button', { class: 'pri', onclick: function () { acao({ t: 'permissao' }); } }, 'Continuar')]);
+  }
+  function telaQuem(e) {
+    por([el('h1', {}, 'Quem está usando hoje?'), el('p', { class: 'nota' }, 'Toque no seu nome.')].concat(e.pessoas.map(function (p) { return el('button', { onclick: function () { acao({ t: 'quem', pessoa: p.id }); } }, p.nome); }), e.pessoas.length ? [] : [el('p', {}, 'Nenhum entregador cadastrado. Fale com a GoBox.')]));
+  }
+  function telaTermo(e, l) {
+    var b = el('button', { class: 'pri', disabled: true, onclick: function () { acao({ t: 'aceite', termo: e.termo.v }); this.disabled = true; this.textContent = 'Enviando…'; } }, 'Aceitar e continuar');
+    por([el('h1', {}, 'Antes de começar, ' + e.quem.nome.split(' ')[0]), el('ul', { class: 'termo' }, e.termo.texto.map(function (t) { return el('li', {}, t); })),
+      el('label', { class: 'ck' }, [el('input', { type: 'checkbox', onchange: function () { b.disabled = !this.checked; } }), 'Li e concordo com o uso da minha localização no trabalho']), b,
+      l.conectado ? null : el('p', { class: 'erro' }, 'Sem internet. Conecte para continuar.'),
+      e.modo === 'agencia' ? el('button', { onclick: function () { acao({ t: 'trocar' }); } }, 'Não sou eu') : null]);
+  }
+  function telaRota(e, l) {
+    var ml = e.ml || { total: 0, entregues: 0, falhas: 0, pendentes: 0, paradas: [] }, pessoal = e.modo === 'pessoal', caixa;
+    if (!l.gps && l.rastreando) caixa = el('section', { class: 'estado av' }, [el('strong', {}, 'GPS desligado'), el('span', {}, 'Ligue a localização do celular.'), el('button', { onclick: function () { acao({ t: 'ligarGps' }); } }, 'Ligar GPS')]);
+    else if (l.rastreando) caixa = el('section', { class: 'estado on' }, [el('strong', {}, e.rota ? 'Rota em andamento' : 'Em serviço'), el('span', {}, (e.rota ? 'Desde ' + hora(e.rota.inicio) + '. ' : '') + 'Sua localização está sendo enviada à GoBox.')]);
+    else caixa = el('section', { class: 'estado' }, [el('strong', {}, pessoal ? 'Fora de serviço' : 'Fora do horário'), el('span', {}, pessoal ? 'Sua localização não está sendo enviada.' : 'O acompanhamento funciona das ' + e.horario.inicio + ' às ' + e.horario.fim + '.')]);
+    var l1 = [el('h1', {}, 'Olá, ' + e.quem.nome.split(' ')[0]), caixa];
+    if (pessoal && !e.rota) l1.push(el('button', { class: e.servico ? '' : 'pri', onclick: function () { acao({ t: 'servico', ligado: !e.servico }); } }, e.servico ? 'Sair de serviço' : 'Entrar em serviço'));
+    if (ml.entregues + ml.falhas + ml.pendentes) l1.push(el('div', { class: 'num' }, [el('div', {}, [el('b', {}, String(ml.pendentes)), 'faltam']), el('div', {}, [el('b', {}, String(ml.entregues)), 'entregues']), el('div', {}, [el('b', {}, String(ml.falhas)), 'não entregues'])]));
+    else if (l.rastreando) l1.push(el('p', { class: 'nota' }, 'Sua rota de hoje ainda não apareceu no Mercado Livre. Você já pode iniciar; ela entra sozinha.'));
+    if (l.rastreando && !e.rota) l1.push(el('button', { class: 'pri', onclick: function () { acao({ t: 'iniciar' }); } }, 'Iniciar rota'));
+    if (e.rota) {
+      var pend = ml.paradas.filter(function (p) { return p.status === 'pendente'; }), ver = mostrar ? ml.paradas : pend;
+      if (ml.paradas.length) l1.push(el('ul', {}, ver.map(function (p) { return el('li', { class: 'pa ' + p.status }, [el('i', {}, String(p.seq)), el('div', {}, [p.bairro || 'Parada ' + p.seq, el('small', {}, p.pacotes + (p.pacotes > 1 ? ' pacotes' : ' pacote') + (p.status === 'pendente' ? '' : p.status === 'entregue' ? ' · entregue' : ' · não entregue'))]), p.status === 'pendente' ? el('button', { onclick: function () { acao({ t: 'navegar', lat: p.lat, lng: p.lng }); } }, 'Ir') : null]); })),
+        el('button', { onclick: function () { mostrar = !mostrar; ultimo = ''; desenhar(JSON.parse(G.estado())); } }, mostrar ? 'Mostrar só as que faltam' : 'Mostrar todas'), el('p', { class: 'nota' }, 'Continue dando baixa no app do Mercado Livre. A lista atualiza sozinha em alguns minutos.'));
+      l1.push(el('button', { class: 'fim', onclick: function () { confirmar('Encerrar a rota?', ml.pendentes ? 'Você tem ' + ml.pendentes + ' entrega(s) pendente(s). A GoBox será avisada.' : 'Todas as entregas foram feitas.', 'Encerrar rota', function () { acao({ t: 'encerrar' }); }); } }, 'Encerrar rota'));
+    }
+    if (l.fila) l1.push(el('p', { class: 'nota' }, l.conectado ? 'Enviando ' + l.fila + ' registro(s)…' : l.fila + ' registro(s) guardados. Serão enviados quando a internet voltar.'));
+    if (!e.rota && e.modo === 'agencia') l1.push(el('button', { onclick: function () { acao({ t: 'trocar' }); } }, 'Trocar de entregador'));
+    por(l1);
+  }
+  function desenhar(x) {
+    var l = x.local, e = x.estado; document.getElementById('lig').textContent = !l.pareado ? '' : l.conectado ? 'Conectado' : 'Sem internet';
+    if (l.erroPar) { erroPar = l.erroPar; pareando = false; }
+    var s = JSON.stringify([l.pareado, l.permissao, l.conectado, l.gps, l.rastreando, l.fila > 5 ? l.fila : 0, l.trocando, l.erroPar, e && Object.assign({}, e, { agora: 0 }), mostrar]); if (s === ultimo) return; ultimo = s;
+    if (l.fila <= 5) l.fila = 0;
+    if (!l.pareado) return telaCodigo();
+    pareando = false; erroPar = '';
+    if (!e) return por([el('h1', {}, 'Conectando à GoBox…'), el('p', { class: 'nota' }, l.conectado ? 'Só um instante.' : 'Verifique a internet do celular.')]);
+    if (l.permissao !== 'ok') return telaPermissao(l, e);
+    if (!e.quem || l.trocando) return telaQuem(e);
+    if (!e.aceito) return telaTermo(e, l);
+    telaRota(e, l);
+  }
+  window.atualizar = function (t) { desenhar(typeof t === 'string' ? JSON.parse(t) : t); };
+  if (G) { desenhar(JSON.parse(G.estado())); G.pronto(); }
+  else por([el('h1', {}, 'Abra pelo app GoBox Entregador')]);
+}());
+</script>
+</body>
+</html>

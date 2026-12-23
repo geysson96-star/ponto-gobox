@@ -60,6 +60,7 @@
         <button type="button" class="item-menu" data-aba="folha"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6"/></svg><span>Folha de pagamento</span></button>
         <button type="button" class="item-menu" data-aba="motoboys"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a5 5 0 0 1 3.5 6"/></svg><span>Entregadores</span><span class="contador" id="contador-motoboys" hidden></span></button>
         <button type="button" class="item-menu" data-aba="entregas"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7"/><path d="M8 14l2.5 2.5L16 11"/></svg><span>Entregas da rota</span></button>
+        <button type="button" class="item-menu" data-aba="monitoramento"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.500C19 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg><span>Monitoramento</span></button>
       </div>
       <div class="grupo-menu" role="group" aria-labelledby="gm-fiscal">
         <span class="titulo-grupo" id="gm-fiscal">Fiscal</span>
@@ -506,6 +507,11 @@
       <iframe id="contabilidade-frame" class="ponto-frame" title="Contabilidade" loading="lazy"></iframe>
     </section>
 
+    <!-- Aba Monitoramento (mapa e GPS dos entregadores) -->
+    <section id="aba-monitoramento" class="aba aba-ponto" hidden>
+      <iframe id="monitoramento-frame" class="ponto-frame" title="Monitoramento dos entregadores" loading="lazy"></iframe>
+    </section>
+
     <!-- Ajustes do site público -->
     <section id="aba-site" class="aba" hidden>
       <div class="cabecalho">
@@ -646,14 +652,14 @@
 </dialog>
 
 <script src="/voltar-deck.js?v=1" defer></script>
-<script src="/admin/admin.js?v=20261221c" defer></script>
+<script src="/admin/admin.js?v=20261222r" defer></script>
 <script src="/admin/financeiro.js?v=20261221m" defer></script>
 <script src="/admin/sacas.js?v=20261221b" defer></script>
 <script src="/admin/atencao.js?v=13" defer></script>
 <script src="/admin/relatorio-pacotes.js?v=20261222a" defer></script>
 <script src="/admin/entregas.js?v=20261222" defer></script>
 <script src="/admin/acessos.js?v=20261219b" defer></script>
-<script src="/admin/painel.js?v=20261219b" defer></script>
+<script src="/admin/painel.js?v=20261222r" defer></script>
 <script src="/admin/fretes.js?v=20261219b" defer></script>
 </body>
 </html>

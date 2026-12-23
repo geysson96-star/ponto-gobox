@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Monitoramento · GoBox</title>
+<link rel="icon" href="/assets/cubo.png">
+<link rel="stylesheet" href="/base.css">
+<link rel="stylesheet" href="leaflet/leaflet.css?v=194">
+<link rel="stylesheet" href="monitoramento.css?v=1">
+<script src="leaflet/leaflet.js?v=194" defer></script>
+<script src="monitoramento.js?v=1" defer></script>
+</head>
+<body>
+<header class="mt-topo">
+  <div><h1>Monitoramento</h1><p id="ligacao" class="mt-lig" role="status">Conectando…</p></div>
+  <div class="mt-acoes">
+    <label class="mt-campo">Dia <input type="date" id="dia"></label>
+    <button type="button" class="mt-btn" id="abrir-aparelhos">Aparelhos</button>
+    <button type="button" class="mt-btn" id="abrir-ajustes">Ajustes</button>
+  </div>
+</header>
+<div class="mt">
+  <aside class="mt-lado">
+    <section id="lista" class="mt-lista" aria-label="Entregadores"></section>
+    <section class="mt-bloco"><h2 id="t-alertas">Alertas de hoje</h2><ul id="alertas" class="mt-alertas"></ul></section>
+  </aside>
+  <main class="mt-mapa-caixa">
+    <div id="mapa" class="mt-mapa"></div>
+    <div id="marcar" class="mt-marcar" hidden>Toque no mapa onde fica a GoBox <button type="button" class="mt-btn" id="cancelar-marcar">Cancelar</button></div>
+    <ul class="mt-legenda"><li><i class="pendente"></i>Pendente</li><li><i class="entregue"></i>Entregue</li><li><i class="falhou"></i>Não entregue</li><li><i class="trajeto"></i>Caminho feito</li></ul>
+  </main>
+</div>
+
+<dialog id="d-aparelhos" class="mt-dialogo" aria-labelledby="ta">
+  <h2 id="ta">Aparelhos</h2>
+  <ul id="aparelhos" class="mt-aparelhos"></ul>
+  <div id="codigo" class="mt-codigo" hidden></div>
+  <form id="f-novo">
+    <h3>Adicionar celular</h3>
+    <label class="mt-campo">Nome do aparelho <input type="text" id="n-nome" maxlength="40" placeholder="Ex.: Celular da moto" required></label>
+    <fieldset><legend>De quem é o celular?</legend>
+      <label><input type="radio" name="modo" value="agencia" checked> Da agência <small>Rastreia sozinho no horário de trabalho</small></label>
+      <label><input type="radio" name="modo" value="pessoal"> Do entregador <small>Ele liga e desliga no botão “Em serviço”</small></label>
+    </fieldset>
+    <label class="mt-campo" id="n-quem" hidden>Entregador <select id="n-pessoa"></select></label>
+    <p class="mt-erro" id="n-erro" role="alert"></p>
+    <div class="mt-fim"><button type="button" class="mt-btn" data-fechar>Fechar</button><button type="submit" class="mt-btn primario">Gerar código</button></div>
+  </form>
+</dialog>
+
+<dialog id="d-ajustes" class="mt-dialogo" aria-labelledby="tj">
+  <form id="f-ajustes">
+    <h2 id="tj">Ajustes do monitoramento</h2>
+    <div class="mt-grade">
+      <label class="mt-campo">Parado longe das entregas (min) <input type="number" name="paradoMin" min="2" max="120" required></label>
+      <label class="mt-campo">Parado perto de uma entrega (min) <input type="number" name="paradoEntregaMin" min="5" max="240" required></label>
+      <label class="mt-campo">Distância da rota (metros) <input type="number" name="desvioM" min="100" max="10000" step="50" required></label>
+      <label class="mt-campo">Sem sinal (min) <input type="number" name="semSinalMin" min="2" max="60" required></label>
+      <label class="mt-campo">Trabalho começa <input type="time" name="inicio" required></label>
+      <label class="mt-campo">Trabalho termina <input type="time" name="fim" required></label>
+      <label class="mt-campo">Guardar trajetos (dias) <input type="number" name="guardarDias" min="1" max="180" required></label>
+    </div>
+    <label class="mt-check"><input type="checkbox" name="avisar"> Avisar no meu celular quando houver alerta</label>
+    <p class="mt-nota" id="base-nota"></p>
+    <button type="button" class="mt-btn" id="marcar-base">Marcar a GoBox no mapa</button>
+    <p class="mt-erro" id="j-erro" role="alert"></p>
+    <div class="mt-fim"><button type="button" class="mt-btn" data-fechar>Cancelar</button><button type="submit" class="mt-btn primario">Salvar</button></div>
+  </form>
+</dialog>
+</body>
+</html>

@@ -226,7 +226,7 @@
   // ================= Site público e menu =================
   const NOMES_MENU = {
     inicio: 'Início', pacotes: 'Pacotes na agência', sacas: 'Chegada de sacas', fretes: 'Cotação de fretes',
-    financeiro: 'Faturamento', acessos: 'Uso do site', ponto: 'Ponto e horas', folha: 'Folha de pagamento', motoboys: 'Entregadores', entregas: 'Entregas da rota', notas: 'Notas fiscais'
+    financeiro: 'Faturamento', acessos: 'Uso do site', ponto: 'Ponto e horas', folha: 'Folha de pagamento', motoboys: 'Entregadores', entregas: 'Entregas da rota', monitoramento: 'Monitoramento', notas: 'Notas fiscais'
   };
   function aplicarMenu(ocultos) {
     for (const b of $$('.item-menu')) b.hidden = (ocultos || []).includes(b.dataset.aba);

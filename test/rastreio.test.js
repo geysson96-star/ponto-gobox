@@ -1,0 +1,107 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const path = require('node:path');
+const WebSocket = require('ws');
+const { openDb } = require('../src/db');
+const ml = require('../src/rotas-ml');
+const entregas = require('../src/entregas');
+const { criar } = require('../src/rastreio');
+
+const T0 = Date.parse('2026-12-22T10:00:00-03:00'); const DIA = '2026-12-22'; const MIN = 60_000;
+const A = [-11.180, -38.000]; const B = [-11.185, -38.000]; const C = [-11.190, -38.000];
+function montar(opcoes = {}) {
+  const db = openDb(':memory:'); const rel = { t: T0 }; const avisos = [];
+  const st = (s) => (s ? 'delivered' : 'pending');
+  const rota = (feitas = 0) => ml.registrar(db, { dia: DIA, rotas: [{ routeId: '10', driverId: '1', driverName: 'Ana Souza', status: 'active', unidades: [1, 2, 3].map((n) => ({ id: String(n), status: st(n <= feitas) })),
+    paradas: [A, B, C].map(([lat, lng], i) => ({ id: `s${i}`, seq: i + 1, lat, lng, bairro: 'Centro', unidades: [String(i + 1)] })) }] }, T0);
+  rota();
+  const r = criar({ db, config: { ROOT: path.resolve(__dirname, '..') }, agora: () => rel.t, avisar: async (_, titulo, texto) => { avisos.push(`${titulo} | ${texto}`); } });
+  const ana = entregas.pessoas(db).find((p) => p.ml === 'Ana Souza');
+  const { id, codigo } = r.criarAparelho({ nome: 'Moto 1', modo: opcoes.modo || 'agencia', pessoa: ana.id });
+  const { token } = r.parear(codigo); let i = 0;
+  const manda = (...l) => r.receber(id, l.map((x) => ({ i: ++i, em: rel.t, ...x })));
+  const anda = (lat, lng, min = 0.5) => { rel.t += min * MIN; return manda({ t: 'p', lat, lng, v: 5, a: 8 }); };
+  const abertos = () => r.estadoPainel().alertas.filter((x) => !x.fim).map((x) => x.tipo);
+  return { db, r, id, codigo, token, ana, manda, anda, rel, avisos, abertos, rota, fim: () => { r.parar(); db.close(); } };
+}
+
+test('rastreio: código vale uma vez e vence; sem aceite não grava posição', () => {
+  const x = montar();
+  assert.throws(() => x.r.parear(x.codigo), /inválido/);
+  const n = x.r.outroCodigo(x.id); x.rel.t += 16 * MIN; assert.throws(() => x.r.parear(n.codigo), /vencido/);
+  const pontos = () => x.db.prepare('SELECT COUNT(*) n FROM rastreio_pontos').get().n;
+  x.anda(...A); assert.equal(pontos(), 0);
+  x.manda({ t: 'quem', pessoa: x.ana.id }); x.anda(...A); assert.equal(pontos(), 0, 'escolheu mas não aceitou');
+  x.manda({ t: 'aceite', termo: 1 }); x.anda(...A); assert.equal(pontos(), 1);
+  assert.equal(x.r.estadoApp(x.id).ml.total, 3); assert.equal(x.r.estadoApp(x.id).ml.paradas.length, 0, 'sem iniciar não vê as entregas');
+  x.manda({ t: 'iniciar' }); assert.equal(x.r.estadoApp(x.id).ml.paradas.length, 3);
+  assert.ok(!JSON.stringify(x.r.estadoApp(x.id)).includes('address'));
+  x.fim();
+});
+
+test('rastreio: parado longe alerta, voltar a andar fecha; perto de entrega tem prazo maior', () => {
+  const x = montar(); x.manda({ t: 'quem', pessoa: x.ana.id }, { t: 'aceite', termo: 1 }, { t: 'iniciar' });
+  for (let k = 0; k < 22; k += 1) x.anda(-11.1825, -38.0);
+  assert.deepEqual(x.abertos(), ['parado']); assert.match(x.avisos[0], /Ana Souza: parado há muito tempo \| Parado há 10 min longe/); assert.equal(x.avisos.length, 1, 'não repete');
+  x.anda(...B); assert.deepEqual(x.abertos(), []);
+  for (let k = 0; k < 40; k += 1) x.anda(...B); assert.deepEqual(x.abertos(), [], '20 min numa entrega é normal');
+  for (let k = 0; k < 22; k += 1) x.anda(...B); assert.deepEqual(x.abertos(), ['parado']);
+  x.fim();
+});
+
+test('rastreio: desvio precisa durar; um salto do GPS não alerta', () => {
+  const x = montar(); x.manda({ t: 'quem', pessoa: x.ana.id }, { t: 'aceite', termo: 1 }, { t: 'iniciar' });
+  x.anda(...A); x.anda(-11.185, -37.98); x.anda(...B); assert.deepEqual(x.abertos(), []);
+  for (let k = 0; k < 6; k += 1) x.anda(-11.185, -37.985 + k * 0.001);
+  assert.deepEqual(x.abertos(), ['desvio']); assert.match(x.avisos.at(-1), /\d,\d km da rota/); assert.ok(!/-11\.|-38\./.test(x.avisos.join()), 'aviso sem coordenada');
+  x.anda(...C); assert.deepEqual(x.abertos(), []);
+  x.fim();
+});
+
+test('rastreio: sem sinal, GPS desligado e encerrar com pendências', () => {
+  const x = montar(); x.manda({ t: 'quem', pessoa: x.ana.id }, { t: 'aceite', termo: 1 }, { t: 'iniciar' }); x.anda(...A);
+  x.manda({ t: 'gps', ligado: false }); assert.deepEqual(x.abertos(), ['gps']); x.manda({ t: 'gps', ligado: true }); assert.deepEqual(x.abertos(), []);
+  x.rel.t += 6 * MIN; x.r.vigiar(); assert.deepEqual(x.abertos(), ['sem_sinal']); x.anda(...A); assert.deepEqual(x.abertos(), []);
+  x.rota(1); x.manda({ t: 'encerrar' });
+  assert.match(x.avisos.at(-1), /encerrou com entregas pendentes \| Encerrou a rota com 2 pacote/); assert.equal(x.r.estadoApp(x.id).rota, null);
+  x.fim();
+});
+
+test('rastreio: agência só no horário; no dia seguinte escolhe de novo quem usa', () => {
+  const x = montar(); x.manda({ t: 'quem', pessoa: x.ana.id }, { t: 'aceite', termo: 1 }, { t: 'iniciar' });
+  x.rel.t = Date.parse('2026-12-22T20:01:00-03:00'); x.r.vigiar(); assert.equal(x.r.estadoApp(x.id).rota, null, 'encerra no fim do expediente');
+  x.anda(...A); assert.equal(x.db.prepare('SELECT COUNT(*) n FROM rastreio_pontos').get().n, 0);
+  x.rel.t = Date.parse('2026-12-23T08:00:00-03:00'); assert.equal(x.r.estadoApp(x.id).quem, null);
+  x.fim();
+});
+
+test('rastreio: celular pessoal desligado não grava nada', () => {
+  const x = montar({ modo: 'pessoal' }); const n = () => x.db.prepare('SELECT COUNT(*) n FROM rastreio_pontos').get().n;
+  x.manda({ t: 'aceite', termo: 1 }); x.anda(...A); assert.equal(n(), 0);
+  x.manda({ t: 'iniciar' }); assert.equal(x.r.estadoApp(x.id).rota, null, 'fora de serviço não inicia');
+  x.manda({ t: 'servico', ligado: true }); x.anda(...A); assert.equal(n(), 1);
+  x.manda({ t: 'iniciar' }); x.manda({ t: 'servico', ligado: false }); assert.match(x.avisos.at(-1), /saiu de serviço/); x.anda(...B); assert.equal(n(), 1);
+  x.fim();
+});
+
+test('rastreio: trajeto guardado sem internet chega na ordem, não duplica e some depois do prazo', () => {
+  const x = montar(); x.manda({ t: 'quem', pessoa: x.ana.id }, { t: 'aceite', termo: 1 }, { t: 'iniciar' });
+  const lote = Array.from({ length: 21 }, (_, k) => ({ i: 100 + k, t: 'p', em: T0 + k * 20_000, lat: A[0] - k * 0.0005, lng: -38, v: 3, a: 6 })); x.rel.t = T0 + 30 * MIN;
+  assert.equal(x.r.receber(x.id, lote).ate, 120); x.r.receber(x.id, lote);
+  const t = x.r.trajeto(DIA, x.ana.id); assert.equal(t.pontos.length, 21); assert.ok(Math.abs(t.resumo.km - 1.1) <= 0.1, String(t.resumo.km));
+  x.rel.t += 32 * 86400_000; x.r.vigiar(); assert.equal(x.r.trajeto(DIA, x.ana.id).pontos.length, 0);
+  x.fim();
+});
+
+test('rastreio: conexão do app exige o token; painel exige sessão', async () => {
+  const x = montar(); x.rel.t = Date.now(); const s = http.createServer(); s.on('upgrade', (q, k, h) => { if (!x.r.upgrade(q, k, h)) k.destroy(); }); await new Promise((ok) => s.listen(0, ok));
+  const u = `ws://127.0.0.1:${s.address().port}`; const cod = (url, o) => new Promise((ok) => { const w = new WebSocket(url, o); w.on('unexpected-response', (_, r) => { ok(r.statusCode); w.terminate(); }); w.on('open', () => { ok('aberto'); w.close(); }); w.on('error', () => {}); });
+  assert.equal(await cod(`${u}/api/rastreio/ws`), 401); assert.equal(await cod(`${u}/admin/rastreio-ws`), 403); assert.equal(await cod(`${u}/admin/rastreio-ws`, { origin: u.replace('ws', 'http') }), 401);
+  const w = new WebSocket(`${u}/api/rastreio/ws`, { headers: { Authorization: `Bearer ${x.token}` } }); const msgs = []; w.on('message', (d) => msgs.push(JSON.parse(d)));
+  await new Promise((ok) => w.on('open', ok)); w.send(JSON.stringify({ t: 'lote', l: [{ i: 7, t: 'quem', pessoa: x.ana.id }] }));
+  for (let k = 0; k < 50 && msgs.length < 3; k += 1) await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(msgs.map((m) => m.t), ['estado', 'ok', 'estado']); assert.equal(msgs[1].ate, 7); assert.equal(msgs[2].quem.nome, 'Ana Souza');
+  w.terminate(); x.fim(); s.close();
+});

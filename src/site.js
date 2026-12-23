@@ -5,7 +5,7 @@
 const eventos = require('./eventos');
 
 const CHAVE = 'site:ajustes';
-const ABAS_MENU = ['inicio', 'pacotes', 'sacas', 'etiquetas', 'fretes', 'financeiro', 'acessos', 'ponto', 'folha', 'motoboys', 'notas'];
+const ABAS_MENU = ['inicio', 'pacotes', 'sacas', 'etiquetas', 'fretes', 'financeiro', 'acessos', 'ponto', 'folha', 'motoboys', 'monitoramento', 'notas'];
 // Nome antigo: "Folha e notas fiscais" virou dois itens.
 const trocaAntiga = (l) => l.flatMap((x) => (x === 'contabilidade' ? ['folha', 'notas'] : [x]));
 

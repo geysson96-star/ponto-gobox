@@ -1,0 +1,5 @@
+.bx { max-width: 520px; margin: 0 auto; padding: 40px 20px; font-size: 16px; }
+.bx h1 { font-size: 30px; line-height: 1.15; margin: 28px 0 8px; }
+.bx-baixar { display: block; text-align: center; background: var(--azul); color: #fff; text-decoration: none; font-weight: 600; font-size: 18px; padding: 18px; border-radius: 16px; margin: 24px 0; }
+.bx-baixar:hover { background: var(--azul-escuro); color: #fff; }
+.bx li { margin: 10px 0; }

@@ -105,6 +105,14 @@ function createApp({ config, db, robo = null }) {
     next();
   });
 
+  // Monitoramento: só com a sessão do painel; o mapa vem do OpenStreetMap (que exige saber de qual site veio o pedido).
+  app.use('/admin/monitoramento', (req, res, next) => {
+    if (!auth.isAuthenticated(db, req)) return req.method === 'GET' && /\.html?$|\/$/.test(req.path) ? res.redirect(302, '/admin/') : res.status(401).type('text').send('Entre no painel primeiro.');
+    res.setHeader('Content-Security-Policy', `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' wss://${String(req.headers.host || '').replace(/[^\w.:-]/g, '')}; frame-ancestors 'self'; form-action 'self'; base-uri 'self'; object-src 'none'`);
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    return next();
+  });
+
   // ---------------- Extensão do Edge ----------------
   // A extensão roda no navegador do administrador, lê as listas dos portais
   // abertos (com a sessão dele) e envia SÓ os códigos para cá, com uma chave.
@@ -248,7 +256,7 @@ function createApp({ config, db, robo = null }) {
     catch (e) { res.status(e.status || 500).json({ erro: e.message }); }
   });
   app.post('/api/extensao/rotas', extensaoLimiter, exigirChaveExtensao, express.json({ limit: '512kb' }), (req, res) => {
-    try { const r = rotasMl.registrar(db, req.body || {}); console.log(`[rotas-ml] ${r.rotas} rota(s), ${r.unidades} pacote(s)`); res.json(r); }
+    try { const r = rotasMl.registrar(db, req.body || {}); console.log(`[rotas-ml] ${r.rotas} rota(s), ${r.unidades} pacote(s)`); app.locals.rastreio.avisarTodos(); res.json(r); }
     catch (e) { console.error('[rotas-ml] erro', e.message); res.status(e.status || 500).json({ erro: e.message }); }
   });
   setInterval(() => {
@@ -265,6 +273,11 @@ function createApp({ config, db, robo = null }) {
     fs.writeFileSync(arq, JSON.stringify(lista, null, 1));
     res.json({ ok: true });
   });
+
+  // Monitoramento dos entregadores (GPS do app GoBox Entregador).
+  const rastreio = require('./rastreio').criar({ db, config }); app.locals.rastreio = rastreio;
+  const parearLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false, handler: (req, res) => res.status(429).json({ erro: 'Muitas tentativas. Aguarde 15 minutos.' }) });
+  app.post('/api/rastreio/parear', parearLimiter, (req, res) => { res.set('Cache-Control', 'no-store'); try { res.json(rastreio.parear(req.body && req.body.codigo)); } catch (e) { res.status(e.status || 400).json({ erro: e.message }); } });
 
   // Robô do WhatsApp: pega o próximo aviso pronto para o grupo e depois confirma se saiu.
   // Usa a mesma chave da extensão.
@@ -766,6 +779,13 @@ function createApp({ config, db, robo = null }) {
   admin.post('/entregas/ml/desfazer-pagamento', requireAdmin, entregasRota((req) => require('./rotas-ml').desfazerPagamento(db, String((req.body || {}).motorista || ''))));
   admin.put('/entregas/ml/ajuste', requireAdmin, entregasRota((req) => require('./rotas-ml').ajustar(db, req.body || {})));
   admin.get('/entregas/ml/conferencia', requireAdmin, entregasRota((req) => require('./rotas-ml').conferencia(db, String(req.query.dia || ''))));
+  const rst = app.locals.rastreio;
+  admin.get('/rastreio', requireAdmin, entregasRota(() => rst.estadoPainel()));
+  admin.get('/rastreio/trajeto', requireAdmin, entregasRota((req) => rst.trajeto(String(req.query.dia || ''), String(req.query.pessoa || ''))));
+  admin.put('/rastreio/config', requireAdmin, entregasRota((req) => rst.salvarCfg(req.body || {})));
+  admin.post('/rastreio/aparelhos', requireAdmin, entregasRota((req) => rst.criarAparelho(req.body || {})));
+  admin.post('/rastreio/aparelhos/:id/codigo', requireAdmin, entregasRota((req) => rst.outroCodigo(String(req.params.id))));
+  admin.delete('/rastreio/aparelhos/:id', requireAdmin, entregasRota((req) => rst.excluirAparelho(String(req.params.id))));
   admin.get('/entregas/conferencia', requireAdmin, entregasRota((req) => entregas.conferencia(db, String(req.query.dia || entregas.hoje()))));
   admin.put('/entregas/config', requireAdmin, entregasRota((req) => entregas.salvarConfig(db, req.body || {})));
   admin.post('/entregas/pessoas', requireAdmin, entregasRota((req) => entregas.criarPessoa(db, req.body || {})));

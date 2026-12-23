@@ -21,6 +21,9 @@ function garantir(db) {
   db.exec(`CREATE TABLE IF NOT EXISTS ml_unidades (
     unidade TEXT NOT NULL, route_id TEXT NOT NULL, dia TEXT NOT NULL, status TEXT NOT NULL, atualizado TEXT,
     PRIMARY KEY (unidade, route_id))`);
+  // Paradas da rota (ordem e ponto no mapa) para o Monitoramento. Sem nome, rua ou número do cliente.
+  db.exec(`CREATE TABLE IF NOT EXISTS ml_paradas (route_id TEXT NOT NULL, parada TEXT NOT NULL, dia TEXT NOT NULL, seq INTEGER, lat REAL NOT NULL, lng REAL NOT NULL,
+    bairro TEXT, unidades TEXT NOT NULL, PRIMARY KEY (route_id, parada))`);
   db.exec('CREATE INDEX IF NOT EXISTS ml_unidades_dia ON ml_unidades (dia)');
   db.exec('CREATE TABLE IF NOT EXISTS ml_config (chave TEXT PRIMARY KEY, json TEXT NOT NULL)');
   // Edição à mão de um motorista num dia (substitui o que veio do ML naquele dia).
@@ -176,10 +179,37 @@ function registrar(db, corpo, agora = Date.now()) {
       const st = STATUS_UNIDADE.has(u.status) ? u.status : txt(u.status, 20) || 'pending';
       upUni.run(uid, id, ja ? ja.dia : dia, st, em); unidades += 1;
     }
+    if (Array.isArray(r.paradas) && r.paradas.length) registrarParadas(db, id, ja ? ja.dia : dia, r.paradas.slice(0, 400));
   }
   try { sincronizarPessoas(db); } catch { /* links: tenta na próxima leitura */ }
   return { rotas: rotas.length, unidades };
 }
+
+// Paradas da rota: troca tudo a cada leitura (o motorista pode ganhar ou perder paradas no dia).
+function registrarParadas(db, rota, dia, lista) {
+  const boas = lista.map((p) => ({ id: txt(p.id, 30), seq: Math.trunc(Number(p.seq)) || 0, lat: p.lat == null ? NaN : Number(p.lat), lng: p.lng == null ? NaN : Number(p.lng), bairro: txt(p.bairro, 60), us: (Array.isArray(p.unidades) ? p.unidades : []).map((u) => txt(u, 30)).filter((u) => /^\d+$/.test(u)).slice(0, 100) }))
+    .filter((p) => p.id && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180 && (p.lat || p.lng));
+  if (!boas.length) return;
+  db.prepare('DELETE FROM ml_paradas WHERE route_id = ?').run(rota);
+  const ins = db.prepare('INSERT OR REPLACE INTO ml_paradas (route_id, parada, dia, seq, lat, lng, bairro, unidades) VALUES (?,?,?,?,?,?,?,?)');
+  for (const p of boas) ins.run(rota, p.id, dia, p.seq, p.lat, p.lng, p.bairro, JSON.stringify(p.us));
+}
+function paradas(db, dia, motorista) {
+  garantir(db);
+  const rotas = db.prepare('SELECT * FROM ml_rotas WHERE dia = ? AND motorista = ? ORDER BY route_id').all(dia, motorista);
+  const r = { paradas: [], entregues: 0, falhas: 0, pendentes: 0, lidoEm: null };
+  for (const x of rotas) {
+    r.entregues += x.entregues || 0; r.falhas += x.falhas || 0; r.pendentes += x.pendentes || 0; if (!r.lidoEm || x.atualizado > r.lidoEm) r.lidoEm = x.atualizado;
+    const st = new Map(db.prepare('SELECT unidade, status FROM ml_unidades WHERE route_id = ?').all(x.route_id).map((u) => [u.unidade, u.status]));
+    for (const p of db.prepare('SELECT * FROM ml_paradas WHERE route_id = ? ORDER BY seq, parada').all(x.route_id)) {
+      const us = JSON.parse(p.unidades).map((u) => st.get(u) || 'pending');
+      const status = us.some((s) => s !== 'delivered' && s !== 'failed') || !us.length ? 'pendente' : us.includes('failed') ? 'falhou' : 'entregue';
+      r.paradas.push({ seq: p.seq, lat: p.lat, lng: p.lng, bairro: p.bairro, status, pacotes: us.length });
+    }
+  }
+  return r;
+}
+function limparParadas(db, antesDe) { garantir(db); db.prepare('DELETE FROM ml_paradas WHERE dia < ?').run(antesDe); }
 
 // Cada motorista que aparece no Monitoramento do ML ganha um link sozinho (Entregas da rota).
 // Quem você excluiu não volta. O link mostra o que ele fez na semana e pede só os insucessos.
@@ -484,4 +514,4 @@ function relatorioSemanal(db, dataDir, agora = Date.now(), fetchFn = fetch) {
   return true;
 }
 
-module.exports = { retornoMotoristas, pagar, desfazerPagamento, pagoAte, sincronizarPessoas, paraMotorista, editarDia, informarInsucessos, informado, motoristaDoNome, totalMes, edicao, relatorioSemanal, textoRelatorio, garantir, registrar, resumo, conferencia, avisoDiario, configMl, salvarConfigMl, ajustar };
+module.exports = { paradas, limparParadas, retornoMotoristas, pagar, desfazerPagamento, pagoAte, sincronizarPessoas, paraMotorista, editarDia, informarInsucessos, informado, motoristaDoNome, totalMes, edicao, relatorioSemanal, textoRelatorio, garantir, registrar, resumo, conferencia, avisoDiario, configMl, salvarConfigMl, ajustar };

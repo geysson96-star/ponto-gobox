@@ -99,6 +99,7 @@ let server;
   // WebSocket do Jellyfin (/filmes) passa direto.
   server.on('upgrade', (req, socket, head) => {
     if (String(req.url || '').startsWith('/filmes') && app.locals.proxyJellyfin) app.locals.proxyJellyfin.upgrade(req, socket, head);
+    else if (app.locals.rastreio.upgrade(req, socket, head)) { /* GPS dos entregadores e mapa do painel */ }
     else if (String(req.url || '').split('?')[0] === '/admin/ao-vivo') app.locals.navegadorAoVivo.upgrade(req, socket, head);
     else socket.destroy();
   });
