@@ -39,7 +39,7 @@
     caixa('No mês', brl(n.totalMes), n.liquidoMes != null && n.liquidoMes !== n.totalMes ? `Fica para a GoBox: ${brl(n.liquidoMes)}` : `${n.pacotesMes ?? 0} pacotes`, 'dinheiro', '/admin/#financeiro');
     caixa('Na agência', String(n.naAgencia ?? '—'), 'pacotes agora', '', '/admin/#pacotes');
     const r0 = n.rota || {};
-    caixa('Rota de hoje', `${r0.entregues ?? 0}/${r0.levados ?? 0}`, `entregues/levados · ${r0.saiuMl ?? 0} saíram pelo ML`, '', '/admin/#entregas');
+    caixa('Rota de hoje', r0.rotas ? `${r0.entregues}/${r0.entregues + r0.falhas + r0.pendentes}` : 'Sem rota', r0.rotas ? `entregues · ${r0.falhas} insucesso(s) · ${r0.pendentes} na rua` : 'nenhuma no Mercado Livre até agora', '', '/admin/#entregas');
     if (localStorage.getItem('gobox-oculto') === '1') hoje.classList.add('oculto');
     for (const c of hoje.querySelectorAll('.dinheiro .valor')) c.addEventListener('click', (ev) => { ev.preventDefault(); hoje.classList.toggle('oculto'); localStorage.setItem('gobox-oculto', hoje.classList.contains('oculto') ? '1' : '0'); });
 

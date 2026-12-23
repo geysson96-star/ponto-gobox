@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "GoBox Sincronizador",
-  "version": "2.12.0",
-  "description": "Envia para o site da GoBox os pacotes (código, situação e horários) lidos dos portais Shopee SPX, Mercado Livre Places e Correios Atende que você já usa, e as sacas que chegam (Mercado Livre Envios) para avisar os entregadores.",
+  "version": "2.13.0",
+  "description": "Envia para o site da GoBox os pacotes (código, situação, horários e a loja que deixou) lidos dos portais Shopee SPX, Mercado Livre Places e Correios Atende que você já usa, e as sacas que chegam (Mercado Livre Envios) para avisar os entregadores.",
   "icons": {
     "16": "icones/16.png",
     "48": "icones/48.png",

@@ -62,7 +62,7 @@
   const TECLAS = [
     { id: 'gobox', nome: 'GoBox', icone: 'mic', cor: 'laranja', acao: 'falar' },
     { id: 'faturamento', nome: 'Faturamento', icone: 'grafico', cor: 'azul', link: '/admin/#financeiro', info: (d) => (neg(d).ganhoHoje != null ? `hoje ${brl(neg(d).ganhoHoje)}` : '') },
-    { id: 'entregas', nome: 'Entregas', icone: 'moto', cor: 'verde', link: '/admin/#entregas', info: (d) => (neg(d).rota ? `${neg(d).rota.entregues}/${neg(d).rota.levados}` : '') },
+    { id: 'entregas', nome: 'Entregas', icone: 'moto', cor: 'verde', link: '/admin/#entregas', info: (d) => (neg(d).rota && neg(d).rota.rotas ? `${neg(d).rota.entregues}/${neg(d).rota.entregues + neg(d).rota.falhas + neg(d).rota.pendentes}` : 'sem rota') },
     { id: 'pacotes', nome: 'Pacotes', icone: 'caixa', cor: 'roxo', link: '/admin/#pacotes', info: (d) => (neg(d).naAgencia != null ? `${neg(d).naAgencia} na loja` : '') },
     { id: 'sacas', nome: 'Sacas', icone: 'sacola', cor: 'magenta', link: '/admin/#sacas', estado: (d) => (d.sacas ? (d.sacas.falhas ? ['erro', `${d.sacas.falhas} falha(s)`] : ['ok', `${d.sacas.envios} hoje`]) : ['alerta', 'sem dados']) },
     { id: 'ponto', nome: 'Ponto', icone: 'relogio', cor: 'ciano', link: '/admin/#ponto' },

@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="/assets/cubo.png">
 <link rel="stylesheet" href="/base.css">
-<link rel="stylesheet" href="/admin/admin.css?v=20261222b">
+<link rel="stylesheet" href="/admin/admin.css?v=20261223a">
 </head>
 <body class="admin">
 
@@ -126,9 +126,34 @@
         </div>
       </div>
 
+      <section class="tabela-bloco rc" aria-labelledby="rc-titulo">
+        <h2 id="rc-titulo">Relatório para o cliente</h2>
+        <p class="nota">Os pacotes que uma loja deixou na agência, com a situação de cada um, em PDF para mandar a ela.</p>
+        <form id="rc-form" autocomplete="off">
+          <div class="campo rc-quem">
+            <label for="rc-busca">Nome da loja ou códigos dos pacotes</label>
+            <textarea id="rc-busca" rows="1" placeholder="Ex.: Lar Enxovais, ou cole os códigos" maxlength="12000" spellcheck="false" aria-controls="rc-lojas"></textarea>
+            <ul id="rc-lojas" class="rc-lojas" hidden></ul>
+          </div>
+          <div class="campo" id="rc-periodo">
+            <span class="rc-rotulo" id="rc-per-t">Período</span>
+            <div class="rp-periodos" role="group" aria-labelledby="rc-per-t">
+              <button type="button" class="chip" data-rc="0" aria-pressed="false">Hoje</button>
+              <button type="button" class="chip" data-rc="7" aria-pressed="true">7 dias</button>
+              <button type="button" class="chip" data-rc="30" aria-pressed="false">30 dias</button>
+              <button type="button" class="chip" data-rc="mes" aria-pressed="false">Este mês</button>
+              <button type="button" class="chip" data-rc="datas" aria-pressed="false">Escolher datas</button>
+            </div>
+            <span class="rc-datas" id="rc-datas" hidden><input type="date" id="rc-de" aria-label="De"> a <input type="date" id="rc-ate" aria-label="Até"></span>
+          </div>
+          <button type="submit" class="botao-principal botao-medio" id="rc-ver">Ver pacotes</button>
+        </form>
+        <div id="rc-saida" aria-live="polite"></div>
+      </section>
+
       <section class="tabela-bloco rp-bloco" aria-labelledby="rp-titulo">
         <div class="rp-topo">
-          <h2 id="rp-titulo">Relatório de pacotes</h2>
+          <h2 id="rp-titulo">Movimento da agência</h2>
           <div class="rp-periodos" role="group" aria-label="Período">
             <button type="button" class="rp-per" data-per="semana">Esta semana</button>
             <button type="button" class="rp-per" data-per="mes">Este mês</button>
@@ -657,6 +682,7 @@
 <script src="/admin/sacas.js?v=20261221b" defer></script>
 <script src="/admin/atencao.js?v=13" defer></script>
 <script src="/admin/relatorio-pacotes.js?v=20261222a" defer></script>
+<script src="/admin/relatorio-cliente.js?v=1" defer></script>
 <script src="/admin/entregas.js?v=20261222" defer></script>
 <script src="/admin/acessos.js?v=20261219b" defer></script>
 <script src="/admin/painel.js?v=20261222r" defer></script>

@@ -224,7 +224,7 @@ function entradasDelivery(db, dia) {
   const chegada = 'COALESCE(recebido_em, first_seen_at)';
   return db.prepare(`SELECT code, external_id, active, situacao, tipo FROM packages
     WHERE source = 'ml' AND ${chegada} >= ? AND ${chegada} < ? AND (volume IS NULL OR volume = 'shipment')
-      AND COALESCE(tipo, '') NOT IN ('retirada', 'nex')`).all(ini, fim);
+      AND COALESCE(tipo, '') NOT IN ('retirada', 'nex', 'devolucao')`).all(ini, fim);
 }
 function conferencia(db, dia) {
   if (!RE_DIA.test(String(dia || ''))) throw erro('Dia inválido.');
@@ -254,9 +254,9 @@ function conferencia(db, dia) {
   const ml = db.prepare(`SELECT
       SUM(CASE WHEN saida_em >= @ini AND saida_em < @fim THEN 1 ELSE 0 END) AS sairam,
       SUM(CASE WHEN voltou_em >= @ini AND voltou_em < @fim THEN 1 ELSE 0 END) AS voltaram
-    FROM packages WHERE source = 'ml' AND (volume IS NULL OR volume = 'shipment') AND COALESCE(tipo, '') NOT IN ('retirada', 'nex')`).get({ ini, fim });
+    FROM packages WHERE source = 'ml' AND (volume IS NULL OR volume = 'shipment') AND COALESCE(tipo, '') NOT IN ('retirada', 'nex', 'devolucao')`).get({ ini, fim });
   const voltaramMl = db.prepare(`SELECT code FROM packages WHERE source = 'ml' AND voltou_em >= ? AND voltou_em < ?
-    AND COALESCE(tipo, '') NOT IN ('retirada', 'nex') LIMIT 200`).all(ini, fim).map((r) => r.code);
+    AND COALESCE(tipo, '') NOT IN ('retirada', 'nex', 'devolucao') LIMIT 200`).all(ini, fim).map((r) => r.code);
   return {
     dia,
     automatico: { entraram: entradas.length, sairamParaRota: ml.sairam || 0, voltaram: ml.voltaram || 0, voltaramCodigos: voltaramMl,

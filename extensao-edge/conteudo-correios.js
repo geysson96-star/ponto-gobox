@@ -102,6 +102,13 @@
     return item.body;
   }
 
+  // Remetente de cada objeto, para o relatório por cliente do painel. Só o que é novo ou mudou.
+  const lojaEnviada = new Map();
+  async function enviarLojas(lista) {
+    const novos = lista.filter((x) => x.n && lojaEnviada.get(x.c) !== x.t);
+    for (let i = 0; i < novos.length; i += 2000) { const parte = novos.slice(i, i + 2000); const r = await chrome.runtime.sendMessage({ tipo: 'gobox-remetentes', fonte: 'correios', itens: parte }).catch(() => null); if (!r || !r.ok) return; for (const x of parte) lojaEnviada.set(x.c, x.t); }
+  }
+
   async function ler() {
     const mcu = await descobrirMcu();
     await chrome.storage.local.set({ mcuCorreios: mcu });
@@ -113,7 +120,9 @@
       r = r.concat(Array.isArray(parte) ? parte : [parte]);
     }
 
-    const pacotes = new Map();
+    const pacotes = new Map(); const lojas = [];
+    // Quem postou: só o nome do remetente (nunca documento, endereço ou destinatário).
+    const quemPostou = (o) => { for (const ev of (o && o.eventos) || []) if (ev && ev.remetente && ev.remetente.nome) return String(ev.remetente.nome).trim().slice(0, 80); return ''; };
     for (const parte of r) {
       if (parte && parte.erro) {
         const msg = String((parte.body && parte.body.msgs) || '');
@@ -131,7 +140,7 @@
               codigo: c, situacao: 'enviado', rotulo: 'Coletado pelos Correios', tipo: tipoDo(it.coletado),
               recebidoEm: dataCorreios(ev.length ? ev[ev.length - 1].dtHrCriado : null),
               saidaEm: dataCorreios(ev.length ? ev[0].dtHrCriado : null)
-            });
+            }); lojas.push([c, quemPostou(it.coletado)]);
           }
         } else if (it.acoletar && it.acoletar.codObjeto) {
           const ev = it.acoletar.eventos || [];
@@ -140,11 +149,12 @@
             pacotes.set(c, {
               codigo: c, situacao: 'na_agencia', rotulo: 'Na agência, aguardando coleta dos Correios', tipo: tipoDo(it.acoletar),
               recebidoEm: dataCorreios(ev.length ? ev[0].dtHrCriado : null), saidaEm: null
-            });
+            }); lojas.push([c, quemPostou(it.acoletar)]);
           }
         }
       }
     }
+    enviarLojas(lojas.map(([c, n]) => { const p = pacotes.get(c); return { c, n, r: p.recebidoEm, s: p.saidaEm, t: p.situacao }; })).catch(() => {});
     const naAgencia = [...pacotes.values()].filter((p) => p.situacao === 'na_agencia').map((p) => p.codigo);
     return { pacotes: [...pacotes.values()], modo: 'eventos', conferencia: [{ tipos: ['envio', 'reversa'], presentes: naAgencia, total: naAgencia.length, desde: inicioLeitura().toISOString() }] };
   }

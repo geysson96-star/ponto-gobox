@@ -256,6 +256,11 @@ function createApp({ config, db, robo = null }) {
     try { const r = require('./atencao').registrar(db, req.body || {}); console.log(`[atencao] ${r.fonte}: ${r.itens} pacote(s)`); res.json(r); }
     catch (e) { res.status(e.status || 500).json({ erro: e.message }); }
   });
+  // Loja que deixou cada pacote (Shopee e Correios), para o relatório por cliente do painel.
+  app.post('/api/extensao/remetentes', extensaoLimiter, exigirChaveExtensao, express.json({ limit: '1mb' }), (req, res) => {
+    try { const r = require('./clientes').registrar(db, req.body || {}); if (r.itens > 50) console.log(`[remetentes] ${r.fonte}: ${r.itens} pacote(s)`); res.json(r); }
+    catch (e) { console.error('[remetentes] erro', e.message); res.status(e.status || 500).json({ erro: e.message }); }
+  });
   app.post('/api/extensao/rotas', extensaoLimiter, exigirChaveExtensao, express.json({ limit: '512kb' }), (req, res) => {
     try { const r = rotasMl.registrar(db, req.body || {}); console.log(`[rotas-ml] ${r.rotas} rota(s), ${r.unidades} pacote(s)`); app.locals.rastreio.avisarTodos(); res.json(r); }
     catch (e) { console.error('[rotas-ml] erro', e.message); res.status(e.status || 500).json({ erro: e.message }); }
@@ -614,7 +619,8 @@ function createApp({ config, db, robo = null }) {
     } catch { /* sem dia a dia */ }
     try { const f = financeiro.resumo(db); Object.assign(negocio, { mes: f.mes, totalMes: f.total, liquidoMes: f.liquido, pacotesMes: f.pacotes }); } catch { /* sem resumo */ }
     try { negocio.naAgencia = db.prepare("SELECT COUNT(*) n FROM packages WHERE active = 1 AND COALESCE(situacao, 'na_agencia') = 'na_agencia'").get().n; } catch { /* sem pacotes */ }
-    try { const c = entregas.conferencia(db, entregas.hoje()); negocio.rota = { levados: c.pegos, entregues: c.entregues, emRota: c.emRota, saiuMl: c.automatico.sairamParaRota }; } catch { /* sem entregas */ }
+    // Rota de hoje pelo Monitoramento do Mercado Livre (o mesmo que paga os entregadores).
+    try { const rs = require('./rotas-ml').conferencia(db, entregas.hoje()).rotas; const t = (k) => rs.reduce((x, r) => x + (r[k] || 0), 0); negocio.rota = { rotas: rs.length, entregues: t('entregues'), falhas: t('falhas'), pendentes: t('pendentes') }; } catch { /* sem rotas */ }
     s.negocio = negocio; try { s.dominio = require('./dominio').situacao(); } catch { s.dominio = null; }
     // Motivo de cada portal (login vencido, sem internet…) e últimos avisos, gravados pelo monitor.
     try { const m = JSON.parse(require('fs').readFileSync(require('path').join(config.DATA_DIR, 'monitor.json'), 'utf8')); s.motivos = m.portais || {}; s.avisos = (m.historico || []).slice(-15).reverse(); } catch { s.motivos = {}; s.avisos = []; }
@@ -988,6 +994,15 @@ function createApp({ config, db, robo = null }) {
   admin.get('/atencao', requireAdmin, (req, res) => res.json(require('./atencao').listar(db)));
   admin.post('/atencao/resolvido', requireAdmin, express.json(), (req, res) => {
     try { res.json(require('./atencao').resolver(db, req.body || {})); } catch (e) { res.status(e.status || 500).json({ erro: e.message }); }
+  });
+  // Pacotes de um cliente (loja) num período, ou pelos códigos, na tela e em PDF para mandar a ele.
+  const clientes = require('./clientes');
+  admin.get('/clientes', requireAdmin, (req, res) => res.json({ lojas: clientes.lojas(db, String(req.query.q || '').slice(0, 80)) }));
+  admin.post('/clientes/relatorio', requireAdmin, express.json({ limit: '64kb' }), async (req, res) => {
+    try {
+      const r = clientes.relatorio(db, req.body || {}); if (!(req.body || {}).pdf) return res.json({ ...r, itens: r.itens.slice(0, 20), arquivo: clientes.arquivo(r) });
+      const b = await clientes.pdf(r); res.type('application/pdf').set('Content-Disposition', `attachment; filename="${clientes.arquivo(r)}"`).send(b);
+    } catch (e) { if (!e.status) console.error('[clientes]', e.message); res.status(e.status || 500).json({ erro: e.status ? e.message : 'Não consegui montar o relatório.' }); }
   });
   admin.get('/relatorio/pacotes', requireAdmin, (req, res) => {
     const re = /^\d{4}-\d{2}-\d{2}$/;

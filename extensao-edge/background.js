@@ -141,6 +141,12 @@ async function enviarAtencao(fonte, itens, erro, resumo) {
   } catch { /* tenta de novo na próxima leitura */ }
 }
 
+// Loja que deixou cada pacote. Devolve se chegou, para a página não repetir o que já foi.
+async function enviarRemetentes(fonte, itens) {
+  const { servidor, chave } = await config(); if (!chave) return false;
+  try { return (await fetch(`${servidor}/api/extensao/remetentes`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${chave}` }, body: JSON.stringify({ fonte, itens }) })).ok; } catch { return false; }
+}
+
 async function enviarRotas(dia, rotas) {
   const { servidor, chave } = await config();
   await guardarStatus('rotas', { situacao: 'enviando', detalhe: `${rotas.length} rota(s) para ${servidor}` });
@@ -154,7 +160,8 @@ async function enviarRotas(dia, rotas) {
   } catch { await guardarStatus('rotas', { situacao: 'erro_envio', detalhe: 'Não consegui falar com o site.' }); }
 }
 
-chrome.runtime.onMessage.addListener((msg) => {
+chrome.runtime.onMessage.addListener((msg, _de, responder) => {
+  if (msg && msg.tipo === 'gobox-remetentes' && Array.isArray(msg.itens)) { enviarRemetentes(msg.fonte, msg.itens.slice(0, 3000)).then((ok) => responder({ ok })); return true; }
   if (msg && msg.tipo === 'gobox-atencao' && Array.isArray(msg.itens)) enviarAtencao(msg.fonte, msg.itens.slice(0, 3000), msg.erro, msg.resumo);
   if (msg && msg.tipo === 'gobox-rotas' && Array.isArray(msg.rotas)) enviarRotas(msg.dia, msg.rotas.slice(0, 40));
   if (msg && msg.tipo === 'gobox-diagnostico' && msg.amostra) enviarDiagnostico(msg.amostra);

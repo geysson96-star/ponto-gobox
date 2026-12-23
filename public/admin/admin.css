@@ -685,3 +685,30 @@ a.item-menu { display: flex; align-items: center; gap: 12px; text-decoration: no
 .etg-auto { border: 1px solid var(--borda, #dfe3ec); border-radius: 14px; padding: 14px; margin: 8px 0 14px; display: grid; gap: 10px; justify-items: start; }
 .etg-auto h3 { margin: 0; } .etg-auto .nota { margin: 0; } .etg-auto-linha { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .etg-auto-linha code { overflow-wrap: anywhere; font-size: 13px; }
 .etg-auto-modo { display: grid; gap: 6px; font-size: 14px; } .etg-auto-modo select { min-height: 44px; max-width: 100%; } .etg-auto details { width: 100%; } .etg-auto ol { margin: 8px 0 0; padding-left: 18px; font-size: 13px; overflow-wrap: anywhere; }
+
+/* Relatório para o cliente (Pacotes na agência) */
+.rc { padding: 16px; margin: 14px 0; }
+.rc h2 { margin: 0 0 2px; font-size: 18px; }
+.rc form { display: grid; gap: 14px; margin-top: 12px; justify-items: start; }
+.rc .campo { width: 100%; max-width: 640px; }
+.rc-rotulo { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.rc textarea { width: 100%; min-height: 46px; max-height: 180px; resize: none; padding: 11px 12px; border: 1px solid var(--borda); border-radius: 12px; font: inherit; font-size: 16px; line-height: 1.4; background: transparent; color: inherit; box-sizing: border-box; }
+.rc .chip { min-height: 38px; }
+.rc .botao-principal { width: auto; }
+.rc-quem { position: relative; }
+.rc-lojas { list-style: none; margin: 6px 0 0; padding: 4px; border: 1px solid var(--borda); border-radius: 12px; display: grid; }
+.rc-lojas[hidden], .rc-datas[hidden] { display: none; }
+.rc-lojas button { width: 100%; min-height: 48px; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 10px; border: 0; border-radius: 9px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.rc-lojas button:hover, .rc-lojas button:focus-visible { background: rgba(0, 24, 102, .07); }
+.rc-lojas strong { font-weight: 600; } .rc-lojas small { color: var(--texto-suave); white-space: nowrap; }
+.rc-datas { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; }
+.rc-datas input { min-height: 42px; padding: 6px 8px; border: 1px solid var(--borda); border-radius: 10px; font: inherit; font-size: 16px; background: transparent; color: inherit; }
+.rc-res { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--borda); }
+.rc-res h3 { margin: 0; font-size: 18px; }
+.rc-nums { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 8px 0 12px; font-size: 14px; }
+.rc-nums b { font-size: 20px; margin-right: 4px; font-variant-numeric: tabular-nums; }
+.rc-acoes { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.rc-lista { list-style: none; margin: 0; padding: 0; }
+.rc-lista li { display: grid; grid-template-columns: minmax(150px, 1.1fr) minmax(110px, .8fr) minmax(170px, 1.4fr); gap: 4px 14px; padding: 10px 0; border-bottom: 1px solid var(--borda); font-size: 14px; }
+.rc-lista code { font-size: 14px; } .rc-lista small { color: var(--texto-suave); font-size: 13px; }
+@media (max-width: 640px) { .rc-lista li { grid-template-columns: 1fr auto; } .rc-lista li > :last-child { grid-column: 1 / -1; } .rc form .botao-principal, .rc-acoes button { width: 100%; } }
