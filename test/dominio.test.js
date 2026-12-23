@@ -75,3 +75,12 @@ test('domínio: venceu e parou, o site volta para o endereço anterior; renovou,
     fs.writeFileSync(path.join(dados, 'dominio.json'), JSON.stringify({ dominio: 'goboxteste.com.br', vence: '2029-12-23T02:01:20Z', lido: t + 9e9 })); noAr = false; await passa(30); assert.equal(atual(), 'https://goboxteste.com.br'); await passa(5); assert.equal(atual(), NGROK); assert.equal(dominio.situacao(t).voltou, 'parado');
   } finally { globalThis.fetch = real; dominio.aviso = avisoReal; delete process.env.DATA_DIR; }
 });
+
+test('domínio: http e www passam para o endereço oficial com cadeado; os outros endereços não mudam', () => {
+  const antes = process.env.DOMINIO_PROPRIO; process.env.DOMINIO_PROPRIO = 'goboxteste.com.br';
+  const ir = (host, proto, url = '/rota/abc?x=1', method = 'GET') => { let r = 'segue'; dominio.endereco({ method, originalUrl: url, headers: { host, ...(proto ? { 'x-forwarded-proto': proto } : {}) } }, { redirect: (c, u) => { r = `${c} ${u}`; } }, () => {}); return r; };
+  try {
+    assert.equal(ir('goboxteste.com.br', 'https'), 'segue'); assert.equal(ir('goboxteste.com.br', 'http'), '301 https://goboxteste.com.br/rota/abc?x=1'); assert.equal(ir('www.goboxteste.com.br', 'https'), '301 https://goboxteste.com.br/rota/abc?x=1'); assert.equal(ir('goboxteste.com.br', 'http', '/api/x', 'POST'), '308 https://goboxteste.com.br/api/x');
+    assert.equal(ir('goboxteste.com.br', 'http', '//mau.com'), '301 https://goboxteste.com.br/', 'não leva para outro site'); for (const h of ['exemplo.ngrok-free.dev', '127.0.0.1:3000', '192.168.0.105:3000']) assert.equal(ir(h, 'http'), 'segue', h);
+  } finally { if (antes === undefined) delete process.env.DOMINIO_PROPRIO; else process.env.DOMINIO_PROPRIO = antes; }
+});

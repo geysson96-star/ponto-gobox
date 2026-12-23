@@ -31,7 +31,7 @@ function gravarEnv(mudar) {
   let t = lerEnv(); if (!t) throw erro('Não achei a configuração do servidor.', 500);
   for (const [k, v] of Object.entries(mudar)) { const re = new RegExp(`^${k}=.*$`, 'm'); if (re.test(t)) t = t.replace(re, () => `${k}=${v}`); else t = `${t.replace(/\n*$/, '\n')}${k}=${v}\n`; }
   const tmp = `${arqEnv()}.novo`; fs.writeFileSync(tmp, t, { mode: 0o600 }); fs.renameSync(tmp, arqEnv());
-  if (mudar.SITE_FIXO) process.env.SITE_FIXO = mudar.SITE_FIXO; // vale já, sem esperar o reinício
+  for (const k of ['SITE_FIXO', 'DOMINIO_PROPRIO']) if (k in mudar) process.env[k] = mudar[k]; // vale já, sem esperar o reinício
 }
 // ---------- validade (consulta pública do Registro.br) ----------
 // Guarda em data/dominio.json: { dominio, vence, lido, avisado, foraDesde, okDesde, volta }.
@@ -163,5 +163,11 @@ async function vigiar(agora = Date.now()) {
   await avisar('Site voltou ao endereço anterior', `${s.dominio} ${vencido ? 'venceu e parou de abrir. Renove em registro.br' : 'parou de abrir há 30 minutos'}. O site está em ${s.reserva}. Quando o domínio responder, ele volta sozinho.`, { tags: 'warning' });
   reiniciar(); return true;
 }
+// No domínio próprio: sempre com cadeado e sem www (um endereço só, um login só).
+function endereco(req, res, next) {
+  const d = process.env.DOMINIO_PROPRIO; const h = String(req.headers.host || '').toLowerCase(); if (!d || (h !== d && h !== `www.${d}`)) return next();
+  if (h === d && String(req.headers['x-forwarded-proto'] || 'https').split(',')[0].trim() !== 'http') return next();
+  return res.redirect(req.method === 'GET' || req.method === 'HEAD' ? 301 : 308, `https://${d}${/^\/(?![/\\])/.test(req.originalUrl) ? req.originalUrl : '/'}`);
+}
 const aviso = (titulo, texto, op) => require('./avisar').avisar(pastaDados(), titulo, texto, op);
-module.exports = { aviso, vigiar, autorizar, esquecer, situacao, ligar, conferir, voltar, normalizar, acharToken };
+module.exports = { aviso, endereco, vigiar, autorizar, esquecer, situacao, ligar, conferir, voltar, normalizar, acharToken };

@@ -30,6 +30,7 @@ function createApp({ config, db, robo = null }) {
   const app = express();
   app.disable('x-powered-by');
   if (config.TRUST_PROXY) app.set('trust proxy', 1);
+  app.use(require('./dominio').endereco); // http:// e www vão para o endereço oficial
   // Barra robôs de ataque e excesso de pedidos antes de qualquer outra coisa.
   const escudo = require('./escudo').criar({ db, config });
   app.use(escudo.filtro);
