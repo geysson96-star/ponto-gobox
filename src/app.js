@@ -648,9 +648,12 @@ function createApp({ config, db, robo = null }) {
 
   // Domínio próprio (src/dominio.js): ligar pede a senha do painel, porque guarda o código do túnel.
   const dominio = require('./dominio');
+  if (process.env.NODE_ENV !== 'test') setInterval(() => dominio.vigiar().catch(() => {}), 5 * 60_000).unref();
   const domRota = (fn, senha = true) => async (req, res) => { res.set('Cache-Control', 'no-store'); if (senha && !aoVivo.liberado(req)) return res.status(403).json({ erro: 'Confirme a senha do painel.', senha: true }); try { return res.json(await fn(req)); } catch (e) { return respErro(res, e); } };
   admin.get('/dominio', requireAdmin, domRota(() => dominio.situacao(), false));
   admin.post('/dominio', requireAdmin, domRota((req) => dominio.ligar(req.body || {})));
+  admin.post('/dominio/autorizar', requireAdmin, domRota(() => dominio.autorizar()));
+  admin.post('/dominio/esquecer', requireAdmin, domRota(() => { dominio.esquecer(); return dominio.situacao(); }));
   admin.post('/dominio/conferir', requireAdmin, domRota(() => dominio.conferir(), false));
   admin.post('/dominio/voltar', requireAdmin, domRota(() => dominio.voltar()));
 

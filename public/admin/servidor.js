@@ -169,12 +169,20 @@
   function mostrarDominio(d) {
     $('#dom-uso').hidden = !d.dominio; $('#dom-passos').hidden = d.emUso; $('#dom-form').hidden = d.emUso; $('#dom-voltar').hidden = !d.emUso;
     $('#dom-txt').textContent = d.emUso ? `https://${d.dominio} está em uso. O endereço antigo também continua funcionando.` : d.dominio ? `${d.dominio} está configurado, mas ainda não respondeu.` : '';
-    if (d.dominio && !$('#dom-nome').value) $('#dom-nome').value = d.dominio; $('#dom-codigo').placeholder = d.temCodigo ? 'Já guardado. Cole só se mudou' : 'cloudflared … eyJ…';
+    if (d.dominio) $('#dom-nome').value = d.dominio;
+    const pode = d.autorizado || d.temCodigo || $('#dom-codigo').value; $('#dom-ligar').hidden = !pode; $('#dom-autorizar').hidden = Boolean(d.autorizado || d.temCodigo); if (pode) $('#dom-link').hidden = true; $('#dom-codigo').placeholder = d.temCodigo ? 'Já guardado. Cole só se mudou' : 'cloudflared … eyJ…';
     if (d.ok === true) $('#dom-msg').textContent = 'Pronto. O site já responde pelo domínio novo e vai reiniciar em alguns segundos.'; else if (d.motivo) $('#dom-msg').textContent = d.motivo;
   }
   const domFazer = async (b, txt, f) => { const antes = b.textContent; b.disabled = true; b.textContent = txt; $('#dom-msg').textContent = ''; try { mostrarDominio(await f()); } catch (e) { if (e.senha) window.goboxConfirmarSenha(() => domFazer(b, txt, f)); else $('#dom-msg').textContent = e.message; } b.disabled = false; b.textContent = antes; };
   $('#dominio').addEventListener('toggle', (e) => { if (e.target.open) dom('').then(mostrarDominio, () => {}); });
   $('#dom-form').addEventListener('submit', (e) => { e.preventDefault(); const corpo = { dominio: $('#dom-nome').value, codigo: $('#dom-codigo').value }; domFazer($('#dom-ligar'), 'Ligando… leva até 1 minuto', async () => { const d = await dom('', corpo); $('#dom-codigo').value = ''; return d; }); });
+  $('#dom-codigo').addEventListener('input', () => { $('#dom-ligar').hidden = !$('#dom-codigo').value; });
+  // Abre a permissão da Cloudflare e espera: quando a pessoa autoriza, liga sozinho.
+  let esperaDom = null;
+  function esperarDom(n) { clearTimeout(esperaDom); if (n <= 0 || $('#dom-link').hidden) return; esperaDom = setTimeout(async () => { let d = null; try { d = await dom(''); } catch { /* tenta de novo */ } if (d && d.autorizado) { mostrarDominio(d); $('#dom-msg').textContent = 'Autorizado. Ligando o domínio…'; $('#dom-form').requestSubmit(); } else esperarDom(n - 1); }, 4000); }
+  $('#dom-autorizar').addEventListener('click', (e) => domFazer(e.currentTarget, 'Preparando…', async () => {
+    const r = await dom('/autorizar', {}); const d = await dom(''); if (r.link) { $('#dom-link').href = r.link; $('#dom-link').hidden = false; setTimeout(() => { $('#dom-autorizar').hidden = true; $('#dom-msg').textContent = 'Toque em abrir, entre na Cloudflare, escolha o domínio e toque em Authorize. Depois volte aqui: o resto é sozinho.'; }, 0); esperarDom(200); } return d;
+  }));
   $('#dom-conferir').addEventListener('click', (e) => domFazer(e.currentTarget, 'Conferindo…', () => dom('/conferir', {})));
   $('#dom-voltar').addEventListener('click', (e) => { if (confirm('Voltar a usar o endereço antigo? O domínio próprio para de abrir o site.')) domFazer(e.currentTarget, 'Voltando…', () => dom('/voltar', {})); });
 
