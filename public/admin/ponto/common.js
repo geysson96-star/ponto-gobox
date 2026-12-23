@@ -8,7 +8,7 @@ import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache,
   doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, writeBatch, deleteField
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig } from "./config.js?v=turnos2";
+import { firebaseConfig } from "./config.js?v=turnos4";
 
 export const configured = !!(firebaseConfig && firebaseConfig.apiKey && !String(firebaseConfig.apiKey).startsWith("COLE"));
 export const app = configured ? initializeApp(firebaseConfig) : null;
@@ -263,6 +263,9 @@ export function previsto(e, dia, escalas) {
   const m = semanaDe(e)[keyToDate(dia).getDay()] || 0;
   return { min: m, tipo: m ? "trabalho" : "folga", ajustado: false };
 }
+/* Dias em que alguém da equipe bateu ponto. Dia com escala e sem ponto de NINGUÉM = folga geral (feriado, loja
+   fechada): não é falta. Se pelo menos uma pessoa bateu, quem estava na escala e não veio tem falta. */
+export const diasComPonto = listas => new Set(listas.flat().filter(d => (d.marcacoes || []).length).map(d => d.data));
 /* Horas extras: o que passa do previsto (50%). Em dia sem jornada: domingo e feriado contam 100%, demais folgas 50%.
    Diferenças até a tolerância (padrão 10 min, CLT art. 58 §1º) não contam. */
 export function extrasDia(e, dia, min, tol, escalas) {

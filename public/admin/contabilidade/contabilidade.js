@@ -74,7 +74,7 @@ const rotuloQ = ref => { const l = limitesQ(ref); return `${l.q}ª quinzena de $
 
 /* ---------------- Ponto GoBox ---------------- */
 async function conectarPonto() {
-  if (!P) P = await import("../ponto/common.js?v=turnos2");
+  if (!P) P = await import("../ponto/common.js?v=turnos4");
   const { configured, auth, db, signInWithEmailAndPassword, signInWithCustomToken, doc, collection, getDoc, getDocs, setRodizio } = P;
   if (!configured) throw new Error("O Ponto GoBox não está configurado.");
   if (auth.authStateReady) await auth.authStateReady();
@@ -102,7 +102,7 @@ async function carregarPonto() {
   S.pontoEstado = "carregando"; S.ponto = {};
   try {
     if (!Object.keys(S.emps).length) await conectarPonto();
-    const { db, collection, getDocs, query, where, derive, isOpen, previsto, extrasDia, agoraMs } = P;
+    const { db, collection, getDocs, query, where, derive, isOpen, previsto, extrasDia, agoraMs, diasComPonto } = P;
     const { ini, fim } = limitesQ(ref);
     const td = today(), ate = fim < td ? fim : td;
     if (ini > td) { S.pontoEstado = "futuro"; return; }
@@ -110,6 +110,7 @@ async function carregarPonto() {
     await carregarMeses(ini, ate);
     const snaps = await Promise.all(lista.map(e => getDocs(query(collection(db, "funcionarios", e.id, "dias"), where("data", ">=", ini), where("data", "<=", ate)))));
     if (ref !== S.ref) return;
+    const comPonto = diasComPonto(snaps.map(s => s.docs.map(d => d.data())));
     lista.forEach((e, i) => {
       const porDia = {}; snaps[i].docs.forEach(d => { const x = d.data(); if ((x.marcacoes || []).length) porDia[x.data] = x; });
       const inicio = e.inicio || (e.criado ? dayKey(new Date(e.criado)) : ini);
@@ -126,7 +127,9 @@ async function carregarPonto() {
           detalhe.push({ dia, min, prev: x.prev.min, tipo: x.prev.tipo, ex50: x.ex50, ex100: x.ex100, deb: atual ? 0 : x.deb, aberto: atual });
         } else {
           const p = previsto(e, dia, S.escalas);
-          if (p.min && dia < td && dia >= inicio) { faltas++; deb += p.min; debFalta += p.min; diasFalta.push(dia); detalhe.push({ dia, min: 0, prev: p.min, tipo: p.tipo, falta: true, deb: p.min }); }
+          // Ninguém bateu ponto no dia: folga geral, não desconta de ninguém.
+          if (p.min && dia < td && dia >= inicio && !comPonto.has(dia)) detalhe.push({ dia, min: 0, prev: 0, tipo: "folga", geral: true, deb: 0 });
+          else if (p.min && dia < td && dia >= inicio) { faltas++; deb += p.min; debFalta += p.min; diasFalta.push(dia); detalhe.push({ dia, min: 0, prev: p.min, tipo: p.tipo, falta: true, deb: p.min }); }
         }
       }
       S.ponto[e.id] = { he50: cent(ex50 / 60), he100: cent(ex100 / 60), deb, debFalta, diasFalta, faltas, dias, detalhe };
@@ -444,7 +447,7 @@ function detalheHorasHTML(p) {
   return `<table class="rel-tab"><thead><tr><th>Dia</th><th class="r">Previsto</th><th class="r">Trabalhado</th><th class="r">Extra 50%</th><th class="r">Extra 100%</th><th class="r">Devendo</th><th>Obs.</th></tr></thead><tbody>
     ${(p.detalhe || []).map(d => `<tr${d.falta ? ' class="falta"' : ""}><td>${diaBr(d.dia)}</td><td class="r">${d.prev ? hm(d.prev) : "folga"}</td><td class="r">${d.falta ? "—" : hm(d.min)}</td>
       <td class="r">${d.ex50 ? hm(d.ex50) : ""}</td><td class="r">${d.ex100 ? hm(d.ex100) : ""}</td><td class="r">${d.deb ? hm(d.deb) : ""}</td>
-      <td>${d.falta ? "Falta" : d.aberto ? "Em andamento" : d.tipo === "feriado" ? "Feriado" : !d.prev ? "Dia de folga" : ""}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">Sem registros de ponto nesta quinzena.</td></tr>`}</tbody></table>`;
+      <td>${d.geral ? "Folga geral" : d.falta ? "Falta" : d.aberto ? "Em andamento" : d.tipo === "feriado" ? "Feriado" : !d.prev ? "Dia de folga" : ""}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">Sem registros de ponto nesta quinzena.</td></tr>`}</tbody></table>`;
 }
 function relatorioHorasHTML(paraImprimir) {
   const l = limitesQ(S.ref);

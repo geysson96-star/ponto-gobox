@@ -5,8 +5,8 @@ import {
   $, esc, pad, dayKey, today, keyToDate, hm, dur, hmm, saldoTxt, fmtDay, longDate, DOWC, DOWL, MES,
   LABEL, SHORT, STATUS, DIAS_PADRAO, derive, isOpen, isStale, minHoje, empStatus, extrasDia, errMsg, toast, notConfigured,
   PADRAO_SEMANA, semanaDe, previsto, mesDe, horasTxt, setRodizio, turnoRodizio, TURNO, agora, agoraMs, sincronizarRelogio,
-  setSemanaA, semanaAB, segundaDe, temTurnos, turnoTxt, minTurno, hmMin, minHm, horaCurta, avisosTurnos, pausaSemVolta, completarEsquecido, horaNoDia
-} from "./common.js?v=turnos2";
+  setSemanaA, semanaAB, segundaDe, temTurnos, turnoTxt, minTurno, hmMin, minHm, horaCurta, avisosTurnos, pausaSemVolta, completarEsquecido, horaNoDia, diasComPonto
+} from "./common.js?v=turnos4";
 
 const root = $("#root");
 const S = { me: null, emps: {}, cfg: {}, users: {}, tab: "agora", unsub: [], rep: { data: null, open: {}, seq: 0 }, escalas: {}, escSubs: {}, escMes: null };
@@ -551,14 +551,16 @@ async function loadRep() {
   const seq = ++S.rep.seq; S.rep.loading = true;
   $("#rep-out").innerHTML = `<div class="empty">Carregando…</div>`;
   try {
+    // Lê a equipe toda, mesmo com um só no filtro: é assim que se sabe se o dia foi de folga geral.
+    const todos = [...new Set([...fids, ...Object.keys(S.emps)])];
     const [snaps] = await Promise.all([
-      Promise.all(fids.map(fid => getDocs(query(collection(db, "funcionarios", fid, "dias"), where("data", ">=", de), where("data", "<=", ate))))),
+      Promise.all(todos.map(fid => getDocs(query(collection(db, "funcionarios", fid, "dias"), where("data", ">=", de), where("data", "<=", ate))))),
       loadMeses(de, ate)
     ]);
     if (seq !== S.rep.seq) return;
     const data = {};
-    fids.forEach((fid, i) => { data[fid] = snaps[i].docs.map(d => d.data()).sort((a, b) => a.data.localeCompare(b.data)); });
-    S.rep.data = { de, ate, fids, data };
+    todos.forEach((fid, i) => { data[fid] = snaps[i].docs.map(d => d.data()).sort((a, b) => a.data.localeCompare(b.data)); });
+    S.rep.data = { de, ate, fids, data, comPonto: diasComPonto(Object.values(data)) };
   } catch (e) { if (seq === S.rep.seq) $("#rep-out").innerHTML = `<div class="empty">${esc(errMsg(e))}</div>`; S.rep.loading = false; return; }
   S.rep.loading = false; renderRep();
 }
@@ -579,7 +581,8 @@ function summarize(fid) {
       rows.push({ dia, d: reg, min, current, ...x });
     } else {
       const p = previsto(e, dia, S.escalas);
-      if (p.min && dia < td && dia >= inicio) { faltas++; deb += p.min; prevTot += p.min; rows.push({ dia, d: null, min: 0, falta: true, prev: p, ex50: 0, ex100: 0, deb: p.min }); }
+      if (p.min && dia < td && dia >= inicio && !R.comPonto.has(dia)) rows.push({ dia, d: null, min: 0, geral: true, prev: p, ex50: 0, ex100: 0, deb: 0 });
+      else if (p.min && dia < td && dia >= inicio) { faltas++; deb += p.min; prevTot += p.min; rows.push({ dia, d: null, min: 0, falta: true, prev: p, ex50: 0, ex100: 0, deb: p.min }); }
     }
   }
   return { rows, tot, inc, dias: diasTrab, faltas, prevTot, ex50, ex100, deb, saldo: ex50 + ex100 - deb };
@@ -598,7 +601,9 @@ function renderRep() {
   <table style="margin-top:14px"><thead><tr><th>Funcionário</th><th class="r">Dias</th><th class="r">Previstas</th><th class="r">Horas</th><th class="r">Extras 50%</th><th class="r">Extras 100%</th><th class="r">Devidas</th><th class="r">Banco</th><th>Pendências</th></tr></thead><tbody>${sums.map(s => {
     const e = S.emps[s.f], open = !!S.rep.open[s.f];
     const det = !open ? "" : `<tr class="detail"><td colspan="9"><div class="detail-in"><div class="table-wrap"><table><thead><tr><th>Data</th><th>Marcações</th><th class="r">Previsto</th><th class="r">Horas</th><th class="r">Extra</th><th class="r">Devida</th><th></th></tr></thead><tbody>${
-      s.rows.length ? s.rows.map(r => r.falta ? `<tr><td class="num" style="white-space:nowrap">${fmtDay(r.dia)}</td>
+      s.rows.length ? s.rows.map(r => r.geral ? `<tr><td class="num" style="white-space:nowrap">${fmtDay(r.dia)}</td>
+        <td colspan="5"><span class="tag ed">Folga geral</span> <span class="muted" style="font-size:12.5px">ninguém bateu ponto; não desconta</span></td>
+        <td class="r" style="white-space:nowrap"><button class="btn sm" data-act="day-new" data-fid="${esc(s.f)}" data-dia="${esc(r.dia)}">Lançar</button></td></tr>` : r.falta ? `<tr><td class="num" style="white-space:nowrap">${fmtDay(r.dia)}</td>
         <td><span class="tag inc">Falta</span> <span class="muted" style="font-size:12.5px">sem registro de ponto</span></td>
         <td class="r num">${horasTxt(r.prev.min)}</td><td class="r num">0h00</td><td class="r num"><span class="muted">—</span></td>
         <td class="r num"><span class="pos">−${dur(r.deb)}</span></td>
@@ -633,7 +638,7 @@ async function exportCsv() {
     s.rows.forEach(r => {
       const m = r.d ? (r.d.marcacoes || []) : [];
       const ent = m.find(x => x.t === "entrada"), sai = [...m].reverse().find(x => x.t === "saida");
-      const sit = r.falta ? "Falta" : [r.d.incompleto ? "Sem saída" : "", r.current ? "Em andamento" : "", r.d.editado ? "Ajustado" : "", r.prev.min ? "" : (r.prev.tipo === "feriado" ? "Feriado" : "Folga")].filter(Boolean).join(", ");
+      const sit = r.geral ? "Folga geral" : r.falta ? "Falta" : [r.d.incompleto ? "Sem saída" : "", r.current ? "Em andamento" : "", r.d.editado ? "Ajustado" : "", r.prev.min ? "" : (r.prev.tipo === "feriado" ? "Feriado" : "Folga")].filter(Boolean).join(", ");
       const dt = keyToDate(r.dia);
       lines.push([e.codigo || "", e.nome, e.cargo || "", `${pad(dt.getDate())}/${pad(dt.getMonth() + 1)}/${dt.getFullYear()}`, DOWL[dt.getDay()],
         ent ? hm(ent.ts) : "", sai ? hm(sai.ts) : "", m.map(x => `${SHORT[x.t]} ${hm(x.ts)}`).join(" | "),
