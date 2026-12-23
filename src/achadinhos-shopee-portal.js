@@ -36,11 +36,18 @@ async function buscarShopeePortal({ jaTem = () => false, paginas = 4, porPagina 
     if (!p) { p = await ctx.newPage(); nova = true; await p.goto(BASE + '/dashboard', { waitUntil: 'domcontentloaded', timeout: 45_000 }).catch(() => {}); }
     const itens = [];
     for (let i = 0; i < paginas; i += 1) {
-      const j = await p.evaluate(async ({ off, lim }) => {
-        const r = await fetch(`/api/v3/offer/product/list?list_type=0&sort_type=1&page_offset=${off}&page_limit=${lim}`, { credentials: 'include' });
-        return r.ok ? r.json() : { erro: r.status };
-      }, { off: i * porPagina, lim: porPagina });
-      if (j.erro || j.code !== 0) throw Object.assign(new Error('Shopee: a conta de afiliado saiu no S23 (ou o portal recusou). Entre de novo pelo VNC.'), { desconectada: true });
+      // A página ainda pode estar trocando de endereço ou renovando o acesso: espera e tenta de novo antes de dizer que saiu da conta.
+      let j = null;
+      for (let vez = 0; vez < 3; vez += 1) {
+        if ((nova && i === 0 && vez === 0) || vez) await p.waitForTimeout(vez ? 6000 : 4000);
+        j = await p.evaluate(async ({ off, lim }) => {
+          const r = await fetch(`/api/v3/offer/product/list?list_type=0&sort_type=1&page_offset=${off}&page_limit=${lim}`, { credentials: 'include' });
+          return r.ok ? r.json() : { erro: r.status };
+        }, { off: i * porPagina, lim: porPagina }).catch((e) => ({ erro: e.message }));
+        if (!j.erro && j.code === 0) break;
+      }
+      if (/login|verify|captcha/i.test(p.url())) throw Object.assign(new Error('Shopee: a conta de afiliado saiu no S23. Na central do servidor, abra o navegador e entre de novo.'), { desconectada: true });
+      if (j.erro || j.code !== 0) throw Object.assign(new Error(`Shopee: o portal de afiliado não respondeu à busca (${String(j.erro || j.code).slice(0, 80)}).`), { passageiro: true });
       itens.push(...(j.data.list || []));
       if (!j.data.has_more) break;
     }
