@@ -330,15 +330,18 @@ async function buscarAmazonOfertas(db, opcoes = {}) {
 }
 
 // Shopee pelo portal de afiliados (sem a Open API), com o navegador do S23 logado.
-async function buscarShopeePeloPortal(db, opcoes = {}) {
-  garantir(db);
+// Quando a Shopee pede verificação ("tráfego incomum"), insistir pode custar a conta de afiliado: para por 1 dia (3 dias se repetir).
+const PAUSA_SHOPEE = 24 * 3600_000;
+async function buscarShopeePeloPortal(db, opcoes = {}, agora = Date.now()) {
+  garantir(db); const pausa = ler(db, 'shopeePausa', null); if (pausa && pausa.ate > agora) return { novas: 0, pausada: true };
   const jaTem = (chave) => Boolean(db.prepare('SELECT 1 FROM ach_ofertas WHERE chave = ?').get(chave));
   try {
     const r0 = await require('./achadinhos-shopee-portal').buscarShopeePortal({ jaTem, ...opcoes });
-    const r = adicionar(db, r0.ofertas, 'shopee-portal');
+    const r = adicionar(db, r0.ofertas, 'shopee-portal'); if (pausa) gravar(db, 'shopeePausa', null);
     gravar(db, 'shopeePortalBusca', { em: new Date().toISOString(), vistas: r0.vistas, ...r });
     return r;
   } catch (e) {
+    if (e.desconectada) gravar(db, 'shopeePausa', { ate: agora + (pausa ? 3 : 1) * PAUSA_SHOPEE });
     gravar(db, 'shopeePortalBusca', { em: new Date().toISOString(), erro: e.message });
     throw e;
   }
@@ -353,7 +356,7 @@ function iniciar({ db, dataDir, intervaloShopeeMin = 180, intervaloMlMin = 90 } 
   };
   const buscaShopeePortal = async () => {
     const h = horaLocal(Date.now()); if (h < 6 || h >= 22 || credShopee()) return; // com a Open API, ela é usada
-    try { const r = await buscarShopeePeloPortal(db); console.log(`[achadinhos] Shopee (portal): ${r.novas} nova(s)`); } catch (e) { console.error('[achadinhos] Shopee (portal)', e.message); }
+    try { const r = await buscarShopeePeloPortal(db); if (!r.pausada) console.log(`[achadinhos] Shopee (portal): ${r.novas} nova(s)`); } catch (e) { console.error('[achadinhos] Shopee (portal)', e.message); }
   };
   const buscaAmazon = async () => {
     const h = horaLocal(Date.now()); if (h < 6 || h >= 22) return;

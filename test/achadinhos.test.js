@@ -50,3 +50,10 @@ test('achadinhos: só entra e só sai link de afiliado que paga', () => {
   assert.equal(a.linkDeAfiliado('https://shopee.com.br/produto-i.1.2'), false);
   assert.equal(a.linkDeAfiliado('https://www.mercadolivre.com.br/p/MLB123'), false);
 });
+
+test('Shopee pediu verificação de tráfego: o robô para por 1 dia em vez de insistir', async () => {
+  const db = require('../src/db').openDb(':memory:'); let vezes = 0; const pagina = { url: () => 'https://shopee.com.br/verify/traffic', goto: async () => {}, waitForTimeout: async () => {}, evaluate: async () => ({ erro: 'x' }), close: async () => {} };
+  const abrirNavegador = async () => { vezes += 1; return { contexts: () => [{ pages: () => [], newPage: async () => pagina }], close: async () => {} }; };
+  await assert.rejects(ach.buscarShopeePeloPortal(db, { abrirNavegador }, 1e12), /barrou o robô/); assert.deepEqual(await ach.buscarShopeePeloPortal(db, { abrirNavegador }, 1e12 + 23 * 3600e3), { novas: 0, pausada: true }); assert.equal(vezes, 1);
+  await assert.rejects(ach.buscarShopeePeloPortal(db, { abrirNavegador }, 1e12 + 25 * 3600e3)); assert.equal((await ach.buscarShopeePeloPortal(db, { abrirNavegador }, 1e12 + 90 * 3600e3)).pausada, true);
+});
