@@ -4,7 +4,8 @@ import {
   doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, writeBatch, batchDay, deleteField,
   $, esc, pad, dayKey, today, keyToDate, hm, dur, hmm, saldoTxt, fmtDay, longDate, DOWC, DOWL, MES,
   LABEL, SHORT, STATUS, DIAS_PADRAO, derive, isOpen, isStale, minHoje, empStatus, extrasDia, errMsg, toast, notConfigured,
-  PADRAO_SEMANA, semanaDe, previsto, mesDe, horasTxt, setRodizio, turnoRodizio, TURNO, agora, agoraMs, sincronizarRelogio
+  PADRAO_SEMANA, semanaDe, previsto, mesDe, horasTxt, setRodizio, turnoRodizio, TURNO, agora, agoraMs, sincronizarRelogio,
+  setSemanaA, semanaAB, segundaDe, temTurnos, turnoTxt, minTurno, hmMin, minHm, horaCurta, avisosTurnos, pausaSemVolta
 } from "./common.js?v=__V__";
 
 const root = $("#root");
@@ -20,6 +21,12 @@ async function loadMeses(de, ate) {
   await Promise.all(meses.filter(m => !(m in S.escalas)).map(async m => { const s = await getDoc(doc(db, "escala", m)); S.escalas[m] = s.exists() ? s.data() : {}; }));
 }
 const DIAS_SEMANA = [1, 2, 3, 4, 5, 6, 0];
+function semanaTurnosTxt(sem) {
+  const g = [];
+  for (const i of DIAS_SEMANA) { const t = (sem || {})[i], x = t ? turnoTxt({ ini: t.i, fim: t.f }) : ""; const u = g[g.length - 1]; if (u && u.x === x) u.b = i; else g.push({ a: i, b: i, x }); }
+  return g.filter(q => q.x).map(q => (q.a === q.b ? DOWC[q.a] : `${DOWC[q.a]}–${DOWC[q.b]}`) + " " + q.x).join(" · ") || "Sem dias de trabalho";
+}
+const totSemana = sem => Object.values(sem || {}).reduce((a, t) => a + minTurno(t), 0);
 function semanaTxt(e) {
   const w = semanaDe(e), grupos = [];
   for (const i of DIAS_SEMANA) { const g = grupos[grupos.length - 1]; if (g && g.min === w[i]) g.fim = i; else grupos.push({ ini: i, fim: i, min: w[i] }); }
@@ -130,11 +137,12 @@ function renderShell() {
       <button class="btn" data-act="esc-next" aria-label="Próximo mês">›</button>
       <span style="flex:1"></span>
       <span class="esc-leg"><b class="t-m">M</b>Manhã <b class="t-t">T</b>Tarde <i class="c-aj"></i>Ajustado <i class="c-fe"></i>Feriado <i class="c-fo"></i>Folga</span>
-      <button class="btn primary" data-act="rod-open">Rodízio de sábado</button>
+      <button class="btn" data-act="rod-open">Rodízio de sábado</button>
+      <button class="btn primary" data-act="sem-open">Escala da semana</button>
     </div>
     <div id="rod-box"></div>
     <div class="panel"><div class="table-wrap" id="esc-out"></div></div>
-    <p class="muted" style="font-size:13px;margin:10px 2px 0">Clique num dia para mudar as horas de um funcionário. Clique no número do dia no topo para aplicar a todos (por exemplo, um feriado). Os dias sem ajuste seguem a jornada padrão de cada funcionário, definida na aba Equipe.</p>
+    <p class="muted" style="font-size:13px;margin:10px 2px 0">Clique num dia para mudar o horário, dar folga ou trocar com um colega. Clique no número do dia no topo para aplicar a todos (por exemplo, um feriado). Os dias sem ajuste seguem os horários de cada funcionário, em Equipe › Horários.</p>
   </section>
   <section id="tab-equipe" hidden>
     <div class="toolbar"><span class="muted" id="eq-count"></span><span style="flex:1"></span><button class="btn primary" data-act="emp-new">Adicionar funcionário</button></div>
@@ -167,7 +175,7 @@ function startData() {
   S.unsub.push(onSnapshot(collection(db, "funcionarios"), snap => {
     const o = {}; snap.forEach(d => { o[d.id] = { id: d.id, ...d.data() }; }); S.emps = o; refresh();
   }, e => toast(errMsg(e), true)));
-  S.unsub.push(onSnapshot(doc(db, "config", "geral"), s => { S.cfg = s.exists() ? s.data() : {}; setRodizio(S.cfg.rodizio); refresh(); }, () => {}));
+  S.unsub.push(onSnapshot(doc(db, "config", "geral"), s => { S.cfg = s.exists() ? s.data() : {}; setRodizio(S.cfg.rodizio); setSemanaA(S.cfg.semanaA); refresh(); }, () => {}));
   S.unsub.push(onSnapshot(collection(db, "usuarios"), snap => {
     const o = {}; snap.forEach(d => { o[d.id] = { id: d.id, ...d.data() }; }); S.users = o; if (S.tab === "acessos") renderAcessos();
   }, () => {}));
@@ -221,7 +229,7 @@ function renderAgora() {
         <td>${marcs.length ? `<div class="chips">${marcs.map(y => `<span class="chip t-${y.t}">${SHORT[y.t]} <b>${hm(y.ts)}</b></span>`).join("")}</div>` : `<span class="muted">—</span>`}</td>
         <td class="r num" data-live="${esc(e.id)}">${dur(m)}</td>
         <td class="r num">${ex > 0 ? `<b class="neg">+${dur(ex)}</b> <span class="muted" style="font-size:12px">${x.ex100 ? "100%" : "50%"}</span>` : `<span class="muted">—</span>`}</td>
-        <td class="hide-sm"><div class="bar ${m > jm ? "over" : ""}"><i style="width:${pct.toFixed(1)}%"></i></div><div class="muted num" style="font-size:12px;margin-top:3px">${jm ? "de " + dur(jm) : (pv.tipo === "feriado" ? "feriado" : "folga hoje")}</div></td></tr>`;
+        <td class="hide-sm"><div class="bar ${m > jm ? "over" : ""}"><i style="width:${pct.toFixed(1)}%"></i></div><div class="muted num" style="font-size:12px;margin-top:3px">${pv.ini ? turnoTxt(pv) : jm ? "de " + dur(jm) : (pv.tipo === "feriado" ? "feriado" : "folga hoje")}</div></td></tr>`;
     }).join("")}</tbody></table>`;
   const feed = [];
   list.forEach(e => { if (e.dia === td) (e.hoje || []).forEach(y => feed.push({ ...y, nome: e.nome })); });
@@ -240,8 +248,8 @@ function renderEquipe() {
       <div class="row"><h3>${esc(e.nome)}</h3>${e.ativo === false ? `<span class="tag ed">Desativado</span>` : `<span class="pill ${empStatus(e)}">${STATUS[empStatus(e)]}</span>`}</div>
       <div class="codebox"><span class="muted">Código</span> <b class="num">${esc(e.codigo || "—")}</b></div>
       <div class="muted">${esc(e.cargo || "Sem cargo")}</div>
-      <div class="muted" style="font-size:13px">${esc(semanaTxt(e))}</div>
-      <div class="row"><button class="btn sm" data-act="emp-edit" data-fid="${esc(e.id)}">Editar</button><button class="btn sm ghost" data-act="emp-hist" data-fid="${esc(e.id)}">Ver histórico</button><span style="flex:1"></span><button class="btn sm danger" data-act="emp-del" data-fid="${esc(e.id)}">Excluir</button></div>
+      ${e.turnos && e.turnos.A ? `<div class="turnos-txt">${e.turnos.B ? "<b>Semana A</b> " : ""}${esc(semanaTurnosTxt(e.turnos.A))} <span class="muted">${horasTxt(totSemana(e.turnos.A))}</span>${e.turnos.B ? `<br><b>Semana B</b> ${esc(semanaTurnosTxt(e.turnos.B))} <span class="muted">${horasTxt(totSemana(e.turnos.B))}</span>` : ""}${e.turnos.desde > today() ? `<br><span class="tag ed">Começa em ${fmtDay(e.turnos.desde)}</span>` : ""}</div>` : `<div class="muted" style="font-size:13px">${esc(semanaTxt(e))}</div>`}
+      <div class="row"><button class="btn sm primary" data-act="tur-open" data-fid="${esc(e.id)}">Horários</button><button class="btn sm" data-act="emp-edit" data-fid="${esc(e.id)}">Editar</button><button class="btn sm ghost" data-act="emp-hist" data-fid="${esc(e.id)}">Ver histórico</button><span style="flex:1"></span><button class="btn sm danger" data-act="emp-del" data-fid="${esc(e.id)}">Excluir</button></div>
     </div>`).join("")
     : `<div class="card"><h3>Comece pela equipe</h3><p class="muted" style="margin:0">Cadastre cada funcionário. Ele recebe um código de 4 números e usa esse código para bater o ponto no celular.</p><div><button class="btn primary" data-act="emp-new">Adicionar funcionário</button></div></div>`;
 }
@@ -259,7 +267,10 @@ function empForm(fid) {
     <label class="field">Nome<input id="f-nome" maxlength="60" value="${esc(e?.nome || "")}" autocomplete="off"></label>
     <label class="field">Cargo<input id="f-cargo" maxlength="40" value="${esc(e?.cargo || "")}" placeholder="Ex.: Conferente"></label>
     <label class="field">Código do funcionário (4 números, usado no celular)<input id="f-cod" class="num" inputmode="numeric" maxlength="4" autocomplete="off" value="${esc(e?.codigo || codigoLivre())}"></label>
-    <fieldset class="field" style="border:0;padding:0;margin:0"><legend style="margin-bottom:6px">Jornada padrão (horas por dia; 0 = folga)</legend>
+    ${e && e.turnos && e.turnos.A ? `<p class="muted" style="margin:0">Os dias e horários ficam em <button type="button" class="linkbtn" data-act="tur-open" data-fid="${esc(e.id)}">Horários</button>.</p>` : ""}
+    ${e ? "" : `<label class="field">Período<select id="f-periodo"><option value="integral">Integral (8 horas)</option><option value="meio">Meio período</option></select></label>
+    <p class="muted" style="margin:0;font-size:13px">Depois de salvar, a tela de horários abre para você ajustar os dias, as entradas e as saídas.</p>`}
+    <fieldset class="field" style="border:0;padding:0;margin:0" ${!e || (e.turnos && e.turnos.A) ? "hidden" : ""}><legend style="margin-bottom:6px">Jornada padrão (horas por dia; 0 = folga)</legend>
       <div class="weekgrid">${DIAS_SEMANA.map(i => `<label><span>${DOWC[i]}</span><input type="number" min="0" max="16" step="0.5" data-wd="${i}" value="${(semana[i] || 0) / 60}"></label>`).join("")}</div>
       <span class="muted" style="font-size:12.5px;font-weight:400;margin-top:4px">Sábados alternados e folgas específicas você ajusta na aba Escala.</span></fieldset>
     ${e ? `<label class="check"><input type="checkbox" id="f-ativo" ${e.ativo !== false ? "checked" : ""}> Ativo (consegue bater ponto)</label>` : ""}
@@ -281,9 +292,85 @@ async function empSave(fid, btn) {
   btn.disabled = true;
   try {
     if (fid) { const ativo = $("#f-ativo").checked, b = writeBatch(db); b.update(empRef(fid), { nome, cargo, jornadaSemana, codigo, ativo }); if (!ativo) tirarDoRodizio(b, fid); await b.commit(); }
-    else await setDoc(doc(collection(db, "funcionarios")), { nome, cargo, jornadaSemana, codigo, ativo: true, status: "fora", criado: Date.now(), inicio: today() });
+    else {
+      const meio = $("#f-periodo") && $("#f-periodo").value === "meio", novo = doc(collection(db, "funcionarios")), T = { ...(meio ? TUR_PRE.meio : TUR_PRE.fecha) };
+      const A = {}; [1, 2, 3, 4, 5].forEach(d => { A[d] = { ...T }; });
+      const js = {}; for (let i = 0; i < 7; i++) js[i] = minTurno(A[i]);
+      await setDoc(novo, { nome, cargo, jornadaSemana: js, turnos: { desde: today(), A, B: null }, codigo, ativo: true, status: "fora", criado: Date.now(), inicio: today() });
+      S.emps[novo.id] = S.emps[novo.id] || { id: novo.id, nome, cargo, codigo, jornadaSemana: js, turnos: { desde: today(), A, B: null }, ativo: true, status: "fora" };
+      toast(`${nome} foi adicionado com o código ${codigo}`); turnosForm(novo.id); return;
+    }
     closeModal(); toast(fid ? "Funcionário atualizado" : `${nome} foi adicionado com o código ${codigo}`);
   } catch (e) { btn.disabled = false; err.textContent = errMsg(e); }
+}
+
+/* ---------- Horários (turnos com entrada, saída e intervalo) ---------- */
+const TUR_PRE = { abre: { i: "08:00", f: "17:00", pi: "12:00", p: 60 }, fecha: { i: "10:00", f: "19:00", pi: "14:00", p: 60 }, meio: { i: "13:00", f: "19:00", pi: "16:00", p: 15 } };
+const proxSegunda = () => { const d = keyToDate(segundaDe(today())); return dayKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7)); };
+function turnosForm(fid) {
+  const e = S.emps[fid]; if (!e) return;
+  let A = e.turnos && e.turnos.A ? JSON.parse(JSON.stringify(e.turnos.A)) : null, B = e.turnos && e.turnos.B ? JSON.parse(JSON.stringify(e.turnos.B)) : null;
+  if (!A) { A = {}; const w = semanaDe(e); for (const d of DIAS_SEMANA) if (w[d]) { const t = { ...(w[d] <= 360 ? TUR_PRE.meio : TUR_PRE.fecha) }; t.f = minHm(hmMin(t.i) + w[d] + t.p); A[d] = t; } }
+  S.tur = { fid, sem: "A", A, B, desde: (e.turnos && e.turnos.desde) || proxSegunda(), ancora: S.cfg.semanaA || proxSegunda(), nova: !(e.turnos && e.turnos.A) };
+  openModal(`<h2>Horários de ${esc(e.nome)}</h2>
+    <div class="grid2">
+      <label class="field">Vale a partir de<input type="date" id="tur-desde" value="${S.tur.desde}"></label>
+      <label class="field">Repetição<select id="tur-rep"><option value="1">Toda semana igual</option><option value="2" ${B ? "selected" : ""}>Semanas A e B se alternam</option></select></label>
+    </div>
+    <div id="tur-ab"></div>
+    <div id="tur-corpo"></div>
+    <div class="form-err" id="tur-err" role="alert"></div>
+    <div class="foot">${S.tur.nova ? "" : `<button class="btn ghost" data-act="tur-del" data-fid="${esc(fid)}">Tirar horários</button>`}<button class="btn" data-act="modal-close">Cancelar</button><button class="btn primary" data-act="tur-save">Salvar horários</button></div>`);
+  $("#modal-root .dialog").classList.add("larga");
+  $("#tur-rep").addEventListener("change", ev => { turLer(); if (ev.target.value === "2") S.tur.B = S.tur.B || JSON.parse(JSON.stringify(S.tur.A)); else { S.tur.B = null; S.tur.sem = "A"; } turDesenhar(); });
+  $("#tur-corpo").addEventListener("input", () => { turLer(); turTotais(); });
+  $("#tur-corpo").addEventListener("change", ev => { if (ev.target.dataset.tr === "on") { turLer(); turDesenhar(); } });
+  turDesenhar();
+}
+function turDesenhar() {
+  const T = S.tur, sem = T[T.sem];
+  $("#tur-ab").innerHTML = T.B ? `<div class="tur-ab"><div class="seg" role="tablist">${["A", "B"].map(x => `<button type="button" role="tab" data-act="tur-sem" data-sem="${x}" aria-selected="${T.sem === x}">Semana ${x}</button>`).join("")}</div>
+    <label class="field">A semana de<input type="date" id="tur-anc" value="${T.ancora}"></label><span class="muted">é uma semana A (vale para toda a equipe)</span></div>` : "";
+  if (T.B) $("#tur-anc").addEventListener("change", ev => { if (ev.target.value) { T.ancora = segundaDe(ev.target.value); ev.target.value = T.ancora; } });
+  $("#tur-corpo").innerHTML = `<div class="tur-pre"><span class="muted">Preencher os dias marcados:</span><button type="button" class="btn sm" data-act="tur-pre" data-p="abre">Abertura 8h–17h</button><button type="button" class="btn sm" data-act="tur-pre" data-p="fecha">Fechamento 10h–19h</button><button type="button" class="btn sm" data-act="tur-pre" data-p="meio">Meio período 13h–19h</button></div>
+    <div class="tur-tab"><div class="tur-l tur-h"><span>Dia</span><span>Entrada</span><span>Saída</span><span>Intervalo às</span><span>Minutos</span><span class="r">Horas</span></div>
+    ${DIAS_SEMANA.map(d => { const t = sem[d]; return `<div class="tur-l ${t ? "" : "folga"}" data-d="${d}"><label class="check"><input type="checkbox" data-tr="on" ${t ? "checked" : ""}> ${DOWC[d]}</label>${t ? `
+      <input type="time" data-tr="i" value="${t.i}" aria-label="Entrada ${DOWL[d]}"><input type="time" data-tr="f" value="${t.f}" aria-label="Saída ${DOWL[d]}"><input type="time" data-tr="pi" value="${t.pi || ""}" aria-label="Início do intervalo ${DOWL[d]}"><input type="number" data-tr="p" min="0" max="240" step="5" value="${Number(t.p) || 0}" aria-label="Minutos de intervalo ${DOWL[d]}"><b class="r num" data-tr="h">${horasTxt(minTurno(t))}</b>` : `<span class="muted tur-f">Folga</span>`}</div>`; }).join("")}</div>
+    <div id="tur-tot" class="tur-tot"></div>`;
+  turTotais();
+}
+function turLer() {
+  const T = S.tur, sem = {}, ant = T[T.sem];
+  document.querySelectorAll("#tur-corpo .tur-l[data-d]").forEach(l => {
+    const d = l.dataset.d; if (!$("[data-tr=on]", l).checked) return;
+    const v = k => { const x = $(`[data-tr=${k}]`, l); return x ? x.value : null; };
+    sem[d] = v("i") === null ? { ...(Object.values(ant)[0] || TUR_PRE.fecha) } : { i: v("i"), f: v("f"), pi: v("pi") || "", p: Math.max(0, Math.min(240, parseInt(v("p"), 10) || 0)) };
+  });
+  T[T.sem] = sem;
+}
+function turTotais() {
+  const T = S.tur, sem = T[T.sem];
+  document.querySelectorAll("#tur-corpo .tur-l[data-d]").forEach(l => { const h = $("[data-tr=h]", l); if (h) h.textContent = horasTxt(minTurno(sem[l.dataset.d])); });
+  const av = avisosTurnos(sem);
+  $("#tur-tot").innerHTML = `<b>${horasTxt(totSemana(sem))} na semana${T.B ? " " + T.sem : ""}</b>${av.length ? `<ul class="tur-av">${av.map(a => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}`;
+}
+async function turSalvar(btn) {
+  turLer(); const T = S.tur, err = $("#tur-err"); err.textContent = "";
+  const desde = $("#tur-desde").value;
+  if (!desde) return err.textContent = "Escolha a partir de quando vale.";
+  for (const k of ["A", "B"]) {
+    if (!T[k]) continue; const q = T.B ? ` (semana ${k})` : "";
+    if (!Object.keys(T[k]).length) return err.textContent = `Marque pelo menos um dia de trabalho${q}.`;
+    for (const [d, t] of Object.entries(T[k])) { if (!t.i || !t.f) return err.textContent = `Preencha a entrada e a saída de ${DOWL[d]}${q}.`; if (!minTurno(t)) return err.textContent = `O horário de ${DOWL[d]} não fecha${q}. Confira a entrada, a saída e o intervalo.`; if (t.pi && t.p && (hmMin(t.pi) < hmMin(t.i) && hmMin(t.f) > hmMin(t.i))) return err.textContent = `O intervalo de ${DOWL[d]} começa antes da entrada${q}.`; }
+  }
+  btn.disabled = true;
+  try {
+    const e = S.emps[T.fid], b = writeBatch(db);
+    // jornadaSemana continua sendo o que valia antes da data de início (o histórico não muda).
+    b.update(empRef(T.fid), { turnos: { desde, A: T.A, B: T.B || null } });
+    if (T.B && T.ancora !== S.cfg.semanaA) b.set(doc(db, "config", "geral"), { semanaA: T.ancora }, { merge: true });
+    await b.commit(); closeModal(); toast(`Horários de ${e.nome} salvos. Valem a partir de ${fmtDay(desde)}.`); if (S.rep.data) S.rep.data = null;
+  } catch (x) { btn.disabled = false; err.textContent = errMsg(x); }
 }
 
 /* ---------- Excluir funcionário ---------- */
@@ -397,6 +484,12 @@ function cfgForm() {
     <label class="field">Nome que aparece no celular<input id="c-nome" maxlength="50" value="${esc(S.cfg.nome || "")}" placeholder="Ponto"></label>
     <label class="field">Tolerância diária para hora extra e atraso (minutos)<input id="c-tol" type="number" min="0" max="60" step="1" value="${tol()}"></label>
     <p class="muted" style="margin:0;font-size:13px">A CLT permite até 10 minutos por dia sem contar como extra ou atraso.</p>
+    <fieldset class="cfg-bloco"><legend>Quando alguém esquece de bater a saída</legend>
+      <label class="check"><input type="checkbox" id="c-sa" ${(S.cfg.saidaAuto || {}).ativo === false ? "" : "checked"}> Lançar sozinho a saída no horário normal da pessoa</label>
+      <label class="field">Esperar quantos minutos depois do horário<input id="c-se" type="number" min="15" max="600" step="15" value="${Number((S.cfg.saidaAuto || {}).esperaMin) || 240}"></label>
+      <p class="muted" style="margin:0;font-size:13px">O dia fica como “Ajustado” e você recebe um aviso. Se a pessoa ainda estiver trabalhando, ela bate a saída normalmente antes desse prazo.</p></fieldset>
+    <fieldset class="cfg-bloco"><legend>Horário de pico da loja</legend>
+      <div class="esc-hora"><label class="field">Das<input type="time" id="c-pi" value="${pico().ini}"></label><label class="field">Às<input type="time" id="c-pf" value="${pico().fim}"></label><label class="field">Mínimo de pessoas<input type="number" id="c-pm" min="0" max="20" value="${pico().min}"></label></div></fieldset>
     <div class="form-err" id="c-err" role="alert"></div>
     <div class="foot"><button class="btn" data-act="modal-close">Cancelar</button><button class="btn primary" data-act="cfg-save">Salvar</button></div>`);
 }
@@ -404,7 +497,7 @@ async function cfgSave(btn) {
   const nome = $("#c-nome").value.trim(), t = parseInt($("#c-tol").value, 10);
   if (!(t >= 0 && t <= 60)) return $("#c-err").textContent = "A tolerância deve ficar entre 0 e 60 minutos.";
   btn.disabled = true;
-  try { await setDoc(doc(db, "config", "geral"), { nome, tolerancia: t }, { merge: true }); closeModal(); toast("Configurações salvas"); }
+  try { await setDoc(doc(db, "config", "geral"), { nome, tolerancia: t, saidaAuto: { ativo: $("#c-sa").checked, esperaMin: Math.max(15, Math.min(600, parseInt($("#c-se").value, 10) || 240)) }, picoIni: $("#c-pi").value || "18:00", picoFim: $("#c-pf").value || "19:00", picoMin: Math.max(0, parseInt($("#c-pm").value, 10) || 0) }, { merge: true }); closeModal(); toast("Configurações salvas"); }
   catch (e) { btn.disabled = false; $("#c-err").textContent = errMsg(e); }
 }
 
@@ -482,12 +575,12 @@ function renderRep() {
         <td class="r" style="white-space:nowrap"><button class="btn sm" data-act="esc-folga" data-fid="${esc(s.f)}" data-dia="${esc(r.dia)}">Abonar</button> <button class="btn sm" data-act="day-new" data-fid="${esc(s.f)}" data-dia="${esc(r.dia)}">Lançar</button></td></tr>`
       : `<tr><td class="num" style="white-space:nowrap">${fmtDay(r.d.data)}${r.prev.min ? "" : ` <span class="tag ed">${r.prev.tipo === "feriado" ? "feriado" : "folga"}</span>`}</td>
         <td><div class="chips">${(r.d.marcacoes || []).map(y => `<span class="chip t-${y.t}">${SHORT[y.t]} <b>${hm(y.ts)}</b></span>`).join("")}
-          ${r.d.incompleto ? `<span class="tag inc">Sem saída</span>` : ""}${r.current ? `<span class="tag live">Em andamento</span>` : ""}${r.d.editado ? `<span class="tag ed">Ajustado</span>` : ""}</div></td>
-        <td class="r num">${r.prev.min ? horasTxt(r.prev.min) : "—"}</td>
+          ${r.d.incompleto ? `<span class="tag inc">Sem saída</span>` : ""}${r.current ? `<span class="tag live">Em andamento</span>` : ""}${r.d.editado ? `<span class="tag ed">Ajustado</span>` : ""}${pausaSemVolta(r.d.marcacoes) ? `<span class="tag inc">Sem volta da pausa</span>` : ""}</div></td>
+        <td class="r num" style="white-space:nowrap">${r.prev.ini ? `${turnoTxt(r.prev)}<div class="muted" style="font-size:12px">${horasTxt(r.prev.min)}</div>` : r.prev.min ? horasTxt(r.prev.min) : "—"}</td>
         <td class="r num">${dur(r.min)}</td>
         <td class="r num">${r.ex50 + r.ex100 > 0 ? `<b class="neg">+${dur(r.ex50 + r.ex100)}</b> <span class="muted" style="font-size:12px">${r.ex100 ? "100%" : "50%"}</span>` : `<span class="muted">—</span>`}</td>
         <td class="r num">${r.deb > 0 ? `<span class="pos">−${dur(r.deb)}</span>` : `<span class="muted">—</span>`}</td>
-        <td class="r"><button class="btn sm" data-act="day-edit" data-fid="${esc(s.f)}" data-dia="${esc(r.d.data)}">Ajustar</button></td></tr>`).join("")
+        <td class="r" style="white-space:nowrap">${pausaSemVolta(r.d.marcacoes) ? `<button class="btn sm primary" data-act="fix-pausa" data-fid="${esc(s.f)}" data-dia="${esc(r.d.data)}">Corrigir pausa</button> ` : ""}${r.d.incompleto && r.prev.fim ? `<button class="btn sm primary" data-act="fix-saida" data-fid="${esc(s.f)}" data-dia="${esc(r.d.data)}">Saída às ${horaCurta(r.prev.fim)}</button> ` : ""}<button class="btn sm" data-act="day-edit" data-fid="${esc(s.f)}" data-dia="${esc(r.d.data)}">Ajustar</button></td></tr>`).join("")
       : `<tr><td colspan="7" class="muted">Sem registros no período.</td></tr>`}</tbody></table></div>
       <div style="margin-top:8px"><button class="btn sm" data-act="day-new" data-fid="${esc(s.f)}">Lançar dia manualmente</button></div></div></td></tr>`;
     return `<tr class="sum ${open ? "open" : ""}" data-act="rep-toggle" data-fid="${esc(s.f)}" tabindex="0">
@@ -540,11 +633,47 @@ function renderEscala() {
       const p = previsto(e, d, S.escalas); tot += p.min;
       const w = keyToDate(d).getDay();
       const cls = [p.turno ? "tu-" + p.turno : "", p.ajustado ? "aj" : "", p.tipo === "feriado" ? "fe" : (!p.min ? "fo" : ""), w === 0 || w === 6 ? "fds" : "", d === td ? "hoje" : ""].join(" ");
-      const txt = p.tipo === "feriado" ? "F" : p.turno === "manha" ? "M" : p.turno === "tarde" ? "T" : (p.min ? horasTxt(p.min).replace(/h$/, "") : "–");
-      return `<td class="esc-c ${cls}"><button data-act="esc-cell" data-fid="${esc(e.id)}" data-dia="${d}" title="${esc(e.nome)} · ${fmtDay(d)}: ${p.tipo === "feriado" ? "feriado" : p.min ? horasTxt(p.min) + (p.turno ? " (" + TURNO[p.turno].toLowerCase() + ")" : "") : "folga"}${p.ajustado ? " (ajustado)" : ""}">${txt}</button></td>`;
+      const txt = p.ini ? `<span class="esc-h">${horaCurta(p.ini).replace("h", p.ini.endsWith("00") ? "" : "h")}<br>${horaCurta(p.fim).replace("h", p.fim.endsWith("00") ? "" : "h")}</span>` : p.tipo === "feriado" ? "F" : p.turno === "manha" ? "M" : p.turno === "tarde" ? "T" : (p.min ? horasTxt(p.min).replace(/h$/, "") : "–");
+      return `<td class="esc-c ${cls}"><button data-act="esc-cell" data-fid="${esc(e.id)}" data-dia="${d}" title="${esc(e.nome)} · ${fmtDay(d)}: ${p.tipo === "feriado" ? "feriado" : p.ini ? turnoTxt(p) + ", " + horasTxt(p.min) : p.min ? horasTxt(p.min) + (p.turno ? " (" + TURNO[p.turno].toLowerCase() + ")" : "") : "folga"}${p.ajustado ? " (ajustado)" : ""}">${txt}</button></td>`;
     }).join("");
     return `<tr><td class="esc-nome"><div class="nm">${esc(e.nome)}</div><div class="cg">${esc(e.codigo || "")}</div></td>${cells}<td class="r num"><b>${dur(tot)}</b></td></tr>`;
-  }).join("")}</tbody></table>`;
+  }).join("")}${picoLinha(list, dias)}</tbody></table>`;
+}
+/* Quantas pessoas estão na loja no horário de pico, dia a dia (só conta quem tem horário cadastrado) */
+const pico = () => ({ ini: S.cfg.picoIni || "18:00", fim: S.cfg.picoFim || "19:00", min: Number.isFinite(S.cfg.picoMin) ? S.cfg.picoMin : 2 });
+function picoLinha(list, dias) {
+  if (!list.some(e => e.turnos && e.turnos.A)) return "";
+  const P = pico(), a = hmMin(P.ini), z = hmMin(P.fim);
+  return `<tr class="pico"><td class="esc-nome"><div class="nm">No pico</div><div class="cg">${horaCurta(P.ini)}–${horaCurta(P.fim)}</div></td>${dias.map(d => {
+    const ps = list.map(e => previsto(e, d, S.escalas)); const alguem = ps.some(p => p.ini); if (!alguem) return `<td class="esc-c"></td>`;
+    const aberta = ps.some(p => p.ini && hmMin(p.fim) > a); const n = ps.filter(p => p.ini && hmMin(p.ini) <= a && hmMin(p.fim) >= z).length;
+    return `<td class="esc-c ${aberta && n < P.min ? "falta" : ""}" title="${fmtDay(d)}: ${aberta ? `${n} pessoa(s) no pico` : "loja fecha antes do pico"}"><b>${aberta ? n : "–"}</b></td>`; }).join("")}<td></td></tr>`;
+}
+const semAB = dia => empsSorted().some(e => e.turnos && e.turnos.B && temTurnos(e, dia)) ? semanaAB(dia) : "";
+/* Escala da semana em texto (WhatsApp) e para imprimir */
+function semanaDias(ref) { const d = keyToDate(segundaDe(ref)); return Array.from({ length: 7 }, (_, i) => dayKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() + i))); }
+const prevCurto = p => p.ini ? turnoTxt(p) : p.tipo === "feriado" ? "Feriado" : p.min ? horasTxt(p.min) : "Folga";
+async function semanaForm(ref) {
+  const ds = semanaDias(ref); await loadMeses(ds[0], ds[6]); S.semRef = ds[0]; const ab = semAB(ds[0]), list = empsSorted();
+  openModal(`<h2>Escala da semana${ab ? " " + ab : ""}</h2>
+    <div class="toolbar" style="margin:0"><button class="btn sm" data-act="sem-nav" data-n="-7" aria-label="Semana anterior">‹</button><b>${fmtDay(ds[0])} a ${fmtDay(ds[6])}</b><button class="btn sm" data-act="sem-nav" data-n="7" aria-label="Próxima semana">›</button></div>
+    <div class="table-wrap" id="sem-tab"><table class="sem"><thead><tr><th>Funcionário</th>${ds.map(d => `<th>${DOWC[keyToDate(d).getDay()]} ${Number(d.slice(8))}</th>`).join("")}<th class="r">Horas</th></tr></thead><tbody>${list.map(e => { let t = 0; return `<tr><td><b>${esc(e.nome)}</b></td>${ds.map(d => { const p = previsto(e, d, S.escalas); t += p.min; return `<td class="${p.min ? "" : "muted"}">${prevCurto(p)}</td>`; }).join("")}<td class="r num">${horasTxt(t)}</td></tr>`; }).join("")}</tbody></table></div>
+    <div class="foot"><button class="btn" data-act="modal-close">Fechar</button><button class="btn" data-act="sem-print">Imprimir</button><button class="btn primary" data-act="sem-copy">Copiar para o WhatsApp</button></div>`);
+  $("#modal-root .dialog").classList.add("larga");
+}
+async function semanaCopiar() {
+  const ds = semanaDias(S.semRef), ab = semAB(ds[0]);
+  const t = [`*Escala da semana${ab ? " " + ab : ""}* (${ds[0].slice(8)}/${ds[0].slice(5, 7)} a ${ds[6].slice(8)}/${ds[6].slice(5, 7)})`];
+  for (const e of empsSorted()) { t.push("", `*${e.nome}*`); for (const d of ds) { const p = previsto(e, d, S.escalas); t.push(`${DOWC[keyToDate(d).getDay()]} ${d.slice(8)}: ${prevCurto(p)}${p.pausaIni && p.pausaMin ? ` (intervalo ${horaCurta(p.pausaIni)}, ${p.pausaMin} min)` : ""}`); } }
+  try { await navigator.clipboard.writeText(t.join("\n")); toast("Copiado. É só colar no WhatsApp."); } catch { toast("Não consegui copiar neste navegador.", true); }
+}
+/* Troca o dia de duas pessoas */
+async function escTrocar(fid, dia, outro, el) {
+  const val = p => p.tipo === "feriado" ? { tipo: "feriado", min: 0 } : p.min ? { tipo: "trabalho", min: p.min, ...(p.ini ? { i: p.ini, f: p.fim, p: p.pausaMin, pi: p.pausaIni || "" } : {}) } : { tipo: "folga", min: 0 };
+  const a = previsto(S.emps[fid], dia, S.escalas), b = previsto(S.emps[outro], dia, S.escalas);
+  el.disabled = true;
+  try { await escSalvar([fid], dia, val(b)); await escSalvar([outro], dia, val(a)); closeModal(); toast(`${S.emps[fid].nome} e ${S.emps[outro].nome} trocaram em ${fmtDay(dia)}`); if (S.rep.data) renderRep(); }
+  catch (x) { el.disabled = false; $("#esc-err").textContent = errMsg(x); }
 }
 function escForm(fid, dia) {
   const e = fid ? S.emps[fid] : null;
@@ -552,20 +681,17 @@ function escForm(fid, dia) {
   const padrao = e ? semanaDe(e)[keyToDate(dia).getDay()] : null;
   const opt = (label, tipo, min, extra = "") => `<button class="btn esc-opt" data-act="esc-set" data-tipo="${tipo}" data-min="${min}" data-fid="${esc(fid || "")}" data-dia="${dia}">${label}${extra}</button>`;
   openModal(`<h2>${e ? esc(e.nome) : "Todos os funcionários"}</h2>
-    <div class="muted" style="text-transform:capitalize">${DOWL[keyToDate(dia).getDay()]}, ${Number(dia.slice(8))} de ${MES[Number(dia.slice(5, 7)) - 1]}${p ? ` · hoje na escala: ${p.tipo === "feriado" ? "feriado" : p.min ? horasTxt(p.min) : "folga"}` : ""}</div>
+    <div class="muted" style="text-transform:capitalize">${DOWL[keyToDate(dia).getDay()]}, ${Number(dia.slice(8))} de ${MES[Number(dia.slice(5, 7)) - 1]}${p ? ` · na escala: ${prevCurto(p).toLowerCase()}${p.semana ? `, semana ${p.semana}` : ""}` : ""}</div>
+    <div class="esc-hora"><label class="field">Entrada<input type="time" id="esc-i" value="${p && p.ini || "10:00"}"></label><label class="field">Saída<input type="time" id="esc-f" value="${p && p.fim || "19:00"}"></label><label class="field">Intervalo às<input type="time" id="esc-pi" value="${p && p.pausaIni || "14:00"}"></label><label class="field">Minutos<input type="number" id="esc-p" min="0" max="240" step="5" value="${p && p.ini ? p.pausaMin : 60}"></label>
+      <button class="btn primary" data-act="esc-set" data-tipo="horario" data-fid="${esc(fid || "")}" data-dia="${dia}">Usar este horário</button></div>
+    ${e && empsSorted().length > 1 ? `<div class="grid2" style="align-items:end"><label class="field">Trocar este dia com<select id="esc-com">${empsSorted().filter(x => x.id !== fid).map(x => `<option value="${esc(x.id)}">${esc(x.nome)} (${prevCurto(previsto(x, dia, S.escalas)).toLowerCase()})</option>`).join("")}</select></label><button class="btn" data-act="esc-troca" data-fid="${esc(fid)}" data-dia="${dia}">Trocar</button></div>` : ""}
     <div class="esc-opts">
-      ${opt("Trabalha 8h", "trabalho", 480)}
-      ${opt("Trabalha 4h", "trabalho", 240)}
       ${opt("Folga", "folga", 0)}
       ${opt("Feriado", "feriado", 0, ` <span class="muted" style="font-size:12px">extra 100%</span>`)}
     </div>
-    <div class="grid2" style="align-items:end">
-      <label class="field">Outra quantidade de horas<input id="esc-h" type="number" min="0.5" max="16" step="0.5" placeholder="Ex.: 6"></label>
-      <button class="btn" data-act="esc-set" data-tipo="outro" data-fid="${esc(fid || "")}" data-dia="${dia}">Aplicar horas</button>
-    </div>
     <div class="form-err" id="esc-err" role="alert"></div>
     <div class="foot">
-      <button class="btn ghost" data-act="esc-set" data-tipo="padrao" data-fid="${esc(fid || "")}" data-dia="${dia}">Voltar ao padrão${e ? ` (${padrao ? horasTxt(padrao) : "folga"})` : ""}</button>
+      <button class="btn ghost" data-act="esc-set" data-tipo="padrao" data-fid="${esc(fid || "")}" data-dia="${dia}">Voltar ao padrão</button>
       <button class="btn" data-act="modal-close">Fechar</button>
     </div>`);
 }
@@ -576,7 +702,7 @@ async function escSalvar(fids, dia, val) {
     const patch = {}; fids.forEach(f => { if (atual[f] && atual[f][dd]) patch[`${f}.${dd}`] = deleteField(); });
     if (Object.keys(patch).length) await updateDoc(ref, patch);
   } else {
-    const data = {}; fids.forEach(f => { data[f] = { [dd]: val }; });
+    const data = {}; fids.forEach(f => { data[f] = { [dd]: { i: deleteField(), f: deleteField(), p: deleteField(), pi: deleteField(), ...val } }; });
     await setDoc(ref, data, { merge: true });
   }
   if (!S.escSubs[mes]) { const s = await getDoc(ref); S.escalas[mes] = s.exists() ? s.data() : {}; }
@@ -585,6 +711,10 @@ async function escSet(el) {
   const fid = el.dataset.fid, dia = el.dataset.dia, tipo = el.dataset.tipo;
   let val;
   if (tipo === "padrao") val = null;
+  else if (tipo === "horario") {
+    val = { tipo: "trabalho", i: $("#esc-i").value, f: $("#esc-f").value, pi: $("#esc-pi").value || "", p: Math.max(0, parseInt($("#esc-p").value, 10) || 0) };
+    val.min = minTurno(val); if (!val.i || !val.f || !val.min) return $("#esc-err").textContent = "Confira a entrada, a saída e o intervalo.";
+  }
   else if (tipo === "outro") {
     const h = parseFloat(String($("#esc-h").value).replace(",", "."));
     if (!(h > 0 && h <= 16)) return $("#esc-err").textContent = "Informe entre 0,5 e 16 horas.";
@@ -603,6 +733,7 @@ function renderRodBox(mes) {
   const box = $("#rod-box"); if (!box) return;
   const r = S.cfg.rodizio;
   if (!r || !r.ativo) { box.innerHTML = ""; return; }
+  if (r.ordem.filter(f => S.emps[f] && S.emps[f].ativo !== false).every(f => temTurnos(S.emps[f], `${mes}-01`))) { box.innerHTML = ""; return; } // todos já têm horário próprio, inclusive no sábado
   const sabs = sabadosDoMes(mes), nomes = r.ordem.map(f => S.emps[f]).filter(Boolean);
   const horas = {}; nomes.forEach(e => horas[e.id] = 0);
   box.innerHTML = `<div class="rod-box"><div class="rod-h"><b>Rodízio de sábado ativo</b><span class="muted">manhã ${horasTxt(r.manhaMin)} · tarde ${horasTxt(r.tardeMin)} · desde ${fmtDay(r.inicio)}</span></div>
@@ -720,6 +851,25 @@ async function daySave(fid, diaArg, btn) {
   } catch (x) { btn.disabled = false; err.textContent = errMsg(x); }
 }
 
+/* Correções de um toque: volta da pausa esquecida e saída no horário normal */
+async function corrigirDia(fid, dia, tipo, btn) {
+  const e = S.emps[fid], d = (S.rep.data?.data[fid] || []).find(x => x.data === dia); if (!d) return;
+  const p = previsto(e, dia, S.escalas), marc = [...d.marcacoes];
+  if (tipo === "pausa") {
+    const f = pausaSemVolta(marc); if (!f) return;
+    const volta = Math.min(f.pausa + (p.pausaMin || 60) * 60000, f.saida - 60000);
+    if (!confirm(`${e.nome}, ${fmtDay(dia)}: pausa às ${hm(f.pausa)} e saída às ${hm(f.saida)}, sem a volta.\n\nLançar a volta às ${hm(volta)}?`)) return;
+    marc.push({ t: "retorno", ts: volta, auto: true });
+  } else {
+    const t = keyToDate(dia); t.setHours(0, hmMin(p.fim), 0, 0); let ts = t.getTime(); if (hmMin(p.fim) <= hmMin(p.ini)) ts += 864e5;
+    const ult = Math.max(...marc.map(x => x.ts)); if (ts <= ult) { toast("A última marcação é depois do horário normal. Use Ajustar.", true); return; }
+    if (marc.sort((a, b) => a.ts - b.ts)[marc.length - 1].t === "pausa") marc.push({ t: "retorno", ts: Math.min(ult + (p.pausaMin || 60) * 60000, ts - 60000), auto: true });
+    marc.push({ t: "saida", ts, auto: true });
+  }
+  btn.disabled = true;
+  try { const b = writeBatch(db); batchDay(b, e, dia, marc, { incompleto: false, editado: true }); await b.commit(); toast("Dia corrigido"); await loadRep(); } catch (x) { btn.disabled = false; toast(errMsg(x), true); }
+}
+
 /* ---------- eventos ---------- */
 document.addEventListener("click", async ev => {
   const el = ev.target.closest("[data-act],[data-tab]"); if (!el) return;
@@ -731,6 +881,18 @@ document.addEventListener("click", async ev => {
     case "sair": await signOut(auth); location.reload(); break;
     case "cfg": cfgForm(); break;
     case "cfg-save": cfgSave(el); break;
+    case "tur-open": turnosForm(fid); break;
+    case "tur-sem": turLer(); S.tur.sem = el.dataset.sem; turDesenhar(); break;
+    case "tur-pre": turLer(); for (const d of Object.keys(S.tur[S.tur.sem])) S.tur[S.tur.sem][d] = { ...TUR_PRE[el.dataset.p] }; turDesenhar(); break;
+    case "tur-save": turSalvar(el); break;
+    case "tur-del": if (confirm("Tirar os horários e voltar para a jornada antiga, só em quantidade de horas?")) { try { await updateDoc(empRef(fid), { turnos: deleteField() }); closeModal(); toast("Horários retirados"); } catch (x) { toast(errMsg(x), true); } } break;
+    case "sem-open": semanaForm(S.escMes === mesDe(today()) || !S.escMes ? today() : `${S.escMes}-01`); break;
+    case "sem-nav": { const d = keyToDate(S.semRef); semanaForm(dayKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() + Number(el.dataset.n)))); break; }
+    case "sem-copy": semanaCopiar(); break;
+    case "sem-print": { const w = document.createElement("div"); w.id = "print-area"; w.innerHTML = `<h1>${$("#modal-root h2").textContent}</h1><p>${$("#modal-root .toolbar b").textContent}</p>${$("#sem-tab").innerHTML}`; document.body.append(w); document.body.classList.add("imprimindo"); window.print(); document.body.classList.remove("imprimindo"); w.remove(); break; }
+    case "esc-troca": escTrocar(fid, el.dataset.dia, $("#esc-com").value, el); break;
+    case "fix-pausa": corrigirDia(fid, el.dataset.dia, "pausa", el); break;
+    case "fix-saida": corrigirDia(fid, el.dataset.dia, "saida", el); break;
     case "emp-new": empForm(null); break;
     case "emp-edit": empForm(fid); break;
     case "emp-save": empSave(fid || null, el); break;

@@ -150,10 +150,60 @@ export function turnoRodizio(fid, dia, rod = ROD) {
   return { turno: "folga", min: 0 };
 }
 export const TURNO = { manha: "Manhã", tarde: "Tarde", folga: "Folga" };
+/* ---------- Turnos com horário ----------
+   e.turnos = { desde: "AAAA-MM-DD", A: { "1": { i: "10:00", f: "19:00", pi: "14:00", p: 60 }, ... }, B: {...} ou null }
+   Chave = dia da semana (0 dom … 6 sáb); dia que não aparece = folga. Com B preenchido, as semanas se alternam.
+   config/geral.semanaA = uma segunda-feira de semana A (vale para a equipe toda). */
+let SEM_A = null;
+export const setSemanaA = v => { SEM_A = /^\d{4}-\d{2}-\d{2}$/.test(v || "") ? v : null; };
+export const hmMin = t => { const [h, m] = String(t || "").split(":").map(Number); return Number.isFinite(h) ? h * 60 + (m || 0) : null; };
+export const minHm = n => { n = ((Math.round(n) % 1440) + 1440) % 1440; return `${pad(Math.floor(n / 60))}:${pad(n % 60)}`; };
+export const horaCurta = t => { const n = hmMin(t); return n === null ? "" : `${Math.floor(n / 60)}h${n % 60 ? pad(n % 60) : ""}`; };
+export const segundaDe = dia => { const d = keyToDate(dia), w = (d.getDay() + 6) % 7; return dayKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() - w)); };
+export function semanaAB(dia, ancora = SEM_A) {
+  if (!ancora) return "A";
+  const n = Math.round((keyToDate(segundaDe(dia)) - keyToDate(segundaDe(ancora))) / 6048e5);
+  return ((n % 2) + 2) % 2 ? "B" : "A";
+}
+export function minTurno(t) { if (!t || !t.i || !t.f) return 0; let d = hmMin(t.f) - hmMin(t.i); if (d <= 0) d += 1440; return Math.max(0, d - (Number(t.p) || 0)); }
+export const temTurnos = (e, dia) => !!(e && e.turnos && e.turnos.A && (!dia || !e.turnos.desde || dia >= e.turnos.desde));
+export function turnoDia(e, dia) {
+  if (!temTurnos(e, dia)) return null;
+  const sem = e.turnos.B ? semanaAB(dia) : "A", t = (e.turnos[sem] || {})[keyToDate(dia).getDay()];
+  return { semana: e.turnos.B ? sem : "", ...(t || {}), min: minTurno(t) };
+}
+export const turnoTxt = p => p && p.ini ? `${horaCurta(p.ini)}–${horaCurta(p.fim)}` : "";
+/* Confere um turno/semana e devolve avisos simples (intervalo, jornada do dia, descanso entre dias) */
+export function avisosTurnos(sem) {
+  const av = [], dias = [1, 2, 3, 4, 5, 6, 0]; let tot = 0;
+  dias.forEach((d, k) => {
+    const t = (sem || {})[d]; if (!t) return;
+    const m = minTurno(t), pz = Number(t.p) || 0; tot += m;
+    if (m > 600) av.push(`${DOWC[d]}: mais de 10 horas no dia`);
+    if (m > 360 && pz < 60) av.push(`${DOWC[d]}: acima de 6 horas, o intervalo costuma ser de 1 hora no mínimo`);
+    else if (m > 240 && m <= 360 && pz < 15) av.push(`${DOWC[d]}: entre 4 e 6 horas, o intervalo costuma ser de 15 minutos`);
+    const prox = (sem || {})[dias[k + 1]];
+    if (prox && 1440 - hmMin(t.f) + hmMin(prox.i) < 660) av.push(`${DOWC[d]} para ${DOWC[dias[k + 1]]}: menos de 11 horas de descanso`);
+  });
+  if (tot > 2640) av.push(`A semana passa de 44 horas (${dur(tot)})`);
+  return av;
+}
+/* Pausa marcada e nunca encerrada antes da saída: as horas depois dela se perdem */
+export function pausaSemVolta(marc) {
+  const m = [...(marc || [])].sort((a, b) => a.ts - b.ts);
+  for (let i = 0; i < m.length - 1; i++) if (m[i].t === "pausa" && m[i + 1].t === "saida" && m[i + 1].ts - m[i].ts > 20 * 60000) return { pausa: m[i].ts, saida: m[i + 1].ts };
+  return null;
+}
+
 /* Horas previstas num dia, considerando o ajuste da escala quando existir */
 export function previsto(e, dia, escalas) {
   const ov = escalas && escalas[mesDe(dia)] && escalas[mesDe(dia)][e.id] && escalas[mesDe(dia)][e.id][dia.slice(8)];
-  if (ov && ov.tipo) return { min: ov.tipo === "trabalho" ? (Number(ov.min) || 0) : 0, tipo: ov.tipo, ajustado: true };
+  if (ov && ov.tipo) {
+    const t = ov.tipo === "trabalho" && ov.i && ov.f ? { ini: ov.i, fim: ov.f, pausaMin: Number(ov.p) || 0, pausaIni: ov.pi || "" } : {};
+    return { min: ov.tipo === "trabalho" ? (ov.i && ov.f ? minTurno(ov) : Number(ov.min) || 0) : 0, tipo: ov.tipo, ajustado: true, ...t };
+  }
+  const tn = turnoDia(e, dia);
+  if (tn) return { min: tn.min, tipo: tn.min ? "trabalho" : "folga", ajustado: false, semana: tn.semana, ...(tn.min ? { ini: tn.i, fim: tn.f, pausaMin: Number(tn.p) || 0, pausaIni: tn.pi || "" } : {}) };
   const r = turnoRodizio(e.id, dia);
   if (r) return { min: r.min, tipo: r.min ? "trabalho" : "folga", turno: r.turno, ajustado: false };
   const m = semanaDe(e)[keyToDate(dia).getDay()] || 0;
@@ -174,7 +224,7 @@ export const horasTxt = min => { min = Math.round(min || 0); const h = Math.floo
 
 /* Grava um dia (e atualiza o resumo do funcionário quando é o dia mais recente) numa única operação */
 export function batchDay(b, e, dia, marc, { incompleto = false, editado = false } = {}) {
-  marc = [...marc].sort((a, b2) => a.ts - b2.ts).map(x => ({ t: x.t, ts: x.ts }));
+  marc = [...marc].sort((a, b2) => a.ts - b2.ts).map(x => ({ t: x.t, ts: x.ts, ...(x.auto ? { auto: true } : {}) }));
   const d = derive(marc, { incompleto });
   const now = agoraMs();
   b.set(doc(db, "funcionarios", e.id, "dias", dia), { data: dia, marcacoes: marc, minutos: Math.round(d.closedMin), incompleto, editado, atualizado: now });

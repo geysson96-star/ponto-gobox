@@ -234,3 +234,23 @@ table.esc thead .esc-nome{background:var(--sunk)}
 .del-opt.danger{border-color:var(--red);background:#FFF5F1}
 .btn.danger{color:var(--red);border-color:var(--red)}
 .btn.danger:hover{background:var(--red);color:#fff}
+
+/* Horários, semanas A/B e escala com entrada e saída */
+.dialog.larga{max-width:900px;width:100%}
+.turnos-txt{font-size:13px;line-height:1.6}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}.seg button{border:0;background:none;font:inherit;font-weight:600;padding:8px 16px;border-radius:9px;color:var(--off);min-height:40px}.seg button[aria-selected=true]{background:var(--accent);color:var(--accent-ink)}
+.tur-ab{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end;margin:4px 0}.tur-ab .field{flex:0 0 auto}.tur-ab>span{font-size:13px;padding-bottom:12px}
+.tur-pre{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;margin:6px 0 10px}
+.tur-tab{display:grid;gap:6px}.tur-l{display:grid;grid-template-columns:84px 1fr 1fr 1fr 84px 60px;gap:8px;align-items:center;min-height:44px}.tur-l input[type=time],.tur-l input[type=number]{width:100%;min-width:0;height:42px;padding:0 8px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:15px;background:transparent;color:inherit}
+.tur-h{font-size:12px;color:var(--off);min-height:0}.tur-l.folga{opacity:.75}.tur-f{grid-column:2/-1}.tur-tot{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:15px}.tur-av{margin:6px 0 0;padding-left:18px;font-size:13px;color:#8A4B00;line-height:1.5}
+.esc-hora{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;align-items:end}.esc-hora .btn{grid-column:1/-1}.esc-hora input{min-width:0;width:100%}
+.esc-h{display:inline-block;font-size:11.5px;line-height:1.15;font-weight:600}
+tr.pico td{border-top:2px solid var(--line);background:var(--off-bg)}tr.pico td.falta{background:#FFE3DC;color:#A11600}
+table.sem td,table.sem th{white-space:nowrap;font-size:13.5px;padding:10px 8px}
+.cfg-bloco{border:1px solid var(--line);border-radius:12px;padding:12px;margin:0;display:grid;gap:10px}.cfg-bloco legend{font-weight:600;font-size:14px;padding:0 6px}
+@media(max-width:640px){.tur-l{grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:12px;padding:10px}.tur-l .check{grid-column:1}.tur-l b[data-tr=h]{grid-column:2;grid-row:1;text-align:right}.tur-h{display:none}.tur-l.folga .tur-f{grid-column:2;text-align:right}.esc-hora{grid-template-columns:1fr 1fr}}
+@media print{body.imprimindo>*:not(#print-area){display:none!important}#print-area table{border-collapse:collapse;width:100%}#print-area td,#print-area th{border:1px solid #999;padding:6px;text-align:left;font-size:12px}}
+
+/* Celular: escala dos próximos dias e volta da pausa esquecida */
+.k-sem{border-top:1px solid var(--line);padding-top:10px}.k-sem summary{cursor:pointer;font-weight:500;min-height:36px;display:flex;align-items:center}.k-sem ul{list-style:none;margin:6px 0 0;padding:0}.k-sem li{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:16px}
+.k-outro{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}.k-outro .btn{min-height:46px}

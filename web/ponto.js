@@ -3,7 +3,8 @@ import {
   configured, auth, db, onAuthStateChanged, signInWithEmailAndPassword, signOut,
   doc, collection, getDoc, onSnapshot, writeBatch, batchDay,
   $, esc, pad, dayKey, today, hm, dur, fmtDay, longDate, LABEL, SHORT, STATUS,
-  derive, isOpen, isStale, minHoje, empStatus, errMsg, toast, notConfigured, previsto, mesDe, horasTxt, setRodizio, TURNO, agora, agoraMs, relogio, sincronizarRelogio
+  derive, isOpen, isStale, minHoje, empStatus, errMsg, toast, notConfigured, previsto, mesDe, horasTxt, setRodizio, TURNO, agora, agoraMs, relogio, sincronizarRelogio,
+  setSemanaA, turnoTxt, horaCurta, keyToDate, DOWC
 } from "./common.js?v=__V__";
 
 const root = $("#root");
@@ -32,9 +33,9 @@ else onAuthStateChanged(auth, async user => {
     const o = {}; snap.forEach(d => { o[d.id] = { id: d.id, ...d.data() }; });
     S.emps = o; S.ready = true; renderBody();
   }, () => toast("Não foi possível ler a equipe. Verifique a internet.", true)));
-  S.unsub.push(onSnapshot(doc(db, "config", "geral"), s => { S.cfg = s.exists() ? s.data() : {}; setRodizio(S.cfg.rodizio); renderBody(); const b = $("#k-brand"); if (b) b.textContent = S.cfg.nome || "Ponto"; }, () => {}));
-  const mes = mesDe(today());
-  S.unsub.push(onSnapshot(doc(db, "escala", mes), s => { S.escalas[mes] = s.exists() ? s.data() : {}; renderBody(); }, () => {}));
+  S.unsub.push(onSnapshot(doc(db, "config", "geral"), s => { S.cfg = s.exists() ? s.data() : {}; setRodizio(S.cfg.rodizio); setSemanaA(S.cfg.semanaA); renderBody(); const b = $("#k-brand"); if (b) b.textContent = S.cfg.nome || "Ponto"; }, () => {}));
+  const hj = keyToDate(today());
+  for (const mes of [mesDe(today()), mesDe(dayKey(new Date(hj.getFullYear(), hj.getMonth() + 1, 1)))]) S.unsub.push(onSnapshot(doc(db, "escala", mes), s => { S.escalas[mes] = s.exists() ? s.data() : {}; renderBody(); }, () => {}));
   requestWake();
 });
 
@@ -125,8 +126,23 @@ function renderBody() {
       <div class="k-who"><h2>Olá, ${esc((e.nome || "").split(" ")[0])}</h2><span class="pill ${stale ? "alerta" : st}">${stale ? "Sem saída" : STATUS[st]}</span></div>
       <div class="k-actions">${acts}</div>
       <div class="k-today"><div><div class="muted">Hoje</div>${marcs.length ? `<div class="chips" style="margin-top:4px">${marcs.map(m => `<span class="chip t-${m.t}">${SHORT[m.t]} <b>${hm(m.ts)}</b></span>`).join("")}</div>` : `<div>Nenhum registro ainda</div>`}</div>
-        <div style="text-align:right"><div class="muted">Trabalhado</div><div class="big" data-live="${esc(e.id)}">${dur(minHoje(e))}</div><div class="muted" style="font-size:13px">${(p => p.min ? "jornada hoje " + horasTxt(p.min) + (p.turno ? " (" + TURNO[p.turno].toLowerCase() + ")" : "") : (p.tipo === "feriado" ? "hoje é feriado" : "hoje é folga"))(previsto(e, today(), S.escalas))}</div></div></div>
+        <div style="text-align:right"><div class="muted">Trabalhado</div><div class="big" data-live="${esc(e.id)}">${dur(minHoje(e))}</div><div class="muted" style="font-size:13px">${(p => p.ini ? `hoje ${turnoTxt(p)}${p.pausaIni && p.pausaMin ? `, intervalo ${horaCurta(p.pausaIni)}` : ""}` : p.min ? "jornada hoje " + horasTxt(p.min) + (p.turno ? " (" + TURNO[p.turno].toLowerCase() + ")" : "") : (p.tipo === "feriado" ? "hoje é feriado" : "hoje é folga"))(previsto(e, today(), S.escalas))}</div></div></div>
+      <details class="k-sem"><summary>Minha escala dos próximos dias</summary><ul>${proximosDias(7).map(d => { const p = previsto(e, d, S.escalas); return `<li><span>${d === today() ? "Hoje" : DOWC[keyToDate(d).getDay()] + " " + d.slice(8) + "/" + d.slice(5, 7)}</span><b class="${p.min ? "" : "muted"}">${p.ini ? turnoTxt(p) : p.tipo === "feriado" ? "Feriado" : p.min ? horasTxt(p.min) + (p.turno ? " (" + TURNO[p.turno].toLowerCase() + ")" : "") : "Folga"}</b></li>`; }).join("")}</ul></details>
       <button class="btn ghost" data-act="back">Não sou eu, voltar</button>
+    </div>`;
+    return;
+  }
+  // Saída com a pausa ainda aberta: sem a volta, as horas da tarde se perdem.
+  if (k.screen === "semvolta") {
+    const e = S.emps[k.fid], dis = k.busy ? "disabled" : ""; if (!e) { resetKiosk(); return renderBody(); }
+    b.innerHTML = `<div class="k-card">
+      <div class="k-who"><h2>E a volta da pausa?</h2></div>
+      <p style="margin:0;font-size:17px;line-height:1.45">Você marcou a pausa às <b>${hm(k.pausaTs)}</b> e não marcou a volta. A que horas voltou a trabalhar?</p>
+      <div class="k-actions"><button class="k-act retorno" data-act="volta-ok" ${dis}>Voltei às ${hm(k.voltaTs)}</button></div>
+      <div class="k-outro"><label class="field">Outro horário<input type="time" id="k-volta" value="${hm(k.voltaTs)}"></label><button class="btn" data-act="volta-outro" ${dis}>Usar este</button></div>
+      <div class="k-err" id="k-volta-err" role="alert"></div>
+      <button class="btn ghost" data-act="volta-nao" ${dis}>Não voltei, só vim registrar a saída</button>
+      <button class="btn ghost" data-act="back">Cancelar</button>
     </div>`;
     return;
   }
@@ -140,6 +156,24 @@ function renderBody() {
       ${o.fila ? `<p class="net" style="margin:6px 0 0">Sem internet: o registro foi guardado e será enviado sozinho</p>` : ""}
       <p class="muted" style="margin:8px 0 0">Toque para voltar</p></div>`;
   }
+}
+
+const proximosDias = n => { const d = keyToDate(today()); return Array.from({ length: n }, (_, i) => dayKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() + i))); };
+/* Antes de registrar a saída, confere se ficou pausa aberta há mais de 20 minutos */
+function pedirSaida() {
+  const k = S.k, e = S.emps[k.fid]; if (!e) return;
+  const ult = [...(e.hoje || [])].sort((a, b) => a.ts - b.ts).pop();
+  if (empStatus(e) === "pausa" && ult && ult.t === "pausa" && agoraMs() - ult.ts > 20 * 60000) {
+    const p = previsto(e, e.dia, S.escalas);
+    k.pausaTs = ult.ts; k.voltaTs = Math.min(ult.ts + (p.pausaMin || 60) * 60000, agoraMs() - 60000); k.screen = "semvolta"; renderBody(); return;
+  }
+  punch("saida", false);
+}
+function voltaDigitada() {
+  const v = $("#k-volta").value, err = $("#k-volta-err"); if (!v) { err.textContent = "Escolha o horário."; return null; }
+  const [h, m] = v.split(":").map(Number), d = new Date(S.k.pausaTs); d.setHours(h, m, 0, 0); let ts = d.getTime(); if (ts < S.k.pausaTs) ts += 864e5;
+  if (ts > agoraMs()) { err.textContent = `O horário precisa ficar entre ${hm(S.k.pausaTs)} e agora.`; return null; }
+  return ts;
 }
 
 function keyPress(key) {
@@ -158,7 +192,7 @@ function keyPress(key) {
   renderBody(); const d = $("#k-dots"); d && d.classList.add("shake");
 }
 
-async function punch(t, novoDia) {
+async function punch(t, novoDia, voltaTs) {
   const k = S.k; const e = S.emps[k.fid]; if (!e || k.busy) return;
   k.busy = true; renderBody();
   if (!relogio.ok) {
@@ -174,9 +208,10 @@ async function punch(t, novoDia) {
   } else if (isOpen(e) && e.dia) { dia = e.dia; marc = [...(e.hoje || [])]; }
   else if (e.dia === td) { dia = td; marc = [...(e.hoje || [])]; }
   else { dia = td; marc = []; }
+  if (voltaTs) marc.push({ t: "retorno", ts: voltaTs, auto: true });
   marc.push({ t, ts: now });
   // no "novo dia" o resumo do funcionário passa a apontar para hoje
-  batchDay(b, novoDia ? { ...e, dia: null } : e, dia, marc, { editado: !novoDia && e.dia === dia && !!e.editado });
+  batchDay(b, novoDia ? { ...e, dia: null } : e, dia, marc, { editado: !!voltaTs || (!novoDia && e.dia === dia && !!e.editado) });
   const p = b.commit();
   // Sem internet, o Firestore guarda o registro no celular e envia depois; não travamos a tela esperando.
   const r = await Promise.race([p.then(() => "ok", err => ({ err })), new Promise(res => setTimeout(() => res("fila"), 2500))]);
@@ -230,7 +265,10 @@ document.addEventListener("click", async ev => {
   const el = ev.target.closest("[data-act]"); if (!el) return;
   const a = el.dataset.act;
   if (a === "key") keyPress(el.dataset.k);
-  else if (a === "punch") punch(el.dataset.t, false);
+  else if (a === "punch") { if (el.dataset.t === "saida") pedirSaida(); else punch(el.dataset.t, false); }
+  else if (a === "volta-ok") punch("saida", false, S.k.voltaTs);
+  else if (a === "volta-outro") { const ts = voltaDigitada(); if (ts) punch("saida", false, ts); }
+  else if (a === "volta-nao") punch("saida", false);
   else if (a === "new") punch("entrada", true);
   else if (a === "back") { resetKiosk(); renderBody(); }
   else if (a === "dc-cancel") $("#modal-root").innerHTML = "";
