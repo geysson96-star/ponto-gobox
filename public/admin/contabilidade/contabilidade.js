@@ -74,7 +74,7 @@ const rotuloQ = ref => { const l = limitesQ(ref); return `${l.q}ª quinzena de $
 
 /* ---------------- Ponto GoBox ---------------- */
 async function conectarPonto() {
-  if (!P) P = await import("../ponto/common.js?v=turnos1");
+  if (!P) P = await import("../ponto/common.js?v=turnos4");
   const { configured, auth, db, signInWithEmailAndPassword, signInWithCustomToken, doc, collection, getDoc, getDocs, setRodizio } = P;
   if (!configured) throw new Error("O Ponto GoBox não está configurado.");
   if (auth.authStateReady) await auth.authStateReady();
@@ -102,7 +102,7 @@ async function carregarPonto() {
   S.pontoEstado = "carregando"; S.ponto = {};
   try {
     if (!Object.keys(S.emps).length) await conectarPonto();
-    const { db, collection, getDocs, query, where, derive, isOpen, previsto, extrasDia, agoraMs } = P;
+    const { db, collection, getDocs, query, where, derive, isOpen, previsto, extrasDia, agoraMs, diasComPonto } = P;
     const { ini, fim } = limitesQ(ref);
     const td = today(), ate = fim < td ? fim : td;
     if (ini > td) { S.pontoEstado = "futuro"; return; }
@@ -110,10 +110,12 @@ async function carregarPonto() {
     await carregarMeses(ini, ate);
     const snaps = await Promise.all(lista.map(e => getDocs(query(collection(db, "funcionarios", e.id, "dias"), where("data", ">=", ini), where("data", "<=", ate)))));
     if (ref !== S.ref) return;
+    const comPonto = diasComPonto(snaps.map(s => s.docs.map(d => d.data())));
     lista.forEach((e, i) => {
       const porDia = {}; snaps[i].docs.forEach(d => { const x = d.data(); if ((x.marcacoes || []).length) porDia[x.data] = x; });
       const inicio = e.inicio || (e.criado ? dayKey(new Date(e.criado)) : ini);
-      let ex50 = 0, ex100 = 0, deb = 0, faltas = 0, dias = 0;
+      let ex50 = 0, ex100 = 0, deb = 0, faltas = 0, dias = 0, debFalta = 0;
+      const diasFalta = [];
       const detalhe = [];
       for (let d = keyToDate(ini); dayKey(d) <= ate; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
         const dia = dayKey(d), reg = porDia[dia];
@@ -125,10 +127,12 @@ async function carregarPonto() {
           detalhe.push({ dia, min, prev: x.prev.min, tipo: x.prev.tipo, ex50: x.ex50, ex100: x.ex100, deb: atual ? 0 : x.deb, aberto: atual });
         } else {
           const p = previsto(e, dia, S.escalas);
-          if (p.min && dia < td && dia >= inicio) { faltas++; deb += p.min; detalhe.push({ dia, min: 0, prev: p.min, tipo: p.tipo, falta: true, deb: p.min }); }
+          // Ninguém bateu ponto no dia: folga geral, não desconta de ninguém.
+          if (p.min && dia < td && dia >= inicio && !comPonto.has(dia)) detalhe.push({ dia, min: 0, prev: 0, tipo: "folga", geral: true, deb: 0 });
+          else if (p.min && dia < td && dia >= inicio) { faltas++; deb += p.min; debFalta += p.min; diasFalta.push(dia); detalhe.push({ dia, min: 0, prev: p.min, tipo: p.tipo, falta: true, deb: p.min }); }
         }
       }
-      S.ponto[e.id] = { he50: cent(ex50 / 60), he100: cent(ex100 / 60), deb, faltas, dias, detalhe };
+      S.ponto[e.id] = { he50: cent(ex50 / 60), he100: cent(ex100 / 60), deb, debFalta, diasFalta, faltas, dias, detalhe };
     });
     S.pontoEstado = "ok";
   } catch (e) {
@@ -182,7 +186,19 @@ function calc(fid) {
   const outros = s.linhas.filter(l => l.tipo === "d").reduce((a, l) => a + (+l.valor || 0), 0);
   const desc = cent(outros + vFaltas);
   const bruto = cent(cent(base) + v50 + v100 + prov);
-  return { sal, s, p, carga, he50, he100, vh, base: cent(base), v50, v100, vFaltas: cent(vFaltas), faltasAuto, prov: cent(prov), desc, bruto, liq: cent(bruto - desc) };
+  // Separa o que é falta do que é atraso quando o desconto é o calculado pelo ponto.
+  const auto = p && p.deb > 0 && cent(vFaltas) === faltasAuto;
+  const vSoFalta = auto ? (p.deb === p.debFalta ? faltasAuto : cent(p.debFalta / 60 * vh)) : 0;
+  return { auto, vSoFalta, vAtraso: auto ? cent(faltasAuto - vSoFalta) : 0, sal, s, p, carga, he50, he100, vh, base: cent(base), v50, v100, vFaltas: cent(vFaltas), faltasAuto, prov: cent(prov), desc, bruto, liq: cent(bruto - desc) };
+}
+// "17/12" ou "05, 11 e 14/12" (a quinzena é sempre do mesmo mês).
+const datasFalta = l => { const d = l.map(x => x.slice(8)), m = l.length ? `/${l[0].slice(5, 7)}` : ""; return (d.length > 1 ? `${d.slice(0, -1).join(", ")} e ${d[d.length - 1]}` : d[0] || "") + m; };
+const nFaltas = n => `${n} falta${n > 1 ? "s" : ""}`;
+// Pago = valores guardados: mudança depois no Ponto não altera o que já foi pago.
+function congelar(fid) {
+  const s = slip(fid); if (S.pontoEstado !== "ok") return false; const c = calc(fid); let m = false;
+  for (const [k, v] of [["he50", c.he50], ["he100", c.he100], ["faltas", c.vFaltas]]) if (s[k] == null) { s[k] = v; m = true; }
+  return m;
 }
 const empsDaQuinzena = () => Object.values(S.emps)
   .filter(e => e.ativo !== false || S.cc[e.id] || (S.ponto[e.id] && S.ponto[e.id].dias))
@@ -269,7 +285,7 @@ function atualizarCC() {
     return `<button class="pessoa" role="option" data-fid="${esc(e.id)}" aria-selected="${e.id === S.sel}">
       <span class="n">${esc(e.nome || "Sem nome")}</span><span class="v">${c.sal.salario ? brl(c.liq) : `<span class="pill p-alerta">sem salário</span>`}</span>
       <span class="m">${esc(e.cargo || "")}${e.ativo === false ? " · desativado" : ""}</span>
-      <span class="m r">${slip(e.id).pagoEm ? `<span class="pill p-ok">pago</span>` : he ? hrs(he) + " extras" : ""}</span></button>`;
+      <span class="m r">${slip(e.id).pagoEm ? `<span class="pill p-ok">pago</span>` : [he ? hrs(he) + " extras" : "", c.auto && c.p.faltas ? nFaltas(c.p.faltas) : ""].filter(Boolean).join(" · ")}</span></button>`;
   }).join("");
   $$(".pessoa").forEach(b => b.onclick = () => { S.sel = b.dataset.fid; renderEditor(); atualizarCC(); });
   $("#recibo-wrap").innerHTML = reciboHTML(S.sel);
@@ -289,13 +305,13 @@ function renderEditor() {
       <label class="campo">Valor da quinzena<input id="f-base" type="number" step="0.01" min="0" value="${c.base.toFixed(2)}"><span class="dica">${s.base == null ? "Metade do salário" : `Alterado só nesta quinzena · <button type="button" id="b-base">voltar à metade</button>`}</span></label>
     </div>
     <div class="campos" style="margin-top:12px">
-      <label class="campo">Horas extras comuns<input id="f-he50" type="number" step="0.25" min="0" value="${c.he50}"><span class="dica">${s.he50 == null ? (p ? "Do ponto" : "Digite as horas") : `Alterado · <button type="button" data-volta="he50">usar o do ponto</button>`}</span></label>
+      <label class="campo">Horas extras comuns<input id="f-he50" type="number" step="0.25" min="0" value="${c.he50}"><span class="dica">${s.he50 == null ? (p ? "Do ponto" : "Digite as horas") : `${s.pagoEm ? "Guardado no pagamento" : "Alterado"} · <button type="button" data-volta="he50">usar o do ponto</button>`}</span></label>
       <label class="campo">Adicional<select id="f-m50">${[1.5, 1.6, 1.7, 1.8, 2].map(m => `<option value="${m}" ${m === s.m50 ? "selected" : ""}>${Math.round((m - 1) * 100)}%</option>`).join("")}</select></label>
-      <label class="campo">Horas extras 100%<input id="f-he100" type="number" step="0.25" min="0" value="${c.he100}"><span class="dica">${s.he100 == null ? "Domingos e feriados" : `Alterado · <button type="button" data-volta="he100">usar o do ponto</button>`}</span></label>
+      <label class="campo">Horas extras 100%<input id="f-he100" type="number" step="0.25" min="0" value="${c.he100}"><span class="dica">${s.he100 == null ? "Domingos e feriados" : `${s.pagoEm ? "Guardado no pagamento" : "Alterado"} · <button type="button" data-volta="he100">usar o do ponto</button>`}</span></label>
     </div>
     ${pontoTxt}
     <div class="campos" style="margin-top:12px">
-      <label class="campo">Desconto de faltas e atrasos<input id="f-faltas" type="number" step="0.01" min="0" value="${c.vFaltas.toFixed(2)}"><span class="dica">${s.faltas == null ? (p ? `Pelo ponto: ${horasTxt(p.deb)} devidas${p.faltas ? ` (${p.faltas} falta${p.faltas > 1 ? "s" : ""})` : ""}` : "Digite o valor") : `Alterado · <button type="button" data-volta="faltas">usar o do ponto</button>`}</span></label>
+      <label class="campo">Desconto de faltas e atrasos<input id="f-faltas" type="number" step="0.01" min="0" value="${c.vFaltas.toFixed(2)}"><span class="dica">${s.faltas == null ? (p ? (p.deb ? `Automático, pelo ponto: ${[p.faltas ? `${nFaltas(p.faltas)} (${datasFalta(p.diasFalta)}) = ${brl(c.vSoFalta)}` : "", p.deb > p.debFalta ? `${horasTxt(p.deb - p.debFalta)} de atraso = ${brl(c.vAtraso)}` : ""].filter(Boolean).join(" + ")}` : "Automático: nenhuma falta nem atraso até agora") : "Digite o valor") : `${s.pagoEm ? "Guardado no pagamento" : "Alterado"} · <button type="button" data-volta="faltas">usar o do ponto</button>`}</span></label>
     </div>
     <div class="linhas">${s.linhas.map((l, i) => `
       <div class="lin">
@@ -322,8 +338,8 @@ function renderEditor() {
   $("#f-he50").onchange = mudou(v => { s.he50 = cent(v); });
   $("#f-he100").onchange = mudou(v => { s.he100 = cent(v); });
   $("#f-m50").onchange = mudou(v => { s.m50 = Number(v); });
-  $("#f-pago").onchange = ev => { s.pagoEm = ev.target.value || null; salvarSlip(fid); renderEditor(); atualizarCC(); };
-  const bp = $("#b-pago"); if (bp) bp.onclick = () => { s.pagoEm = today(); salvarSlip(fid); renderEditor(); atualizarCC(); };
+  $("#f-pago").onchange = ev => { s.pagoEm = ev.target.value || null; if (s.pagoEm) congelar(fid); salvarSlip(fid); renderEditor(); atualizarCC(); };
+  const bp = $("#b-pago"); if (bp) bp.onclick = () => { if (S.pontoEstado === "carregando") { toast("Espere carregar as horas do Ponto.", true); return; } congelar(fid); s.pagoEm = today(); salvarSlip(fid); renderEditor(); atualizarCC(); };
   const bb = $("#b-base"); if (bb) bb.onclick = () => { s.base = null; salvarSlip(fid); renderEditor(); atualizarCC(); };
   $$("[data-volta]").forEach(b => b.onclick = () => { s[b.dataset.volta] = null; salvarSlip(fid); renderEditor(); atualizarCC(); });
   $$(".lin [data-k]").forEach(i => i.onchange = ev => {
@@ -341,11 +357,7 @@ function renderEditor() {
   $("#b-imp").onclick = () => {
     if (S.pontoEstado === "carregando") { toast("Espere carregar as horas do Ponto antes de imprimir.", true); return; }
     if (S.pontoEstado === "erro" && s.he50 == null && s.he100 == null && !confirm("Não consegui ler as horas extras no Ponto. Imprimir mesmo assim, sem horas extras?")) return;
-    const c = calc(fid);
-    let mudou = false;
-    if (S.pontoEstado === "ok" && s.he50 == null) { s.he50 = c.he50; mudou = true; }
-    if (S.pontoEstado === "ok" && s.he100 == null) { s.he100 = c.he100; mudou = true; }
-    if (S.pontoEstado === "ok" && s.faltas == null) { s.faltas = c.vFaltas; mudou = true; }
+    let mudou = congelar(fid);
     if (!s.pagoEm) { s.pagoEm = today(); mudou = true; }
     if (mudou) { salvarSlip(fid); renderEditor(); atualizarCC(); toast("Quinzena fechada: marcada como paga, horas extras e faltas guardadas."); }
     imprimir(reciboDuasViasHTML(fid));
@@ -366,7 +378,10 @@ function reciboHTML(fid, via) {
     [`Horas extras ${Math.round((s.m50 - 1) * 100)}% (dias normais)`, `${hrs(c.he50)} × ${brl(vh50)}`, c.v50, null],
     [`Horas extras ${Math.round((s.m100 - 1) * 100)}% (domingos e feriados)`, `${hrs(c.he100)} × ${brl(vh100)}`, c.v100, null],
     ...s.linhas.filter(x => x.tipo === "p").map(x => [x.desc || "Provento", "", +x.valor || 0, null]),
-    ...(c.vFaltas || (c.p && c.p.deb) ? [["Faltas e atrasos", c.p && c.p.deb ? horasTxt(c.p.deb) : "", null, c.vFaltas]] : []),
+    ...(c.auto ? [
+      ...(c.p.faltas ? [[`Faltas (${datasFalta(c.p.diasFalta)})`, `${horasTxt(c.p.debFalta)} × ${brl(cent(c.vh))}`, null, c.vSoFalta]] : []),
+      ...(c.p.deb > c.p.debFalta ? [["Atrasos e saídas antes da hora", `${horasTxt(c.p.deb - c.p.debFalta)} × ${brl(cent(c.vh))}`, null, c.vAtraso]] : [])
+    ] : c.vFaltas || (c.p && c.p.deb) ? [["Faltas e atrasos", c.p && c.p.deb ? horasTxt(c.p.deb) : "", null, c.vFaltas]] : []),
     ...s.linhas.filter(x => x.tipo === "d").map(x => [x.desc || "Desconto", "", null, +x.valor || 0])
   ];
   return `<article class="recibo" aria-label="Recibo de pagamento">
@@ -432,7 +447,7 @@ function detalheHorasHTML(p) {
   return `<table class="rel-tab"><thead><tr><th>Dia</th><th class="r">Previsto</th><th class="r">Trabalhado</th><th class="r">Extra 50%</th><th class="r">Extra 100%</th><th class="r">Devendo</th><th>Obs.</th></tr></thead><tbody>
     ${(p.detalhe || []).map(d => `<tr${d.falta ? ' class="falta"' : ""}><td>${diaBr(d.dia)}</td><td class="r">${d.prev ? hm(d.prev) : "folga"}</td><td class="r">${d.falta ? "—" : hm(d.min)}</td>
       <td class="r">${d.ex50 ? hm(d.ex50) : ""}</td><td class="r">${d.ex100 ? hm(d.ex100) : ""}</td><td class="r">${d.deb ? hm(d.deb) : ""}</td>
-      <td>${d.falta ? "Falta" : d.aberto ? "Em andamento" : d.tipo === "feriado" ? "Feriado" : !d.prev ? "Dia de folga" : ""}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">Sem registros de ponto nesta quinzena.</td></tr>`}</tbody></table>`;
+      <td>${d.geral ? "Folga geral" : d.falta ? "Falta" : d.aberto ? "Em andamento" : d.tipo === "feriado" ? "Feriado" : !d.prev ? "Dia de folga" : ""}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">Sem registros de ponto nesta quinzena.</td></tr>`}</tbody></table>`;
 }
 function relatorioHorasHTML(paraImprimir) {
   const l = limitesQ(S.ref);

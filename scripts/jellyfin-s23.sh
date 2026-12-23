@@ -7,7 +7,7 @@
 # Em cada uma: Filmes, Series e Musicas. As pastas do HD são criadas sozinhas na primeira vez.
 #
 # O Termux não consegue listar /storage, então o nome do HD vem do Android (adb local).
-# Plugou ou tirou o HD? O monitor percebe em até 2 minutos e religa este programa.
+# Plugou ou tirou o HD? O monitor percebe em uns 3 minutos e religa este programa.
 A=$(cat "$HOME/.adb-alvo" 2>/dev/null)
 hd() { [ -n "$A" ] && timeout 15 adb -s "$A" shell 'sm list-volumes public' 2>/dev/null | tr -d '\r' | awk '$2=="mounted" && $3!="null" {print $3; exit}'; }
 if [ "$1" = "hd" ]; then hd; exit 0; fi

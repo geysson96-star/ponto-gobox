@@ -1,10 +1,10 @@
 /* Layout: terminal de ponto de uma coluna no celular (#ponto); painel em abas com tabelas no computador (#painel). Identidade GoBox: fundo branco, azul-marinho e vermelho da marca. */
 :root{
-  --bg:#FFFFFF; --surface:#FFFFFF; --sunk:#F2F4FA; --ink:#24244A; --muted:#5C6589; --line:#DCE0EC;
+  --bg:#FFFFFF; --surface:#FFFFFF; --sunk:#F2F4FA; --ink:#14192B; --muted:#5C6589; --line:#DCE0EC;
   --navy:#001866; --red:#E01B05; --orange:#FF1F06;
   --accent:#001866; --accent-hover:#0B2A8A; --accent-ink:#FFFFFF; --accent-soft:#E8EBF6;
-  --work:#001866; --work-bg:#E8EBF6; --pause:#D24A1A; --pause-bg:#FFEDE6; --off:#5C6589; --off-bg:#EEF0F5;
-  --danger:#FFFFFF; --danger-bg:#E5531F; --shadow:0 1px 2px rgba(0,24,102,.06),0 8px 24px rgba(0,24,102,.07);
+  --work:#001866; --work-bg:#E8EBF6; --pause:#C41A05; --pause-bg:#FFECE8; --off:#5C6589; --off-bg:#EEF0F5;
+  --danger:#FFFFFF; --danger-bg:#E01B05; --shadow:0 1px 2px rgba(0,24,102,.06),0 8px 24px rgba(0,24,102,.07);
   --display:"Poppins",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --body:"Poppins",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --mono:"Poppins",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
@@ -66,7 +66,7 @@ gobox-logo.a-logo{width:84px;height:auto}
 .k-clock{background:var(--navy);color:#fff;border:0;border-radius:18px;padding:18px 20px;display:grid;gap:2px;box-shadow:var(--shadow)}
 .k-clock .time{font-family:var(--mono);font-weight:600;font-size:clamp(52px,17vw,88px);line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .k-clock .time small{font-size:.42em;color:var(--orange);font-weight:500;margin-left:4px}
-.k-clock .date{color:#CFCFE6;font-size:16px;text-transform:capitalize}
+.k-clock .date{color:#C9D2F0;font-size:16px;text-transform:capitalize}
 .k-title{font-size:22px}
 .k-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
 .k-person{text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:8px;min-height:96px;align-content:space-between}
@@ -218,8 +218,8 @@ table.esc thead .esc-nome{background:var(--sunk)}
 
 /* rodízio de sábado */
 .esc-leg b{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:3px;font-size:10px;margin-right:2px}
-.esc-leg .t-m,.esc-c.tu-manha button{background:#E8E8F3;color:var(--navy)}
-.esc-leg .t-t,.esc-c.tu-tarde button{background:#FFE6DB;color:#B8461C}
+.esc-leg .t-m,.esc-c.tu-manha button{background:#E6E9F3;color:var(--navy)}
+.esc-leg .t-t,.esc-c.tu-tarde button{background:#FFECE8;color:#C41A05}
 .rod-box{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--orange);border-radius:12px;padding:12px 14px;margin-bottom:14px;display:grid;gap:8px}
 .rod-h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
 .rod-box table td,.rod-box table th,#rod-prev td,#rod-prev th{padding:6px 10px}
@@ -231,7 +231,7 @@ table.esc thead .esc-nome{background:var(--sunk)}
 
 /* excluir funcionário */
 .del-opt{display:grid;gap:8px;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
-.del-opt.danger{border-color:var(--red);background:#FFF5F1}
+.del-opt.danger{border-color:var(--red);background:#FFF5F3}
 .btn.danger{color:var(--red);border-color:var(--red)}
 .btn.danger:hover{background:var(--red);color:#fff}
 
@@ -245,7 +245,7 @@ table.esc thead .esc-nome{background:var(--sunk)}
 .tur-h{font-size:12px;color:var(--off);min-height:0}.tur-l.folga{opacity:.75}.tur-f{grid-column:2/-1}.tur-tot{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:15px}.tur-av{margin:6px 0 0;padding-left:18px;font-size:13px;color:#8A4B00;line-height:1.5}
 .esc-hora{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;align-items:end}.esc-hora .btn{grid-column:1/-1}.esc-hora input{min-width:0;width:100%}
 .esc-h{display:inline-block;font-size:11.5px;line-height:1.15;font-weight:600}
-tr.pico td{border-top:2px solid var(--line);background:var(--off-bg)}tr.pico td.falta{background:#FFE3DC;color:#A11600}
+tr.pico td{border-top:2px solid var(--line);background:var(--off-bg)}tr.pico td.falta{background:#FFE1DB;color:#A11600}
 table.sem td,table.sem th{white-space:nowrap;font-size:13.5px;padding:10px 8px}
 .cfg-bloco{border:1px solid var(--line);border-radius:12px;padding:12px;margin:0;display:grid;gap:10px}.cfg-bloco legend{font-weight:600;font-size:14px;padding:0 6px}
 @media(max-width:640px){.tur-l{grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:12px;padding:10px}.tur-l .check{grid-column:1}.tur-l b[data-tr=h]{grid-column:2;grid-row:1;text-align:right}.tur-h{display:none}.tur-l.folga .tur-f{grid-column:2;text-align:right}.esc-hora{grid-template-columns:1fr 1fr}}

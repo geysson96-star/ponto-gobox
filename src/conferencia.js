@@ -43,7 +43,13 @@ function conciliar(db, fonte, grupos, agora = Date.now(), ignorar = new Set()) {
 // Situação para o painel: portal × site, por empresa.
 function situacao(db) {
   garantir(db);
-  const out = db.prepare('SELECT fonte, grupo, portal, site, em FROM conferencias').all().map((r) => ({ ...r, ok: Number(r.portal) === Number(r.site) }));
+  // Conta o site agora: a conferência roda antes de os pacotes novos da mesma leitura entrarem no banco.
+  const GRUPOS = { drop_off: ['drop_off', 'devolucao'], retirada: ['retirada'], envio: ['envio', 'reversa'] };
+  const out = db.prepare('SELECT fonte, grupo, portal, em FROM conferencias').all().map((r) => {
+    const t = GRUPOS[r.grupo] || [r.grupo];
+    const site = db.prepare(`SELECT COUNT(DISTINCT COALESCE(external_id, code)) n FROM packages WHERE source = ? AND active = 1 AND situacao = 'na_agencia' AND tipo IN (${t.map(() => '?').join(',')})`).get(r.fonte, ...t).n;
+    return { ...r, site, ok: Number(r.portal) === Number(site) };
+  });
   // Mercado Livre: a lista do Places já vem inteira a cada leitura; compara com o total que a tela dele mostra.
   try {
     const t = db.prepare("SELECT valor, em FROM atencao_resumo WHERE fonte = 'ml' AND chave = 'estoque_total'").get();
