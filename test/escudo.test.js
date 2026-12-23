@@ -22,7 +22,7 @@ test('senha: avisa a partir de 5 erros; em ataque, só aparelho conhecido entra'
 });
 test('login pelo site grava os dois cookies, e sair de todos derruba a sessão', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gb-')); const db = openDb(path.join(dir, 'x.sqlite'));
-  const config = { ROOT: path.join(__dirname, '..'), ADMIN_USER: 'adm', ADMIN_PASSWORD_HASH: bcrypt.hashSync('senha-teste-1', 4), SESSION_HOURS: 1, COOKIE_SECURE: false, TRUST_PROXY: false, INBOX_DIR: dir, INBOX_INTERVAL_MINUTES: 0, PUBLIC_RATE_PER_MINUTE: 1000, MAX_UPLOAD_MB: 5, DATA_DIR: dir };
+  const config = { ROOT: path.join(__dirname, '..'), ADMIN_USER: 'adm', ADMIN_PASSWORD_HASH: bcrypt.hashSync('senha-teste-1', 4), SESSION_HOURS: 1, COOKIE_SECURE: false, TRUST_PROXY: false, PUBLIC_RATE_PER_MINUTE: 1000, MAX_UPLOAD_MB: 5, DATA_DIR: dir };
   const s = createApp({ config, db }).listen(0); await new Promise((r) => s.once('listening', r)); const base = `http://127.0.0.1:${s.address().port}`;
   const l = await fetch(`${base}/admin/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: base }, body: JSON.stringify({ usuario: 'adm', senha: 'senha-teste-1' }) });
   const cks = l.headers.getSetCookie().map((c) => c.split(';')[0]); assert.equal(cks.length, 2);

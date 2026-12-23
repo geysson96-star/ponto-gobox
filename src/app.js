@@ -14,7 +14,6 @@ const {
   filtrarInalterados
 } = require('./importer');
 const extensao = require('./extensao');
-const { processAll } = require('./inbox');
 const auth = require('./auth');
 const financeiro = require('./financeiro');
 const contabilidade = require('./contabilidade');
@@ -26,7 +25,7 @@ const assistente = require('./assistente');
 const site = require('./site');
 const equipe = require('./equipe');
 
-function createApp({ config, db, robo = null }) {
+function createApp({ config, db }) {
   const app = express();
   app.disable('x-powered-by');
   if (config.TRUST_PROXY) app.set('trust proxy', 1);
@@ -1108,11 +1107,6 @@ function createApp({ config, db, robo = null }) {
     }
   });
 
-  admin.post('/entrada/verificar', requireAdmin, async (req, res) => {
-    const resultado = await processAll(db, config.INBOX_DIR);
-    res.json({ resultado });
-  });
-
   admin.get('/extensao', requireAdmin, (req, res) => {
     res.json(extensao.info(db));
   });
@@ -1122,27 +1116,9 @@ function createApp({ config, db, robo = null }) {
     res.json({ chave: extensao.gerarChave(db) });
   });
 
-  admin.get('/robo', requireAdmin, (req, res) => {
-    res.json({
-      ativo: Boolean(robo),
-      fontes: robo ? config.ROBO_FONTES : [],
-      intervaloMinutos: config.ROBO_INTERVALO_MINUTOS,
-      rodando: Boolean(robo && robo.rodando),
-      ultimo: robo ? robo.ultimoResultado : null
-    });
-  });
-
-  admin.post('/robo/sincronizar', requireAdmin, async (req, res) => {
-    if (!robo) return res.status(409).json({ erro: 'O robô está desligado no servidor (ROBO_ATIVO=false).' });
-    const r = await robo.sincronizarTudo();
-    if (r.ignorado) return res.status(409).json({ erro: r.motivo });
-    res.json(r);
-  });
-
   admin.get('/configuracoes', requireAdmin, (req, res) => {
     res.json({
-      fontes: SOURCE_IDS.map((s) => ({ id: s, nome: SOURCES[s].name, ...getSettings(db, s) })),
-      intervaloEntradaMinutos: config.INBOX_INTERVAL_MINUTES
+      fontes: SOURCE_IDS.map((s) => ({ id: s, nome: SOURCES[s].name, ...getSettings(db, s) }))
     });
   });
 

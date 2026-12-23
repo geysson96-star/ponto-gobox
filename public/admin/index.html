@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="/assets/cubo.png">
 <link rel="stylesheet" href="/base.css">
-<link rel="stylesheet" href="/admin/admin.css?v=20261223a">
+<link rel="stylesheet" href="/admin/admin.css?v=20261223b">
 </head>
 <body class="admin">
 
@@ -101,10 +101,8 @@
       <section id="vg-cartoes" class="vg-cartoes" aria-label="Resumo do dia"></section>
       <section class="vg-portais" aria-labelledby="vg-portais-titulo">
         <div class="fin-titulo-bloco vg-portais-topo">
-          <div><h2 id="vg-portais-titulo">Leitura dos portais</h2><p id="info-robo" class="nota">Lidos direto dos portais pelo S23 a cada 3 minutos.</p></div>
+          <div><h2 id="vg-portais-titulo">Leitura dos portais</h2><p class="nota">O S23 lê os portais a cada 3 minutos. Só importe um relatório se ele parar.</p></div>
           <div class="acoes">
-            <button type="button" id="botao-robo" class="botao-secundario" hidden>Sincronizar portais agora</button>
-            <button type="button" id="botao-verificar-entrada" class="botao-secundario">Verificar pasta de entrada</button>
             <button type="button" class="botao-secundario" data-abrir-importacao="">Importar relatório</button>
           </div>
         </div>
@@ -312,7 +310,7 @@
       <div class="cabecalho">
         <div>
           <h1>Entregas da rota</h1>
-          <p class="descricao">Cada entregador tem um link pessoal. Nele ele bipa os pacotes que pegou na saca Delivery e marca se entregou ou se voltou. Aqui você confere com o que deu entrada no sistema e vê quanto pagar na semana (domingo a sábado). Só os entregues contam.</p>
+          <p class="descricao">Quanto cada entregador entregou, o que voltou e quanto você paga. Vem sozinho do Mercado Livre.</p>
         </div>
         <div class="acoes">
           <div class="campo"><label for="etg-valor">Seg a sáb (por pacote)</label><input type="number" id="etg-valor" class="etg-valor-campo" step="0.05" min="0"></div>
@@ -320,13 +318,6 @@
         </div>
       </div>
       <p id="etg-aviso" class="aviso-geral" role="status" hidden></p>
-      <section class="tabela-bloco">
-        <div class="fin-titulo-bloco"><h2>Semana</h2>
-          <div class="etg-nav"><button type="button" class="botao-secundario" id="etg-ant" aria-label="Semana anterior">‹</button><strong id="etg-periodo"></strong><button type="button" class="botao-secundario" id="etg-prox" aria-label="Próxima semana">›</button></div>
-        </div>
-        <div class="tabela-rolagem"><table class="etg-tabela" id="etg-semana"></table></div>
-        <div class="etg-rodape"><span class="nota">Em cada dia: entregues/levados.</span><span id="etg-total"></span></div>
-      </section>
       <section class="tabela-bloco">
         <div class="fin-titulo-bloco"><h2>Mercado Livre · motoristas</h2><span class="nota" id="etg-ml-leitura"></span></div>
         <div class="etg-ml-chaves">
@@ -357,10 +348,6 @@
         </div>
       </section>
       <section class="tabela-bloco">
-        <div class="fin-titulo-bloco"><h2>Conferência do dia</h2><input type="date" id="etg-dia" aria-label="Dia da conferência"></div>
-        <div id="etg-conf" class="etg-corpo"></div>
-      </section>
-      <section class="tabela-bloco">
         <div class="fin-titulo-bloco"><h2>Entregadores e links</h2><span class="nota">Os motoristas do Mercado Livre entram sozinhos (marca ML). No link eles veem quanto vão receber e informam os insucessos. Se vazar, gere outro.</span></div>
         <form id="etg-nova" class="etg-corpo etg-nova" autocomplete="off">
           <input type="text" id="etg-nome" maxlength="60" placeholder="Nome do entregador" aria-label="Nome do entregador">
@@ -368,6 +355,20 @@
         </form>
         <div id="etg-pessoas" class="etg-corpo"></div>
       </section>
+      <div id="etg-manual" hidden>
+        <h2 class="etg-manual-t">Bipado pelos entregadores no link</h2>
+      <section class="tabela-bloco">
+        <div class="fin-titulo-bloco"><h2>Semana</h2>
+          <div class="etg-nav"><button type="button" class="botao-secundario" id="etg-ant" aria-label="Semana anterior">‹</button><strong id="etg-periodo"></strong><button type="button" class="botao-secundario" id="etg-prox" aria-label="Próxima semana">›</button></div>
+        </div>
+        <div class="tabela-rolagem"><table class="etg-tabela" id="etg-semana"></table></div>
+        <div class="etg-rodape"><span class="nota">Em cada dia: entregues/levados.</span><span id="etg-total"></span></div>
+      </section>
+      <section class="tabela-bloco">
+        <div class="fin-titulo-bloco"><h2>Conferência do dia</h2><input type="date" id="etg-dia" aria-label="Dia da conferência"></div>
+        <div id="etg-conf" class="etg-corpo"></div>
+      </section>
+      </div>
     </section>
 
     <section id="aba-atencao" class="aba" hidden>
@@ -642,7 +643,7 @@
       <div class="cabecalho">
         <div>
           <h1>Integrações e ajustes</h1>
-          <p class="descricao">Extensão do Edge e regras de leitura de cada empresa. Senhas e chaves ficam só no servidor.</p>
+          <p class="descricao">Extensão GoBox (roda no S23) e regras de leitura de cada empresa. Senhas e chaves ficam só no servidor.</p>
           <div class="segmentos" role="tablist" aria-label="Integrações e ajustes"><button type="button" class="segmento" data-ir="configuracoes" aria-current="page">Extensão e portais</button><button type="button" class="segmento" data-ir="site">Site público</button><button type="button" class="segmento" data-ir="importacoes">Histórico de importações</button></div>
         </div>
       </div>
@@ -677,15 +678,15 @@
 </dialog>
 
 <script src="/voltar-deck.js?v=1" defer></script>
-<script src="/admin/admin.js?v=20261222r" defer></script>
+<script src="/admin/admin.js?v=20261223a" defer></script>
 <script src="/admin/financeiro.js?v=20261221m" defer></script>
-<script src="/admin/sacas.js?v=20261221b" defer></script>
+<script src="/admin/sacas.js?v=20261223" defer></script>
 <script src="/admin/atencao.js?v=13" defer></script>
 <script src="/admin/relatorio-pacotes.js?v=20261222a" defer></script>
-<script src="/admin/relatorio-cliente.js?v=1" defer></script>
-<script src="/admin/entregas.js?v=20261222" defer></script>
+<script src="/admin/relatorio-cliente.js?v=2" defer></script>
+<script src="/admin/entregas.js?v=20261223" defer></script>
 <script src="/admin/acessos.js?v=20261219b" defer></script>
-<script src="/admin/painel.js?v=20261222r" defer></script>
+<script src="/admin/painel.js?v=20261223" defer></script>
 <script src="/admin/fretes.js?v=20261219b" defer></script>
 </body>
 </html>

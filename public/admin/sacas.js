@@ -129,7 +129,7 @@
     const hoje = d.envios.filter((e) => e.hoje);
     $('#sac-envios').replaceChildren(...(hoje.length
       ? hoje.map(cartaoEnvio)
-      : [el('p', { class: 'sac-vazio' }, 'Nenhum envio hoje ainda. Abra a tela “Entrada de unidades” do Mercado Livre no Edge.')]));
+      : [el('p', { class: 'sac-vazio' }, 'Nenhum envio hoje ainda.')]));
     $('#sac-avisos').replaceChildren(...(d.avisos.length
       ? d.avisos.map(linhaAviso)
       : [el('li', { class: 'sac-vazio' }, 'Nenhum aviso ainda.')]));

@@ -71,6 +71,8 @@
     if ($('#etg-dia').value === d.conferencia.dia) desenharConferencia(d.conferencia);
     else carregarConferencia();
     desenharPessoas(d.pessoas);
+    // A bipagem no link só vale para quem não aparece nas rotas do ML. Sem registro na semana, não ocupa a tela.
+    $('#etg-manual').hidden = !d.linhas.some((l) => l.porDia.some((x) => x.levou)) && !d.conferencia.pegos;
   }
 
   function desenharConferencia(c) {

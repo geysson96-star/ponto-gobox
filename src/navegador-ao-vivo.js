@@ -155,6 +155,8 @@ function sessao(cliente) {
   return { atual: () => atual };
 }
 
+// Avisa o vigia das abas (outro processo) para não trocar a aba da frente enquanto o dono usa.
+function emUso() { try { require('node:fs').writeFileSync(require('node:path').join(process.env.DATA_DIR || require('node:path').join(__dirname, '..', 'data'), 'navegador-em-uso'), ''); } catch { /* sem pasta */ } }
 function criar({ db }) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 8192 });
   let ativos = 0;
@@ -165,7 +167,7 @@ function criar({ db }) {
     if (!auth.isAuthenticated(db, req)) return negar('401 Unauthorized');
     if (!liberado(req)) return negar('403 Forbidden');
     if (ativos >= 3) return negar('429 Too Many Requests');
-    wss.handleUpgrade(req, socket, head, (ws) => { ativos += 1; ws.on('close', () => { ativos -= 1; }); sessao(ws); });
+    wss.handleUpgrade(req, socket, head, (ws) => { ativos += 1; emUso(); const t = setInterval(emUso, 60_000); ws.on('close', () => { ativos -= 1; clearInterval(t); }); sessao(ws); });
   }
   return { upgrade };
 }

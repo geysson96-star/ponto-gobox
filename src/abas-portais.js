@@ -19,6 +19,12 @@ const LOGINS = [
   { id: 'shopee', re: /^https:\/\/(accounts?\.[a-z.]*shopee\.com\.br|sp\.spx\.shopee\.com\.br\/(login|account))/i },
   { id: 'ml', re: /^https:\/\/([a-z]+\.)?mercadolivre\.com(\.br)?\/(jms|login|ap\/|gz\/checkpoint)/i }
 ];
+// Aba leve que fica na frente quando ninguém está usando o navegador: a página visível é desenhada o tempo
+// todo, e a da Shopee gastava um núcleo inteiro do celular (23/12: carga 9,3 → 3,5 só trocando de aba).
+const LEVE = 'ml'; const NA_FRENTE_MS = 10 * 60_000;
+// Abas que o próprio sistema abre por instantes (ofertas dos Achadinhos). Se ficaram para trás, fecha.
+const PASSAGEIRAS = /^https:\/\/www\.(amazon\.com\.br\/deals|mercadolivre\.com\.br\/afiliados\/hub)/i; const PASSAGEIRA_MS = 10 * 60_000;
+const semBusca = (u) => String(u || '').replace(/[?#].*$/, '');
 const REABRIR_MS = 30 * 60_000; // aba fechada: tenta abrir de novo no máximo a cada 30 min
 const SEM_RESPOSTA_MAX = 3;
 
@@ -55,7 +61,25 @@ function decidir(abas, memoria, agora = Date.now()) {
     situacao[p.id] = 'fechada';
     if (agora - (memoria.abertaEm[p.id] || 0) > REABRIR_MS) { memoria.abertaEm[p.id] = agora; acoes.push({ tipo: 'abrir', portal: p.id, url: p.url }); }
   }
+  sobrando(abas, memoria, agora, acoes, situacao);
   return { acoes, situacao };
+}
+// Repetida: o mesmo endereço do portal em duas abas (acontece quando o navegador reinicia). Confirma em duas passadas.
+function sobrando(abas, memoria, agora, acoes, situacao) {
+  const visto = memoria.vistoEm = memoria.vistoEm || {}; const mexendo = new Set(acoes.map((a) => a.id)); const primeiro = {}; const agoraVi = new Set();
+  const marcar = (k) => { agoraVi.add(k); visto[k] = visto[k] || agora; return agora - visto[k]; };
+  for (const a of abas) {
+    const url = semBusca(a.href || a.url); const p = doPortal(url);
+    if (PASSAGEIRAS.test(url)) { if (marcar(`passou:${a.id}`) >= PASSAGEIRA_MS) { acoes.push({ tipo: 'fechar', id: a.id, portal: 'ofertas' }); mexendo.add(a.id); } continue; }
+    if (!p || !a.respondeu || mexendo.has(a.id) || LOGINS.some((l) => l.re.test(url))) continue;
+    if (!primeiro[url]) primeiro[url] = a.id;
+    else if (marcar(`dupla:${a.id}`) > 0) { acoes.push({ tipo: 'fechar', id: a.id, portal: p.id }); mexendo.add(a.id); }
+  }
+  // Quem está na frente há 10 min, sem ninguém mexendo, dá lugar à aba leve. Nunca tira da frente uma tela de login.
+  const frente = abas.find((a) => a.visivel && !mexendo.has(a.id)); const leve = abas.find((a) => a.respondeu && !mexendo.has(a.id) && (doPortal(a.href || a.url) || {}).id === LEVE);
+  if (frente && leve && frente.id !== leve.id && situacao[LEVE] === 'ok' && !frente.emUso && !LOGINS.some((l) => l.re.test(frente.href || frente.url))
+    && marcar(`frente:${frente.id}`) >= NA_FRENTE_MS && agora - (frente.usoEm || 0) >= NA_FRENTE_MS) acoes.push({ tipo: 'ativar', id: leve.id, portal: LEVE });
+  for (const k of Object.keys(visto)) if (!agoraVi.has(k)) delete visto[k];
 }
 
 // ---------- navegador ----------
@@ -77,14 +101,17 @@ function comando(ws, method, params = {}, ms = 12_000) {
 const memoria = {};
 // Abas da ponte de devolução (src/ponte-ml.js) são de uso rápido: o vigia não conta nem mexe nelas.
 function daPonte() { try { return JSON.parse(require('node:fs').readFileSync(require('node:path').join(process.env.DATA_DIR || require('node:path').join(__dirname, '..', 'data'), 'ponte-abas.json'), 'utf8')); } catch { return []; } }
+// O dono está com o navegador aberto na central (src/navegador-ao-vivo.js grava a hora enquanto a tela está ligada).
+const pastaDados = () => process.env.DATA_DIR || require('node:path').join(__dirname, '..', 'data');
+function aoVivo() { try { return Date.now() - require('node:fs').statSync(require('node:path').join(pastaDados(), 'navegador-em-uso')).mtimeMs < 3 * 60_000; } catch { return false; } }
 async function vigiar() {
   const ponte = daPonte();
   const lista = (await (await http('/json/list')).json()).filter((t) => t.type === 'page' && t.webSocketDebuggerUrl && !ponte.includes(t.id));
-  const abas = [];
+  const abas = []; const emUso = aoVivo();
   for (const t of lista) {
-    if (!doPortal(t.url) && !LOGINS.some((l) => l.re.test(t.url))) continue;
-    const r = await comando(t.webSocketDebuggerUrl, 'Runtime.evaluate', { returnByValue: true, expression: 'location.href' });
-    abas.push({ id: t.id, url: t.url, ws: t.webSocketDebuggerUrl, href: r && r.result ? String(r.result.value || '') : '', respondeu: Boolean(r && r.result) });
+    const r = await comando(t.webSocketDebuggerUrl, 'Runtime.evaluate', { returnByValue: true, expression: "[location.href, document.visibilityState, (document.documentElement && document.documentElement.dataset.goboxUso) || 0]" });
+    const v = r && r.result && Array.isArray(r.result.value) ? r.result.value : null;
+    abas.push({ id: t.id, url: t.url, ws: t.webSocketDebuggerUrl, href: v ? String(v[0]) : '', visivel: Boolean(v && v[1] === 'visible'), usoEm: v ? Number(v[2]) || 0 : 0, emUso, respondeu: Boolean(v) });
   }
   const d = decidir(abas, memoria);
   for (const a of d.acoes) {
@@ -92,6 +119,8 @@ async function vigiar() {
       if (a.tipo === 'recarregar') await comando(abas.find((x) => x.id === a.id).ws, 'Page.navigate', { url: a.url });
       if (a.tipo === 'trocar') await http(`/json/close/${a.id}`);
       if (a.tipo === 'trocar' || a.tipo === 'abrir') await http(`/json/new?${encodeURIComponent(a.url)}`, 'PUT');
+      if (a.tipo === 'fechar') await http(`/json/close/${a.id}`);
+      if (a.tipo === 'ativar') await http(`/json/activate/${a.id}`);
       a.ok = true;
     } catch (e) { a.ok = false; a.erro = e.message; }
   }

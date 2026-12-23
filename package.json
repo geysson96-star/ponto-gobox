@@ -7,9 +7,7 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "senha": "node scripts/gerar-hash-senha.js",
-    "test": "node --test",
-    "configurar": "node scripts/configurar.js",
-    "robo:login": "node scripts/robo-login.js"
+    "test": "node --test"
   },
   "license": "UNLICENSED",
   "dependencies": {

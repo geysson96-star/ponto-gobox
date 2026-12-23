@@ -278,23 +278,26 @@
   }
 
   // Loja que deixou o pacote (sender_name), para o relatório por cliente do painel. Só o que é novo ou mudou.
+  // A página recarrega sozinha a cada poucos minutos: a hora do último envio fica guardada, para não repetir tudo.
   const lojaEnviada = new Map();
-  async function enviarLojas(lista) {
-    const novos = [];
+  async function enviarLojas(lista, tudo) {
+    const novos = []; const comeco = Math.floor(Date.now() / 1000); const { lojasEm = 0 } = await chrome.storage.local.get('lojasEm');
     for (const it of lista) {
+      if (!tudo && Number(it.status) !== 4 && Math.max(Number(it.inbound_time) || 0, Number(it.outbound_time) || 0) < lojasEm - 3600) continue;
       const c = goboxNormalizar(it.shipment_id || it.scan_tracking_number); const n = String(it.sender_name || '').trim(); if (!c || !n) continue;
       const st = Number(it.status); const t = st === 3 ? 'enviado' : st === 4 ? 'perdido' : 'na_agencia'; if (lojaEnviada.get(c) === t) continue;
       novos.push({ c, n: n.slice(0, 80), r: seg(it.inbound_time), s: t === 'enviado' ? seg(it.outbound_time) : null, t });
     }
     for (let i = 0; i < novos.length; i += 2000) { const parte = novos.slice(i, i + 2000); const r = await chrome.runtime.sendMessage({ tipo: 'gobox-remetentes', fonte: 'shopee', itens: parte }).catch(() => null); if (!r || !r.ok) return false; for (const x of parte) lojaEnviada.set(x.c, x.t); }
     if (lojaEnviada.size > 30_000) lojaEnviada.clear(); // não cresce para sempre; repetir não faz mal
+    if (!tudo) await chrome.storage.local.set({ lojasEm: comeco });
     return true;
   }
   // Histórico: 90 dias para trás, 3 dias por leitura, uma vez só (o portal não sente).
   async function historicoLojas() {
     const { lojasAte = 3 } = await chrome.storage.local.get('lojasAte'); if (lojasAte >= 90) return;
     const agora = Math.floor(Date.now() / 1000); const itens = []; for (let d = lojasAte; d < lojasAte + 3; d += 1) itens.push(...await listarPeriodo('dropoff', agora - (d + 1) * DIA, agora - d * DIA, null));
-    if (await enviarLojas(itens)) await chrome.storage.local.set({ lojasAte: lojasAte + 3 });
+    if (await enviarLojas(itens, true)) await chrome.storage.local.set({ lojasAte: lojasAte + 3 });
   }
 
   goboxAgendar('shopee', ler);

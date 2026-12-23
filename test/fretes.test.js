@@ -55,7 +55,7 @@ let server; let base; let db;
 before(async () => {
   db = openDb(':memory:');
   const app = createApp({
-    config: { ROOT: path.resolve(__dirname, '..'), ADMIN_USER: 'a', ADMIN_PASSWORD_HASH: bcrypt.hashSync('x', 4), SESSION_HOURS: 1, COOKIE_SECURE: false, TRUST_PROXY: false, INBOX_INTERVAL_MINUTES: 0, PUBLIC_RATE_PER_MINUTE: 1000, MAX_UPLOAD_MB: 20 },
+    config: { ROOT: path.resolve(__dirname, '..'), ADMIN_USER: 'a', ADMIN_PASSWORD_HASH: bcrypt.hashSync('x', 4), SESSION_HOURS: 1, COOKIE_SECURE: false, TRUST_PROXY: false, PUBLIC_RATE_PER_MINUTE: 1000, MAX_UPLOAD_MB: 20 },
     db
   });
   await new Promise((r) => { server = app.listen(0, r); });

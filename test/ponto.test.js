@@ -9,8 +9,7 @@ const { createApp } = require('../src/app');
 async function subir(extra) {
   const config = {
     ROOT: path.resolve(__dirname, '..'), ADMIN_USER: 'admin-teste', ADMIN_PASSWORD_HASH: bcrypt.hashSync('senha-teste-1', 4),
-    SESSION_HOURS: 1, COOKIE_SECURE: false, TRUST_PROXY: false, INBOX_DIR: path.join(__dirname, 'nao-existe'),
-    INBOX_INTERVAL_MINUTES: 0, PUBLIC_RATE_PER_MINUTE: 1000, MAX_UPLOAD_MB: 5, ...extra
+    SESSION_HOURS: 1, COOKIE_SECURE: false, TRUST_PROXY: false, PUBLIC_RATE_PER_MINUTE: 1000, MAX_UPLOAD_MB: 5, ...extra
   };
   const app = createApp({ config, db: openDb(':memory:') });
   const server = await new Promise((r) => { const s = app.listen(0, () => r(s)); });

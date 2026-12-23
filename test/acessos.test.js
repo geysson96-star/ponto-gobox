@@ -12,7 +12,7 @@ before(async () => {
   db = openDb(':memory:');
   const config = {
     ROOT: path.resolve(__dirname, '..'), ADMIN_USER: 'adm', ADMIN_PASSWORD_HASH: bcrypt.hashSync('senha-teste-123', 4),
-    SESSION_HOURS: 1, COOKIE_SECURE: false, TRUST_PROXY: false, INBOX_DIR: '/tmp/nada', INBOX_INTERVAL_MINUTES: 0,
+    SESSION_HOURS: 1, COOKIE_SECURE: false, TRUST_PROXY: false,
     PUBLIC_RATE_PER_MINUTE: 1000, MAX_UPLOAD_MB: 5
   };
   await new Promise((r) => { server = createApp({ config, db }).listen(0, r); });

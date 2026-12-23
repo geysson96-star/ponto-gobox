@@ -106,6 +106,8 @@
   const MENU_DE = { site: 'configuracoes', importacoes: 'configuracoes' };
   // Folha de pagamento e Notas fiscais são a mesma tela (contabilidade), abertas na parte certa.
   const PARTE_DE = { folha: 'cc', notas: 'nf' };
+  // Link para outra aba com o painel já aberto (ex.: /admin/#entregas).
+  window.addEventListener('hashchange', () => { const a = location.hash.slice(1); if (a && !$('#tela-painel').hidden) trocarAba(a); });
   function trocarAba(aba) {
     if (aba === 'contabilidade') aba = 'folha';
     const parte = PARTE_DE[aba];
@@ -122,7 +124,7 @@
     for (const s of $$('.aba')) s.hidden = s.id !== `aba-${parte ? 'contabilidade' : aba}`;
     if (location.hash.slice(1) !== aba) history.replaceState(null, '', `#${aba}`);
     window.scrollTo(0, 0);
-    if (aba === 'inicio') { carregarRobo(); carregarFontes(); }
+    if (aba === 'inicio') carregarFontes();
     if (aba === 'pacotes') { carregarPacotes(); if (window.goboxRelatorioPacotes) window.goboxRelatorioPacotes.abrir(); }
     if (aba === 'importacoes') carregarImportacoes();
     if (aba === 'configuracoes') carregarConfiguracoes();
@@ -170,7 +172,7 @@
       nota = `A última leitura falhou: ${f.lastImport.error_message || 'erro desconhecido.'}`;
       classeNota = 'nota erro';
     } else if (f.state === 'desatualizado') {
-      nota = `Sem leitura nova há mais de ${f.staleHours} h. Quase sempre é login vencido no portal: entre pelo VNC e faça login de novo.`;
+      nota = `Sem leitura nova há mais de ${f.staleHours} h. Quase sempre é login vencido no portal: na central do servidor, abra o navegador e entre de novo.`;
       classeNota = 'nota alerta';
     } else if (f.state === 'sem_dados') {
       nota = 'Ainda sem leitura do portal.';
@@ -189,7 +191,6 @@
       el('div', { class: 'dado' }, el('span', {}, 'Pacotes na consulta'), el('span', {}, fmtNum(f.activePackages))),
       el('p', { class: classeNota }, nota),
       el('div', { class: 'cartao-acoes' },
-        el('button', { type: 'button', class: 'botao-secundario', onclick: () => abrirImportacao(f.id) }, 'Importar arquivo'),
         el('button', {
           type: 'button', class: 'botao-texto',
           onclick: () => { $('#filtro-importacoes').value = f.id; trocarAba('importacoes'); }
@@ -198,67 +199,10 @@
 
   const NOMES_FONTE = { shopee: 'Shopee SPX', ml: 'Mercado Livre', correios: 'Correios' };
 
-  async function carregarRobo() {
-    try {
-      const r = await api('/robo');
-      const info = $('#info-robo');
-      $('#botao-robo').hidden = !r.ativo;
-      info.hidden = false;
-      info.textContent = r.ativo
-        ? `Robô ligado: lê ${r.fontes.map((f) => NOMES_FONTE[f] || f).join(' e ')} direto dos portais a cada ${r.intervaloMinutos} min.` +
-          (r.ultimo ? ` Última passada: ${fmtData(r.ultimo.em)}.` : ' Primeira passada em instantes.')
-        : 'Lidos direto dos portais pelo S23 a cada 3 minutos (extensão GoBox). Importar relatório só é preciso se o S23 parar.';
-    } catch { /* sem robô */ }
-  }
-
-  $('#botao-robo').addEventListener('click', async (ev) => {
-    const b = ev.currentTarget;
-    b.disabled = true;
-    b.textContent = 'Sincronizando…';
-    const aviso = $('#aviso-geral');
-    try {
-      const r = await api('/robo/sincronizar', { method: 'POST' });
-      const partes = (r.resultados || []).map((x) => `${NOMES_FONTE[x.fonte] || x.fonte}: ${
-        x.situacao === 'sucesso' ? `${fmtNum(x.codigos)} pacote(s)` :
-          x.situacao === 'aguardando_confirmacao' ? 'aguardando sua confirmação em Importações' : x.erro}`);
-      aviso.textContent = r.erro ? r.erro : `Sincronização concluída. ${partes.join(' · ')}`;
-    } catch (e) {
-      aviso.textContent = e.message;
-    } finally {
-      aviso.hidden = false;
-      b.disabled = false;
-      b.textContent = 'Sincronizar portais agora';
-      carregarFontes();
-      carregarPacotes();
-      carregarRobo();
-    }
-  });
-
-  $('#botao-verificar-entrada').addEventListener('click', async (ev) => {
-    const b = ev.currentTarget;
-    b.disabled = true;
-    const aviso = $('#aviso-geral');
-    try {
-      const { resultado } = await api('/entrada/verificar', { method: 'POST' });
-      const total = resultado.reduce((n, r) => n + ((r.results && r.results.length) || 0), 0);
-      aviso.textContent = total
-        ? `${total} arquivo(s) processado(s) da pasta de entrada. Veja os detalhes em Importações.`
-        : 'Nenhum arquivo novo na pasta de entrada.';
-      aviso.hidden = false;
-      carregarFontes();
-      carregarPacotes();
-    } catch (e) {
-      aviso.textContent = e.message;
-      aviso.hidden = false;
-    } finally {
-      b.disabled = false;
-    }
-  });
-
   // ---------- Pacotes ----------
   const filtro = { fonte: '', situacao: 'ativos', busca: '', pagina: 1, paginas: 1 };
 
-  for (const chip of $$('.chip')) {
+  for (const chip of $$('.chip[data-fonte]')) {
     chip.addEventListener('click', () => {
       for (const c of $$('.chip')) c.setAttribute('aria-pressed', String(c === chip));
       filtro.fonte = chip.dataset.fonte;
@@ -332,7 +276,7 @@
     return el('tr', {},
       el('td', {}, fmtData(i.inicio)),
       el('td', {}, i.fonteNome),
-      el('td', {}, { entrada: 'Pasta de entrada', robo: 'Robô (portal)', extensao: 'Extensão do Edge' }[i.origem] || 'Envio pelo painel'),
+      el('td', {}, { entrada: 'Pasta de entrada', robo: 'Robô antigo', extensao: 'Automático (S23)' }[i.origem] || 'Envio pelo painel'),
       el('td', {}, el('span', { class: `pilula ${PILULA_IMPORTACAO[i.situacao] || 'sem_dados'}` }, NOMES_SITUACAO_IMPORTACAO[i.situacao] || i.situacao)),
       el('td', {}, i.situacao === 'falhou' ? '—' : fmtNum(i.codigosValidos)),
       el('td', {}, i.situacao === 'falhou' ? '—' : `${fmtNum(i.novos)} / ${fmtNum(i.atualizados)} / ${fmtNum(i.removidos)}`),
@@ -458,15 +402,7 @@
   async function carregarConfiguracoes() {
     const area = $('#lista-configuracoes');
     try {
-      const { fontes, intervaloEntradaMinutos } = await api('/configuracoes');
-      let info = $('#info-entrada');
-      if (!info) {
-        info = el('p', { id: 'info-entrada', class: 'descricao' });
-        area.before(info);
-      }
-      info.textContent = intervaloEntradaMinutos > 0
-        ? `A pasta de entrada é verificada automaticamente a cada ${intervaloEntradaMinutos} min (ajuste INBOX_INTERVAL_MINUTES no servidor).`
-        : 'A verificação automática da pasta de entrada está desligada no servidor.';
+      const { fontes } = await api('/configuracoes');
       area.replaceChildren(await cartaoExtensao(), ...fontes.map(formConfig));
     } catch (e) {
       area.replaceChildren(el('p', { class: 'nota erro' }, e.message));
@@ -492,13 +428,13 @@
         copiar.textContent = 'Copiada';
       });
       saida.replaceChildren(
-        el('p', { class: 'nota alerta' }, 'Copie agora e cole na extensão (ícone GoBox no Edge → Configurar). Ela não aparece de novo.'),
+        el('p', { class: 'nota alerta' }, 'Copie agora e cole na extensão (ícone GoBox no navegador → Configurar). Ela não aparece de novo.'),
         campo, copiar);
       campo.select();
     });
     return el('section', { class: 'form-config' },
-      el('h2', {}, 'Extensão do Edge'),
-      el('p', { class: 'ajuda' }, 'A extensão lê a Shopee SPX e o Mercado Livre Places nas abas que você já abre no Edge e envia só os códigos para cá.'),
+      el('h2', {}, 'Extensão GoBox'),
+      el('p', { class: 'ajuda' }, 'No S23 ela já vem configurada. A chave só é preciso para usar a extensão também em um PC.'),
       situacao, botao, saida);
   }
 
@@ -522,7 +458,7 @@
       el('label', { for: id('modo') }, 'Tipo de relatório'), modo,
       el('p', { class: 'ajuda' }, 'Relatório completo: quem não aparece no arquivo sai da consulta.'),
       el('label', { for: id('horas') }, 'Considerar desatualizado após (horas)'), horas,
-      el('label', { for: id('pct') }, 'Pasta de entrada: pedir confirmação se remover mais de (%)'), pct,
+      el('label', { for: id('pct') }, 'Pedir confirmação se remover mais de (%)'), pct,
       el('p', { class: 'ajuda' }, 'Proteção contra relatório incompleto colocado na pasta de entrada.'),
       salvo,
       el('button', { type: 'submit', class: 'botao-principal botao-medio' }, 'Salvar'));

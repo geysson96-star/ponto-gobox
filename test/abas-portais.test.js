@@ -33,3 +33,15 @@ test('aba travada só é trocada depois de 3 vezes sem responder', () => {
   assert.deepEqual(decidir(abas, m).acoes.map((a) => [a.tipo, a.portal]), [['trocar', 'ml']]);
   assert.equal(decidir(todas(), m).acoes.length, 0);
 });
+
+test('aba repetida fecha na segunda passada; a do login e a outra página do portal ficam', () => {
+  const m = {}; const dupla = { ...aba('shopee'), id: 'D' }; const outra = { ...aba('shopee'), id: 'O', href: 'https://sp.spx.shopee.com.br/outra-tela' };
+  assert.deepEqual(decidir([...todas(), dupla, outra], m, 1e12).acoes, []);
+  assert.deepEqual(decidir([...todas(), dupla, outra], m, 1e12 + 120_000).acoes, [{ tipo: 'fechar', id: 'D', portal: 'shopee' }]);
+});
+test('aba leve vai para a frente depois de 10 min sem uso; com alguém usando, não mexe', () => {
+  const passar = (extra) => { const m = {}; const l = () => todas({ shopee: { visivel: true, ...extra } }); decidir(l(), m, 1e12); return decidir(l(), m, 1e12 + 11 * 60_000).acoes.map((a) => a.tipo); };
+  assert.deepEqual(passar({}), ['ativar']); assert.deepEqual(passar({ emUso: true }), []); assert.deepEqual(passar({ usoEm: 1e12 + 9 * 60_000 }), []);
+  const m = {}; const am = { id: 'AM', url: 'https://www.amazon.com.br/deals', href: 'https://www.amazon.com.br/deals', respondeu: true }; decidir([...todas(), am], m, 1e12);
+  assert.deepEqual(decidir([...todas(), am], m, 1e12 + 5 * 60_000).acoes, []); assert.deepEqual(decidir([...todas(), am], m, 1e12 + 11 * 60_000).acoes.map((a) => [a.tipo, a.id]), [['fechar', 'AM']]);
+});

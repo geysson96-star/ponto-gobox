@@ -223,9 +223,9 @@ function criar({ db, config, fetchFn = fetch, log = console }) {
       if (falhas <= 3 || falhas % 20 === 0) log.warn(`[persistência] não salvei ${alvo}: ${e.message}`);
     }
   }
-  // A cópia dos pacotes é grande (~40 mil): grava no máximo a cada 10 minutos por empresa.
+  // A cópia dos pacotes é grande (~90 mil): grava no máximo a cada 30 minutos por empresa.
   // Se o servidor reiniciar, a extensão reenvia tudo em poucos minutos.
-  const INTERVALO_PACOTES_MS = 10 * 60_000;
+  const INTERVALO_PACOTES_MS = 30 * 60_000;
   const ultimaGravacao = new Map();
   function agendar(alvo) {
     if (!ativo || restaurando) return;

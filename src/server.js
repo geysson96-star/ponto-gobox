@@ -23,23 +23,14 @@ const config = require('./config');
 }());
 const { openDb } = require('./db');
 const { createApp } = require('./app');
-const { startScheduler } = require('./inbox');
 
 const db = openDb(config.DB_FILE);
 
-let robo = null;
-if (config.ROBO_ATIVO) {
-  const { Robo } = require('./robo/robo');
-  robo = new Robo({ db, config });
-}
-
-const app = createApp({ config, db, robo });
+const app = createApp({ config, db });
 
 if (!config.ADMIN_USER || !config.ADMIN_PASSWORD_HASH) {
   console.warn('[aviso] ADMIN_USER e ADMIN_PASSWORD_HASH não configurados: o painel ficará bloqueado.');
 }
-
-startScheduler(db, config.INBOX_DIR, config.INBOX_INTERVAL_MINUTES);
 
 if (config.NODE_ENV !== 'production') {
   try {
@@ -88,13 +79,6 @@ let server;
   if (soLocal || process.env.COPIA_DIARIA === '1') require('./backup-diario').iniciar(db, config.DATA_DIR);
   server = app.listen(config.PORT, soLocal ? '127.0.0.1' : undefined, () => {
   console.log(`GoBox consulta rodando em http://localhost:${config.PORT}`);
-  console.log(`Pasta de entrada: ${config.INBOX_DIR}`);
-  if (robo) {
-    console.log(`Robô ligado: ${config.ROBO_FONTES.join(', ')} a cada ${config.ROBO_INTERVALO_MINUTOS} min.`);
-    robo.iniciar();
-  } else {
-    console.log('Robô desligado (ROBO_ATIVO=false).');
-  }
   });
   // WebSocket do Jellyfin (/filmes) passa direto.
   server.on('upgrade', (req, socket, head) => {
@@ -106,7 +90,6 @@ let server;
 })();
 
 async function shutdown() {
-  if (robo) await robo.parar();
   await persistencia.esvaziar().catch(() => {});
   if (!server) process.exit(0);
   server.close(() => {
@@ -116,13 +99,6 @@ async function shutdown() {
 }
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
-
-// Mantém o servidor acordado no Render gratuito (ele dorme após 15 min sem visitas e a
-// primeira página demora ~50 s). O GitHub só roda o "manter acordado" a cada algumas horas.
-if (process.env.RENDER_EXTERNAL_URL) {
-  const alvo = `${process.env.RENDER_EXTERNAL_URL.replace(/\/$/, '')}/saude`;
-  setInterval(() => { fetch(alvo).catch(() => {}); }, 10 * 60_000).unref();
-}
 
 // Guarda o fechamento do mês atual e do anterior (para o relatório do ano), a cada 6 horas.
 function fecharMeses() {

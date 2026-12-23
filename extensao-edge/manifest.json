@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "GoBox Sincronizador",
-  "version": "2.13.0",
+  "version": "2.13.1",
   "description": "Envia para o site da GoBox os pacotes (código, situação, horários e a loja que deixou) lidos dos portais Shopee SPX, Mercado Livre Places e Correios Atende que você já usa, e as sacas que chegam (Mercado Livre Envios) para avisar os entregadores.",
   "icons": {
     "16": "icones/16.png",
@@ -26,7 +26,7 @@
     "https://correiosatende.correios.com.br/*",
     "http://localhost/*",
     "http://127.0.0.1/*",
-    "https://gobox-consulta.onrender.com/*"
+    "https://goboxtobias.com.br/*"
   ],
   "optional_host_permissions": [
     "https://*/*"

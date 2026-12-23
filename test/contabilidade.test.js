@@ -92,7 +92,7 @@ test('Contabilidade: notas, contracheques, salários e modelos ficam salvos', ()
 test('Contabilidade: rotas do painel exigem login', async () => {
   const { createApp } = require('../src/app');
   const db = openDb(':memory:');
-  const app = createApp({ config: { ROOT: require('node:path').join(__dirname, '..'), ADMIN_USER: 'a', ADMIN_PASSWORD_HASH: 'x', SESSION_HOURS: 1, COOKIE_SECURE: false, TRUST_PROXY: false, INBOX_INTERVAL_MINUTES: 0, PUBLIC_RATE_PER_MINUTE: 1000, MAX_UPLOAD_MB: 5 }, db });
+  const app = createApp({ config: { ROOT: require('node:path').join(__dirname, '..'), ADMIN_USER: 'a', ADMIN_PASSWORD_HASH: 'x', SESSION_HOURS: 1, COOKIE_SECURE: false, TRUST_PROXY: false, PUBLIC_RATE_PER_MINUTE: 1000, MAX_UPLOAD_MB: 5 }, db });
   const srv = app.listen(0);
   try {
     const port = srv.address().port;

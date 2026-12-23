@@ -80,7 +80,7 @@ function goboxAgendar(fonte, ler, intervaloMin = GOBOX_INTERVALO_MIN) {
   const carregadaEm = Date.now();
   let ultimaInteracao = 0;
   for (const ev of ['keydown', 'mousedown', 'input', 'wheel', 'touchstart']) {
-    window.addEventListener(ev, () => { ultimaInteracao = Date.now(); }, { capture: true, passive: true });
+    window.addEventListener(ev, () => { ultimaInteracao = Date.now(); document.documentElement.dataset.goboxUso = ultimaInteracao; }, { capture: true, passive: true });
   }
   setInterval(async () => {
     let minutos;

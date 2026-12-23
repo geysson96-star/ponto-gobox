@@ -9,17 +9,14 @@ const ExcelJS = require('exceljs');
 
 const { openDb } = require('../src/db');
 const { createApp } = require('../src/app');
-const { processAll, ensureInboxDirs } = require('../src/inbox');
 const { normalizeCode } = require('../src/normalize');
 
 // Valores de TESTE apenas.
 const SENHA_TESTE = 'senha-de-teste-123';
-let server; let base; let db; let inbox; let cookie = '';
+let server; let base; let db; let cookie = '';
 let config;
 
 before(async () => {
-  inbox = fs.mkdtempSync(path.join(os.tmpdir(), 'gobox-entrada-'));
-  ensureInboxDirs(inbox);
   db = openDb(':memory:');
   config = {
     ROOT: path.resolve(__dirname, '..'),
@@ -28,8 +25,6 @@ before(async () => {
     SESSION_HOURS: 1,
     COOKIE_SECURE: false,
     TRUST_PROXY: false,
-    INBOX_DIR: inbox,
-    INBOX_INTERVAL_MINUTES: 0,
     PUBLIC_RATE_PER_MINUTE: 1000,
     MAX_UPLOAD_MB: 5
   };
@@ -41,7 +36,6 @@ before(async () => {
 after(() => {
   server.close();
   db.close();
-  fs.rmSync(inbox, { recursive: true, force: true });
 });
 
 async function req(method, p, { body, form, headers = {} } = {}) {
@@ -229,37 +223,6 @@ test('lê CSV em Latin-1 com ponto e vírgula', async () => {
   await req('PUT', '/admin/api/configuracoes/correios', { body: { codeColumn: '' } });
   const prep2 = await importarPeloPainel('correios', 'latin.csv', conteudo);
   assert.equal(prep2.json.importacao.colunaCodigo, 'Código de rastreio');
-});
-
-test('pasta de entrada: falha numa empresa não impede as outras', async () => {
-  const antigo = Date.now() / 1000 - 60;
-  const ok = path.join(inbox, 'ml', 'estoque.csv');
-  const ruim = path.join(inbox, 'shopee', 'quebrado.csv');
-  fs.writeFileSync(ok, 'ID do envio\n46123456789\n46123456790\n46999999999\n');
-  fs.writeFileSync(ruim, 'sem,coluna\n1,2\n');
-  fs.utimesSync(ok, antigo, antigo);
-  fs.utimesSync(ruim, antigo, antigo);
-
-  const resultado = await processAll(db, inbox);
-  const ml = resultado.find((r) => r.source === 'ml');
-  const sp = resultado.find((r) => r.source === 'shopee');
-  assert.equal(ml.results[0].status, 'sucesso');
-  assert.equal(sp.results[0].status, 'falhou');
-  assert.equal((await consultar('46999999999')).json.encontrado, true);
-  // arquivos são apagados após leitura
-  assert.equal(fs.existsSync(ok), false);
-  assert.equal(fs.existsSync(ruim), false);
-});
-
-test('pasta de entrada pede confirmação se o relatório remover pacotes demais', async () => {
-  const f = path.join(inbox, 'ml', 'incompleto.csv');
-  fs.writeFileSync(f, 'ID do envio\n46123456789\n');
-  const antigo = Date.now() / 1000 - 60;
-  fs.utimesSync(f, antigo, antigo);
-  const resultado = await processAll(db, inbox);
-  const ml = resultado.find((r) => r.source === 'ml');
-  assert.equal(ml.results[0].status, 'aguardando_confirmacao');
-  assert.equal((await consultar('46999999999')).json.encontrado, true);
 });
 
 test('pacotes filtrados por empresa no painel', async () => {

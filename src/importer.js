@@ -94,13 +94,11 @@ function prepareFromCodes(db, { sourceId, codes, origin, label, modo = 'estoque'
 // iguais ao que já está gravado não precisam ser regravados. A Shopee manda ~40 mil
 // pacotes a cada sincronização; regravar todos travava o servidor por vários segundos.
 function filtrarInalterados(db, sourceId, codes) {
-  const atuais = new Map();
-  for (const r of db.prepare(
-    'SELECT code, external_id, active, situacao, rotulo, tipo, recebido_em, saida_em, volume FROM packages WHERE source = ?'
-  ).all(sourceId)) atuais.set(r.code, r);
+  // Só os códigos que vieram: ler a empresa inteira (90 mil da Shopee) parava o site por segundos.
+  const st = db.prepare('SELECT external_id, active, situacao, rotulo, tipo, recebido_em, saida_em, volume FROM packages WHERE source = ? AND code = ?');
   const mudou = new Map();
   for (const [code, v] of codes) {
-    const ex = atuais.get(code);
+    const ex = st.get(sourceId, code);
     if (!ex || ex.active !== 1) { mudou.set(code, v); continue; }
     const det = v && typeof v === 'object' ? v : null;
     const d = (det && normalizarDetalhes(det)) || {};

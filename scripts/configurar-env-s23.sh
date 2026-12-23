@@ -23,8 +23,6 @@ J=$(node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{console
   echo "COOKIE_SECURE=true"
   echo "TRUST_PROXY=true"
   echo "DATA_DIR=data"
-  echo "INBOX_INTERVAL_MINUTES=0"
-  echo "ROBO_ATIVO=false"
   echo "PONTO_EMAIL=$E"
   printf "PONTO_SENHA='%s'\n" "$S"
   printf "EXTENSAO_CHAVE=%s\n" "$K"

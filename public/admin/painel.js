@@ -75,7 +75,7 @@
       for (const f of d.fontes) {
         if (f.situacao === 'falhou') itens.push(['perigo', `${f.nome}: a última atualização falhou`, 'Ver pacotes', 'pacotes']);
         else if (f.situacao === 'desatualizado') itens.push(['alerta', `${f.nome} sem atualizar ${quando(f.ultima)}`, 'Ver pacotes', 'pacotes']);
-        else if (f.situacao === 'sem_dados') itens.push(['alerta', `${f.nome} ainda sem dados. Abra o portal no Edge com a extensão ligada.`, 'Integrações', 'configuracoes']);
+        else if (f.situacao === 'sem_dados') itens.push(['alerta', `${f.nome} ainda sem dados. Veja se o portal está logado no navegador do S23.`, 'Integrações', 'configuracoes']);
         if (f.pendentes) itens.push(['alerta', `${f.nome}: importação aguardando sua confirmação`, 'Revisar', 'importacoes']);
       }
       if (d.entregadores.pendente) itens.push(['alerta', `${d.entregadores.pendente} cadastro(s) de entregador aguardando aceite`, 'Entregadores', 'motoboys']);

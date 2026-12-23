@@ -7,7 +7,7 @@ Instalar (uma vez só)
 4. Clique no ícone de quebra-cabeça da barra do Edge e fixe o "GoBox Sincronizador".
 
 Conectar ao site
-1. Abra o site (iniciar.bat) e entre no painel: http://localhost:3000/admin/
+1. Entre no painel: https://goboxtobias.com.br/admin/
 2. Vá em Configurações > Extensão do Edge > "Gerar chave da extensão" > Copiar.
 3. Clique no ícone da GoBox no Edge > Configurar > cole a chave > "Salvar e testar".
    Deve aparecer "Conectado ao site da GoBox".
@@ -23,7 +23,7 @@ Uso diário
   sp.spx.shopee.com.br, places.mercadolivre.com.br, envios.mercadolivre.com.br
   e correiosatende.correios.com.br.
 - O botão "Sincronizar agora" lê na hora.
-- O site precisa estar aberto (iniciar.bat) para receber.
+- No S23 isso já vem pronto. Estas instruções são para usar também em um PC.
 - Só os códigos dos pacotes são enviados. Nome, telefone e o resto ficam no portal.
 
 Sacas que chegam (aviso para os entregadores)
