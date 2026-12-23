@@ -8,9 +8,9 @@
 <title>Devolução · GoBox</title>
 <link rel="icon" href="/assets/cubo.png">
 <link rel="stylesheet" href="/base.css">
-<link rel="stylesheet" href="/equipe/devolucao.css?v=1">
+<link rel="stylesheet" href="/equipe/devolucao.css?v=2">
 <script src="/leitor-qr.js?v=2" defer></script>
-<script src="/equipe/devolucao.js?v=1" defer></script>
+<script src="/equipe/devolucao.js?v=2" defer></script>
 </head>
 <body>
 <header class="dv-topo">
@@ -30,7 +30,7 @@
     <form id="form" class="dv-form" autocomplete="off">
       <input id="codigo" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Ou digite / use o leitor" aria-label="Código">
       <button type="submit">Ler</button>
-      <label class="dv-foto">Foto<input type="file" id="foto" accept="image/*"></label>
+      <label class="dv-foto" id="foto-caixa">Foto<input type="file" id="foto" accept="image/*"></label>
     </form>
     <p class="dv-msg" id="msg" role="alert"></p>
   </section>
@@ -48,7 +48,17 @@
         <button type="button" class="dv-secundario" id="trocar">Terminar</button>
       </div>
       <div class="dv-conta" id="conta"></div>
+      <div id="ml" class="dv-ml" hidden>
+        <strong>Mercado Livre</strong>
+        <p id="ml-msg" role="status"></p>
+        <div id="ml-botoes" class="dv-ml-botoes"></div>
+      </div>
       <ul id="itens" class="dv-itens"></ul>
+    </div>
+    <div id="pronto" class="dv-cartao dv-pronto" hidden>
+      <h2 id="pronto-nome"></h2>
+      <p id="pronto-txt"></p>
+      <button type="button" class="dv-secundario" id="proximo">Próximo entregador</button>
     </div>
     <details id="sem-qr" class="dv-cartao">
       <summary>O entregador está sem o QR</summary>

@@ -5,6 +5,8 @@
 // Quando um pacote some da lista, o site registra que ele saiu.
 
 (function () {
+  // Aba aberta pela ponte de devolução (src/ponte-ml.js): a leitura do estoque fica só na aba principal.
+  try { if (sessionStorage.getItem('gobox-ponte')) return; } catch { /* segue */ }
   function dataIso(v) {
     if (!v) return null;
     // Corta frações de segundo além dos milissegundos (o portal manda nanossegundos).

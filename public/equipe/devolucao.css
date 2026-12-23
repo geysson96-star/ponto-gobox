@@ -31,3 +31,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, .dv-foto:focus-withi
 .dv-itens strong { font-size: 16px; font-variant-numeric: tabular-nums; } .dv-itens small { display: block; font-size: 13px; color: var(--su); } .dv-itens small.pend { color: var(--al); } .dv-itens small.feito { color: var(--ok); }
 .dv-itens button { min-height: 44px; padding: 0 10px; border: 0; background: none; color: var(--su); font-size: 14px; text-decoration: underline; }
 @media (min-width: 820px) { .dv { grid-template-columns: 1fr 1fr; } .dv-camera { max-height: 60vh; } }
+
+.dv-form.sem-foto { grid-template-columns: 1fr auto; }
+.dv-ml { margin: 12px 0 0; padding: 12px; border-radius: 12px; background: #FFF7D6; } .dv-ml strong { font-size: 14px; color: var(--az); } .dv-ml p { color: #14192B; } .dv-ml.ok { background: #EAF7EF; } .dv-ml.ruim { background: #FFF1EE; }
+.dv-ml-botoes { display: flex; flex-wrap: wrap; gap: 8px; } .dv-ml-botoes:not(:empty) { margin-top: 10px; } .dv-ml-botoes button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--az); color: #fff; font-weight: 600; font-size: 15px; }
+.dv-pronto { border-color: #35B368; } .dv-pronto .dv-secundario { margin-top: 12px; }

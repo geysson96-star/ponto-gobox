@@ -284,12 +284,26 @@ function criarRotas({ db, config }) {
   const quem = (req) => { const c = contaLogada(db, req); return c ? c.nome : (require('./auth').isAuthenticated(db, req) ? 'Administrador' : null); };
   const exigirQuem = (req, res, next) => { req.quem = quem(req); return req.quem ? next() : res.status(401).json({ erro: 'Sessão expirada. Entre novamente.' }); };
   const dvRota = (fn) => (req, res) => { try { res.json(fn(req)); } catch (e) { if (!e.status) console.error('[devolução]', e.message); res.status(e.status || 500).json({ erro: e.status ? e.message : 'Não consegui registrar agora. Tente de novo.' }); } };
-  r.get('/devolucao', exigirQuem, dvRota((req) => ({ quem: req.quem, motoristas: dv.motoristas(db) })));
-  r.get('/devolucao/motorista', exigirQuem, dvRota((req) => dv.doMotorista(db, String(req.query.nome || ''))));
-  r.post('/devolucao/entregador', exigirQuem, dvRota((req) => { const i = dv.identificar(db, (req.body || {}).texto); return i.motorista ? { ...i, ...dv.doMotorista(db, i.motorista) } : i; }));
+  r.get('/devolucao', exigirQuem, dvRota((req) => ({ quem: req.quem, ml: require('./ponte-ml').ligadaPara(db, 'equipe'), motoristas: dv.motoristas(db) })));
+  r.get('/devolucao/motorista', exigirQuem, dvRota((req) => ({ ...dv.doMotorista(db, String(req.query.nome || '')), ml: require('./ponte-ml').ligadaPara(db, 'equipe') ? require('./ponte-ml').situacao(String(req.query.nome || '')) : null })));
+  // Ponte com o leitor do Mercado Livre (src/ponte-ml.js), quando o dono ligou.
+  const ponte = require('./ponte-ml'); const usaPonte = () => ponte.ligadaPara(db, 'equipe');
+  const comMl = (d) => ({ ...d, ml: usaPonte() ? ponte.situacao(d.motorista) : null });
+  r.post('/devolucao/entregador', exigirQuem, dvRota((req) => {
+    const t = String((req.body || {}).texto || '').slice(0, 2000); const i = dv.identificar(db, t); if (!i.motorista) return i;
+    if (usaPonte() && ponte.eQrDoMl(t)) ponte.iniciar(i.motorista, t);
+    return comMl({ ...i, ...dv.doMotorista(db, i.motorista) });
+  }));
+  const dvAsync = (fn) => async (req, res) => { try { res.json(await fn(req)); } catch (e) { res.status(e.status || 500).json({ erro: e.status ? e.message : 'Não consegui falar com o Mercado Livre agora.' }); } };
+  r.post('/devolucao/ml/botao', exigirQuem, dvAsync(async (req) => {
+    const b = req.body || {}; const m = String(b.motorista || ''); await ponte.apertar(m, String(b.rotulo || ''));
+    if (b.sempre && req.quem === 'Administrador') ponte.configurar(db, { botaoFinal: String(b.rotulo) });
+    return comMl(dv.doMotorista(db, m));
+  }));
+  r.post('/devolucao/ml/fechar', exigirQuem, dvRota((req) => { const m = String((req.body || {}).motorista || ''); ponte.encerrar(m); return { ok: true }; }));
   r.post('/devolucao/vincular', exigirQuem, dvRota((req) => { const b = req.body || {}; const i = dv.vincular(db, b.chave, b.motorista); return dv.doMotorista(db, i.motorista); }));
-  r.post('/devolucao/pacote', exigirQuem, dvRota((req) => { const b = req.body || {}; return dv.lerPacote(db, { motorista: b.motorista, texto: String(b.texto || '').slice(0, 2000), origem: 'agencia', por: req.quem }); }));
-  r.delete('/devolucao/:id', exigirQuem, dvRota((req) => dv.desfazer(db, req.params.id)));
+  r.post('/devolucao/pacote', exigirQuem, dvRota((req) => { const b = req.body || {}; const x = dv.lerPacote(db, { motorista: b.motorista, texto: String(b.texto || '').slice(0, 2000), origem: 'agencia', por: req.quem }); if (usaPonte() && x.situacao !== 'com_outro') ponte.pacote(x.motorista, x.codigo); return comMl(x); }));
+  r.delete('/devolucao/:id', exigirQuem, dvRota((req) => comMl(dv.desfazer(db, req.params.id))));
 
   return r;
 }

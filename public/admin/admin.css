@@ -681,3 +681,7 @@ a.item-menu { display: flex; align-items: center; gap: 12px; text-decoration: no
 .rp-horas b { text-align: right; font-weight: 500; }
 @media (max-width: 480px) { .eq-hora { flex-wrap: wrap; max-width: 100%; } .eq-hora input, .eq-hora select { max-width: 100%; min-width: 0; } }
 .etg-qr { margin: 0 0 12px; }
+
+.etg-auto { border: 1px solid var(--borda, #dfe3ec); border-radius: 14px; padding: 14px; margin: 8px 0 14px; display: grid; gap: 10px; justify-items: start; }
+.etg-auto h3 { margin: 0; } .etg-auto .nota { margin: 0; } .etg-auto-linha { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .etg-auto-linha code { overflow-wrap: anywhere; font-size: 13px; }
+.etg-auto-modo { display: grid; gap: 6px; font-size: 14px; } .etg-auto-modo select { min-height: 44px; max-width: 100%; } .etg-auto details { width: 100%; } .etg-auto ol { margin: 8px 0 0; padding-left: 18px; font-size: 13px; overflow-wrap: anywhere; }

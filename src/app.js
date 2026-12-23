@@ -457,6 +457,24 @@ function createApp({ config, db, robo = null }) {
       res.set('Cache-Control', 'no-store').type('image/svg+xml').send(await require('qrcode').toString(require('./devolucoes').qrDaPessoa(p), { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }));
     } catch (e) { res.status(e.status || 500).end(); }
   });
+  // Autoatendimento de devolução: um link para todos os entregadores (src/autodevolucao.js).
+  const auto = require('./autodevolucao');
+  require('./ponte-ml').limparSobras().catch(() => {});
+  app.get('/devolver/:token', rotaLimiter, (req, res) => {
+    res.set('Cache-Control', 'no-store'); res.set('Referrer-Policy', 'no-referrer'); res.set('X-Robots-Tag', 'noindex');
+    res.sendFile(path.join(publicDir, 'equipe', 'devolucao.html'));
+  });
+  const autoRota = (fn) => async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try { auto.exigirToken(db, req.params.token); res.json(await fn(req, String(req.get('x-sessao') || ''))); }
+    catch (e) { if (!e.status) console.error('[autoatendimento]', e.message); res.status(e.status || 500).json({ erro: e.status ? e.message : 'Não consegui registrar agora. Tente de novo.' }); }
+  };
+  app.get('/api/devolver/:token', rotaLimiter, autoRota(() => ({ quem: '' })));
+  app.get('/api/devolver/:token/estado', rotaLimiter, autoRota((req, s) => auto.estado(db, s)));
+  app.post('/api/devolver/:token/entregador', rotaLimiter, auth.sameOrigin, autoRota((req) => auto.entrar(db, (req.body || {}).texto)));
+  app.post('/api/devolver/:token/pacote', rotaLimiter, auth.sameOrigin, autoRota((req, s) => auto.pacote(db, s, (req.body || {}).texto)));
+  app.post('/api/devolver/:token/terminar', rotaLimiter, auth.sameOrigin, autoRota((req, s) => auto.terminar(db, s)));
+  app.delete('/api/devolver/:token/:id', rotaLimiter, auth.sameOrigin, autoRota((req, s) => auto.desfazer(db, s, req.params.id)));
   app.post('/api/rota/:token/pegar', rotaLimiter, auth.sameOrigin, rotaJson((req) => entregas.pegar(db, String(req.params.token), req.body || {})));
   app.post('/api/rota/:token/marcar', rotaLimiter, auth.sameOrigin, rotaJson((req) => entregas.marcar(db, String(req.params.token), req.body || {})));
   app.delete('/api/rota/:token/pacote/:codigo', rotaLimiter, auth.sameOrigin, rotaJson((req) => entregas.remover(db, String(req.params.token), String(req.params.codigo))));
@@ -724,6 +742,10 @@ function createApp({ config, db, robo = null }) {
   };
   admin.get('/entregas', requireAdmin, entregasRota((req) => entregas.resumo(db, req.query.semana ? String(req.query.semana) : null)));
   admin.get('/entregas/ml', requireAdmin, entregasRota((req) => require('./rotas-ml').resumo(db, req.query.semana ? String(req.query.semana) : null)));
+  const autoAdm = () => { const p = require('./ponte-ml'); const c = require('./autodevolucao').config(db); return { ativo: c.ativo, caminho: `/devolver/${c.token}`, ...p.config(db), diario: p.diario() }; };
+  admin.get('/entregas/devolucao', requireAdmin, entregasRota(() => autoAdm()));
+  admin.put('/entregas/devolucao', requireAdmin, entregasRota((req) => { const b = req.body || {}; if (b.ativo !== undefined) require('./autodevolucao').ligar(db, b.ativo); if (b.modo !== undefined || b.botaoFinal !== undefined) require('./ponte-ml').configurar(db, b); return autoAdm(); }));
+  admin.post('/entregas/devolucao/link', requireAdmin, entregasRota(() => { require('./autodevolucao').trocarLink(db); return autoAdm(); }));
   admin.put('/entregas/ml/config', requireAdmin, entregasRota((req) => require('./rotas-ml').salvarConfigMl(db, req.body || {})));
   admin.put('/entregas/ml/dia', requireAdmin, entregasRota((req) => require('./rotas-ml').editarDia(db, req.body || {})));
   admin.get('/entregas/ml/retorno', requireAdmin, entregasRota(() => require('./rotas-ml').retornoMotoristas(db)));

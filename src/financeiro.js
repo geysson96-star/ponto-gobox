@@ -648,7 +648,7 @@ function analise(db, agora = Date.now()) {
   return { mesAtual: atual, semana, meses, melhorDia, piorDia, melhorMes, piorMes, mudancas, participacao, geradoEm: new Date(agora).toISOString() };
 }
 
-module.exports = {
+module.exports = { ler, gravar,
   analise,
   diaADia, relatorioAno, registrarFechamento,
   resumo, salvarAjustes, salvarMedalha, salvarEstimado, salvarDescontoEntregas, salvarEstimadoMl, salvarOficialMl, salvarTotaisShopee, mesAtual, limitesDoMes,

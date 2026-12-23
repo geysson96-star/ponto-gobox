@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="/assets/cubo.png">
 <link rel="stylesheet" href="/base.css">
-<link rel="stylesheet" href="/admin/admin.css?v=20261222a">
+<link rel="stylesheet" href="/admin/admin.css?v=20261222b">
 </head>
 <body class="admin">
 
@@ -314,7 +314,17 @@
           <div class="etg-ml-total"><span>A pagar na semana</span><strong id="etg-ml-total"></strong><button type="button" id="etg-ml-pagar-todos" class="botao-secundario" hidden>Paguei todos até hoje</button></div>
           <div class="fin-titulo-bloco"><h3>Retorno dos insucessos</h3><span class="nota">últimos 7 dias · atualiza sozinho</span></div>
           <p class="nota etg-ret-ajuda">Para cada motorista: falhas que o ML registrou na rota, o que ele informou no link e os pacotes que voltaram de fato para a agência. Se faltar pacote, cobre dele.</p>
-          <p class="etg-qr"><a href="/equipe/devolucao.html" class="botao-secundario botao-link">Ler devolução por QR Code</a></p>
+          <div class="etg-auto">
+            <h3>Devolução por QR Code</h3>
+            <p class="nota">O entregador abre o link em um celular, a câmera lê o QR do aplicativo do Mercado Livre dele e depois cada pacote. Ele não precisa de senha e não vê nada do painel.</p>
+            <div class="etg-auto-linha"><code id="etg-auto-link"></code><button type="button" class="botao-secundario" id="etg-auto-copiar">Copiar link</button><a class="botao-secundario botao-link" id="etg-auto-zap" target="_blank" rel="noopener">WhatsApp</a><a class="botao-secundario botao-link" id="etg-auto-abrir" target="_blank" rel="noopener">Abrir</a></div>
+            <label class="fin-chave" for="etg-auto-ativo"><input type="checkbox" id="etg-auto-ativo"><span class="fin-chave-trilho" aria-hidden="true"></span>Link dos entregadores ligado</label>
+            <label class="etg-auto-modo" for="etg-auto-modo">Dar entrada também no Mercado Livre
+              <select id="etg-auto-modo"><option value="desligada">Não: só registrar aqui</option><option value="equipe">Sim, quando a equipe ler</option><option value="todos">Sim, também quando o entregador ler</option></select></label>
+            <p class="nota" id="etg-auto-nota"></p>
+            <p class="etg-qr"><a href="/equipe/devolucao.html" class="botao-secundario botao-link">Ler eu mesmo</a> <button type="button" class="botao-texto" id="etg-auto-novo">Trocar o link</button> <button type="button" class="botao-texto" id="etg-auto-final" hidden>Esquecer o botão final</button></p>
+            <details id="etg-auto-diario" hidden><summary>O que o Mercado Livre respondeu</summary><ol id="etg-auto-lista"></ol></details>
+          </div>
           <div id="etg-ml-retorno" class="etg-ret"></div>
           <div class="fin-titulo-bloco"><h3>Conferência do dia</h3><input type="date" id="etg-ml-dia" aria-label="Dia da conferência do ML"></div>
           <div id="etg-ml-conf" class="etg-corpo"></div>
@@ -641,7 +651,7 @@
 <script src="/admin/sacas.js?v=20261221b" defer></script>
 <script src="/admin/atencao.js?v=13" defer></script>
 <script src="/admin/relatorio-pacotes.js?v=20261222a" defer></script>
-<script src="/admin/entregas.js?v=20261221b" defer></script>
+<script src="/admin/entregas.js?v=20261222" defer></script>
 <script src="/admin/acessos.js?v=20261219b" defer></script>
 <script src="/admin/painel.js?v=20261219b" defer></script>
 <script src="/admin/fretes.js?v=20261219b" defer></script>

@@ -75,8 +75,11 @@ function comando(ws, method, params = {}, ms = 12_000) {
   });
 }
 const memoria = {};
+// Abas da ponte de devolução (src/ponte-ml.js) são de uso rápido: o vigia não conta nem mexe nelas.
+function daPonte() { try { return JSON.parse(require('node:fs').readFileSync(require('node:path').join(process.env.DATA_DIR || require('node:path').join(__dirname, '..', 'data'), 'ponte-abas.json'), 'utf8')); } catch { return []; } }
 async function vigiar() {
-  const lista = (await (await http('/json/list')).json()).filter((t) => t.type === 'page' && t.webSocketDebuggerUrl);
+  const ponte = daPonte();
+  const lista = (await (await http('/json/list')).json()).filter((t) => t.type === 'page' && t.webSocketDebuggerUrl && !ponte.includes(t.id));
   const abas = [];
   for (const t of lista) {
     if (!doPortal(t.url) && !LOGINS.some((l) => l.re.test(t.url))) continue;

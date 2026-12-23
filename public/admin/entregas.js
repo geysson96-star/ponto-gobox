@@ -243,8 +243,26 @@
     acao(async () => { const p = await api('/entregas/pessoas', { method: 'POST', body: { nome } }); $('#etg-nome').value = ''; await copiar(linkDe(p), p.nome); });
   });
 
+  // Devolução por QR Code: link dos entregadores e entrada no Mercado Livre.
+  function desenharAuto(d) {
+    const link = location.origin + d.caminho; $('#etg-auto-link').textContent = link; $('#etg-auto-abrir').href = d.caminho;
+    $('#etg-auto-copiar').onclick = () => copiar(link, 'devolução');
+    $('#etg-auto-zap').href = `https://wa.me/?text=${encodeURIComponent(`Para devolver pacotes na GoBox: abra este link em um celular, leia o QR do aplicativo do Mercado Livre do entregador e depois leia cada pacote. No fim, toque em Terminar e entregue os pacotes no balcão. ${link}`)}`;
+    $('#etg-auto-ativo').checked = d.ativo; $('#etg-auto-modo').value = d.modo;
+    $('#etg-auto-nota').textContent = d.modo === 'desligada' ? 'As leituras ficam registradas aqui e você recebe os pacotes no aplicativo do Mercado Livre como hoje.'
+      : `O servidor digita os códigos no leitor do Mercado Livre com a conta da agência.${d.botaoFinal ? ` No fim, toca sozinho em "${d.botaoFinal}".` : ' Na primeira devolução, leia você mesmo e toque no botão final que aparecer: o sistema aprende qual é.'}${d.modo === 'todos' ? ' Atenção: o pacote entra no nome da agência na hora em que o entregador lê. Confira se ele deixou o pacote no balcão.' : ''}`;
+    $('#etg-auto-final').hidden = !d.botaoFinal; $('#etg-auto-diario').hidden = !d.diario.length;
+    $('#etg-auto-lista').replaceChildren(...d.diario.map((x) => el('li', {}, `${new Date(x.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · ${x.motorista || ''} · ${x.etapa}${x.codigo ? ` ${x.codigo}` : ''}${x.botao ? ` "${x.botao}"` : ''}: ${x.novo || (x.mudou === false ? 'sem resposta' : (x.texto || '').slice(0, 160))}`)));
+  }
+  const autoAcao = async (fn) => { try { desenharAuto(await fn()); } catch (e) { aviso(e.message); } };
+  const carregarAuto = () => autoAcao(() => api('/entregas/devolucao'));
+  $('#etg-auto-ativo').addEventListener('change', () => autoAcao(() => api('/entregas/devolucao', { method: 'PUT', body: { ativo: $('#etg-auto-ativo').checked } })));
+  $('#etg-auto-modo').addEventListener('change', () => autoAcao(() => api('/entregas/devolucao', { method: 'PUT', body: { modo: $('#etg-auto-modo').value } })));
+  $('#etg-auto-final').addEventListener('click', () => autoAcao(() => api('/entregas/devolucao', { method: 'PUT', body: { botaoFinal: null } })));
+  $('#etg-auto-novo').addEventListener('click', () => { if (confirm('Trocar o link de devolução? O atual para de funcionar para todos os entregadores.')) autoAcao(() => api('/entregas/devolucao/link', { method: 'POST' })); });
+
   window.goboxEntregas = {
-    abrir() { carregar(); clearInterval(timer); timer = setInterval(() => { if (!document.hidden) carregar(); }, 60_000); },
+    abrir() { carregar(); carregarAuto(); clearInterval(timer); timer = setInterval(() => { if (!document.hidden) carregar(); }, 60_000); },
     fechar() { clearInterval(timer); }
   };
 }());
