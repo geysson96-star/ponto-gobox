@@ -62,7 +62,8 @@ function createApp({ config, db }) {
         'connect-src': ["'self'", (req) => `wss://${String(req.headers.host || '').replace(/[^\w.:-]/g, '')}`],
         'media-src': ["'self'", 'blob:'],
         'object-src': ["'none'"],
-        'base-uri': ["'self'"]
+        'base-uri': ["'self'"],
+        ...(config.COOKIE_SECURE ? {} : { 'upgrade-insecure-requests': null }) // sem https (teste na rede local), não força https nos arquivos
       }
     },
     strictTransportSecurity: config.COOKIE_SECURE ? undefined : false
