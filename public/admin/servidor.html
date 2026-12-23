@@ -11,9 +11,9 @@
 <link rel="manifest" href="/admin/servidor.webmanifest">
 <link rel="icon" href="/assets/cubo.png">
 <link rel="apple-touch-icon" href="/assets/cubo.png">
-<link rel="stylesheet" href="/admin/servidor.css?v=6">
+<link rel="stylesheet" href="/admin/servidor.css?v=7">
 <script src="/voltar-deck.js?v=1" defer></script>
-<script src="/admin/servidor.js?v=6" defer></script>
+<script src="/admin/servidor.js?v=7" defer></script>
 <script src="/admin/ao-vivo.js?v=2" defer></script>
 </head>
 <body>
@@ -105,6 +105,27 @@
       <a id="endereco" href="#" target="_blank" rel="noopener">—</a>
       <button id="copiar" type="button" class="botao pequeno">Copiar</button>
     </div>
+    <details class="servidor" id="dominio">
+      <summary>Usar um domínio próprio</summary>
+      <div id="dom-uso" hidden><p class="ajuda" id="dom-txt"></p><div class="dom-botoes"><button type="button" class="botao pequeno" id="dom-conferir">Conferir agora</button><button type="button" class="botao pequeno" id="dom-voltar">Voltar ao endereço antigo</button></div></div>
+      <div id="dom-passos">
+        <p class="ajuda">Tira a tela de aviso do ngrok e o limite de acessos. O domínio custa por ano; a Cloudflare é grátis.</p>
+        <ol class="dom-lista">
+          <li>Compre o domínio em <a href="https://registro.br" target="_blank" rel="noopener">registro.br</a>, com o CNPJ da GoBox.</li>
+          <li>Crie uma conta em <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">cloudflare.com</a>, toque em adicionar domínio e escolha o plano Free. Ela mostra dois servidores DNS.</li>
+          <li>No registro.br, abra o domínio, toque em alterar servidores DNS e coloque os dois da Cloudflare. Espere a Cloudflare avisar que o domínio está ativo.</li>
+          <li>Na Cloudflare: Networking › Tunnels › Create Tunnel. Dê o nome <b>gobox</b> e copie o comando que aparece.</li>
+          <li>No túnel: Routes › Add route › Published application. Escolha o domínio, deixe o subdomínio vazio e em Service URL ponha <code>http://localhost:3000</code>.</li>
+          <li>Cole abaixo e toque em Ligar.</li>
+        </ol>
+      </div>
+      <form id="dom-form" class="dom-form" autocomplete="off">
+        <label>Domínio<input id="dom-nome" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="goboxtobias.com.br" required></label>
+        <label>Código do túnel (o comando inteiro serve)<input id="dom-codigo" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        <button class="botao largo" id="dom-ligar">Ligar o domínio</button>
+      </form>
+      <p id="dom-msg" class="ajuda" role="status"></p>
+    </details>
   </section>
 </main>
 

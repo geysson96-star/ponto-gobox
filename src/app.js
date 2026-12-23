@@ -646,6 +646,14 @@ function createApp({ config, db, robo = null }) {
     aoVivo.liberar(req); return res.json({ ok: true });
   });
 
+  // Domínio próprio (src/dominio.js): ligar pede a senha do painel, porque guarda o código do túnel.
+  const dominio = require('./dominio');
+  const domRota = (fn, senha = true) => async (req, res) => { res.set('Cache-Control', 'no-store'); if (senha && !aoVivo.liberado(req)) return res.status(403).json({ erro: 'Confirme a senha do painel.', senha: true }); try { return res.json(await fn(req)); } catch (e) { return respErro(res, e); } };
+  admin.get('/dominio', requireAdmin, domRota(() => dominio.situacao(), false));
+  admin.post('/dominio', requireAdmin, domRota((req) => dominio.ligar(req.body || {})));
+  admin.post('/dominio/conferir', requireAdmin, domRota(() => dominio.conferir(), false));
+  admin.post('/dominio/voltar', requireAdmin, domRota(() => dominio.voltar()));
+
   // Segurança e cópias do banco (na central do servidor).
   const copias = require('./backup-diario');
   admin.get('/seguranca', requireAdmin, (req, res) => { res.set('Cache-Control', 'no-store'); res.json({ ...escudo.situacao(), copias: copias.lista(config.DATA_DIR), liberado: aoVivo.liberado(req) }); });
