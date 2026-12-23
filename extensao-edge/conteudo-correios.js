@@ -122,7 +122,7 @@
 
     const pacotes = new Map(); const lojas = [];
     // Quem postou: só o nome do remetente (nunca documento, endereço ou destinatário).
-    const quemPostou = (o) => { for (const ev of (o && o.eventos) || []) if (ev && ev.remetente && ev.remetente.nome) return String(ev.remetente.nome).trim().slice(0, 80); return ''; };
+    const quemPostou = (o) => { for (const ev of [...((o && o.eventos) || [])].reverse()) if (ev && ev.remetente && ev.remetente.nome) return String(ev.remetente.nome).trim().slice(0, 80); return ''; }; // o último da lista é a postagem; o primeiro, a coleta
     for (const parte of r) {
       if (parte && parte.erro) {
         const msg = String((parte.body && parte.body.msgs) || '');

@@ -49,7 +49,8 @@ function wrap(raw) {
 function openDb(file) {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = wrap(new DatabaseSync(file));
-  if (file !== ':memory:') db.exec('PRAGMA journal_mode = WAL');
+  // WAL + NORMAL: seguro em queda de energia (no máximo perde a última gravação) e grava bem mais rápido no celular.
+  if (file !== ':memory:') db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA cache_size = -16000');
   db.exec('PRAGMA foreign_keys = ON');
   db.exec('PRAGMA busy_timeout = 5000');
   migrate(db);
@@ -124,7 +125,10 @@ function migrate(db) {
   // Índices por data (Faturamento e relatório do ano buscam por faixa de datas).
   db.exec(`CREATE INDEX IF NOT EXISTS idx_packages_saida ON packages (source, saida_em);
     CREATE INDEX IF NOT EXISTS idx_packages_recebido ON packages (source, recebido_em);
-    CREATE INDEX IF NOT EXISTS idx_packages_primeiro ON packages (source, first_seen_at);`);
+    CREATE INDEX IF NOT EXISTS idx_packages_primeiro ON packages (source, first_seen_at);
+    -- "O que está na agência agora" são poucas dezenas entre mais de 100 mil: com o índice, não lê a tabela toda.
+    CREATE INDEX IF NOT EXISTS idx_packages_situacao ON packages (situacao, source, tipo);
+    CREATE INDEX IF NOT EXISTS idx_packages_agora ON packages (COALESCE(situacao, 'na_agencia'), source) WHERE active = 1;`);
 }
 
 function nowIso() {
