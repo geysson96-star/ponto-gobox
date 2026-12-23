@@ -46,7 +46,7 @@ async function buscarShopeePortal({ jaTem = () => false, paginas = 4, porPagina 
         }, { off: i * porPagina, lim: porPagina }).catch((e) => ({ erro: e.message }));
         if (!j.erro && j.code === 0) break;
       }
-      if (/login|verify|captcha/i.test(p.url())) throw Object.assign(new Error('Shopee: a conta de afiliado saiu no S23. Na central do servidor, abra o navegador e entre de novo.'), { desconectada: true });
+      if (/login|verify|captcha/i.test(p.url())) throw Object.assign(new Error(`Shopee: a conta de afiliado pediu uma confirmação no S23 (${p.url().replace(/[?#].*/, '')}). Na central do servidor, abra o navegador e confira.`), { desconectada: true });
       if (j.erro || j.code !== 0) throw Object.assign(new Error(`Shopee: o portal de afiliado não respondeu à busca (${String(j.erro || j.code).slice(0, 80)}).`), { passageiro: true });
       itens.push(...(j.data.list || []));
       if (!j.data.has_more) break;
