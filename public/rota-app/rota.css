@@ -82,3 +82,7 @@ a.rt-btn.primario, a.rt-btn.primario:visited { color: #fff; }
 .rt-outro summary::-webkit-details-marker { display: none; }
 .rt-outro .rt-nota { text-align: center; }
 .rt-sub { margin: 16px 0 0; font-size: 16px; color: var(--azul); }
+
+/* Dentro do app GoBox Entregador, o cabeçalho é o do app */
+.no-app .rt-topo { display: none; }
+[hidden] { display: none !important; }

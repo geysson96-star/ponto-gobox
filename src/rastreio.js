@@ -247,6 +247,7 @@ function criar({ db, config = {}, avisar = require('./avisar').avisar, agora = D
     return { tela, apk };
   };
   const vers = versoes(); // o servidor reinicia a cada publicação
+  const devolver = () => { try { const x = require('./autodevolucao').config(db); return x.ativo ? `/devolver/${x.token}` : null; } catch { return null; } };
   function estadoApp(id) {
     const a = aparelho(id); if (!a) return null;
     const c = cfg(); const q = quem(a); const p = q && pessoa(q); const r = rotaAberta(a); const ml = q ? rotaMl(q, entregas.hoje(agora())) : null;
@@ -254,6 +255,8 @@ function criar({ db, config = {}, avisar = require('./avisar').avisar, agora = D
       aceito: aceitou(q), termo: { v: TERMO_VERSAO, texto: TERMO }, servico: Boolean(a.servico), horario: { inicio: c.inicio, fim: c.fim }, rota: r ? { inicio: r.inicio } : null,
       // Sem iniciar a rota, o app mostra só a quantidade: as paradas aparecem depois.
       ml: ml ? { total: ml.paradas.length, entregues: ml.entregues, falhas: ml.falhas, pendentes: ml.pendentes, lidoEm: ml.lidoEm, paradas: r ? ml.paradas.map(({ seq, lat, lng, status, bairro, pacotes }) => ({ seq, lat, lng, status, bairro, pacotes })) : [] } : null,
+      // Menu do app: a devolução (igual para todos) e, só no celular da própria pessoa, a semana dela.
+      paginas: { devolver: devolver(), semana: a.modo === 'pessoal' && p && p.ativo && p.token ? `/rota/${p.token}` : null },
       // Endereço atual do site: se mudar (domínio próprio), o app passa a usar o novo sozinho.
       servidor: String(process.env.SITE_FIXO || '').replace(/\/$/, '') || null, versoes: vers, dia: entregas.hoje(agora()), agora: agora() };
   }

@@ -35,6 +35,7 @@ test('rastreio: código vale uma vez e vence; sem aceite não grava posição', 
   x.anda(...A); assert.equal(pontos(), 0);
   x.manda({ t: 'quem', pessoa: x.ana.id }); x.anda(...A); assert.equal(pontos(), 0, 'escolheu mas não aceitou');
   x.manda({ t: 'aceite', termo: 1 }); x.anda(...A); assert.equal(pontos(), 1);
+  const pg = x.r.estadoApp(x.id).paginas; assert.match(pg.devolver, /^\/devolver\/[A-Za-z0-9_-]{16,64}$/, 'a devolução abre dentro do app'); assert.ok('semana' in pg);
   assert.equal(x.r.estadoApp(x.id).ml.total, 3); assert.equal(x.r.estadoApp(x.id).ml.paradas.length, 0, 'sem iniciar não vê as entregas');
   x.manda({ t: 'iniciar' }); assert.equal(x.r.estadoApp(x.id).ml.paradas.length, 3);
   assert.ok(!JSON.stringify(x.r.estadoApp(x.id)).includes('address'));

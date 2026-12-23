@@ -469,13 +469,14 @@ function createApp({ config, db, robo = null }) {
   }));
   // Devolver é na página nova (QR do Mercado Livre e depois os pacotes). Aqui fica só o caminho e o QR para abrir em outro celular.
   const caminhoDevolver = () => { const c = require('./autodevolucao').config(db); return c.ativo ? `/devolver/${c.token}` : null; };
-  app.get('/api/rota/:token/qr.svg', rotaLimiter, async (req, res) => {
+  const qrDevolver = (confere) => async (req, res) => {
     try {
-      entregas.pessoaDoToken(db, String(req.params.token)); const c = caminhoDevolver(); if (!c) return res.status(404).end();
+      const c = caminhoDevolver(); if (!c) return res.status(404).end(); confere(String(req.params.token));
       const site = String(process.env.SITE_FIXO || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
       res.set('Cache-Control', 'no-store').type('image/svg+xml').send(await require('qrcode').toString(site + c, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }));
     } catch (e) { res.status(e.status || 500).end(); }
-  });
+  };
+  app.get('/api/rota/:token/qr.svg', rotaLimiter, qrDevolver((t) => entregas.pessoaDoToken(db, t)));
   // Autoatendimento de devolução: um link para todos os entregadores (src/autodevolucao.js).
   const auto = require('./autodevolucao');
   require('./ponte-ml').limparSobras().catch(() => {});
@@ -489,6 +490,7 @@ function createApp({ config, db, robo = null }) {
     catch (e) { if (!e.status) console.error('[autoatendimento]', e.message); res.status(e.status || 500).json({ erro: e.status ? e.message : 'Não consegui registrar agora. Tente de novo.' }); }
   };
   app.get('/api/devolver/:token', rotaLimiter, autoRota(() => ({ quem: '' })));
+  app.get('/api/devolver/:token/qr.svg', rotaLimiter, qrDevolver((t) => auto.exigirToken(db, t)));
   app.get('/api/devolver/:token/estado', rotaLimiter, autoRota((req, s) => auto.estado(db, s)));
   app.post('/api/devolver/:token/entregador', rotaLimiter, auth.sameOrigin, autoRota((req) => auto.entrar(db, (req.body || {}).texto)));
   app.post('/api/devolver/:token/pacote', rotaLimiter, auth.sameOrigin, autoRota((req, s) => auto.pacote(db, s, (req.body || {}).texto)));

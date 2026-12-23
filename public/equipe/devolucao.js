@@ -4,6 +4,7 @@
 (function () {
   const $ = (s) => document.querySelector(s);
   const auto = (location.pathname.match(/^\/devolver\/([A-Za-z0-9_-]{16,64})/) || [])[1] || null;
+  if (/GoBoxEntregador\//.test(navigator.userAgent)) document.documentElement.classList.add('no-app');
   const BASE = auto ? `/api/devolver/${auto}` : '/equipe/api/devolucao'; let sessao = ''; let comMl = false; let vigia = null;
   let atual = null; let chave = null; let ocupado = false; let fila = [];
   const el = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
@@ -24,7 +25,7 @@
 
   function mostrar(d) {
     if (d.sessao) sessao = d.sessao; $('#pronto').hidden = true;
-    atual = d.motorista; chave = null; $('#vincular').hidden = true; $('#pessoa').hidden = false; $('#sem-qr').open = false; $('#sem-qr').hidden = true;
+    atual = d.motorista; chave = null; $('#vincular').hidden = true; $('#pessoa').hidden = false; $('#sem-qr').open = false; $('#sem-qr').hidden = true; $('#outro').hidden = true;
     $('#passo').textContent = '2. Agora leia cada pacote devolvido';
     $('#nome').textContent = d.motorista;
     $('#rota').textContent = d.levou !== null ? `Rota de ${d.dia === d.hoje ? 'hoje' : br(d.dia)}: levou ${d.levou}, entregou ${d.entregues}` : 'Sem rota nos últimos dias. As leituras ficam registradas em hoje.';
@@ -74,7 +75,7 @@
     } catch (e) { avisar('erro', e.message); }
     $('#trocar').disabled = false;
   }
-  function reiniciar() { clearTimeout(vigia); sessao = ''; $('#ml').hidden = true; atual = null; chave = null; fila = []; leitor.repetir(); $('#pessoa').hidden = true; $('#vincular').hidden = true; $('#sem-qr').hidden = Boolean(auto); $('#passo').textContent = auto ? '1. Leia o QR do aplicativo do Mercado Livre do entregador' : '1. Leia o QR Code do entregador'; $('#msg').textContent = ''; }
+  function reiniciar() { clearTimeout(vigia); sessao = ''; $('#ml').hidden = true; atual = null; chave = null; fila = []; leitor.repetir(); $('#pessoa').hidden = true; $('#vincular').hidden = true; $('#sem-qr').hidden = Boolean(auto); $('#outro').hidden = !auto; $('#passo').textContent = auto ? '1. Leia o QR do aplicativo do Mercado Livre do entregador' : '1. Leia o QR Code do entregador'; $('#msg').textContent = ''; }
   function botoes(alvo, nomes, acao) { alvo.replaceChildren(...nomes.map((n) => { const b = el('button', '', n); b.type = 'button'; b.addEventListener('click', () => acao(n)); return b; })); }
 
   const TXT = { ok: ['ok', 'Devolvido'], confirmado: ['ok', 'Confirmado'], repetido: ['alerta', 'Já tinha sido lido'], nao_encontrado: ['alerta', 'Registrado, mas não aparece no sistema'], outra_empresa: ['alerta', 'Registrado. Não é do Mercado Livre'], com_outro: ['erro', 'Este pacote já foi devolvido por'] };
@@ -122,6 +123,7 @@
   if (auto) {
     document.title = 'Devolver pacotes · GoBox'; document.querySelector('.dv-topo strong').textContent = 'Devolver pacotes'; $('#voltar').hidden = location.hash !== '#minha-rota' || history.length < 2; $('#voltar').addEventListener('click', (e) => { e.preventDefault(); history.back(); }); $('#foto-caixa').hidden = true; $('#sem-qr').hidden = true;
     $('#passo').textContent = '1. Leia o QR do aplicativo do Mercado Livre do entregador'; $('#form').classList.add('sem-foto'); $('#codigo').placeholder = 'Ou digite o número do pacote'; $('#codigo').inputMode = 'numeric';
+    $('#outro').hidden = false; $('#outro').addEventListener('toggle', () => { if ($('#outro').open) $('#outro-qr').src = `${BASE}/qr.svg`; });
   }
   api('').then((d) => {
     comMl = Boolean(d.ml); dono = d.quem === 'Administrador'; if (auto) return;

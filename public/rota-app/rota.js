@@ -1,6 +1,7 @@
 'use strict';
 // Página do entregador: o link pessoal (/rota/<token>) é a única "senha".
 (function () {
+  const NO_APP = /GoBoxEntregador\//.test(navigator.userAgent); if (NO_APP) document.documentElement.classList.add('no-app');
   const $ = (s) => document.querySelector(s);
   const token = location.pathname.split('/').filter(Boolean)[1] || '';
   const api = async (caminho, opcoes = {}) => {
@@ -129,7 +130,7 @@
   // A leitura é na página de devolução (QR do Mercado Livre e depois os pacotes). Aqui ele abre e acompanha.
   function mostrarDevolucao(d, caminho) {
     $('#devolver').hidden = !caminho; if (!caminho) return;
-    $('#dv-abrir').href = `${caminho}#minha-rota`;
+    $('#dv-abrir').href = `${caminho}#minha-rota`; for (const x of ['.rt-passos', '#dv-abrir', '.rt-outro']) $(x).hidden = NO_APP; // no app, a devolução tem a aba dela
     const itens = d ? d.itens : [];
     $('#dv-numeros').textContent = !d || d.esperado === null ? 'Leia aqui cada pacote que você não entregou.'
       : d.faltam ? `Você tem ${d.esperado} para devolver.${itens.length ? ` ${itens.length} lido(s), ${d.confirmados} confirmado(s).` : ''}` : d.esperado ? 'Tudo devolvido e confirmado.' : 'Nenhum pacote para devolver agora.';

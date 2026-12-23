@@ -8,9 +8,9 @@
 <title>Devolução · GoBox</title>
 <link rel="icon" href="/assets/cubo.png">
 <link rel="stylesheet" href="/base.css">
-<link rel="stylesheet" href="/equipe/devolucao.css?v=2">
+<link rel="stylesheet" href="/equipe/devolucao.css?v=3">
 <script src="/leitor-qr.js?v=2" defer></script>
-<script src="/equipe/devolucao.js?v=3" defer></script>
+<script src="/equipe/devolucao.js?v=4" defer></script>
 </head>
 <body>
 <header class="dv-topo">
@@ -60,6 +60,11 @@
       <p id="pronto-txt"></p>
       <button type="button" class="dv-secundario" id="proximo">Próximo entregador</button>
     </div>
+    <details id="outro" class="dv-cartao" hidden>
+      <summary>O QR está neste mesmo celular?</summary>
+      <p>Abra esta tela em outro celular: aponte a câmera dele para este código. Depois mostre a ele o QR do Mercado Livre.</p>
+      <img id="outro-qr" alt="Código que abre a devolução em outro celular" width="200" height="200">
+    </details>
     <details id="sem-qr" class="dv-cartao">
       <summary>O entregador está sem o QR</summary>
       <div id="lista-nomes" class="dv-nomes"></div>

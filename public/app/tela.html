@@ -20,21 +20,44 @@ ul{list-style:none;margin:0;padding:0}li.pa{display:flex;gap:12px;align-items:ce
 li.pa.entregue i{background:var(--ok)}li.pa.falhou i{background:#B8650B}li.pa div{flex:1}li.pa small{display:block;color:var(--t2);font-size:14px}li.pa button{width:auto;min-height:48px;font-size:15px;padding:8px 14px}
 .termo li{padding:8px 0 8px 18px;position:relative;font-size:16px}.termo li::before{content:"";position:absolute;left:0;top:18px;width:8px;height:8px;border-radius:50%;background:var(--lar)}
 label.ck{display:flex;gap:12px;align-items:center;font-size:17px}label.ck input{width:26px;height:26px;flex:none}.erro{color:#B42318;font-size:16px}
-#conf{position:fixed;inset:0;background:rgba(0,15,69,.55);display:grid;align-items:end}#conf[hidden]{display:none}#conf>div{background:#fff;border-radius:22px 22px 0 0;padding:22px 18px;display:grid;gap:12px}
+#conf{position:fixed;inset:0;background:rgba(0,15,69,.55);display:grid;align-items:end}#conf[hidden]{display:none}
+#nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:#fff;border-top:1px solid var(--b)}#nav[hidden]{display:none}body.menu main{padding-bottom:96px}
+#nav button{min-height:66px;border:0;border-radius:0;padding:8px 4px;display:grid;justify-items:center;align-content:center;gap:3px;font-size:14px;font-weight:500;color:var(--t2);background:none}#nav button[aria-current]{color:var(--azul);font-weight:700}#nav svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#conf>div{background:#fff;border-radius:22px 22px 0 0;padding:22px 18px;display:grid;gap:12px}
 </style>
 </head>
 <body>
 <header><b>GoBox Entregador</b><span id="lig"></span></header>
 <main id="m"></main>
+<nav id="nav" aria-label="Menu" hidden></nav>
 <div id="conf" hidden><div><h1 id="c-t"></h1><p id="c-p"></p><button class="fim" id="c-s"></button><button id="c-n">Voltar</button></div></div>
 <script>
 (function () {
   var G = window.GoBox, m = document.getElementById('m'), ultimo = '', mostrar = false, erroPar = '', pareando = false, digitado = '';
+  var aba = 'rota', falhou = false, nav = document.getElementById('nav'), ICONE = { rota: 'M5 19a2 2 0 1 0 4 0 2 2 0 0 0-4 0M15 5a2 2 0 1 0 4 0 2 2 0 0 0-4 0M9 19h6a4 4 0 0 0 0-8H9a4 4 0 0 1 0-8h6', devolver: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3', semana: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4' };
   function el(t, a, f) { var e = document.createElement(t); a = a || {}; Object.keys(a).forEach(function (k) { if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), a[k]); else if (a[k] === true) e.setAttribute(k, ''); else if (a[k] !== false && a[k] != null) e.setAttribute(k, a[k]); }); [].concat(f == null ? [] : f).forEach(function (x) { if (x != null && x !== false) e.append(x); }); return e; }
   function hora(ms) { return new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }
   function acao(o) { G.acao(JSON.stringify(o)); }
   function confirmar(t, p, s, f) { var c = document.getElementById('conf'); document.getElementById('c-t').textContent = t; document.getElementById('c-p').textContent = p; var b = document.getElementById('c-s'); b.textContent = s; b.onclick = function () { c.hidden = true; f(); }; document.getElementById('c-n').onclick = function () { c.hidden = true; }; c.hidden = false; }
   function por(l) { m.replaceChildren.apply(m, l.filter(Boolean)); }
+
+  // Menu de baixo: a rota é desta tela; as outras são páginas da GoBox, que o app abre entre o cabeçalho e o menu.
+  function abas(e) { var p = (e && e.paginas) || {}; return !G.abrir || !(p.devolver || p.semana) ? [] : [['rota', 'Rota'], p.devolver && ['devolver', 'Devolver'], p.semana && ['semana', 'Minha semana']].filter(Boolean); }
+  function redesenhar() { ultimo = ''; desenhar(JSON.parse(G.estado())); }
+  function ir(a) { aba = a; falhou = false; redesenhar(); window.scrollTo(0, 0); }
+  function menu(e) {
+    var l = abas(e); if (!l.some(function (x) { return x[0] === aba; })) aba = 'rota';
+    nav.hidden = !l.length; document.body.className = l.length ? 'menu' : '';
+    nav.replaceChildren.apply(nav, l.map(function (x) { var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), c = document.createElementNS('http://www.w3.org/2000/svg', 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); c.setAttribute('d', ICONE[x[0]]); s.append(c); return el('button', { 'aria-current': x[0] === aba ? 'page' : null, onclick: function () { if (aba !== x[0] || falhou) ir(x[0]); } }, [s, x[1]]); }));
+    if (!G.abrir) return false;
+    if (aba === 'rota' || falhou) G.fechar(); else G.abrir(e.paginas[aba], Math.round(document.querySelector('header').offsetHeight), Math.round(nav.offsetHeight));
+    if (aba === 'rota') return false;
+    por(falhou ? [el('h1', {}, 'Não abriu'), el('p', {}, 'Verifique a internet do celular e tente de novo.'), el('button', { class: 'pri', onclick: function () { ir(aba); } }, 'Tentar de novo')] : [el('p', { class: 'nota' }, 'Abrindo…')]);
+    return true;
+  }
+  window.voltar = function () { ir('rota'); };
+  window.paginaFalhou = function () { falhou = true; redesenhar(); };
+  window.addEventListener('resize', redesenhar);
 
   function telaCodigo() {
     var i = el('input', { type: 'text', inputmode: 'numeric', maxlength: 9, placeholder: '0000 0000', 'aria-label': 'Código da GoBox', autocomplete: 'off', oninput: function () { digitado = this.value; } }); i.value = digitado;
@@ -81,11 +104,12 @@ label.ck{display:flex;gap:12px;align-items:center;font-size:17px}label.ck input{
   function desenhar(x) {
     var l = x.local, e = x.estado; document.getElementById('lig').textContent = !l.pareado ? '' : l.conectado ? 'Conectado' : 'Sem internet';
     if (l.erroPar) { erroPar = l.erroPar; pareando = false; }
-    var s = !l.pareado ? JSON.stringify(['codigo', l.erroPar, erroPar, pareando]) : JSON.stringify([l.pareado, l.permissao, l.conectado, l.gps, l.rastreando, l.fila > 5 ? l.fila : 0, l.trocando, l.erroPar, e && Object.assign({}, e, { agora: 0 }), mostrar]); if (s === ultimo) return; ultimo = s;
+    var s = !l.pareado ? JSON.stringify(['codigo', l.erroPar, erroPar, pareando]) : JSON.stringify([l.pareado, l.permissao, l.conectado, l.gps, l.rastreando, l.fila > 5 ? l.fila : 0, l.trocando, l.erroPar, e && Object.assign({}, e, { agora: 0 }), mostrar, aba, falhou]); if (s === ultimo) return; ultimo = s;
     if (l.fila <= 5) l.fila = 0;
-    if (!l.pareado) return telaCodigo();
+    if (!l.pareado) { menu(null); return telaCodigo(); }
     pareando = false; erroPar = ''; digitado = '';
     if (!e) return por([el('h1', {}, 'Conectando à GoBox…'), el('p', { class: 'nota' }, l.conectado ? 'Só um instante.' : 'Verifique a internet do celular.')]);
+    if (menu(e)) return;
     if (l.permissao !== 'ok') return telaPermissao(l, e);
     if (!e.quem || l.trocando) return telaQuem(e);
     if (!e.aceito) return telaTermo(e, l);
