@@ -253,4 +253,3 @@ table.sem td,table.sem th{white-space:nowrap;font-size:13.5px;padding:10px 8px}
 
 /* Celular: escala dos próximos dias e volta da pausa esquecida */
 .k-sem{border-top:1px solid var(--line);padding-top:10px}.k-sem summary{cursor:pointer;font-weight:500;min-height:36px;display:flex;align-items:center}.k-sem ul{list-style:none;margin:6px 0 0;padding:0}.k-sem li{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:16px}
-.k-outro{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}.k-outro .btn{min-height:46px}

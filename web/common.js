@@ -195,6 +195,60 @@ export function pausaSemVolta(marc) {
   return null;
 }
 
+/* Marcação esquecida: completa o dia sem nunca dar hora extra (o total não passa do previsto).
+   - não voltou da pausa: a volta entra depois do intervalo dele, ou mais tarde, até o dia caber no previsto;
+   - não marcou a pausa: o intervalo do turno é descontado;
+   - não marcou a saída: entra no horário normal de saída.
+   Dia com todas as marcações feitas pela pessoa não muda: hora extra de verdade continua valendo.
+   p = { min, ini, fim, pausaMin, pausaIni }; naHora("HH:MM") = instante desse horário no dia.
+   Devolve null (nada a completar) ou { add: [marcações], volta, pausa, saida, motivo }. Cópia igual em src/ponto-saida.js. */
+export function completarEsquecido(marc, p, naHora) {
+  const MIN = 60000, m = [...(marc || [])].sort((a, b) => a.ts - b.ts); if (!m.length) return null;
+  const lim = p.min > 0 ? p.min * MIN : null, pz = (p.ini ? Number(p.pausaMin) || 0 : p.min > 360 ? 60 : p.min > 240 ? 15 : 0) * MIN;
+  const ent = (m.find(x => x.t === "entrada") || m[0]).ts, ult = m[m.length - 1], add = [], r = { motivo: "" };
+  let fechado = 0, aberto = null, pausas = 0, pausaEm = null;
+  for (const x of m) {
+    if (x.t === "entrada" || x.t === "retorno") { if (aberto === null) aberto = x.ts; if (x.t === "retorno" && pausaEm !== null) { pausas += x.ts - pausaEm; pausaEm = null; } }
+    else { if (aberto !== null) { fechado += x.ts - aberto; aberto = null; } if (x.t === "pausa") pausaEm = x.ts; }
+  }
+  const por = (t, ts) => { add.push({ t, ts, auto: true }); return ts; };
+  const semPausa = !m.some(x => x.t === "pausa");
+  // Intervalo que faltou entre a entrada e "ate": começa no horário do turno e nunca deixa o dia passar do previsto.
+  const intervalo = ate => {
+    let pi = p.pausaIni ? naHora(p.pausaIni) : ent + 240 * MIN;
+    if (!pz || pi <= ent || pi + pz >= ate || (!p.ini && ate - ent <= 360 * MIN)) return null;
+    const dur = Math.max(pz, lim ? ate - ent - lim : 0); if (pi + dur >= ate) pi = ent + (ate - ent - dur) / 2;
+    return { pi: Math.round(pi), dur };
+  };
+  if (ult.t === "saida") {
+    const ant = m[m.length - 2];
+    if (ant && ant.t === "pausa" && ult.ts - ant.ts > 20 * MIN) {
+      const volta = Math.max(ant.ts + (pz || 60 * MIN), lim ? ult.ts - Math.max(0, lim - fechado) : 0);
+      if (volta >= ult.ts) return null;
+      r.volta = por("retorno", volta); r.motivo = "faltou a volta da pausa";
+    } else if (semPausa) {
+      const i = intervalo(ult.ts); if (!i) return null;
+      r.pausa = por("pausa", i.pi); r.volta = por("retorno", i.pi + i.dur); r.motivo = "faltou marcar a pausa";
+    } else return null;
+    return { ...r, add };
+  }
+  let fim = p.fim ? naHora(p.fim) : null; if (fim && p.ini && fim <= naHora(p.ini)) fim += 1440 * MIN;
+  if (ult.t === "pausa") {
+    const volta = ult.ts + (pz || 60 * MIN);
+    if (!fim || volta >= fim) { r.saida = por("saida", ult.ts + MIN); return { ...r, add, motivo: "pausa sem retorno" }; }
+    aberto = r.volta = por("retorno", volta); r.motivo = "horário normal; também faltou a volta da pausa";
+  } else if (fim && fim > ult.ts && semPausa) {
+    const i = intervalo(fim); if (i) { r.pausa = por("pausa", i.pi); r.volta = por("retorno", i.pi + i.dur); fechado += i.pi - aberto; aberto = r.volta; r.motivo = "horário normal; também faltou a pausa"; }
+  }
+  let sai = fim && fim > ult.ts ? fim : ent + (lim || 240 * MIN) + pausas;
+  if (!r.motivo) r.motivo = fim && fim > ult.ts ? "horário normal de saída" : lim ? `${Math.round(p.min / 6) / 10}h previstas` : "dia sem jornada (4h)";
+  if (lim) sai = Math.min(sai, aberto + lim - fechado);
+  r.saida = por("saida", Math.max(sai, aberto + MIN, ult.ts + MIN));
+  return { ...r, add };
+}
+/* naHora para um dia, no relógio deste aparelho */
+export const horaNoDia = dia => t => { const d = keyToDate(dia); d.setHours(0, hmMin(t), 0, 0); return d.getTime(); };
+
 /* Horas previstas num dia, considerando o ajuste da escala quando existir */
 export function previsto(e, dia, escalas) {
   const ov = escalas && escalas[mesDe(dia)] && escalas[mesDe(dia)][e.id] && escalas[mesDe(dia)][e.id][dia.slice(8)];

@@ -4,7 +4,7 @@ import {
   doc, collection, getDoc, onSnapshot, writeBatch, batchDay,
   $, esc, pad, dayKey, today, hm, dur, fmtDay, longDate, LABEL, SHORT, STATUS,
   derive, isOpen, isStale, minHoje, empStatus, errMsg, toast, notConfigured, previsto, mesDe, horasTxt, setRodizio, TURNO, agora, agoraMs, relogio, sincronizarRelogio,
-  setSemanaA, turnoTxt, horaCurta, keyToDate, DOWC
+  setSemanaA, turnoTxt, horaCurta, keyToDate, DOWC, completarEsquecido, horaNoDia
 } from "./common.js?v=__V__";
 
 const root = $("#root");
@@ -132,16 +132,14 @@ function renderBody() {
     </div>`;
     return;
   }
-  // Saída com a pausa ainda aberta: sem a volta, as horas da tarde se perdem.
-  if (k.screen === "semvolta") {
-    const e = S.emps[k.fid], dis = k.busy ? "disabled" : ""; if (!e) { resetKiosk(); return renderBody(); }
+  // Pausa esquecida, ou sem a volta: o dia é completado sem dar hora extra. A pessoa vê antes de confirmar.
+  if (k.screen === "esqueceu") {
+    const e = S.emps[k.fid], dis = k.busy ? "disabled" : "", c = k.falta; if (!e || !c) { resetKiosk(); return renderBody(); }
     b.innerHTML = `<div class="k-card">
-      <div class="k-who"><h2>E a volta da pausa?</h2></div>
-      <p style="margin:0;font-size:17px;line-height:1.45">Você marcou a pausa às <b>${hm(k.pausaTs)}</b> e não marcou a volta. A que horas voltou a trabalhar?</p>
-      <div class="k-actions"><button class="k-act retorno" data-act="volta-ok" ${dis}>Voltei às ${hm(k.voltaTs)}</button></div>
-      <div class="k-outro"><label class="field">Outro horário<input type="time" id="k-volta" value="${hm(k.voltaTs)}"></label><button class="btn" data-act="volta-outro" ${dis}>Usar este</button></div>
-      <div class="k-err" id="k-volta-err" role="alert"></div>
-      <button class="btn ghost" data-act="volta-nao" ${dis}>Não voltei, só vim registrar a saída</button>
+      <div class="k-who"><h2>${c.pausa ? "Você não marcou a pausa" : "Você não marcou a volta da pausa"}</h2></div>
+      <p style="margin:0;font-size:17px;line-height:1.45">${c.pausa ? `O intervalo de hoje vai entrar das <b>${hm(c.pausa)}</b> às <b>${hm(c.volta)}</b>.` : `Você saiu para a pausa às <b>${hm(k.pausaTs)}</b>. A volta vai entrar às <b>${hm(c.volta)}</b>.`} O dia fecha em <b>${dur(k.fecha)}</b>. Marcação esquecida não conta como hora extra.</p>
+      <div class="k-actions"><button class="k-act saida" data-act="saida-ok" ${dis}>Registrar saída</button></div>
+      ${c.pausa ? `<p class="muted" style="margin:0;font-size:14px">Trabalhou sem intervalo? Registre assim mesmo e avise o responsável.</p>` : `<button class="btn ghost" data-act="volta-nao" ${dis}>Não voltei da pausa, só vim registrar a saída</button>`}
       <button class="btn ghost" data-act="back">Cancelar</button>
     </div>`;
     return;
@@ -159,21 +157,13 @@ function renderBody() {
 }
 
 const proximosDias = n => { const d = keyToDate(today()); return Array.from({ length: n }, (_, i) => dayKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() + i))); };
-/* Antes de registrar a saída, confere se ficou pausa aberta há mais de 20 minutos */
+/* Antes de registrar a saída, confere se faltou marcar a pausa ou a volta dela */
 function pedirSaida() {
   const k = S.k, e = S.emps[k.fid]; if (!e) return;
-  const ult = [...(e.hoje || [])].sort((a, b) => a.ts - b.ts).pop();
-  if (empStatus(e) === "pausa" && ult && ult.t === "pausa" && agoraMs() - ult.ts > 20 * 60000) {
-    const p = previsto(e, e.dia, S.escalas);
-    k.pausaTs = ult.ts; k.voltaTs = Math.min(ult.ts + (p.pausaMin || 60) * 60000, agoraMs() - 60000); k.screen = "semvolta"; renderBody(); return;
-  }
-  punch("saida", false);
-}
-function voltaDigitada() {
-  const v = $("#k-volta").value, err = $("#k-volta-err"); if (!v) { err.textContent = "Escolha o horário."; return null; }
-  const [h, m] = v.split(":").map(Number), d = new Date(S.k.pausaTs); d.setHours(h, m, 0, 0); let ts = d.getTime(); if (ts < S.k.pausaTs) ts += 864e5;
-  if (ts > agoraMs()) { err.textContent = `O horário precisa ficar entre ${hm(S.k.pausaTs)} e agora.`; return null; }
-  return ts;
+  const marc = [...(e.hoje || []), { t: "saida", ts: agoraMs() }].sort((a, b) => a.ts - b.ts), c = completarEsquecido(marc, previsto(e, e.dia, S.escalas), horaNoDia(e.dia));
+  if (!c) return punch("saida", false);
+  const ult = marc[marc.length - 2]; k.pausaTs = ult && ult.t === "pausa" ? ult.ts : null;
+  k.falta = c; k.fecha = derive([...marc, ...c.add]).closedMin; k.screen = "esqueceu"; renderBody();
 }
 
 function keyPress(key) {
@@ -192,7 +182,7 @@ function keyPress(key) {
   renderBody(); const d = $("#k-dots"); d && d.classList.add("shake");
 }
 
-async function punch(t, novoDia, voltaTs) {
+async function punch(t, novoDia, completar) {
   const k = S.k; const e = S.emps[k.fid]; if (!e || k.busy) return;
   k.busy = true; renderBody();
   if (!relogio.ok) {
@@ -208,10 +198,12 @@ async function punch(t, novoDia, voltaTs) {
   } else if (isOpen(e) && e.dia) { dia = e.dia; marc = [...(e.hoje || [])]; }
   else if (e.dia === td) { dia = td; marc = [...(e.hoje || [])]; }
   else { dia = td; marc = []; }
-  if (voltaTs) marc.push({ t: "retorno", ts: voltaTs, auto: true });
   marc.push({ t, ts: now });
+  // Recalcula com a hora exata da saída, para o total fechar certo.
+  const falta = completar ? completarEsquecido(marc, previsto(e, dia, S.escalas), horaNoDia(dia)) : null;
+  if (falta) marc.push(...falta.add);
   // no "novo dia" o resumo do funcionário passa a apontar para hoje
-  batchDay(b, novoDia ? { ...e, dia: null } : e, dia, marc, { editado: !!voltaTs || (!novoDia && e.dia === dia && !!e.editado) });
+  batchDay(b, novoDia ? { ...e, dia: null } : e, dia, marc, { editado: !!falta || (!novoDia && e.dia === dia && !!e.editado) });
   const p = b.commit();
   // Sem internet, o Firestore guarda o registro no celular e envia depois; não travamos a tela esperando.
   const r = await Promise.race([p.then(() => "ok", err => ({ err })), new Promise(res => setTimeout(() => res("fila"), 2500))]);
@@ -286,8 +278,7 @@ document.addEventListener("click", async ev => {
   const a = el.dataset.act;
   if (a === "key") keyPress(el.dataset.k);
   else if (a === "punch") { if (el.dataset.t === "saida") pedirSaida(); else punch(el.dataset.t, false); }
-  else if (a === "volta-ok") punch("saida", false, S.k.voltaTs);
-  else if (a === "volta-outro") { const ts = voltaDigitada(); if (ts) punch("saida", false, ts); }
+  else if (a === "saida-ok") punch("saida", false, true);
   else if (a === "volta-nao") punch("saida", false);
   else if (a === "new") punch("entrada", true);
   else if (a === "back") { resetKiosk(); renderBody(); }

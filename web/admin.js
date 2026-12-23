@@ -5,7 +5,7 @@ import {
   $, esc, pad, dayKey, today, keyToDate, hm, dur, hmm, saldoTxt, fmtDay, longDate, DOWC, DOWL, MES,
   LABEL, SHORT, STATUS, DIAS_PADRAO, derive, isOpen, isStale, minHoje, empStatus, extrasDia, errMsg, toast, notConfigured,
   PADRAO_SEMANA, semanaDe, previsto, mesDe, horasTxt, setRodizio, turnoRodizio, TURNO, agora, agoraMs, sincronizarRelogio,
-  setSemanaA, semanaAB, segundaDe, temTurnos, turnoTxt, minTurno, hmMin, minHm, horaCurta, avisosTurnos, pausaSemVolta
+  setSemanaA, semanaAB, segundaDe, temTurnos, turnoTxt, minTurno, hmMin, minHm, horaCurta, avisosTurnos, pausaSemVolta, completarEsquecido, horaNoDia
 } from "./common.js?v=__V__";
 
 const root = $("#root");
@@ -575,12 +575,12 @@ function renderRep() {
         <td class="r" style="white-space:nowrap"><button class="btn sm" data-act="esc-folga" data-fid="${esc(s.f)}" data-dia="${esc(r.dia)}">Abonar</button> <button class="btn sm" data-act="day-new" data-fid="${esc(s.f)}" data-dia="${esc(r.dia)}">Lançar</button></td></tr>`
       : `<tr><td class="num" style="white-space:nowrap">${fmtDay(r.d.data)}${r.prev.min ? "" : ` <span class="tag ed">${r.prev.tipo === "feriado" ? "feriado" : "folga"}</span>`}</td>
         <td><div class="chips">${(r.d.marcacoes || []).map(y => `<span class="chip t-${y.t}">${SHORT[y.t]} <b>${hm(y.ts)}</b></span>`).join("")}
-          ${r.d.incompleto ? `<span class="tag inc">Sem saída</span>` : ""}${r.current ? `<span class="tag live">Em andamento</span>` : ""}${r.d.editado ? `<span class="tag ed">Ajustado</span>` : ""}${pausaSemVolta(r.d.marcacoes) ? `<span class="tag inc">Sem volta da pausa</span>` : ""}</div></td>
+          ${r.d.incompleto ? `<span class="tag inc">Sem saída</span>` : ""}${r.current ? `<span class="tag live">Em andamento</span>` : ""}${r.d.editado ? `<span class="tag ed">Ajustado</span>` : ""}${faltouPausa(r) ? `<span class="tag inc">${pausaSemVolta(r.d.marcacoes) ? "Sem volta da pausa" : "Sem pausa marcada"}</span>` : ""}</div></td>
         <td class="r num" style="white-space:nowrap">${r.prev.ini ? `${turnoTxt(r.prev)}<div class="muted" style="font-size:12px">${horasTxt(r.prev.min)}</div>` : r.prev.min ? horasTxt(r.prev.min) : "—"}</td>
         <td class="r num">${dur(r.min)}</td>
         <td class="r num">${r.ex50 + r.ex100 > 0 ? `<b class="neg">+${dur(r.ex50 + r.ex100)}</b> <span class="muted" style="font-size:12px">${r.ex100 ? "100%" : "50%"}</span>` : `<span class="muted">—</span>`}</td>
         <td class="r num">${r.deb > 0 ? `<span class="pos">−${dur(r.deb)}</span>` : `<span class="muted">—</span>`}</td>
-        <td class="r" style="white-space:nowrap">${pausaSemVolta(r.d.marcacoes) ? `<button class="btn sm primary" data-act="fix-pausa" data-fid="${esc(s.f)}" data-dia="${esc(r.d.data)}">Corrigir pausa</button> ` : ""}${r.d.incompleto && r.prev.fim ? `<button class="btn sm primary" data-act="fix-saida" data-fid="${esc(s.f)}" data-dia="${esc(r.d.data)}">Saída às ${horaCurta(r.prev.fim)}</button> ` : ""}<button class="btn sm" data-act="day-edit" data-fid="${esc(s.f)}" data-dia="${esc(r.d.data)}">Ajustar</button></td></tr>`).join("")
+        <td class="r" style="white-space:nowrap">${faltouPausa(r) ? `<button class="btn sm primary" data-act="fix-pausa" data-fid="${esc(s.f)}" data-dia="${esc(r.d.data)}">Corrigir pausa</button> ` : ""}${r.d.incompleto && r.prev.fim ? `<button class="btn sm primary" data-act="fix-saida" data-fid="${esc(s.f)}" data-dia="${esc(r.d.data)}">Saída às ${horaCurta(r.prev.fim)}</button> ` : ""}<button class="btn sm" data-act="day-edit" data-fid="${esc(s.f)}" data-dia="${esc(r.d.data)}">Ajustar</button></td></tr>`).join("")
       : `<tr><td colspan="7" class="muted">Sem registros no período.</td></tr>`}</tbody></table></div>
       <div style="margin-top:8px"><button class="btn sm" data-act="day-new" data-fid="${esc(s.f)}">Lançar dia manualmente</button></div></div></td></tr>`;
     return `<tr class="sum ${open ? "open" : ""}" data-act="rep-toggle" data-fid="${esc(s.f)}" tabindex="0">
@@ -852,19 +852,18 @@ async function daySave(fid, diaArg, btn) {
 }
 
 /* Correções de um toque: volta da pausa esquecida e saída no horário normal */
+/* Dia fechado em que a pausa, ou a volta dela, ficou sem marcar */
+const faltouPausa = r => !r.d.incompleto && !r.current && !!completarEsquecido(r.d.marcacoes, r.prev, horaNoDia(r.d.data));
 async function corrigirDia(fid, dia, tipo, btn) {
   const e = S.emps[fid], d = (S.rep.data?.data[fid] || []).find(x => x.data === dia); if (!d) return;
   const p = previsto(e, dia, S.escalas), marc = [...d.marcacoes];
   if (tipo === "pausa") {
-    const f = pausaSemVolta(marc); if (!f) return;
-    const volta = Math.min(f.pausa + (p.pausaMin || 60) * 60000, f.saida - 60000);
-    if (!confirm(`${e.nome}, ${fmtDay(dia)}: pausa às ${hm(f.pausa)} e saída às ${hm(f.saida)}, sem a volta.\n\nLançar a volta às ${hm(volta)}?`)) return;
-    marc.push({ t: "retorno", ts: volta, auto: true });
+    const c = completarEsquecido(marc, p, horaNoDia(dia)); if (!c) { toast("Não há o que completar neste dia. Use Ajustar.", true); return; }
+    if (!confirm(`${e.nome}, ${fmtDay(dia)}: ${c.motivo}.\n\n${c.pausa ? `Pausa das ${hm(c.pausa)} às ${hm(c.volta)}` : `Volta da pausa às ${hm(c.volta)}`}. O dia fecha em ${dur(derive([...marc, ...c.add]).closedMin)}, sem hora extra.\n\nConfirmar?`)) return;
+    marc.push(...c.add);
   } else {
-    const t = keyToDate(dia); t.setHours(0, hmMin(p.fim), 0, 0); let ts = t.getTime(); if (hmMin(p.fim) <= hmMin(p.ini)) ts += 864e5;
-    const ult = Math.max(...marc.map(x => x.ts)); if (ts <= ult) { toast("A última marcação é depois do horário normal. Use Ajustar.", true); return; }
-    if (marc.sort((a, b) => a.ts - b.ts)[marc.length - 1].t === "pausa") marc.push({ t: "retorno", ts: Math.min(ult + (p.pausaMin || 60) * 60000, ts - 60000), auto: true });
-    marc.push({ t: "saida", ts, auto: true });
+    const c = completarEsquecido(marc, p, horaNoDia(dia)); if (!c || !c.saida) { toast("Este dia já tem saída. Use Ajustar.", true); return; }
+    marc.push(...c.add);
   }
   btn.disabled = true;
   try { const b = writeBatch(db); batchDay(b, e, dia, marc, { incompleto: false, editado: true }); await b.commit(); toast("Dia corrigido"); await loadRep(); } catch (x) { btn.disabled = false; toast(errMsg(x), true); }
