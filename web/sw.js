@@ -17,7 +17,7 @@ self.addEventListener("fetch", e => {
   const libs = url.hostname === "www.gstatic.com" || url.hostname.endsWith("fonts.googleapis.com") || url.hostname.endsWith("fonts.gstatic.com");
   if (!proprio && !libs) return;
   if (proprio && url.pathname.endsWith(".apk")) return;
-  if (url.searchParams.has("relogio")) return; // conferência de horário: sempre direto na internet
+  if (url.searchParams.has("relogio")) return; // conferência de horário e de versão: sempre direto na internet
   e.respondWith(
     fetch(req).then(res => {
       if (res && (res.ok || res.type === "opaque")) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }

@@ -250,6 +250,26 @@ async function sync() {
 sync(); setInterval(sync, 5 * 60000);
 addEventListener("online", sync);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") sync(); });
+/* Versão nova: esta tela fica aberta por dias, então ela confere sozinha e se recarrega quando ninguém está usando. */
+const VERSAO = "__V__";
+async function conferirVersao() {
+  if (VERSAO.startsWith("__")) return; // rodando fora do site publicado
+  try {
+    const t = await (await fetch(`ponto.html?relogio=${Date.now()}`, { cache: "no-store" })).text();
+    const m = t.match(/ponto\.js\?v=(\w{8})/); if (m) S.versaoNova = m[1] !== VERSAO ? m[1] : "";
+  } catch { return; }
+  aplicarVersao();
+}
+function aplicarVersao() {
+  if (!S.versaoNova || !S.ready || S.k.screen !== "pin" || S.k.pin || $("#modal-root").innerHTML || navigator.onLine === false) return;
+  // O endereço publicado pode demorar uns minutos para trocar: tenta a mesma versão no máximo a cada 15 min.
+  let ant = {}; try { ant = JSON.parse(localStorage.getItem("ponto-versao") || "{}"); } catch {}
+  if (ant.v === S.versaoNova && Date.now() - ant.em < 15 * 60000) return;
+  try { localStorage.setItem("ponto-versao", JSON.stringify({ v: S.versaoNova, em: Date.now() })); } catch { return; }
+  location.reload();
+}
+setInterval(conferirVersao, 10 * 60000); setTimeout(conferirVersao, 20000); setInterval(aplicarVersao, 60000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") conferirVersao(); });
 let lastDay = today();
 setInterval(() => { if (today() !== lastDay) { lastDay = today(); renderBody(); } }, 30000);
 async function requestWake() {
