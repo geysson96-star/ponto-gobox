@@ -1003,7 +1003,7 @@ function createApp({ config, db }) {
   admin.post('/clientes/relatorio', requireAdmin, express.json({ limit: '64kb' }), async (req, res) => {
     try {
       const r = clientes.relatorio(db, req.body || {}); if (!(req.body || {}).pdf) return res.json({ ...r, itens: r.itens.slice(0, 20), arquivo: clientes.arquivo(r) });
-      const b = await clientes.pdf(r); res.type('application/pdf').set('Content-Disposition', `attachment; filename="${clientes.arquivo(r)}"`).send(b);
+      const b = await clientes.pdfEmOutraLinha(r); res.type('application/pdf').set('Content-Disposition', `attachment; filename="${clientes.arquivo(r)}"`).send(b);
     } catch (e) { if (!e.status) console.error('[clientes]', e.message); res.status(e.status || 500).json({ erro: e.status ? e.message : 'Não consegui montar o relatório.' }); }
   });
   admin.get('/relatorio/pacotes', requireAdmin, (req, res) => {

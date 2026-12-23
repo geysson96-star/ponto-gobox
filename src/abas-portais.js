@@ -22,8 +22,9 @@ const LOGINS = [
 // Aba leve que fica na frente quando ninguém está usando o navegador: a página visível é desenhada o tempo
 // todo, e a da Shopee gastava um núcleo inteiro do celular (23/12: carga 9,3 → 3,5 só trocando de aba).
 const LEVE = 'ml'; const NA_FRENTE_MS = 10 * 60_000;
-// Abas que o próprio sistema abre por instantes (ofertas dos Achadinhos). Se ficaram para trás, fecha.
-const PASSAGEIRAS = /^https:\/\/www\.(amazon\.com\.br\/deals|mercadolivre\.com\.br\/afiliados\/hub)/i; const PASSAGEIRA_MS = 10 * 60_000;
+// Abas que o próprio sistema abre por instantes (ofertas dos Achadinhos, impulsionar anúncios: esta chegava a 700 MB).
+// Se ficaram para trás, fecha; ele abre de novo quando precisa.
+const PASSAGEIRAS = /^https:\/\/www\.(amazon\.com\.br\/deals|mercadolivre\.com\.br\/afiliados\/hub)|^https:\/\/seller\.shopee\.com\.br\/portal\/product\/list/i; const PASSAGEIRA_MS = 10 * 60_000;
 const semBusca = (u) => String(u || '').replace(/[?#].*$/, '');
 const REABRIR_MS = 30 * 60_000; // aba fechada: tenta abrir de novo no máximo a cada 30 min
 const SEM_RESPOSTA_MAX = 3;
@@ -72,7 +73,7 @@ function sobrando(abas, memoria, agora, acoes, situacao) {
   const marcar = (k) => { agoraVi.add(k); visto[k] = visto[k] || agora; return agora - visto[k]; };
   for (const a of abas) {
     const url = semBusca(a.href || a.url); const p = doPortal(url);
-    if (PASSAGEIRAS.test(url)) { if (marcar(`passou:${a.id}`) >= PASSAGEIRA_MS) { acoes.push({ tipo: 'fechar', id: a.id, portal: 'ofertas' }); mexendo.add(a.id); } continue; }
+    if (PASSAGEIRAS.test(url)) { if (marcar(`passou:${a.id}`) >= PASSAGEIRA_MS && !a.visivel && !a.emUso) { acoes.push({ tipo: 'fechar', id: a.id, portal: 'ofertas' }); mexendo.add(a.id); } continue; }
     if (!p || !a.respondeu || mexendo.has(a.id) || LOGINS.some((l) => l.re.test(url))) continue;
     if (!primeiro[url]) primeiro[url] = a.id;
     else if (marcar(`dupla:${a.id}`) > 0) { acoes.push({ tipo: 'fechar', id: a.id, portal: p.id }); mexendo.add(a.id); }

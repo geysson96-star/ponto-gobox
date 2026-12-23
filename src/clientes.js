@@ -47,8 +47,10 @@ const codigosDe = (t) => [...new Set(String(t || '').split(/[\s,;]+/).map(normal
 
 const SIT = { na_agencia: 'Na agência', enviado: 'Coletado', perdido: 'Não localizado', retirado: 'Retirado' };
 // Situação de agora: a tabela de pacotes manda (é lida a cada poucos minutos); sem ela, vale o que veio junto com a loja.
+// "active" só diz que o portal ainda lista o pacote (a Shopee lista os coletados também): quem manda é a situação.
+const doPacote = (p) => { const x = p.situacao || (p.active === 1 ? 'na_agencia' : 'saiu'); return x === 'na_agencia' || x === 'retirado' ? x : x === 'outro' && /perdid|lost/i.test(p.rotulo || '') ? 'perdido' : 'enviado'; };
 function linha(r, p) {
-  const s = r && r.situacao === 'perdido' ? 'perdido' : p ? (p.active === 1 ? 'na_agencia' : p.situacao === 'retirado' ? 'retirado' : 'enviado') : r ? r.situacao || 'enviado' : null;
+  const s = r && r.situacao === 'perdido' ? 'perdido' : p ? doPacote(p) : r ? r.situacao || 'enviado' : null;
   return { codigo: (r || p).code, fonte: FONTES[(r || p).source] || (r || p).source, loja: r ? r.nome : null, recebidoEm: (r && r.recebido_em) || (p && p.recebido_em) || null,
     saidaEm: s === 'na_agencia' || s === 'perdido' ? null : (p && p.saida_em) || (r && r.saida_em) || null, situacao: s, situacaoNome: SIT[s] || 'Sem informação', tipo: p ? p.tipo : null };
 }
@@ -105,4 +107,12 @@ function pdf(r) {
   d.end(); return fim;
 }
 const arquivo = (r) => `GoBox - ${(r.loja || 'pacotes').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 _-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 50) || 'pacotes'}${r.de ? ` ${r.de} a ${r.ate}` : ''}.pdf`;
-module.exports = { registrar, lojas, relatorio, pdf, arquivo, codigosDe, chaveDe };
+// Relatório grande: monta o PDF em outra linha de execução, para não parar o site (2 mil pacotes levam 6 s no celular).
+const { Worker, isMainThread, parentPort, workerData } = require('node:worker_threads');
+if (!isMainThread && workerData && workerData.pdfCliente) pdf(workerData.pdfCliente).then((b) => parentPort.postMessage(b));
+function pdfEmOutraLinha(r) {
+  if (r.itens.length < 60) return pdf(r);
+  return new Promise((ok, falha) => { const w = new Worker(__filename, { workerData: { pdfCliente: r } }); let b = null; w.on('message', (m) => { b = Buffer.from(m); }); w.on('error', falha); w.on('exit', () => (b ? ok(b) : falha(new Error('o PDF não terminou')))); });
+}
+
+module.exports = { pdfEmOutraLinha, registrar, lojas, relatorio, pdf, arquivo, codigosDe, chaveDe };
