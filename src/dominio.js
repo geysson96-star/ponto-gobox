@@ -31,6 +31,37 @@ function gravarEnv(mudar) {
   let t = lerEnv(); if (!t) throw erro('Não achei a configuração do servidor.', 500);
   for (const [k, v] of Object.entries(mudar)) { const re = new RegExp(`^${k}=.*$`, 'm'); if (re.test(t)) t = t.replace(re, () => `${k}=${v}`); else t = `${t.replace(/\n*$/, '\n')}${k}=${v}\n`; }
   const tmp = `${arqEnv()}.novo`; fs.writeFileSync(tmp, t, { mode: 0o600 }); fs.renameSync(tmp, arqEnv());
+  if (mudar.SITE_FIXO) process.env.SITE_FIXO = mudar.SITE_FIXO; // vale já, sem esperar o reinício
+}
+// ---------- validade (consulta pública do Registro.br) ----------
+// Guarda em data/dominio.json: { dominio, vence, lido, avisado, foraDesde, okDesde, volta }.
+const pastaDados = () => path.resolve(__dirname, '..', process.env.DATA_DIR || 'data'); const arqEstado = () => path.join(pastaDados(), 'dominio.json');
+function lerEstado(d) { try { const e = JSON.parse(fs.readFileSync(arqEstado(), 'utf8')); return e.dominio === d ? e : { dominio: d }; } catch { return { dominio: d }; } }
+function gravarEstado(e) { try { const tmp = `${arqEstado()}.novo`; fs.writeFileSync(tmp, JSON.stringify(e)); fs.renameSync(tmp, arqEstado()); } catch (x) { console.warn('[domínio] estado não gravado:', x.message); } }
+const dia = (q) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bahia', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(q));
+const diaBr = (q) => dia(q).split('-').reverse().join('/');
+const diasAte = (vence, agora) => Math.round((Date.parse(dia(vence)) - Date.parse(dia(agora))) / 864e5);
+const PAINEL = 'https://registro.br/painel/';
+async function lerValidade(d) {
+  const r = await fetch(`${d.endsWith('.br') ? 'https://rdap.registro.br' : 'https://rdap.org'}/domain/${d}`, { signal: AbortSignal.timeout(15_000) }); if (!r.ok) return null;
+  const ev = ((await r.json()).events || []).find((x) => x.eventAction === 'expiration'); return ev && !Number.isNaN(Date.parse(ev.eventDate)) ? ev.eventDate : null;
+}
+const avisar = (titulo, texto, op) => module.exports.aviso(titulo, texto, op).catch(() => false);
+const hora = (q) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Bahia', hour: '2-digit', hour12: false }).format(new Date(q)));
+// Avisa 60, 30, 15, 7, 3 e 1 dia antes, no dia, e de 3 em 3 dias depois de vencido (por 90 dias).
+async function cuidarValidade(d, agora) {
+  const e = lerEstado(d);
+  if (agora - (e.lido || 0) > (e.vence ? 20 : 1) * 3600e3) {
+    const v = await lerValidade(d).catch(() => null);
+    if (v) { if (e.vence && Date.parse(v) - Date.parse(e.vence) > 30 * 864e5) await avisar('Domínio renovado', `${d} agora vale até ${diaBr(v)}.`, { prioridade: 'default', tags: 'white_check_mark' }); e.vence = v; }
+    e.lido = v ? agora : agora - (e.vence ? 19 : 0) * 3600e3; gravarEstado(e); // sem resposta: tenta de novo em 1 hora
+  }
+  if (!e.vence) return e;
+  const n = diasAte(e.vence, agora); if (n > 60 || n < -90 || hora(agora) < 8 || hora(agora) > 20) return e;
+  const faixa = n < 0 ? -Math.ceil(-n / 3) : [0, 1, 3, 7, 15, 30, 60].find((x) => n <= x); const marca = `${dia(e.vence)}|${faixa}`; if (e.avisado === marca) return e;
+  const quando = n > 1 ? `vence em ${n} dias (${diaBr(e.vence)})` : n === 1 ? 'vence amanhã' : n === 0 ? 'vence hoje' : `venceu em ${diaBr(e.vence)}`;
+  const foi = await avisar(n < 0 ? 'Domínio vencido' : 'Renove o domínio', `${d} ${quando}. Renove em registro.br, na sua conta. Pague só por lá: há golpe com cobrança falsa.${n <= 7 ? ' Se ele parar, o site volta sozinho para o endereço anterior.' : ''}`, { prioridade: n <= 7 ? 'high' : 'default', tags: 'calendar', abrirSite: PAINEL });
+  if (foi !== false) { e.avisado = marca; gravarEstado(e); } return e; // não saiu: tenta de novo em 5 minutos
 }
 // ---------- permissão da Cloudflare ----------
 const pastaCf = () => path.join(casa(), '.cloudflared'); const arqCert = () => path.join(pastaCf(), 'cert.pem'); const arqConf = () => path.join(pastaCf(), 'gobox.yml');
@@ -62,13 +93,14 @@ async function montarTunel(d) {
 function esquecer() { if (pedido) pedido.filho.kill(); pedido = null; fs.rmSync(arqCert(), { force: true }); fs.rmSync(arqConf(), { force: true }); }
 const pm2 = (...a) => new Promise((ok) => execFile('pm2', a, { timeout: 60_000 }, (e, out) => ok({ ok: !e, out: String(out || '') })));
 
-function situacao() {
-  const t = lerEnv(); const atual = valor(t, 'SITE_FIXO').replace(/\/$/, ''); const pedido = valor(t, 'DOMINIO_PROPRIO');
-  return { dominio: pedido || null, emUso: Boolean(pedido) && atual === `https://${pedido}`, temCodigo: fs.existsSync(arqToken()), autorizado: fs.existsSync(arqCert()), atual: atual || null };
+function situacao(agora = Date.now()) {
+  const t = lerEnv(); const atual = valor(t, 'SITE_FIXO').replace(/\/$/, ''); const pedido = valor(t, 'DOMINIO_PROPRIO'); const e = pedido ? lerEstado(pedido) : {};
+  return { dominio: pedido || null, emUso: Boolean(pedido) && atual === `https://${pedido}`, temCodigo: fs.existsSync(arqToken()), autorizado: fs.existsSync(arqCert()), atual: atual || null, reserva: valor(t, 'SITE_RESERVA') || null,
+    vence: e.vence ? diaBr(e.vence) : null, dias: e.vence ? diasAte(e.vence, agora) : null, voltou: e.volta || null };
 }
 async function responde(dominio) {
   try {
-    const r = await fetch(`https://${dominio}/saude`, { signal: AbortSignal.timeout(12_000), redirect: 'manual' });
+    const r = await fetch(`https://${dominio}/saude`, { signal: AbortSignal.timeout(12_000), redirect: 'manual', headers: { 'ngrok-skip-browser-warning': '1' } });
     const j = await r.json().catch(() => null); if (r.ok && j && j.ok) return { ok: true };
     if (r.status === 404) return { ok: false, motivo: 'O domínio chegou na Cloudflare, mas falta a rota até o servidor. Toque em Ligar de novo; se você criou o túnel à mão, confira a rota: http://localhost:3000.' };
     if (r.status === 502) return { ok: false, motivo: 'A rota do túnel está com o endereço errado. Tem que ser http://localhost:3000.' };
@@ -100,7 +132,7 @@ async function conferir(vezes = 1) {
   if (!r.ok) return { ...s, ok: false, motivo: r.motivo };
   if (!s.emUso) {
     const antes = s.atual; gravarEnv({ ...(antes && /ngrok/.test(antes) ? { SITE_RESERVA: antes } : {}), SITE_FIXO: `https://${s.dominio}` });
-    console.log(`[domínio] https://${s.dominio} virou o endereço do site`); reiniciar();
+    console.log(`[domínio] https://${s.dominio} virou o endereço do site`); const e = lerEstado(s.dominio); if (e.volta) { delete e.volta; delete e.okDesde; gravarEstado(e); } reiniciar();
   }
   return { ...situacao(), ok: true };
 }
@@ -108,11 +140,28 @@ function voltar() {
   const t = lerEnv(); const reserva = valor(t, 'SITE_RESERVA'); if (!reserva) throw erro('Não há endereço anterior guardado.', 409);
   gravarEnv({ SITE_FIXO: reserva, DOMINIO_PROPRIO: '' }); pm2('delete', 'dominio').then(() => pm2('save')).then(reiniciar); return { ...situacao(), ok: true };
 }
-function reiniciar() { if (process.env.DOMINIO_CASA) return; setTimeout(() => spawn('pm2', ['restart', 'monitor', 'robo', 'gobox-site'], { detached: true, stdio: 'ignore' }).unref(), 1500); }
-// O domínio pode levar horas para valer: o servidor confere sozinho a cada 5 minutos e avisa quando trocar.
-async function vigiar() {
-  const s = situacao(); if (!s.dominio || s.emUso) return false; const r = await conferir().catch(() => null); if (!r || !r.ok) return false;
-  await require('./avisar').avisar(process.env.DATA_DIR || path.join(__dirname, '..', 'data'), 'Domínio no ar', `O site da GoBox agora abre em https://${s.dominio}. O endereço antigo continua funcionando.`, { prioridade: 'default', tags: 'globe_with_meridians' }).catch(() => {});
-  return true;
+function reiniciar() { if (process.env.DOMINIO_CASA) return; setTimeout(() => spawn('pm2', ['restart', 'monitor', 'robo', 'gobox-site'], { detached: true, stdio: 'ignore' }).unref(), 5000); }
+// A cada 5 minutos: cuida da validade, adota o domínio quando ele responde e, se ele parar, volta sozinho para o
+// endereço anterior (10 min parado se já venceu, 30 min nos outros casos). O túnel fica ligado: renovou, ele retorna.
+async function vigiar(agora = Date.now()) {
+  const s = situacao(agora); if (!s.dominio) return false; const e = await cuidarValidade(s.dominio, agora); const min = 60_000;
+  if (!s.emUso) {
+    if (e.volta) { // depois de uma queda, só retorna com 10 minutos firmes no ar
+      if (!(await responde(s.dominio)).ok) { if (e.okDesde) { delete e.okDesde; gravarEstado(e); } return false; }
+      if (!e.okDesde) { e.okDesde = agora; gravarEstado(e); return false; } if (agora - e.okDesde < 10 * min) return false;
+    }
+    const r = await conferir().catch(() => null); if (!r || !r.ok) return false; const era = e.volta; delete e.volta; delete e.okDesde; delete e.foraDesde; gravarEstado(e);
+    await avisar(era ? 'Domínio de volta' : 'Domínio no ar', `O site da GoBox ${era ? 'voltou a abrir' : 'agora abre'} em https://${s.dominio}. O endereço antigo continua funcionando.`, { prioridade: 'default', tags: 'globe_with_meridians' });
+    return true;
+  }
+  if ((await responde(s.dominio)).ok) { if (e.foraDesde) { delete e.foraDesde; gravarEstado(e); } return false; }
+  if (!e.foraDesde) { e.foraDesde = agora; gravarEstado(e); return false; }
+  const vencido = Boolean(e.vence) && Date.parse(e.vence) <= agora; if (agora - e.foraDesde < (vencido ? 10 : 30) * min) return false;
+  // Só troca se o endereço anterior estiver mesmo no ar: sem internet no S23, os dois falham e nada muda.
+  if (!s.reserva || !(await responde(s.reserva.replace(/^https?:\/\//, '').replace(/\/.*$/, ''))).ok) { e.foraDesde = agora; gravarEstado(e); return false; }
+  gravarEnv({ SITE_FIXO: s.reserva }); e.volta = vencido ? 'vencido' : 'parado'; delete e.foraDesde; gravarEstado(e); console.log(`[domínio] ${s.dominio} parou (${e.volta}): site de volta em ${s.reserva}`);
+  await avisar('Site voltou ao endereço anterior', `${s.dominio} ${vencido ? 'venceu e parou de abrir. Renove em registro.br' : 'parou de abrir há 30 minutos'}. O site está em ${s.reserva}. Quando o domínio responder, ele volta sozinho.`, { tags: 'warning' });
+  reiniciar(); return true;
 }
-module.exports = { vigiar, autorizar, esquecer, situacao, ligar, conferir, voltar, normalizar, acharToken };
+const aviso = (titulo, texto, op) => require('./avisar').avisar(pastaDados(), titulo, texto, op);
+module.exports = { aviso, vigiar, autorizar, esquecer, situacao, ligar, conferir, voltar, normalizar, acharToken };

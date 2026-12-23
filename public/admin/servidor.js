@@ -100,6 +100,12 @@
     if (!(d.avisos || []).length) av.append(el('li', 'vazio', 'Nenhum aviso ainda.'));
     for (const x of d.avisos || []) av.append(el('li', x.ruim ? 'ruim' : '', `<b>${esc(x.titulo)}</b><time>${ha(x.em)}</time><p>${esc(x.texto)}</p>`));
 
+    // Domínio próprio: quando vence, aviso de renovação e volta ao endereço anterior.
+    const dm = d.dominio || {}; const tem = Boolean(dm.dominio); $('#dom-titulo').textContent = tem ? 'Domínio próprio' : 'Usar um domínio próprio';
+    if (tem && dm.voltou) problemas.push({ nome: `${dm.dominio} ${dm.voltou === 'vencido' ? 'venceu' : 'parou de abrir'}: o site está no endereço anterior`, link: 'https://registro.br/painel/', botao: 'Abrir o Registro.br' });
+    else if (tem && dm.dias != null && dm.dias <= 30) problemas.push({ nome: dm.dias < 0 ? `Domínio vencido desde ${dm.vence}` : dm.dias === 0 ? 'O domínio vence hoje' : `O domínio vence em ${dm.dias} ${dm.dias === 1 ? 'dia' : 'dias'} (${dm.vence})`, link: 'https://registro.br/painel/', botao: 'Renovar' });
+    const dv = $('#dom-validade'); dv.hidden = !(tem && dm.vence); dv.textContent = dm.vence ? `${dm.dominio} ${dm.dias < 0 ? 'venceu' : 'vence'} em ${dm.vence}.${dm.dias > 60 ? ' Você recebe avisos a partir de 60 dias antes.' : ''}` : '';
+
     const pr = $('#problemas'); pr.innerHTML = ''; pr.hidden = !problemas.length;
     for (const x of problemas) {
       const l = el('div', 'problema', `<span>${esc(x.nome)}</span>`);
@@ -167,8 +173,8 @@
   // ---------- domínio próprio ----------
   const dom = async (c, corpo) => { const r = await fetch('/admin/api/dominio' + c, { method: corpo === undefined ? 'GET' : 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: corpo === undefined ? undefined : JSON.stringify(corpo) }); const d = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(d.erro || 'Sem resposta. Tente de novo.'), { senha: d.senha }); return d; };
   function mostrarDominio(d) {
-    $('#dom-uso').hidden = !d.dominio; $('#dom-passos').hidden = d.emUso; $('#dom-form').hidden = d.emUso; $('#dom-voltar').hidden = !d.emUso;
-    $('#dom-txt').textContent = d.emUso ? `https://${d.dominio} está em uso. O endereço antigo também continua funcionando.` : d.dominio ? `${d.dominio} está configurado, mas ainda não respondeu.` : '';
+    const pronto = d.emUso || Boolean(d.voltou); $('#dom-uso').hidden = !d.dominio; $('#dom-passos').hidden = pronto; $('#dom-form').hidden = pronto; $('#dom-voltar').hidden = !d.emUso;
+    $('#dom-txt').textContent = d.emUso ? `https://${d.dominio} está em uso. Se ele parar ou vencer, o site volta sozinho para o endereço anterior, que continua funcionando.` : d.voltou ? `${d.dominio} ${d.voltou === 'vencido' ? 'venceu e' : ''} parou de abrir, e o site voltou para o endereço anterior. Quando o domínio responder, ele volta sozinho.`.replace('  ', ' ') : d.dominio ? `${d.dominio} está configurado, mas ainda não respondeu.` : '';
     if (d.dominio) $('#dom-nome').value = d.dominio;
     const pode = d.autorizado || d.temCodigo || $('#dom-codigo').value; $('#dom-ligar').hidden = !pode; $('#dom-autorizar').hidden = Boolean(d.autorizado || d.temCodigo); if (pode) $('#dom-link').hidden = true; $('#dom-codigo').placeholder = d.temCodigo ? 'Já guardado. Cole só se mudou' : 'cloudflared … eyJ…';
     if (d.ok === true) $('#dom-msg').textContent = 'Pronto. O site já responde pelo domínio novo e vai reiniciar em alguns segundos.'; else if (d.motivo) $('#dom-msg').textContent = d.motivo;
@@ -184,7 +190,7 @@
     const r = await dom('/autorizar', {}); const d = await dom(''); if (r.link) { $('#dom-link').href = r.link; $('#dom-link').hidden = false; setTimeout(() => { $('#dom-autorizar').hidden = true; $('#dom-msg').textContent = 'Toque em abrir, entre na Cloudflare, escolha o domínio e toque em Authorize. Depois volte aqui: o resto é sozinho.'; }, 0); esperarDom(200); } return d;
   }));
   $('#dom-conferir').addEventListener('click', (e) => domFazer(e.currentTarget, 'Conferindo…', () => dom('/conferir', {})));
-  $('#dom-voltar').addEventListener('click', (e) => { if (confirm('Voltar a usar o endereço antigo? O domínio próprio para de abrir o site.')) domFazer(e.currentTarget, 'Voltando…', () => dom('/voltar', {})); });
+  $('#dom-voltar').addEventListener('click', (e) => { if (confirm('Voltar a usar o endereço anterior? O domínio próprio para de abrir o site até você ligar de novo.')) domFazer(e.currentTarget, 'Voltando…', () => dom('/voltar', {})); });
 
   document.addEventListener('gobox-atualizar', () => rodar());
   let primeira = true;
