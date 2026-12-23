@@ -71,8 +71,8 @@ test('domínio: venceu e parou, o site volta para o endereço anterior; renovou,
     assert.ok(av.some((x) => x[0] === 'Site voltou ao endereço anterior' && /venceu/.test(x[1]))); assert.ok(!fs.readFileSync(log, 'utf8').includes('delete dominio'), 'o túnel fica pronto para a volta'); assert.equal(process.env.SITE_FIXO, NGROK);
     noAr = true; await passa(5); assert.equal(atual(), NGROK, 'espera firmar'); await passa(10); assert.equal(atual(), 'https://goboxteste.com.br'); assert.equal(av.at(-1)[0], 'Domínio de volta'); assert.equal(dominio.situacao(t).voltou, null);
     internet = false; await passa(120); assert.equal(atual(), 'https://goboxteste.com.br', 'sem internet no S23 nada muda'); internet = true; await passa(5);
-    // Queda sem vencer: só depois de 30 minutos
-    fs.writeFileSync(path.join(dados, 'dominio.json'), JSON.stringify({ dominio: 'goboxteste.com.br', vence: '2029-12-23T02:01:20Z', lido: t + 9e9 })); noAr = false; await passa(30); assert.equal(atual(), 'https://goboxteste.com.br'); await passa(5); assert.equal(atual(), NGROK); assert.equal(dominio.situacao(t).voltou, 'parado');
+    // Queda sem vencer: só depois de 15 minutos
+    fs.writeFileSync(path.join(dados, 'dominio.json'), JSON.stringify({ dominio: 'goboxteste.com.br', vence: '2029-12-23T02:01:20Z', lido: t + 9e9 })); noAr = false; await passa(15); assert.equal(atual(), 'https://goboxteste.com.br'); await passa(5); assert.equal(atual(), NGROK); assert.equal(dominio.situacao(t).voltou, 'parado');
   } finally { globalThis.fetch = real; dominio.aviso = avisoReal; delete process.env.DATA_DIR; }
 });
 
@@ -83,4 +83,17 @@ test('domínio: http e www passam para o endereço oficial com cadeado; os outro
     assert.equal(ir('goboxteste.com.br', 'https'), 'segue'); assert.equal(ir('goboxteste.com.br', 'http'), '301 https://goboxteste.com.br/rota/abc?x=1'); assert.equal(ir('www.goboxteste.com.br', 'https'), '301 https://goboxteste.com.br/rota/abc?x=1'); assert.equal(ir('goboxteste.com.br', 'http', '/api/x', 'POST'), '308 https://goboxteste.com.br/api/x');
     assert.equal(ir('goboxteste.com.br', 'http', '//mau.com'), '301 https://goboxteste.com.br/', 'não leva para outro site'); for (const h of ['exemplo.ngrok-free.dev', '127.0.0.1:3000', '192.168.0.105:3000']) assert.equal(ir(h, 'http'), 'segue', h);
   } finally { if (antes === undefined) delete process.env.DOMINIO_PROPRIO; else process.env.DOMINIO_PROPRIO = antes; }
+});
+
+test('domínio: o endereço de reserva manda as páginas para o domínio, e volta a atender na hora em que ele cai', async () => {
+  const dados = fs.mkdtempSync(path.join(os.tmpdir(), 'domd-')); const guarda = {}; const poe = { DATA_DIR: dados, DOMINIO_PROPRIO: 'goboxteste.com.br', SITE_FIXO: 'https://goboxteste.com.br', SITE_RESERVA: NGROK }; for (const k of Object.keys(poe)) { guarda[k] = process.env[k]; process.env[k] = poe[k]; }
+  fs.writeFileSync(env, `SITE_FIXO=https://goboxteste.com.br\nDOMINIO_PROPRIO=goboxteste.com.br\nSITE_RESERVA=${NGROK}\n`);
+  const ir = (url, h = {}, method = 'GET') => { let r = 'segue'; dominio.endereco({ method, originalUrl: url, headers: { host: new URL(NGROK).host, 'x-forwarded-proto': 'https', ...h } }, { set() {}, redirect: (c, u) => { r = `${c} ${u}`; } }, () => {}); return r; };
+  const pagina = { accept: 'text/html,application/xhtml+xml', 'sec-fetch-mode': 'navigate' }; const real = globalThis.fetch; let noAr = true; globalThis.fetch = async (u) => { if (String(u).includes('rdap')) return Response.json({ events: [] }); if (String(u).startsWith(NGROK) || noAr) return Response.json({ ok: true }); throw new Error('caiu'); };
+  try {
+    await dominio.vigiar(1e12); assert.equal(ir('/rota/abc?x=1', pagina), '302 https://goboxteste.com.br/rota/abc?x=1'); assert.equal(ir('/admin/', pagina), '302 https://goboxteste.com.br/admin/');
+    for (const u of ['/webhook/gobox-instagram?hub.mode=subscribe', '/shopee/callback?code=1', '/app/tela.html', '/api/endereco', '/saude']) assert.equal(ir(u, pagina), 'segue', u);
+    assert.equal(ir('/admin/api/servidor', { accept: '*/*' }), 'segue', 'chamada de dados'); assert.equal(ir('/admin/', { ...pagina }, 'POST'), 'segue'); assert.equal(ir('/admin/', { ...pagina, host: '127.0.0.1:3000' }), 'segue', 'Deck do S23');
+    noAr = false; await dominio.vigiar(1e12 + 3e5); assert.equal(ir('/rota/abc', pagina), 'segue', 'domínio caiu: a reserva atende'); noAr = true; await dominio.vigiar(1e12 + 6e5); assert.match(ir('/rota/abc', pagina), /^302/);
+  } finally { globalThis.fetch = real; for (const k of Object.keys(guarda)) if (guarda[k] === undefined) delete process.env[k]; else process.env[k] = guarda[k]; }
 });

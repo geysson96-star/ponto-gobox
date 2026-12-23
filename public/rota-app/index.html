@@ -9,9 +9,9 @@
 <title>Minha rota · GoBox</title>
 <link rel="icon" href="/assets/cubo.png">
 <link rel="stylesheet" href="/base.css">
-<link rel="stylesheet" href="/rota-app/rota.css?v=5">
+<link rel="stylesheet" href="/rota-app/rota.css?v=6">
 <script src="/leitor-qr.js?v=2" defer></script>
-<script src="/rota-app/rota.js?v=5" defer></script>
+<script src="/rota-app/rota.js?v=6" defer></script>
 </head>
 <body>
 <header class="rt-topo">
@@ -36,28 +36,21 @@
   </section>
 
   <section class="rt-bloco" id="devolver" hidden>
-    <h1>Pacotes que vou devolver</h1>
+    <h1>Devolver pacotes</h1>
     <p class="rt-nota" id="dv-numeros"></p>
-    <button type="button" id="dv-camera" class="rt-btn primario camera">Escanear com a câmera</button>
-    <div id="dv-leitor" class="rt-leitor" hidden>
-      <div class="rt-visor">
-        <video id="dv-video" playsinline muted></video>
-        <p id="dv-visor" class="rt-visor-msg" role="status">Aponte para o QR ou o código de barras</p>
-      </div>
-      <button type="button" id="dv-fechar" class="rt-btn">Terminei</button>
-    </div>
-    <p class="rt-nota" id="dv-msg"></p>
-    <form id="dv-form" class="rt-form" autocomplete="off">
-      <input id="dv-codigo" inputmode="numeric" autocapitalize="off" spellcheck="false" placeholder="Ou digite o número" aria-label="Número do pacote">
-      <button type="submit" class="rt-btn">Adicionar</button>
-    </form>
+    <ol class="rt-passos">
+      <li>No aplicativo do Mercado Livre, abra o seu QR Code.</li>
+      <li>Em outro celular, abra a devolução e leia esse QR.</li>
+      <li>Passe cada pacote na câmera, um por um.</li>
+    </ol>
+    <a id="dv-abrir" class="rt-btn primario rt-largo" href="#">Abrir a devolução</a>
+    <details class="rt-outro">
+      <summary>Abrir em outro celular</summary>
+      <p class="rt-nota">Aponte a câmera do outro celular para este código.</p>
+      <img id="qr-img" alt="Código que abre a devolução em outro celular" width="220" height="220">
+    </details>
+    <h2 class="rt-sub" id="dv-titulo" hidden>Já lidos</h2>
     <ul id="dv-lista" class="rt-lista"></ul>
-  </section>
-
-  <section class="rt-bloco" id="meu-qr" hidden>
-    <h1>Meu QR Code</h1>
-    <p class="rt-nota">Mostre na GoBox na hora de devolver os pacotes.</p>
-    <img id="qr-img" alt="Meu QR Code da GoBox" width="220" height="220">
   </section>
 
   <section class="rt-bloco" id="bipar">

@@ -48,7 +48,7 @@
   }
   function mostrar(d) {
     mostrarMl(d.ml);
-    mostrarDevolucao(d.devolucao || null);
+    mostrarDevolucao(d.devolucao || null, d.devolver);
     $('#bipar').hidden = Boolean(d.ml);
     if (d.ml) { $('#nome').textContent = d.nome; $('#erro').hidden = true; return mostrarSemanaMl(d); }
     $('#nome').textContent = d.nome;
@@ -126,27 +126,23 @@
   function soCodigo(t) { const m = String(t).match(/(?:^|\D)(4\d{10})(?:\D|$)/); if (m) return m[1]; try { const j = JSON.parse(t); return String(j.id || t); } catch { return String(t); } }
 
   // ---------- devolução ----------
-  const DV = { ok: 'Adicionado', repetido: 'Já estava na lista', nao_encontrado: 'Adicionado. A GoBox vai conferir', outra_empresa: 'Adicionado', com_outro: 'Outro entregador já devolveu este pacote', confirmado: 'Confirmado' };
-  function mostrarDevolucao(d) {
-    $('#devolver').hidden = !d; $('#meu-qr').hidden = false; if (!$('#qr-img').src) $('#qr-img').src = `/api/rota/${encodeURIComponent(token)}/qr.svg`;
-    if (!d) return;
-    $('#dv-numeros').textContent = d.esperado === null ? 'Leia ou digite cada pacote que você não entregou.' : d.faltam ? `Você tem ${d.esperado} para devolver. Falta a GoBox confirmar ${d.faltam}.` : d.esperado ? 'Tudo devolvido e confirmado.' : 'Nenhum pacote para devolver.';
-    $('#dv-lista').replaceChildren(...d.itens.map((i) => el('li', { class: 'rt-item' }, el('div', {}, el('code', {}, i.codigo), el('small', { class: i.origem === 'agencia' || i.baixaMl ? null : 'pend' }, i.origem === 'agencia' || i.baixaMl ? 'Confirmado pela GoBox' : 'Entregue na GoBox para confirmar')),
-      i.origem === 'link' && i.podeDesfazer && !i.baixaMl ? el('div', { class: 'rt-acoes' }, el('button', { type: 'button', class: 'mini', onclick: async () => { try { mostrarDevolucao(await api(`/devolver/${i.id}`, { method: 'DELETE' })); } catch (e) { toast(e.message); } } }, 'Tirar')) : null)));
+  // A leitura é na página de devolução (QR do Mercado Livre e depois os pacotes). Aqui ele abre e acompanha.
+  function mostrarDevolucao(d, caminho) {
+    $('#devolver').hidden = !caminho; if (!caminho) return;
+    $('#dv-abrir').href = `${caminho}#minha-rota`;
+    const itens = d ? d.itens : [];
+    $('#dv-numeros').textContent = !d || d.esperado === null ? 'Leia aqui cada pacote que você não entregou.'
+      : d.faltam ? `Você tem ${d.esperado} para devolver.${itens.length ? ` ${itens.length} lido(s), ${d.confirmados} confirmado(s).` : ''}` : d.esperado ? 'Tudo devolvido e confirmado.' : 'Nenhum pacote para devolver agora.';
+    $('#dv-titulo').hidden = !itens.length;
+    $('#dv-lista').replaceChildren(...itens.map((i) => { const certo = i.origem === 'agencia' || i.baixaMl; return el('li', { class: 'rt-item' }, el('div', {}, el('code', {}, i.codigo), el('small', { class: certo ? null : 'pend' }, i.baixaMl ? 'Baixa no Mercado Livre feita' : certo ? 'Confirmado pela GoBox' : `Lido às ${hora(i.em)}. A GoBox vai conferir`))); }));
   }
-  let lidos = 0;
-  const visor = (t, tipo) => { $('#dv-msg').textContent = t; $('#dv-visor').textContent = `${t}${lidos ? ` · ${lidos} lido(s)` : ''}`; $('#dv-visor').dataset.tipo = tipo; };
-  async function devolver(texto) {
-    try { const r = await api('/devolver', { method: 'POST', body: { texto } }); window.LeitorQr.som(r.situacao === 'ok' ? 'ok' : r.situacao === 'com_outro' ? 'erro' : 'alerta'); lidos += r.situacao === 'ok' || r.situacao === 'nao_encontrado' || r.situacao === 'outra_empresa' ? 1 : 0; visor(`${r.codigo}: ${DV[r.situacao] || 'Adicionado'}`, r.situacao === 'com_outro' ? 'erro' : r.situacao === 'repetido' ? 'alerta' : 'ok'); mostrarDevolucao(r); }
-    catch (e) { window.LeitorQr.som('erro'); visor(e.message, 'erro'); }
-  }
-  camera('#dv-camera', '#dv-leitor', '#dv-video', '#dv-fechar', devolver);
-  $('#dv-form').addEventListener('submit', (ev) => { ev.preventDefault(); const c = $('#dv-codigo'); const v = c.value.trim(); c.value = ''; if (v) devolver(v); });
+  $('.rt-outro').addEventListener('toggle', () => { if ($('.rt-outro').open) $('#qr-img').src = `/api/rota/${encodeURIComponent(token)}/qr.svg`; });
 
   async function carregar() {
     try { mostrar(await api('')); }
     catch (e) { $('#erro').textContent = e.message; $('#erro').hidden = false; $('#nome').textContent = ''; }
   }
   carregar();
+  addEventListener('pageshow', (e) => { if (e.persisted) carregar(); }); // voltou da página de devolução
   setInterval(() => { if (!document.hidden) carregar(); }, 60_000);
 }());

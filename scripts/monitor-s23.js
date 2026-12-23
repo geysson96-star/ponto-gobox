@@ -94,7 +94,7 @@ async function linkPublico() {
     const dOk = await fetch(`${process.env.SITE_FIXO.replace(/\/$/, '')}/saude`, { signal: AbortSignal.timeout(15_000) }).then((r) => r.ok, () => false);
     const dRuim = persistente('dominio', !dOk, 3);
     if (dRuim && Date.now() - dominioReligadoEm > 20 * 60_000) { dominioReligadoEm = Date.now(); execFile('pm2', ['restart', 'dominio'], { timeout: 30_000 }, () => console.log('[monitor] domínio fora: túnel religado')); }
-    await mudou('dominio', dRuim, 'Domínio fora do ar', 'O site está no ar no S23, mas o seu domínio não responde. Religuei o túnel. Se não voltar em 30 minutos, o site volta sozinho para o endereço anterior.', 'Domínio: voltou', 'O seu domínio respondeu de novo.');
+    await mudou('dominio', dRuim, 'Domínio fora do ar', 'O site está no ar no S23, mas o seu domínio não responde. Religuei o túnel. Se não voltar em 15 minutos, o site volta sozinho para o endereço anterior.', 'Domínio: voltou', 'O seu domínio respondeu de novo.');
   }
   await mudou('link', ruim, 'Link público fora do ar', 'O site está no ar no S23, mas o endereço da internet não responde. Religuei o ngrok.', 'Link público: voltou', 'O endereço da internet respondeu de novo.');
 }

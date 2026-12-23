@@ -450,6 +450,7 @@ function createApp({ config, db, robo = null }) {
     const d = entregas.painelEntregador(db, String(req.params.token));
     try { d.ml = require('./rotas-ml').paraMotorista(db, entregas.pessoaDoToken(db, String(req.params.token))); } catch { d.ml = null; }
     if (d.ml) { try { d.devolucao = require('./devolucoes').doMotorista(db, d.ml.motorista); } catch { d.devolucao = null; } }
+    try { d.devolver = caminhoDevolver(); } catch { d.devolver = null; }
     return d;
   }));
   // O motorista informa só a quantidade de insucessos do dia (o resto vem do ML).
@@ -461,14 +462,13 @@ function createApp({ config, db, robo = null }) {
     ml.informarInsucessos(db, info.dia, info.motorista, (req.body || {}).quantidade);
     const d = entregas.painelEntregador(db, String(req.params.token)); d.ml = ml.paraMotorista(db, p); return d;
   }));
-  // Devolução pelo próprio entregador (fica "declarada" até a agência ler ou o ML mostrar a volta) e o QR dele.
-  const motoristaDoLink = (req) => { const p = entregas.pessoaDoToken(db, String(req.params.token)); const m = p.ml || require('./rotas-ml').motoristaDoNome(db, p.nome); if (!m) throw Object.assign(new Error('Seu nome ainda não apareceu nas rotas do Mercado Livre.'), { status: 409 }); return m; };
-  app.post('/api/rota/:token/devolver', rotaLimiter, auth.sameOrigin, rotaJson((req) => require('./devolucoes').lerPacote(db, { motorista: motoristaDoLink(req), texto: String((req.body || {}).texto || '').slice(0, 2000), origem: 'link', por: 'link' })));
-  app.delete('/api/rota/:token/devolver/:id', rotaLimiter, auth.sameOrigin, rotaJson((req) => require('./devolucoes').desfazer(db, req.params.id, { motorista: motoristaDoLink(req) })));
+  // Devolver é na página nova (QR do Mercado Livre e depois os pacotes). Aqui fica só o caminho e o QR para abrir em outro celular.
+  const caminhoDevolver = () => { const c = require('./autodevolucao').config(db); return c.ativo ? `/devolver/${c.token}` : null; };
   app.get('/api/rota/:token/qr.svg', rotaLimiter, async (req, res) => {
     try {
-      const p = entregas.pessoaDoToken(db, String(req.params.token));
-      res.set('Cache-Control', 'no-store').type('image/svg+xml').send(await require('qrcode').toString(require('./devolucoes').qrDaPessoa(p), { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }));
+      entregas.pessoaDoToken(db, String(req.params.token)); const c = caminhoDevolver(); if (!c) return res.status(404).end();
+      const site = String(process.env.SITE_FIXO || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+      res.set('Cache-Control', 'no-store').type('image/svg+xml').send(await require('qrcode').toString(site + c, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }));
     } catch (e) { res.status(e.status || 500).end(); }
   });
   // Autoatendimento de devolução: um link para todos os entregadores (src/autodevolucao.js).
@@ -742,7 +742,8 @@ function createApp({ config, db, robo = null }) {
   admin.get('/midia/ir', requireAdmin, async (req, res) => {
     // Endereço fixo: /filmes no próprio site. Sem ele, cai no túnel do Jellyfin (muda a cada reinício).
     const m = await require('./servidor').midia().catch(() => null);
-    if (m && m.endereco) return res.redirect(m.endereco);
+    // No Deck do próprio S23, o app só abre endereços do aparelho.
+    if (m && m.endereco) return res.redirect(/^(127\.0\.0\.1|localhost)$/.test(req.hostname) ? m.endereco.replace(/^http:\/\/[^/:]+/, 'http://127.0.0.1') : m.endereco);
     const u = linkMidia(); if (!u) return res.status(503).send('Servidor de filmes fora do ar.'); res.redirect(u);
   });
 
@@ -760,6 +761,14 @@ function createApp({ config, db, robo = null }) {
   admin.post('/assistente/voz', requireAdmin, assistenteLimiter, async (req, res) => {
     try { res.json(await assistente.falar(req.body || {})); }
     catch (e) { console.error('[assistente] voz:', e && e.message); res.status(e.status || 502).json({ erro: e.message }); }
+  });
+  admin.post('/assistente/ouvir', requireAdmin, assistenteLimiter, express.raw({ type: 'audio/wav', limit: '2mb' }), async (req, res) => {
+    const t0 = Date.now();
+    try {
+      const r = await assistente.transcrever(req.body); // no registro vai só a medida do som, nunca o que foi dito
+      console.log(`[ouvir] ${((req.body.length - 44) / 32000).toFixed(1)} s, volume ${String(req.get('x-volume') || '?').replace(/[^\d.-]/g, '').slice(0, 6)} dB, ${r.texto ? 'entendi' : 'sem fala'} em ${Date.now() - t0} ms`);
+      res.json(r);
+    } catch (e) { res.status(e.status || 502).json({ erro: e.message }); }
   });
   admin.get('/assistente/audio/:id', requireAdmin, (req, res) => {
     const b = assistente.audio(req.params.id);

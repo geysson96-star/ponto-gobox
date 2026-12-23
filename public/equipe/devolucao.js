@@ -120,7 +120,7 @@
   for (const ev of ['click', 'keydown', 'touchstart']) document.addEventListener(ev, vivo, { passive: true }); vivo();
   addEventListener('pagehide', () => leitor.fechar());
   if (auto) {
-    document.title = 'Devolver pacotes · GoBox'; document.querySelector('.dv-topo strong').textContent = 'Devolver pacotes'; $('#voltar').hidden = true; $('#foto-caixa').hidden = true; $('#sem-qr').hidden = true;
+    document.title = 'Devolver pacotes · GoBox'; document.querySelector('.dv-topo strong').textContent = 'Devolver pacotes'; $('#voltar').hidden = location.hash !== '#minha-rota' || history.length < 2; $('#voltar').addEventListener('click', (e) => { e.preventDefault(); history.back(); }); $('#foto-caixa').hidden = true; $('#sem-qr').hidden = true;
     $('#passo').textContent = '1. Leia o QR do aplicativo do Mercado Livre do entregador'; $('#form').classList.add('sem-foto'); $('#codigo').placeholder = 'Ou digite o número do pacote'; $('#codigo').inputMode = 'numeric';
   }
   api('').then((d) => {

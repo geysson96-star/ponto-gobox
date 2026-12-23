@@ -130,6 +130,7 @@
   }
   // Tecla GoBox do Deck: começa sempre do zero (para áudio, limpa estados presos), saúda e ouve.
   window.GoBoxFalar = async () => {
+    if (ouvindo && window.GoBoxOuvido && window.GoBoxOuvido.ouvindo()) { window.GoBoxOuvido.parar(); return; } // segundo toque: terminei de falar
     if (ouvindo) { ouvindo = false; if (APP) try { window.GoBoxApp.parar(); } catch { /* */ } else if (rec) try { rec.stop(); } catch { /* */ } modo(null); ultima(''); return; }
     if (audioAtual) { audioAtual.pause(); audioAtual = null; }
     if ('speechSynthesis' in window) speechSynthesis.cancel();
@@ -138,8 +139,26 @@
   };
   // O serviço do app ouviu "GoBox, …" com a tela aberta: pergunta por aqui.
   window.GoBoxAppComando = (texto) => { if (!ocupado) perguntar(String(texto || '').trim()); };
-  function ouvirApp() {
-    if (ouvindo) { window.GoBoxApp.parar(); return; }
+  async function ouvirApp() {
+    const O = window.GoBoxOuvido;
+    if (ouvindo) { if (O && O.ouvindo()) O.parar(); else window.GoBoxApp.parar(); return; }
+    if (O && O.pode()) {
+      if ('speechSynthesis' in window) speechSynthesis.cancel(); if (audioAtual) audioAtual.pause();
+      try { window.GoBoxApp.falando(true); } catch { /* app antigo */ } // a escuta em segundo plano solta o microfone
+      const solto = () => { ouvindo = false; $('#mic').classList.remove('ouvindo'); modo(null); };
+      try {
+        const t = await O.ouvir({
+          aoOuvir: (an) => { ouvindo = true; $('#mic').classList.add('ouvindo'); estado('Ouvindo…'); modo('ouvindo'); if (window.GoBoxDeck && window.GoBoxDeck.analisar) window.GoBoxDeck.analisar(an); ultima('Ouvindo…'); if (navigator.vibrate) navigator.vibrate(40); },
+          aoParar: () => { solto(); estado('Entendendo…'); modo('pensando'); ultima('…'); }
+        });
+        solto(); try { window.GoBoxApp.falando(false); } catch { /* app antigo */ }
+        if (t) await perguntar(t); else { ultima(''); estado('Toque no microfone e fale'); }
+        return;
+      } catch (e) {
+        solto(); try { window.GoBoxApp.falando(false); } catch { /* app antigo */ }
+        if (!e.semMicrofone) { ultima(`Não consegui ouvir (${e.message}). Toque de novo.`); estado('Toque no microfone e fale'); return; }
+      } // sem microfone na página: tenta o reconhecimento do Android
+    }
     if ('speechSynthesis' in window) speechSynthesis.cancel(); if (audioAtual) audioAtual.pause();
     window.GoBoxAppVoz = async (tipo, texto) => {
       if (tipo === 'ouvindo') { ouvindo = true; $('#mic').classList.add('ouvindo'); estado('Ouvindo…'); modo('ouvindo'); ultima('Ouvindo…'); }
@@ -183,7 +202,7 @@
   function bip() {
     try {
       const ctx = new (window.AudioContext || window.webkitAudioContext)(); const o = ctx.createOscillator(); const g = ctx.createGain();
-      o.frequency.value = 880; g.gain.value = 0.08; o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.12);
+      o.frequency.value = 880; g.gain.value = 0.08; o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.12); o.onended = () => ctx.close().catch(() => {});
     } catch { /* sem áudio */ }
   }
   function ouvirSempre() {

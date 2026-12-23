@@ -31,7 +31,7 @@ function gravarEnv(mudar) {
   let t = lerEnv(); if (!t) throw erro('Não achei a configuração do servidor.', 500);
   for (const [k, v] of Object.entries(mudar)) { const re = new RegExp(`^${k}=.*$`, 'm'); if (re.test(t)) t = t.replace(re, () => `${k}=${v}`); else t = `${t.replace(/\n*$/, '\n')}${k}=${v}\n`; }
   const tmp = `${arqEnv()}.novo`; fs.writeFileSync(tmp, t, { mode: 0o600 }); fs.renameSync(tmp, arqEnv());
-  for (const k of ['SITE_FIXO', 'DOMINIO_PROPRIO']) if (k in mudar) process.env[k] = mudar[k]; // vale já, sem esperar o reinício
+  for (const k of ['SITE_FIXO', 'SITE_RESERVA', 'DOMINIO_PROPRIO']) if (k in mudar) process.env[k] = mudar[k]; // vale já, sem esperar o reinício
 }
 // ---------- validade (consulta pública do Registro.br) ----------
 // Guarda em data/dominio.json: { dominio, vence, lido, avisado, foraDesde, okDesde, volta }.
@@ -41,7 +41,7 @@ function gravarEstado(e) { try { const tmp = `${arqEstado()}.novo`; fs.writeFile
 const dia = (q) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bahia', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(q));
 const diaBr = (q) => dia(q).split('-').reverse().join('/');
 const diasAte = (vence, agora) => Math.round((Date.parse(dia(vence)) - Date.parse(dia(agora))) / 864e5);
-const PAINEL = 'https://registro.br/painel/';
+const PAINEL = 'https://registro.br/painel/'; const hostDe = (u) => String(u || '').replace(/^https?:\/\//, '').replace(/\/.*$/, '').toLowerCase();
 async function lerValidade(d) {
   const r = await fetch(`${d.endsWith('.br') ? 'https://rdap.registro.br' : 'https://rdap.org'}/domain/${d}`, { signal: AbortSignal.timeout(15_000) }); if (!r.ok) return null;
   const ev = ((await r.json()).events || []).find((x) => x.eventAction === 'expiration'); return ev && !Number.isNaN(Date.parse(ev.eventDate)) ? ev.eventDate : null;
@@ -142,7 +142,7 @@ function voltar() {
 }
 function reiniciar() { if (process.env.DOMINIO_CASA) return; setTimeout(() => spawn('pm2', ['restart', 'monitor', 'robo', 'gobox-site'], { detached: true, stdio: 'ignore' }).unref(), 5000); }
 // A cada 5 minutos: cuida da validade, adota o domínio quando ele responde e, se ele parar, volta sozinho para o
-// endereço anterior (10 min parado se já venceu, 30 min nos outros casos). O túnel fica ligado: renovou, ele retorna.
+// endereço anterior (10 min parado se já venceu, 15 min nos outros casos). O túnel fica ligado: renovou, ele retorna.
 async function vigiar(agora = Date.now()) {
   const s = situacao(agora); if (!s.dominio) return false; const e = await cuidarValidade(s.dominio, agora); const min = 60_000;
   if (!s.emUso) {
@@ -154,20 +154,31 @@ async function vigiar(agora = Date.now()) {
     await avisar(era ? 'Domínio de volta' : 'Domínio no ar', `O site da GoBox ${era ? 'voltou a abrir' : 'agora abre'} em https://${s.dominio}. O endereço antigo continua funcionando.`, { prioridade: 'default', tags: 'globe_with_meridians' });
     return true;
   }
-  if ((await responde(s.dominio)).ok) { if (e.foraDesde) { delete e.foraDesde; gravarEstado(e); } return false; }
+  caiu = !(await responde(s.dominio)).ok; if (!caiu) { if (e.foraDesde) { delete e.foraDesde; gravarEstado(e); } return false; }
   if (!e.foraDesde) { e.foraDesde = agora; gravarEstado(e); return false; }
-  const vencido = Boolean(e.vence) && Date.parse(e.vence) <= agora; if (agora - e.foraDesde < (vencido ? 10 : 30) * min) return false;
+  const vencido = Boolean(e.vence) && Date.parse(e.vence) <= agora; if (agora - e.foraDesde < (vencido ? 10 : 15) * min) return false;
   // Só troca se o endereço anterior estiver mesmo no ar: sem internet no S23, os dois falham e nada muda.
-  if (!s.reserva || !(await responde(s.reserva.replace(/^https?:\/\//, '').replace(/\/.*$/, ''))).ok) { e.foraDesde = agora; gravarEstado(e); return false; }
+  if (!s.reserva || !(await responde(hostDe(s.reserva))).ok) { e.foraDesde = agora; gravarEstado(e); return false; }
   gravarEnv({ SITE_FIXO: s.reserva }); e.volta = vencido ? 'vencido' : 'parado'; delete e.foraDesde; gravarEstado(e); console.log(`[domínio] ${s.dominio} parou (${e.volta}): site de volta em ${s.reserva}`);
-  await avisar('Site voltou ao endereço anterior', `${s.dominio} ${vencido ? 'venceu e parou de abrir. Renove em registro.br' : 'parou de abrir há 30 minutos'}. O site está em ${s.reserva}. Quando o domínio responder, ele volta sozinho.`, { tags: 'warning' });
+  await avisar('Site voltou ao endereço anterior', `${s.dominio} ${vencido ? 'venceu e parou de abrir. Renove em registro.br' : 'parou de abrir há 15 minutos'}. O site está em ${s.reserva}. Quando o domínio responder, ele volta sozinho.`, { tags: 'warning' });
   reiniciar(); return true;
 }
-// No domínio próprio: sempre com cadeado e sem www (um endereço só, um login só).
+// No domínio próprio: sempre com cadeado e sem www (um endereço só, um login só). Com ele no ar, quem abre
+// uma página pelo endereço de reserva vai para ele; se ele parar, a reserva volta a atender na hora.
+// Avisos do Instagram, retorno da Shopee, app do entregador e chamadas de dados seguem direto.
+let caiu = null; // null: ainda não sei (olha o arquivo)
+const LIVRES = /^\/(webhook|shopee|app|api|saude|filmes)(\/|$)/;
 function endereco(req, res, next) {
-  const d = process.env.DOMINIO_PROPRIO; const h = String(req.headers.host || '').toLowerCase(); if (!d || (h !== d && h !== `www.${d}`)) return next();
-  if (h === d && String(req.headers['x-forwarded-proto'] || 'https').split(',')[0].trim() !== 'http') return next();
-  return res.redirect(req.method === 'GET' || req.method === 'HEAD' ? 301 : 308, `https://${d}${/^\/(?![/\\])/.test(req.originalUrl) ? req.originalUrl : '/'}`);
+  const d = process.env.DOMINIO_PROPRIO; if (!d) return next(); const h = String(req.headers.host || '').toLowerCase(); const ver = req.method === 'GET' || req.method === 'HEAD';
+  const para = `https://${d}${/^\/(?![/\\])/.test(req.originalUrl) ? req.originalUrl : '/'}`;
+  if (h === d || h === `www.${d}`) {
+    if (h === d && String(req.headers['x-forwarded-proto'] || 'https').split(',')[0].trim() !== 'http') return next();
+    return res.redirect(ver ? 301 : 308, para);
+  }
+  const pagina = ver && (req.headers['sec-fetch-mode'] === 'navigate' || /text\/html/.test(String(req.headers.accept || '')));
+  if (!pagina || process.env.SITE_FIXO !== `https://${d}` || h !== hostDe(process.env.SITE_RESERVA) || LIVRES.test(req.originalUrl)) return next();
+  if (caiu === null) caiu = Boolean(lerEstado(d).foraDesde); if (caiu) return next();
+  res.set('Cache-Control', 'no-store'); return res.redirect(302, para); // 302: o navegador não guarda
 }
 const aviso = (titulo, texto, op) => require('./avisar').avisar(pastaDados(), titulo, texto, op);
 module.exports = { aviso, endereco, vigiar, autorizar, esquecer, situacao, ligar, conferir, voltar, normalizar, acharToken };

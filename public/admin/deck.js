@@ -85,6 +85,9 @@
     } },
     { id: 'ip', nome: 'Link público', icone: 'antena', cor: 'azul', acao: 'copiar', estado: (d) => {
       if (!d.enderecoPublico) return ['erro', 'fora do ar'];
+      const dm = d.dominio || {}; // domínio próprio: o endereço oficial; o do ngrok é a reserva
+      if (dm.emUso) return deServico(d, 'dominio')[0] === 'ok' ? ['ok', dm.dominio] : ['erro', 'domínio caiu'];
+      if (dm.voltou) return deServico(d, 'ngrok')[0] === 'ok' ? ['alerta', 'no endereço reserva'] : ['erro', 'fora do ar'];
       const fixo = /ngrok/.test(d.enderecoPublico);
       return deServico(d, fixo ? 'ngrok' : 'tunel')[0] === 'ok' ? ['ok', fixo ? 'fixo · tocar copia' : 'tocar copia'] : ['erro', 'fora do ar'];
     } },
@@ -251,8 +254,13 @@
       const fonteAudio = audioCtx.createMediaElementSource(el);
       analisador = audioCtx.createAnalyser(); analisador.fftSize = 128; analisador.smoothingTimeConstant = 0.75;
       fonteAudio.connect(analisador); analisador.connect(audioCtx.destination);
+      // Terminou a fala: desliga a saída de som. Aberta à toa, ela deixa um chiado baixo no alto-falante.
+      const an = analisador; const soltar = () => { try { fonteAudio.disconnect(); an.disconnect(); } catch { /* já solto */ } setTimeout(() => { if (audioCtx && (!analisador || analisador === an)) audioCtx.suspend().catch(() => {}); }, 120); };
+      el.addEventListener('ended', soltar, { once: true }); el.addEventListener('pause', () => { if (!el.ended) soltar(); }, { once: true });
     } catch { analisador = null; }
   }
+  // Barra mexendo com o som do microfone: dá para ver se ele está ouvindo.
+  function analisar(an) { analisador = an || null; }
   function desenharEspectro(t) {
     if (!ctx2d) return;
     const dpr = window.devicePixelRatio || 1; const w = tela.clientWidth; const h = tela.clientHeight;
@@ -283,6 +291,6 @@
     if (m !== 'falando') analisador = null;
   }
 
-  window.GoBoxDeck = { atualizar, modo, conectarAudio };
+  window.GoBoxDeck = { atualizar, modo, conectarAudio, analisar };
   desenhar(); atualizar(); setInterval(atualizar, 20_000);
 }());

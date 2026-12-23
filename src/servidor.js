@@ -36,13 +36,16 @@ function lerPm2(txt) {
   } catch { return []; }
 }
 
+let ultimaBateria = null; // o Android às vezes demora a responder: vale a última leitura por 15 minutos
 async function bateria() {
+  const antiga = () => (ultimaBateria && Date.now() - ultimaBateria.em < 15 * 60_000 ? ultimaBateria.b : null);
   const txt = await rodar('termux-battery-status', [], 5000);
-  if (!txt) return null;
+  if (!txt) return antiga();
   try {
     const b = JSON.parse(txt);
-    return { nivel: b.percentage, carregando: b.plugged ? b.plugged !== 'UNPLUGGED' : /^(CHARGING|FULL)$/.test(String(b.status)), temperatura: b.temperature, saude: b.health };
-  } catch { return null; }
+    const x = { nivel: b.percentage, carregando: b.plugged ? b.plugged !== 'UNPLUGGED' : /^(CHARGING|FULL)$/.test(String(b.status)), temperatura: b.temperature, saude: b.health };
+    ultimaBateria = { b: x, em: Date.now() }; return x;
+  } catch { return antiga(); }
 }
 
 function enderecoPublico() {

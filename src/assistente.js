@@ -222,8 +222,27 @@ function limparPcm(pcm, taxa = 24000) {
   return out;
 }
 
+// O Gemini manda PCM puro ou um WAV completo. No WAV, só o bloco "data" é som: o que vem depois
+// (marca d'água e outros dados) tocado como som vira um chiado forte no fim da fala.
+function somente(b, taxa) {
+  if (b.length < 12 || b.toString('latin1', 0, 4) !== 'RIFF' || b.toString('latin1', 8, 12) !== 'WAVE') return { pcm: b, taxa };
+  let canais = 1; let bits = 16;
+  for (let i = 12; i + 8 <= b.length;) {
+    const nome = b.toString('latin1', i, i + 4); const tam = b.readUInt32LE(i + 4); const ini = i + 8;
+    if (nome === 'fmt ' && ini + 16 <= b.length) { canais = b.readUInt16LE(ini + 2) || 1; taxa = b.readUInt32LE(ini + 4) || taxa; bits = b.readUInt16LE(ini + 14); }
+    if (nome === 'data') {
+      let pcm = b.subarray(ini, Math.min(b.length, ini + tam));
+      if (bits !== 16) throw Object.assign(new Error('A voz do Gemini veio em um formato que não conheço.'), { status: 502 });
+      if (canais > 1) { const n = Math.floor(pcm.length / (2 * canais)); const um = Buffer.alloc(n * 2); for (let k = 0; k < n; k += 1) pcm.copy(um, k * 2, k * 2 * canais, k * 2 * canais + 2); pcm = um; }
+      return { pcm, taxa };
+    }
+    i = ini + tam + (tam % 2);
+  }
+  return { pcm: b.subarray(44), taxa };
+}
+
 function wav(pcm, taxa = 24000) {
-  pcm = limparPcm(pcm, taxa);
+  ({ pcm, taxa } = somente(pcm, taxa)); pcm = limparPcm(pcm, taxa);
   const h = Buffer.alloc(44);
   h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVE', 8); h.write('fmt ', 12);
   h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(taxa, 24);
@@ -259,6 +278,25 @@ async function falar({ texto: t, voz }, opcoes = {}) {
   for (const [k, v] of audios) if (Date.now() - v.em > 5 * 60_000) audios.delete(k);
   return { id, voz: nomeVoz };
 }
+// ---------- ouvido (Gemini) ----------
+// A tela grava a fala no próprio S23 e manda em WAV; volta só o texto. O áudio não fica guardado.
+async function transcrever(som, opcoes = {}) {
+  if (!Buffer.isBuffer(som) || som.length < 2000 || som.toString('latin1', 0, 4) !== 'RIFF') throw Object.assign(new Error('Não chegou som. Tente de novo.'), { status: 400 });
+  const chave = process.env.GEMINI_API_KEY; if (!chave) throw Object.assign(new Error('Sem chave do Gemini.'), { status: 503 });
+  const base = process.env.GEMINI_URL || 'https://generativelanguage.googleapis.com';
+  const modelos = [...new Set([process.env.GEMINI_MODELO, modeloQueFunciona, 'gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-lite-latest', 'gemini-flash-latest'].filter(Boolean))];
+  const corpo = { contents: [{ role: 'user', parts: [
+    { text: 'Transcreva a fala deste áudio em português do Brasil, exatamente como foi dita, sem comentar nem responder. É uma pergunta ou ordem para o assistente de uma agência de pacotes. Palavras comuns: GoBox, Shopee, SPX, Mercado Livre, Correios, saca, retirada, devolução, faturamento, Dani, Yago, Edson. Se não houver fala clara, responda só: SEM FALA' },
+    { inlineData: { mimeType: 'audio/wav', data: som.toString('base64') } }] }], generationConfig: { temperature: 0, maxOutputTokens: 200 } };
+  let r; let d = {};
+  for (const modelo of modelos) {
+    r = await (opcoes.fetch || fetch)(`${base}/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chave }, body: JSON.stringify(corpo), signal: AbortSignal.timeout(20_000) });
+    d = await r.json().catch(() => ({})); if (r.status !== 404) { if (r.ok) modeloQueFunciona = modelo; break; }
+  }
+  if (!r.ok) throw Object.assign(new Error(`O Gemini não ouviu agora (${r.status}). Tente de novo.`), { status: 502 });
+  const t = ((d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || []).map((x) => x.text || '').join('').trim().replace(/^["“]|["”]$/g, '');
+  return { texto: /^\W*sem fala\W*$/i.test(t) ? '' : t.slice(0, 600) };
+}
 function audio(id) { const a = audios.get(String(id)); return a ? a.buf : null; }
 
-module.exports = { VOZES, falar, audio, memoria, lembrar, esquecer, diario, registrar, descrever, middlewareDiario, contexto, perguntar };
+module.exports = { VOZES, falar, transcrever, audio, memoria, lembrar, esquecer, diario, registrar, descrever, middlewareDiario, contexto, perguntar };

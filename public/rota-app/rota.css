@@ -70,4 +70,15 @@ html, body { overflow-x: hidden; }
 @media (max-width: 480px) { .rt-semana { grid-template-columns: 1fr 1fr !important; } .rt-semana .destaque { grid-column: 1 / -1; order: -1; } }
 #dv-codigo::placeholder { text-transform: none; font-family: inherit; }
 #dv-msg { margin-top: 10px; }
-#dv-lista { margin-top: 10px; } #dv-form { margin-top: 10px; } #dv-form .rt-btn { height: 54px; }
+#dv-lista { margin-top: 10px; }
+
+.rt-passos { margin: 0 0 16px; padding: 0; list-style: none; counter-reset: p; display: grid; gap: 10px; }
+.rt-passos li { counter-increment: p; display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; font-size: 15px; line-height: 1.45; }
+.rt-passos li::before { content: counter(p); width: 28px; height: 28px; border-radius: 50%; background: var(--azul); color: #fff; font-weight: 600; font-size: 14px; display: grid; place-items: center; }
+.rt-largo { display: flex; align-items: center; justify-content: center; width: 100%; box-sizing: border-box; text-decoration: none; font-size: 17px; }
+a.rt-btn.primario, a.rt-btn.primario:visited { color: #fff; }
+.rt-outro { margin-top: 12px; }
+.rt-outro summary { min-height: 44px; display: flex; align-items: center; justify-content: center; color: var(--azul); font-weight: 600; cursor: pointer; list-style: none; }
+.rt-outro summary::-webkit-details-marker { display: none; }
+.rt-outro .rt-nota { text-align: center; }
+.rt-sub { margin: 16px 0 0; font-size: 16px; color: var(--azul); }

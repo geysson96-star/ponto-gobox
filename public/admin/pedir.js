@@ -55,6 +55,13 @@
   $('#pedir-falar').addEventListener('click', () => {
     const b = $('#pedir-falar'); const campo = $('#pedir-texto'); const antes = campo.value ? campo.value + ' ' : '';
     const fim = (t) => { b.classList.remove('ouvindo'); if (t) { campo.value = antes + t; origem = 'voz'; } };
+    const O = window.GoBoxOuvido;
+    if (O && O.pode() && window.GoBoxApp) {
+      if (O.ouvindo()) { O.parar(); return; }
+      O.ouvir({ aoOuvir: () => b.classList.add('ouvindo'), aoParar: () => { b.classList.remove('ouvindo'); $('#pedir-aviso').textContent = 'Entendendo…'; } })
+        .then((t) => { $('#pedir-aviso').textContent = ''; fim(t); }).catch((e) => { fim(''); $('#pedir-aviso').textContent = `Não consegui ouvir (${e.message}).`; });
+      return;
+    }
     if (window.GoBoxApp && window.GoBoxApp.noApp && window.GoBoxApp.noApp()) {
       const anterior = window.GoBoxAppVoz;
       window.GoBoxAppVoz = (tipo, texto) => {
