@@ -254,7 +254,8 @@ function criar({ db, config = {}, avisar = require('./avisar').avisar, agora = D
       aceito: aceitou(q), termo: { v: TERMO_VERSAO, texto: TERMO }, servico: Boolean(a.servico), horario: { inicio: c.inicio, fim: c.fim }, rota: r ? { inicio: r.inicio } : null,
       // Sem iniciar a rota, o app mostra só a quantidade: as paradas aparecem depois.
       ml: ml ? { total: ml.paradas.length, entregues: ml.entregues, falhas: ml.falhas, pendentes: ml.pendentes, lidoEm: ml.lidoEm, paradas: r ? ml.paradas.map(({ seq, lat, lng, status, bairro, pacotes }) => ({ seq, lat, lng, status, bairro, pacotes })) : [] } : null,
-      versoes: vers, dia: entregas.hoje(agora()), agora: agora() };
+      // Endereço atual do site: se mudar (domínio próprio), o app passa a usar o novo sozinho.
+      servidor: String(process.env.SITE_FIXO || '').replace(/\/$/, '') || null, versoes: vers, dia: entregas.hoje(agora()), agora: agora() };
   }
 
   // ---------- painel ----------

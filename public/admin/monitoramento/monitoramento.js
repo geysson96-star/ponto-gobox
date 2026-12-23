@@ -79,7 +79,7 @@
   }
   function base() { camadaBase.clearLayers(); if (d.config.base) L.marker([d.config.base.lat, d.config.base.lng], { icon: L.divIcon({ className: '', html: '<div class="mt-base"></div>', iconSize: [34, 34] }), title: 'GoBox' }).addTo(camadaBase); }
   function enquadrar(rotas) {
-    const k = `${sel}|${vendo()}`; const p = [...[...pontos.values()].flat().map((x) => [x.lat, x.lng]), ...rotas.flatMap(([, ml]) => (ml ? ml.paradas.map((x) => [x.lat, x.lng]) : []))];
+    const k = `${sel}|${vendo()}`; const p = [...(deHoje() ? vistos().filter((a) => a.ponto).map((a) => [a.ponto.lat, a.ponto.lng]) : []), ...[...pontos.values()].flat().map((x) => [x.lat, x.lng]), ...rotas.flatMap(([, ml]) => (ml ? ml.paradas.map((x) => [x.lat, x.lng]) : []))];
     if (enquadrado === k || !p.length) return; enquadrado = k; mapa.fitBounds(L.latLngBounds(p).pad(0.12), { maxZoom: 16, animate: false });
   }
   // Uma pessoa em rota: se ela sair da parte visível, o mapa vai atrás. Arrastar o mapa solta.
@@ -94,7 +94,7 @@
     if (sel && sel !== 'todos' && !itens().some((a) => a.id === sel)) { const antes = sel; sel = null; const q = d.aparelhos.find((a) => a.quem && `r:${a.quem.id}` === antes); if (q) return escolher(q.id); }
     if (!sel) { const l = itens(); const r = l.filter((a) => a.rota || a.ponto); const alvo = r.length > 1 ? 'todos' : (r[0] || l.find((a) => a.quem) || l[0] || {}).id; if (alvo) return escolher(alvo); if (d.config.base && !enquadrado) { enquadrado = 'base'; mapa.setView([d.config.base.lat, d.config.base.lng], 15); } }
     lista(); desenharMotos(); base();
-    if (deHoje()) { alertas(d.alertas, 'Nenhum alerta. Tudo certo por enquanto.'); const r = vistos().map((a) => [a, a.ml]); desenharRotas(r); enquadrar(r); }
+    if (deHoje()) { alertas(d.alertas, 'Nenhum alerta. Tudo certo por enquanto.'); const r = vistos().map((a) => [a, a.ml]); desenharRotas(r); }
     acompanhar(); if ($('#d-aparelhos').open) aparelhos(); if ($('#d-pessoas').open && document.activeElement.tagName !== 'SELECT') listaPessoas();
   }
   const tracar = (a) => { let k = linhas.get(a.id); if (!k) { k = L.polyline([], { weight: 5, opacity: 0.85 }).addTo(mapa); linhas.set(a.id, k); } k.setStyle({ color: cor(a) }); k.setLatLngs((pontos.get(a.id) || []).map((p) => [p.lat, p.lng])); };
