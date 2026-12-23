@@ -74,7 +74,7 @@ const rotuloQ = ref => { const l = limitesQ(ref); return `${l.q}ª quinzena de $
 
 /* ---------------- Ponto GoBox ---------------- */
 async function conectarPonto() {
-  if (!P) P = await import("../ponto/common.js?v=unif1");
+  if (!P) P = await import("../ponto/common.js?v=turnos1");
   const { configured, auth, db, signInWithEmailAndPassword, signInWithCustomToken, doc, collection, getDoc, getDocs, setRodizio } = P;
   if (!configured) throw new Error("O Ponto GoBox não está configurado.");
   if (auth.authStateReady) await auth.authStateReady();
@@ -87,7 +87,7 @@ async function conectarPonto() {
   }
   const [fs, cfg] = await Promise.all([getDocs(collection(db, "funcionarios")), getDoc(doc(db, "config", "geral"))]);
   const emps = {}; fs.forEach(d => { emps[d.id] = { id: d.id, ...d.data() }; });
-  S.emps = emps; S.cfg = cfg.exists() ? cfg.data() : {}; setRodizio(S.cfg.rodizio);
+  S.emps = emps; S.cfg = cfg.exists() ? cfg.data() : {}; setRodizio(S.cfg.rodizio); if (P.setSemanaA) P.setSemanaA(S.cfg.semanaA);
 }
 const tol = () => Number.isFinite(S.cfg.tolerancia) ? S.cfg.tolerancia : 10;
 async function carregarMeses(de, ate) {
@@ -481,7 +481,7 @@ function escalaSabados(n) {
     for (const e of emps) {
       const p = P.previsto(e, dia, S.escalas);
       if (p.turno === "manha" || p.turno === "tarde") t[p.turno].push(e.nome);
-      else if (p.min) t.trabalho.push(e.nome);
+      else if (p.min) t[p.ini && p.ini >= "12:00" ? "tarde" : "trabalho"].push(p.ini ? `${e.nome} (${P.turnoTxt(p)})` : e.nome);
       else t.folga.push(p.tipo === "feriado" ? `${e.nome} (feriado)` : e.nome);
     }
     return { dia, ...t };
@@ -489,7 +489,7 @@ function escalaSabados(n) {
 }
 function escalaHTML(lista) {
   return `<article class="relatorio"><header class="rel-cab"><div><b>GoBox · Escala dos sábados</b><br><span class="muted">${br(lista[0].dia)} a ${br(lista[lista.length - 1].dia)}</span></div>
-    <div class="muted r">Manhã e tarde pelo rodízio do Ponto GoBox</div></header>
+    <div class="muted r">Pelos horários do Ponto GoBox</div></header>
     <table class="rel-tab"><thead><tr><th>Sábado</th><th>Manhã</th><th>Tarde</th><th>Folga</th></tr></thead><tbody>
     ${lista.map(s => `<tr><td><b>${br(s.dia)}</b></td><td>${esc([...s.manha, ...s.trabalho].join(", ") || "—")}</td><td>${esc(s.tarde.join(", ") || "—")}</td><td class="muted">${esc(s.folga.join(", ") || "—")}</td></tr>`).join("")}
     </tbody></table></article>`;
@@ -543,7 +543,7 @@ async function montarEscala() {
     await carregarMeses(sab[0], sab[sab.length - 1]);
     const rod = S.cfg.rodizio;
     const lista = escalaSabados(relSabados);
-    box.innerHTML = (!rod || !rod.ativo ? `<div class="aviso">O rodízio de sábado está desligado no Controle de ponto (aba Escala › Rodízio de sábado). Abaixo, quem está escalado pela jornada de cada um.</div>` : "") + escalaHTML(lista);
+    box.innerHTML = ((!rod || !rod.ativo) && !Object.values(S.emps).some(e => e.turnos && e.turnos.A) ? `<div class="aviso">O rodízio de sábado está desligado no Controle de ponto (aba Escala › Rodízio de sábado). Abaixo, quem está escalado pela jornada de cada um.</div>` : "") + escalaHTML(lista);
     $("#esc-imprimir").onclick = () => imprimir(escalaHTML(lista));
     $("#esc-copiar").onclick = () => copiar(escalaTexto(lista));
   } catch (e) {

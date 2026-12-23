@@ -1,6 +1,8 @@
 'use strict';
 // Saída automática no Ponto GoBox: quando o funcionário bateu a entrada e esqueceu a saída,
-// lança a saída no horário em que ele deveria sair (entrada + horas previstas do dia + pausas).
+// lança a saída no horário normal dele: o fim do turno cadastrado. Quem ainda não tem turno com
+// horário recebe entrada + horas previstas do dia + pausas.
+// Esqueceu também de voltar da pausa: lança a volta depois do intervalo do turno e a saída normal.
 // Lança quando virou o dia ou quando já passou PONTO_SAIDA_FOLGA_MIN (padrão 240) do horário previsto.
 // Também corrige os dias dos últimos 15 dias que ficaram como "Sem saída".
 // A marcação automática fica com "auto: true" e o dia como "editado" (aparece "Ajustado" no Ponto).
@@ -32,31 +34,60 @@ function turnoRodizio(fid, dia, rod) {
   if (pos === 1) return Number(rod.tardeMin) || 240;
   return 0;
 }
-function previstoMin(e, dia, escalas, rod) {
-  const ov = escalas && escalas[dia.slice(0, 7)] && escalas[dia.slice(0, 7)][e.id] && escalas[dia.slice(0, 7)][e.id][dia.slice(8)];
-  if (ov && ov.tipo) return ov.tipo === 'trabalho' ? (Number(ov.min) || 0) : 0;
-  const r = turnoRodizio(e.id, dia, rod);
-  if (r !== null) return r;
-  return semanaDe(e)[dowDe(dia)] || 0;
+// Turnos com horário (mesma regra do app: e.turnos.A / e.turnos.B e config/geral.semanaA).
+const hmMin = (t) => { const [h, m] = String(t || '').split(':').map(Number); return Number.isFinite(h) ? h * 60 + (m || 0) : null; };
+const minTurno = (t) => { if (!t || !t.i || !t.f) return 0; let d = hmMin(t.f) - hmMin(t.i); if (d <= 0) d += 1440; return Math.max(0, d - (Number(t.p) || 0)); };
+const segunda = (dia) => { const d = new Date(`${dia}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.getTime(); };
+function turnoDe(e, dia, semanaA) {
+  const t = e && e.turnos; if (!t || !t.A || (t.desde && dia < t.desde)) return null;
+  const n = semanaA ? Math.round((segunda(dia) - segunda(semanaA)) / 6048e5) : 0;
+  const sem = t.B && ((n % 2) + 2) % 2 ? t.B : t.A;
+  return (sem && sem[dowDe(dia)]) || {};
 }
+// Previsto do dia: { min, ini, fim, pausaMin } (ini/fim só quando há horário cadastrado).
+function previsto(e, dia, escalas, rod, semanaA) {
+  const ov = escalas && escalas[dia.slice(0, 7)] && escalas[dia.slice(0, 7)][e.id] && escalas[dia.slice(0, 7)][e.id][dia.slice(8)];
+  const comHora = (t) => ({ min: minTurno(t), ini: t.i, fim: t.f, pausaMin: Number(t.p) || 0 });
+  if (ov && ov.tipo) return ov.tipo !== 'trabalho' ? { min: 0 } : ov.i && ov.f ? comHora(ov) : { min: Number(ov.min) || 0 };
+  const t = turnoDe(e, dia, semanaA);
+  if (t) return t.i && t.f ? comHora(t) : { min: 0 };
+  const r = turnoRodizio(e.id, dia, rod);
+  return { min: r !== null ? r : semanaDe(e)[dowDe(dia)] || 0 };
+}
+const previstoMin = (e, dia, escalas, rod, semanaA) => previsto(e, dia, escalas, rod, semanaA).min;
 
-// Calcula a saída que falta. Devolve null se o dia já está fechado.
-// Dia sem jornada prevista (folga trabalhada): usa 4 horas.
-function calcularSaida(marcacoes, prevMin) {
+// Calcula a saída que falta (e a volta da pausa, se também faltou). Devolve null se o dia já está fechado.
+// prev = minutos previstos ou { min, fim, pausaMin }. Dia sem jornada prevista (folga trabalhada): usa 4 horas.
+function calcularSaida(marcacoes, prev, dia) {
+  const p = typeof prev === 'number' ? { min: prev } : prev || { min: 0 };
   const m = [...(marcacoes || [])].sort((a, b) => a.ts - b.ts);
   if (!m.length) return null;
   const ultima = m[m.length - 1];
   if (ultima.t === 'saida') return null;
-  if (ultima.t === 'pausa') return { ts: ultima.ts + 60_000, motivo: 'pausa sem retorno' }; // fecha logo depois da pausa
   const entrada = m.find((x) => x.t === 'entrada') || m[0];
+  const oDia = dia || diaDe(entrada.ts);
+  // Fim do turno em horário da Bahia; turno que passa da meia-noite termina no dia seguinte.
+  let fim = null;
+  if (p.fim) { fim = Date.parse(`${oDia}T00:00:00Z`) - FUSO + hmMin(p.fim) * 60_000; if (p.ini && hmMin(p.fim) <= hmMin(p.ini)) fim += 86400_000; }
+  if (ultima.t === 'pausa') {
+    const volta = ultima.ts + (p.pausaMin || 60) * 60_000;
+    // Com horário de saída conhecido: voltou depois do intervalo normal e saiu no horário.
+    if (fim && volta < fim) return { ts: fim, retorno: volta, motivo: 'horário normal; também faltou a volta da pausa' };
+    return { ts: ultima.ts + 60_000, motivo: 'pausa sem retorno' };
+  }
+  if (fim && fim > ultima.ts) return { ts: fim, motivo: 'horário normal de saída' };
   let pausas = 0; let abertaPausa = null;
   for (const x of m) {
     if (x.t === 'pausa') abertaPausa = x.ts;
     else if (x.t === 'retorno' && abertaPausa !== null) { pausas += x.ts - abertaPausa; abertaPausa = null; }
   }
-  const min = prevMin > 0 ? prevMin : 240;
+  const min = p.min > 0 ? p.min : 240;
   const ts = Math.max(entrada.ts + min * 60_000 + pausas, ultima.ts + 60_000);
-  return { ts, motivo: prevMin > 0 ? `${Math.round(min / 60 * 10) / 10}h previstas` : 'dia sem jornada (4h)' };
+  return { ts, motivo: p.min > 0 ? `${Math.round(min / 60 * 10) / 10}h previstas` : 'dia sem jornada (4h)' };
+}
+// Marcações do dia com o que faltava, já em ordem.
+function completar(marcacoes, s) {
+  return [...marcacoes.map((x) => ({ t: x.t, ts: x.ts, ...(x.auto ? { auto: true } : {}) })), ...(s.retorno ? [{ t: 'retorno', ts: s.retorno, auto: true }] : []), { t: 'saida', ts: s.ts, auto: true }].sort((a, b) => a.ts - b.ts);
 }
 function minutosFechados(marc) {
   let fechado = 0; let aberto = null;
@@ -155,7 +186,11 @@ function criar({ config, dataDir, fetchFn = fetch, log = console }) {
     const hoje = diaDe(agora);
     const funcionarios = await listar('funcionarios');
     const geral = await lerDoc('config/geral').catch(() => null);
-    const rod = geral && geral.rodizio;
+    const rod = geral && geral.rodizio; const semanaA = geral && geral.semanaA;
+    // Liga/desliga e tempo de espera vêm das Configurações do Ponto; sem nada lá, valem os do servidor.
+    const sa = (geral && geral.saidaAuto) || {};
+    if (sa.ativo === false && !simular) return { ativo: false, feitos: [] };
+    const espera = Number.isFinite(Number(sa.esperaMin)) && sa.esperaMin !== undefined ? Number(sa.esperaMin) : folgaMin;
     const escalas = {};
     const escala = async (mes) => { if (!(mes in escalas)) escalas[mes] = await lerDoc(`escala/${mes}`).catch(() => null) || {}; return escalas; };
     const feitos = [];
@@ -164,9 +199,9 @@ function criar({ config, dataDir, fetchFn = fetch, log = console }) {
       // 1) Dia em aberto no resumo do funcionário.
       if (e.dia && e.status && e.status !== 'fora' && !e.incompleto && Array.isArray(e.hoje) && e.hoje.length) {
         await escala(e.dia.slice(0, 7));
-        const s = calcularSaida(e.hoje, previstoMin(e, e.dia, escalas, rod));
-        if (s && (e.dia < hoje || agora > s.ts + folgaMin * 60_000)) {
-          const marc = [...e.hoje.map((x) => ({ t: x.t, ts: x.ts })), { t: 'saida', ts: s.ts, auto: true }].sort((a, b) => a.ts - b.ts);
+        const s = calcularSaida(e.hoje, previsto(e, e.dia, escalas, rod, semanaA), e.dia);
+        if (s && (e.dia < hoje || agora > s.ts + espera * 60_000)) {
+          const marc = completar(e.hoje, s);
           feitos.push({ nome: e.nome || e.id, dia: e.dia, saida: hora(s.ts), motivo: s.motivo });
           if (!simular) {
             await patch(`funcionarios/${e.id}/dias/${e.dia}`, { data: e.dia, marcacoes: marc, minutos: minutosFechados(marc), incompleto: false, editado: true, saidaAuto: true, atualizado: agora });
@@ -179,9 +214,9 @@ function criar({ config, dataDir, fetchFn = fetch, log = console }) {
       for (const d of await diasSemSaida(e.id).catch(() => [])) {
         if (!d.data || d.data < limite || !Array.isArray(d.marcacoes) || !d.marcacoes.length) continue;
         await escala(d.data.slice(0, 7));
-        const s = calcularSaida(d.marcacoes, previstoMin(e, d.data, escalas, rod));
+        const s = calcularSaida(d.marcacoes, previsto(e, d.data, escalas, rod, semanaA), d.data);
         if (!s) continue;
-        const marc = [...d.marcacoes.map((x) => ({ t: x.t, ts: x.ts })), { t: 'saida', ts: s.ts, auto: true }].sort((a, b) => a.ts - b.ts);
+        const marc = completar(d.marcacoes, s);
         feitos.push({ nome: e.nome || e.id, dia: d.data, saida: hora(s.ts), motivo: s.motivo, semSaida: true });
         if (!simular) {
           await patch(`funcionarios/${e.id}/dias/${d.data}`, { marcacoes: marc, minutos: minutosFechados(marc), incompleto: false, editado: true, saidaAuto: true, atualizado: agora });
@@ -205,4 +240,4 @@ function criar({ config, dataDir, fetchFn = fetch, log = console }) {
   return { ativo, passada, ligar };
 }
 
-module.exports = { criar, calcularSaida, previstoMin, minutosFechados, semanaDe };
+module.exports = { criar, calcularSaida, completar, previsto, previstoMin, minutosFechados, semanaDe };
