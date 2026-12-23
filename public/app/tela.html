@@ -11,12 +11,12 @@ header{background:var(--azul);color:#fff;padding:16px 18px;display:flex;justify-
 header b{font-size:20px}header span{font-size:14px;text-align:right}
 main{padding:18px;display:grid;gap:16px;max-width:560px;margin:auto}
 h1{font-size:24px;line-height:1.2;margin:4px 0 0}p{margin:0}.nota{color:var(--t2);font-size:15px}
-button{font:600 18px/1.2 inherit;font-family:inherit;min-height:60px;border-radius:16px;border:2px solid var(--b);background:#fff;color:var(--azul);padding:12px 18px;width:100%}
+button{font-family:inherit;font-size:18px;font-weight:600;line-height:1.2;min-height:60px;border-radius:16px;border:2px solid var(--b);background:#fff;color:var(--azul);padding:12px 18px;width:100%}
 button.pri{background:var(--azul);border-color:var(--azul);color:#fff}button.fim{background:#fff;border-color:#B42318;color:#B42318}button:disabled{opacity:.45}
-input[type=text]{font:600 30px/1 inherit;font-family:inherit;letter-spacing:.12em;text-align:center;height:68px;border:2px solid var(--b);border-radius:16px;width:100%}
+input[type=text]{font-family:inherit;font-size:30px;font-weight:600;letter-spacing:.12em;text-align:center;height:68px;border:2px solid var(--b);border-radius:16px;width:100%}
 .estado{border-radius:18px;padding:18px;background:#F3F3F5;display:grid;gap:4px}.estado strong{font-size:22px}.estado.on{background:#E8F5EC;color:#0F5528}.estado.av{background:#FFF4E0;color:#7A4300}
 .num{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.num div{border:1px solid var(--b);border-radius:14px;padding:12px 4px;font-size:14px;color:var(--t2)}.num b{display:block;font-size:28px;color:var(--txt)}
-ul{list-style:none;margin:0;padding:0}li.pa{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--b)}li.pa i{flex:none;width:36px;height:36px;border-radius:50%;background:var(--azul);color:#fff;display:grid;place-items:center;font:600 15px inherit;font-style:normal}
+ul{list-style:none;margin:0;padding:0}li.pa{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--b)}li.pa i{flex:none;width:36px;height:36px;border-radius:50%;background:var(--azul);color:#fff;display:grid;place-items:center;font-size:15px;font-weight:600;font-style:normal}
 li.pa.entregue i{background:var(--ok)}li.pa.falhou i{background:#B8650B}li.pa div{flex:1}li.pa small{display:block;color:var(--t2);font-size:14px}li.pa button{width:auto;min-height:48px;font-size:15px;padding:8px 14px}
 .termo li{padding:8px 0 8px 18px;position:relative;font-size:16px}.termo li::before{content:"";position:absolute;left:0;top:18px;width:8px;height:8px;border-radius:50%;background:var(--lar)}
 label.ck{display:flex;gap:12px;align-items:center;font-size:17px}label.ck input{width:26px;height:26px;flex:none}.erro{color:#B42318;font-size:16px}
@@ -72,7 +72,7 @@ label.ck{display:flex;gap:12px;align-items:center;font-size:17px}label.ck input{
       var pend = ml.paradas.filter(function (p) { return p.status === 'pendente'; }), ver = mostrar ? ml.paradas : pend;
       if (ml.paradas.length) l1.push(el('ul', {}, ver.map(function (p) { return el('li', { class: 'pa ' + p.status }, [el('i', {}, String(p.seq)), el('div', {}, [p.bairro || 'Parada ' + p.seq, el('small', {}, p.pacotes + (p.pacotes > 1 ? ' pacotes' : ' pacote') + (p.status === 'pendente' ? '' : p.status === 'entregue' ? ' · entregue' : ' · não entregue'))]), p.status === 'pendente' ? el('button', { onclick: function () { acao({ t: 'navegar', lat: p.lat, lng: p.lng }); } }, 'Ir') : null]); })),
         el('button', { onclick: function () { mostrar = !mostrar; ultimo = ''; desenhar(JSON.parse(G.estado())); } }, mostrar ? 'Mostrar só as que faltam' : 'Mostrar todas'), el('p', { class: 'nota' }, 'Continue dando baixa no app do Mercado Livre. A lista atualiza sozinha em alguns minutos.'));
-      l1.push(el('button', { class: 'fim', onclick: function () { confirmar('Encerrar a rota?', ml.pendentes ? 'Você tem ' + ml.pendentes + ' entrega(s) pendente(s). A GoBox será avisada.' : 'Todas as entregas foram feitas.', 'Encerrar rota', function () { acao({ t: 'encerrar' }); }); } }, 'Encerrar rota'));
+      l1.push(el('button', { class: 'fim', onclick: function () { confirmar('Encerrar a rota?', ml.pendentes ? 'Você tem ' + ml.pendentes + ' entrega(s) pendente(s). A GoBox será avisada.' : 'Todas as entregas foram feitas.', 'Sim, encerrar', function () { acao({ t: 'encerrar' }); }); } }, 'Encerrar rota'));
     }
     if (l.fila) l1.push(el('p', { class: 'nota' }, l.conectado ? 'Enviando ' + l.fila + ' registro(s)…' : l.fila + ' registro(s) guardados. Serão enviados quando a internet voltar.'));
     if (!e.rota && e.modo === 'agencia') l1.push(el('button', { onclick: function () { acao({ t: 'trocar' }); } }, 'Trocar de entregador'));

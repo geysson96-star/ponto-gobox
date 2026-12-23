@@ -209,6 +209,8 @@ function paradas(db, dia, motorista) {
   }
   return r;
 }
+// Contas de motorista que apareceram no Mercado Livre nos últimos 30 dias.
+function motoristas(db) { garantir(db); return db.prepare("SELECT DISTINCT motorista FROM ml_rotas WHERE dia >= date('now','-30 day') AND motorista <> 'Motorista' ORDER BY motorista").all().map((r) => r.motorista); }
 function limparParadas(db, antesDe) { garantir(db); db.prepare('DELETE FROM ml_paradas WHERE dia < ?').run(antesDe); }
 
 // Cada motorista que aparece no Monitoramento do ML ganha um link sozinho (Entregas da rota).
@@ -514,4 +516,4 @@ function relatorioSemanal(db, dataDir, agora = Date.now(), fetchFn = fetch) {
   return true;
 }
 
-module.exports = { paradas, limparParadas, retornoMotoristas, pagar, desfazerPagamento, pagoAte, sincronizarPessoas, paraMotorista, editarDia, informarInsucessos, informado, motoristaDoNome, totalMes, edicao, relatorioSemanal, textoRelatorio, garantir, registrar, resumo, conferencia, avisoDiario, configMl, salvarConfigMl, ajustar };
+module.exports = { motoristas, paradas, limparParadas, retornoMotoristas, pagar, desfazerPagamento, pagoAte, sincronizarPessoas, paraMotorista, editarDia, informarInsucessos, informado, motoristaDoNome, totalMes, edicao, relatorioSemanal, textoRelatorio, garantir, registrar, resumo, conferencia, avisoDiario, configMl, salvarConfigMl, ajustar };

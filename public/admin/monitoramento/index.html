@@ -8,15 +8,16 @@
 <link rel="icon" href="/assets/cubo.png">
 <link rel="stylesheet" href="/base.css">
 <link rel="stylesheet" href="leaflet/leaflet.css?v=194">
-<link rel="stylesheet" href="monitoramento.css?v=1">
+<link rel="stylesheet" href="monitoramento.css?v=2">
 <script src="leaflet/leaflet.js?v=194" defer></script>
-<script src="monitoramento.js?v=1" defer></script>
+<script src="monitoramento.js?v=2" defer></script>
 </head>
 <body>
 <header class="mt-topo">
   <div><h1>Monitoramento</h1><p id="ligacao" class="mt-lig" role="status">Conectando…</p></div>
   <div class="mt-acoes">
     <label class="mt-campo">Dia <input type="date" id="dia"></label>
+    <button type="button" class="mt-btn" id="abrir-pessoas">Entregadores</button>
     <button type="button" class="mt-btn" id="abrir-aparelhos">Aparelhos</button>
     <button type="button" class="mt-btn" id="abrir-ajustes">Ajustes</button>
   </div>
@@ -29,9 +30,23 @@
   <main class="mt-mapa-caixa">
     <div id="mapa" class="mt-mapa"></div>
     <div id="marcar" class="mt-marcar" hidden>Toque no mapa onde fica a GoBox <button type="button" class="mt-btn" id="cancelar-marcar">Cancelar</button></div>
-    <ul class="mt-legenda"><li><i class="pendente"></i>Pendente</li><li><i class="entregue"></i>Entregue</li><li><i class="falhou"></i>Não entregue</li><li><i class="trajeto"></i>Caminho feito</li></ul>
+    <button type="button" class="mt-btn mt-seguir" id="seguir" aria-pressed="true">Seguindo</button>
+    <ul class="mt-legenda"><li id="leg-pend"><i class="pendente"></i><span>Pendente</span></li><li><i class="entregue"></i>Entregue</li><li><i class="falhou"></i>Não entregue</li><li id="leg-cam"><i class="trajeto"></i>Caminho feito</li></ul>
   </main>
 </div>
+
+<dialog id="d-pessoas" class="mt-dialogo" aria-labelledby="tp">
+  <h2 id="tp">Entregadores</h2>
+  <p class="mt-nota">Quem aparece nas rotas do Mercado Livre entra aqui sozinho, na mesma lista dos pagamentos. Se alguém estiver fazendo a rota de outra conta, escolha ao lado do nome.</p>
+  <ul id="pessoas" class="mt-aparelhos"></ul>
+  <form id="f-pessoa">
+    <h3>Adicionar entregador</h3>
+    <label class="mt-campo">Nome <input type="text" id="p-nome" maxlength="60" required></label>
+    <label class="mt-campo">Rota que ele vai fazer <select id="p-rota"></select></label>
+    <p class="mt-erro" id="p-erro" role="alert"></p>
+    <div class="mt-fim"><button type="button" class="mt-btn" data-fechar>Fechar</button><button type="submit" class="mt-btn primario">Adicionar</button></div>
+  </form>
+</dialog>
 
 <dialog id="d-aparelhos" class="mt-dialogo" aria-labelledby="ta">
   <h2 id="ta">Aparelhos</h2>

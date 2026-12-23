@@ -105,3 +105,14 @@ test('rastreio: conexão do app exige o token; painel exige sessão', async () =
   assert.deepEqual(msgs.map((m) => m.t), ['estado', 'ok', 'estado']); assert.equal(msgs[1].ate, 7); assert.equal(msgs[2].quem.nome, 'Ana Souza');
   w.terminate(); x.fim(); s.close();
 });
+
+test('rastreio: quem tem rota aparece sem app; pessoa nova pode fazer a rota de outra conta sem mexer no pagamento', () => {
+  const x = montar(); ml.registrar(x.db, { dia: DIA, rotas: [{ routeId: '20', driverId: '2', driverName: 'Bruno Lima', status: 'active', unidades: [{ id: '9', status: 'pending' }], paradas: [{ id: 'b', seq: 1, lat: -11.2, lng: -38.01, bairro: 'Centro', unidades: ['9'] }] }] }, T0);
+  assert.deepEqual(x.r.estadoPainel().semApp.map((s) => s.quem.nome), ['Ana Souza', 'Bruno Lima']);
+  x.manda({ t: 'quem', pessoa: x.ana.id }); assert.deepEqual(x.r.estadoPainel().semApp.map((s) => s.quem.nome), ['Bruno Lima'], 'Ana já está no celular');
+  assert.throws(() => x.r.criarPessoa({ nome: 'Caio', rota: 'Conta Que Não Existe' }), /não apareceu/); assert.ok(!entregas.pessoas(x.db).some((p) => p.nome === 'Caio'), 'não cria pela metade');
+  const caio = x.r.criarPessoa({ nome: 'Caio Dias', rota: 'Bruno Lima' }); assert.throws(() => x.r.criarPessoa({ nome: 'caio dias' }), /Já existe/);
+  const s = x.r.estadoPainel().semApp; assert.deepEqual(s.map((q) => q.quem.nome), ['Caio Dias']); assert.equal(s[0].ml.paradas.length, 1);
+  assert.equal(entregas.pessoas(x.db).find((p) => p.id === caio.id).ml, null); assert.ok(ml.resumo(x.db, DIA, T0).motoristas.some((m) => m.motorista === 'Bruno Lima'));
+  x.r.definirRota(caio.id, null); assert.deepEqual(x.r.estadoPainel().semApp.map((q) => q.quem.nome), ['Bruno Lima']); x.fim();
+});

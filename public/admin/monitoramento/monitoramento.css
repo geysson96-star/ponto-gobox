@@ -39,6 +39,7 @@ body { display: flex; flex-direction: column; background: var(--branco); }
 .mt-mapa { position: absolute; inset: 0; background: #EEF0F2; font-family: var(--fonte); z-index: 0; }
 .mt-legenda { position: absolute; left: 10px; bottom: 10px; z-index: 1; list-style: none; margin: 0; padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 4px 14px; background: rgba(255,255,255,.94); border-radius: 10px; font-size: 12px; max-width: calc(100% - 20px); }
 .mt-legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; background: var(--azul); }
+.mt-legenda i[hidden] { display: none; }
 .mt-legenda .entregue { background: var(--ok-texto); } .mt-legenda .falhou { background: #B8650B; }
 .mt-legenda .trajeto { width: 18px; height: 4px; border-radius: 3px; background: var(--laranja); vertical-align: middle; }
 .mt-pino { display: grid; place-items: center; border-radius: 50%; background: var(--azul); color: #fff; font: 600 11px/1 var(--fonte); border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
@@ -67,7 +68,13 @@ body { display: flex; flex-direction: column; background: var(--branco); }
 .mt-codigo b { display: block; font-size: 32px; letter-spacing: .08em; color: var(--azul); font-variant-numeric: tabular-nums; margin: 6px 0; }
 .mt-codigo ol { margin: 6px 0 0; padding-left: 20px; } .mt-codigo a { word-break: break-all; }
 .leaflet-popup-content { font-size: 13px; }
+.mt-seguir { position: absolute; top: 10px; right: 10px; z-index: 1; min-height: 40px; } .mt-seguir[aria-pressed="true"] { background: var(--azul); color: #fff; border-color: var(--azul); } .mt-seguir[hidden] { display: none; }
+.mt-cor { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; }
+.mt-pessoa.todos { display: flex; justify-content: space-between; align-items: center; min-height: 52px; }
+.mt-aparelhos .mt-campo select { height: 42px; font-size: 14px; }
 @media (max-width: 760px) {
+  .mt-acoes { width: 100%; display: grid; grid-template-columns: 1fr 1fr; } .mt-acoes .mt-campo { font-size: 0; } .mt-acoes .mt-campo input { width: 100%; }
+  .mt-legenda { font-size: 11px; padding: 6px 10px; bottom: 24px; }
   body { height: auto; min-height: 100%; }
   .mt { display: flex; flex-direction: column; flex: none; }
   .mt-mapa-caixa { order: -1; height: 56dvh; min-height: 320px; }

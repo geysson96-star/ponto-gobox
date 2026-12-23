@@ -27,7 +27,7 @@ const TERMO = [
   'Quem vê: somente a administração da GoBox. O trajeto é apagado automaticamente depois do prazo de guarda.',
   'Você pode pedir para ver os seus registros ou tirar dúvidas com a GoBox a qualquer momento.'
 ];
-const PADRAO = { paradoMin: 10, paradoEntregaMin: 30, desvioM: 500, semSinalMin: 5, inicio: '07:00', fim: '20:00', guardarDias: 30, avisar: true, base: null };
+const PADRAO = { paradoMin: 10, paradoEntregaMin: 30, desvioM: 500, semSinalMin: 5, inicio: '07:00', fim: '20:00', guardarDias: 30, avisar: true, base: null, rotaDe: {} };
 const PERTO_M = 150; const FUSO_MS = -3 * 3600_000;
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const erro = (m, status = 400) => Object.assign(new Error(m), { status });
@@ -127,9 +127,23 @@ function criar({ db, config = {}, avisar = require('./avisar').avisar, agora = D
   }
 
   // ---------- rota do Mercado Livre ----------
+  // Normalmente a rota é a da própria pessoa. O dono pode dizer que ela está fazendo a rota de outra conta do ML
+  // (vale só aqui no mapa: o pagamento continua por quem está na rota no Mercado Livre).
+  const motoristaDe = (p) => cfg().rotaDe[p.id] || p.ml || rotasMl.motoristaDoNome(db, p.nome);
+  function definirRota(id, motorista) {
+    if (!pessoa(id)) throw erro('Entregador não encontrado.', 404); const c = cfg(); const m = txt(motorista, 80);
+    if (m && !rotasMl.motoristas(db).includes(m)) throw erro('Essa rota não apareceu no Mercado Livre.');
+    c.rotaDe = { ...c.rotaDe }; if (m) c.rotaDe[id] = m; else delete c.rotaDe[id];
+    fazer('INSERT INTO rastreio_config (id, json) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json', JSON.stringify(c)); avisarTodos(); return { ok: true };
+  }
+  function criarPessoa(b = {}) {
+    const nome = txt(b.nome, 60); if (pessoas().some((p) => p.nome.toLowerCase() === nome.toLowerCase())) throw erro('Já existe um entregador com esse nome.');
+    if (b.rota && !rotasMl.motoristas(db).includes(txt(b.rota, 80))) throw erro('Essa rota não apareceu no Mercado Livre.');
+    const p = entregas.criarPessoa(db, { nome }); if (b.rota) definirRota(p.id, b.rota); else avisarTodos(); return { id: p.id, nome: p.nome };
+  }
   function rotaMl(pessoaId, dia) {
     const p = pessoa(pessoaId); if (!p) return { paradas: [], entregues: 0, falhas: 0, pendentes: 0, lidoEm: null };
-    const mot = p.ml || rotasMl.motoristaDoNome(db, p.nome);
+    const mot = motoristaDe(p);
     return mot ? rotasMl.paradas(db, dia, mot) : { paradas: [], entregues: 0, falhas: 0, pendentes: 0, lidoEm: null };
   }
 
@@ -245,8 +259,12 @@ function criar({ db, config = {}, avisar = require('./avisar').avisar, agora = D
 
   // ---------- painel ----------
   function estadoPainel() {
-    const dia = entregas.hoje(agora()); const c = cfg();
-    return { t: 'estado', agora: agora(), dia, config: c, pessoas: pessoas().map((p) => ({ id: p.id, nome: p.nome })), apk: vers.apk,
+    const dia = entregas.hoje(agora()); const c = cfg(); const gente = pessoas();
+    // Quem está com rota hoje no Mercado Livre aparece mesmo sem o app (só as entregas, sem GPS).
+    const noApp = new Set(todos('SELECT * FROM rastreio_aparelhos WHERE token_hash IS NOT NULL').map(quem).filter(Boolean)); const cobertas = new Set(gente.filter((p) => noApp.has(p.id) || c.rotaDe[p.id]).map(motoristaDe));
+    const semApp = gente.filter((p) => !noApp.has(p.id)).map((p) => ({ p, mot: motoristaDe(p) })).filter(({ p, mot }) => mot && (c.rotaDe[p.id] || !cobertas.has(mot)))
+      .map(({ p }) => ({ id: `r:${p.id}`, semApp: true, quem: { id: p.id, nome: p.nome }, ml: rotaMl(p.id, dia) })).filter((x) => x.ml.lidoEm);
+    return { t: 'estado', agora: agora(), dia, config: c, semApp, motoristas: rotasMl.motoristas(db), pessoas: gente.map((p) => ({ id: p.id, nome: p.nome, rota: c.rotaDe[p.id] || null, ml: p.ml || null })), apk: vers.apk,
       aparelhos: todos('SELECT * FROM rastreio_aparelhos ORDER BY nome').map((a) => {
         const q = quem(a); const r = rotaAberta(a); const m = mem(a.id);
         const u = q && um('SELECT em, lat, lng, vel, prec FROM rastreio_pontos WHERE aparelho = ? AND pessoa = ? AND dia = ? ORDER BY em DESC LIMIT 1', a.id, q, dia);
@@ -317,6 +335,6 @@ function criar({ db, config = {}, avisar = require('./avisar').avisar, agora = D
   for (const r of relogios) r.unref();
   function parar() { relogios.forEach(clearInterval); clearTimeout(painelT); wss.clients.forEach((w) => w.terminate()); }
 
-  return { cfg, salvarCfg, criarAparelho, outroCodigo, excluirAparelho, parear, receber, vigiar, estadoApp, estadoPainel, trajeto, upgrade, avisarTodos, parar };
+  return { cfg, salvarCfg, criarPessoa, definirRota, criarAparelho, outroCodigo, excluirAparelho, parear, receber, vigiar, estadoApp, estadoPainel, trajeto, upgrade, avisarTodos, parar };
 }
 module.exports = { criar, metros, distanciaDaRota, noHorario, TERMO_VERSAO };

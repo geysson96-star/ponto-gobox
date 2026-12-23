@@ -17,12 +17,21 @@
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(mapa);
   mapa.attributionControl.setPrefix(false);
   const camadaRota = L.layerGroup().addTo(mapa); const camadaMotos = L.layerGroup().addTo(mapa); const camadaBase = L.layerGroup().addTo(mapa);
-  const linha = L.polyline([], { color: '#FF1F06', weight: 5, opacity: 0.85 }).addTo(mapa);
-  const motos = new Map(); let d = null; let sel = null; let pontos = []; let enquadrado = ''; let assinatura = ''; let marcando = false; let pedido = 0;
+  const CORES = ['#FF1F06', '#0B63C5', '#8E24AA', '#C2185B', '#00838F', '#5D4037', '#3949AB', '#9E6A00'];
+  // sel: id de quem está sendo visto; 'todos' = todo mundo no mesmo mapa.
+  const motos = new Map(); const linhas = new Map(); const pontos = new Map(); let d = null; let sel = null; let enquadrado = ''; let assinatura = ''; let marcando = false; let pedido = 0; let seguindo = true;
   const vendo = () => $('#dia').value || (d && d.dia); const deHoje = () => d && vendo() === d.dia;
+  const itens = () => [...d.aparelhos, ...d.semApp].sort((a, b) => Boolean(b.rota) - Boolean(a.rota) || Boolean(b.ponto) - Boolean(a.ponto) || nome(a).localeCompare(nome(b), 'pt-BR'));
+  const nome = (a) => (a.quem ? a.quem.nome : a.dono || a.nome);
+  const vistos = () => (sel === 'todos' ? itens().filter((a) => a.quem) : itens().filter((a) => a.id === sel));
+  const pessoaDe = (a) => (a.quem ? a.quem.id : (d.pessoas.find((p) => p.nome === a.dono) || {}).id);
+  // Cor fixa por pessoa (pela ordem do cadastro), para não trocar quando a lista muda.
+  const corDe = (a) => { const i = d.pessoas.findIndex((p) => p.id === pessoaDe(a)); return CORES[(i < 0 ? 0 : i) % CORES.length]; };
+  const cor = (a) => (sel === 'todos' ? corDe(a) : '#FF1F06');
 
   // ---------- desenho ----------
   function situacao(a) {
+    if (a.semApp) return ['Sem GPS', 'alerta'];
     const al = d.alertas.find((x) => x.aparelho === a.id && !x.fim); if (al) return [al.titulo[0].toUpperCase() + al.titulo.slice(1), 'erro'];
     if (!a.ligado) return ['Aguardando instalação', ''];
     if (!a.online) return [a.rota ? 'Sem conexão' : 'Desconectado', a.rota ? 'erro' : ''];
@@ -31,59 +40,76 @@
     if (!a.rastreando) return ['Fora do horário', '']; return a.rota ? ['Em rota', 'ok'] : ['Disponível', 'ok'];
   }
   function lista() {
-    const box = $('#lista');
-    if (!d.aparelhos.length) { box.replaceChildren(el('p', { class: 'mt-vazio' }, 'Nenhum celular cadastrado ainda. Toque em “Aparelhos” para gerar o código do primeiro.')); return; }
-    box.replaceChildren(...d.aparelhos.map((a) => {
+    const box = $('#lista'); const l = itens();
+    if (!l.length) { box.replaceChildren(el('p', { class: 'mt-vazio' }, 'Ninguém com rota hoje. Quem pegar rota no Mercado Livre aparece aqui sozinho. Para ver o GPS, toque em “Aparelhos” e gere o código do celular.')); return; }
+    const com = l.filter((a) => a.quem);
+    box.replaceChildren(...(com.length > 1 ? [el('button', { type: 'button', class: 'mt-pessoa todos', 'aria-pressed': String(sel === 'todos'), onclick: () => escolher('todos') }, el('strong', {}, 'Ver todos no mapa'), el('span', { class: 'mt-selo' }, String(com.length)))] : []), ...l.map((a) => {
       const [t, c] = situacao(a); const m = a.ml; const feito = m ? m.entregues + m.falhas : 0; const total = feito + (m ? m.pendentes : 0);
+      const ponta = el('i', { class: 'mt-cor' }); ponta.style.background = corDe(a); const barra = el('i'); barra.style.width = `${total ? Math.round(100 * feito / total) : 0}%`;
       return el('button', { type: 'button', class: 'mt-pessoa', 'aria-pressed': String(sel === a.id), onclick: () => escolher(a.id) },
-        el('span', { class: 'mt-pessoa-topo' }, el('strong', {}, a.quem ? a.quem.nome : a.dono || a.nome), el('span', { class: `mt-selo ${c}` }, t)),
+        el('span', { class: 'mt-pessoa-topo' }, el('strong', {}, sel === 'todos' && a.quem ? ponta : null, nome(a)), el('span', { class: `mt-selo ${c}` }, t)),
         total ? el('span', { class: 'mt-linha' }, `${m.entregues} de ${total} entregues${m.falhas ? ` · ${m.falhas} não entregue(s)` : ''}`) : a.quem ? el('span', { class: 'mt-linha' }, 'Sem rota do Mercado Livre hoje') : null,
-        total ? el('span', { class: 'mt-barra' }, el('i', { style: `width:${Math.round(100 * feito / total)}%` })) : null,
-        el('span', { class: 'mt-linha' }, [a.ponto ? `${Math.round((a.ponto.vel || 0) * 3.6)} km/h · ${ha(a.ponto.em)}` : null, a.paradoDesde && Date.now() - a.paradoDesde > 120000 ? `parado ${ha(a.paradoDesde)}` : null, a.bateria != null ? `bateria ${a.bateria}%` : null].filter(Boolean).join(' · ')));
+        total ? el('span', { class: 'mt-barra' }, barra) : null,
+        el('span', { class: 'mt-linha' }, a.semApp ? 'Celular ainda não conectado' : [a.ponto ? `${Math.round((a.ponto.vel || 0) * 3.6)} km/h · ${ha(a.ponto.em)}` : null, a.paradoDesde && Date.now() - a.paradoDesde > 120000 ? `parado ${ha(a.paradoDesde)}` : null, a.bateria != null ? `bateria ${a.bateria}%` : null].filter(Boolean).join(' · ')));
     }));
   }
   function alertas(l, vazio) {
     $('#t-alertas').textContent = deHoje() ? 'Alertas de hoje' : 'Alertas do dia';
-    $('#alertas').replaceChildren(...(l.length ? l.map((x) => el('li', { class: x.fim ? '' : 'aberto' }, el('button', { type: 'button', onclick: () => { if (x.lat != null) mapa.setView([x.lat, x.lng], 17); } },
+    $('#alertas').replaceChildren(...(l.length ? l.map((x) => el('li', { class: x.fim ? '' : 'aberto' }, el('button', { type: 'button', onclick: () => { if (x.lat != null) { seguir(false); mapa.setView([x.lat, x.lng], 17); } } },
       el('strong', {}, `${x.nome ? `${x.nome}: ` : ''}${x.titulo}`), el('small', {}, `${hora(x.inicio)}${x.fim && x.fim - x.inicio > 60000 ? ` às ${hora(x.fim)}` : ''} · ${x.texto}`)))) : [el('li', { class: 'mt-vazio' }, vazio)]));
   }
   function desenharMotos() {
     const vivos = new Set();
-    if (deHoje()) for (const a of d.aparelhos) {
-      if (!a.ponto) continue; vivos.add(a.id); let k = motos.get(a.id); const off = !a.online || !a.rastreando;
+    if (deHoje()) for (const a of vistos()) {
+      if (!a.ponto || !a.quem) continue; vivos.add(a.id); let k = motos.get(a.id);
       if (!k) { k = L.marker([a.ponto.lat, a.ponto.lng], { icon: L.divIcon({ className: '', html: '<div class="mt-moto"></div>', iconSize: [22, 22] }), zIndexOffset: 1000, title: a.quem.nome }).addTo(camadaMotos); k.on('click', () => escolher(a.id)); k.bindTooltip(a.quem.nome, { permanent: true, direction: 'top', offset: [0, -14] }); motos.set(a.id, k); }
-      k.setLatLng([a.ponto.lat, a.ponto.lng]); k.setTooltipContent(a.quem.nome); const e = k.getElement(); if (e) e.firstChild.classList.toggle('off', off);
+      k.setLatLng([a.ponto.lat, a.ponto.lng]); k.setTooltipContent(a.quem.nome); const e = k.getElement();
+      if (e) { const c = a.online && a.rastreando ? cor(a) : '#77777C'; e.firstChild.style.background = c; e.firstChild.style.boxShadow = `0 0 0 2px ${c}, 0 2px 8px rgba(0,0,0,.4)`; }
     }
     for (const [id, k] of motos) if (!vivos.has(id)) { k.remove(); motos.delete(id); }
   }
-  function desenharRota(ml) {
-    const s = JSON.stringify([sel, vendo(), ml && ml.paradas]); if (s === assinatura) return; assinatura = s; camadaRota.clearLayers(); if (!ml) return;
-    for (const p of ml.paradas) L.marker([p.lat, p.lng], { icon: L.divIcon({ className: '', html: `<div class="mt-pino ${['entregue', 'falhou'].includes(p.status) ? p.status : ''}" style="width:24px;height:24px">${Number(p.seq) || ''}</div>`, iconSize: [24, 24] }) })
-      .bindPopup(el('div', {}, el('strong', {}, `Parada ${p.seq}`), el('br'), `${p.bairro || 'Bairro não informado'} · ${p.pacotes} pacote(s) · ${{ entregue: 'entregue', falhou: 'não entregue', pendente: 'pendente' }[p.status]}`)).addTo(camadaRota);
+  function desenharRotas(l) {
+    const s = JSON.stringify([sel, vendo(), l.map(([a, ml]) => [a.id, cor(a), ml && ml.paradas])]); if (s === assinatura) return; assinatura = s; camadaRota.clearLayers();
+    for (const [a, ml] of l) for (const p of (ml ? ml.paradas : [])) {
+      const k = L.marker([p.lat, p.lng], { icon: L.divIcon({ className: '', html: `<div class="mt-pino ${['entregue', 'falhou'].includes(p.status) ? p.status : ''}">${Number(p.seq) || ''}</div>`, iconSize: [24, 24] }) })
+        .bindPopup(el('div', {}, el('strong', {}, `${nome(a)} · parada ${p.seq}`), el('br'), `${p.bairro || 'Bairro não informado'} · ${p.pacotes} pacote(s) · ${{ entregue: 'entregue', falhou: 'não entregue', pendente: 'pendente' }[p.status]}`)).addTo(camadaRota);
+      const e = k.getElement().firstChild; e.style.width = '24px'; e.style.height = '24px'; if (sel === 'todos' && p.status === 'pendente') e.style.background = corDe(a);
+    }
+    $('#leg-pend i').hidden = sel === 'todos'; $('#leg-pend span').textContent = sel === 'todos' ? 'Pendente: cor de cada pessoa' : 'Pendente'; $('#leg-cam').hidden = sel === 'todos';
   }
   function base() { camadaBase.clearLayers(); if (d.config.base) L.marker([d.config.base.lat, d.config.base.lng], { icon: L.divIcon({ className: '', html: '<div class="mt-base"></div>', iconSize: [34, 34] }), title: 'GoBox' }).addTo(camadaBase); }
-  function enquadrar(ml) {
-    const k = `${sel}|${vendo()}`; const p = [...pontos.map((x) => [x.lat, x.lng]), ...(ml ? ml.paradas.map((x) => [x.lat, x.lng]) : [])];
-    if (enquadrado === k || !p.length) return; enquadrado = k; mapa.fitBounds(L.latLngBounds(p).pad(0.12), { maxZoom: 16 });
+  function enquadrar(rotas) {
+    const k = `${sel}|${vendo()}`; const p = [...[...pontos.values()].flat().map((x) => [x.lat, x.lng]), ...rotas.flatMap(([, ml]) => (ml ? ml.paradas.map((x) => [x.lat, x.lng]) : []))];
+    if (enquadrado === k || !p.length) return; enquadrado = k; mapa.fitBounds(L.latLngBounds(p).pad(0.12), { maxZoom: 16, animate: false });
   }
+  // Uma pessoa em rota: se ela sair da parte visível, o mapa vai atrás. Arrastar o mapa solta.
+  function seguir(v) { seguindo = v; $('#seguir').setAttribute('aria-pressed', String(v)); $('#seguir').textContent = v ? 'Seguindo' : 'Seguir'; if (v) acompanhar(true); }
+  function acompanhar(ja) {
+    const a = d && deHoje() && sel !== 'todos' && itens().find((x) => x.id === sel); $('#seguir').hidden = !(a && a.ponto);
+    if (!a || !a.ponto || !seguindo) return; const p = [a.ponto.lat, a.ponto.lng]; if (ja || !mapa.getBounds().pad(-0.12).contains(p)) mapa.panTo(p);
+  }
+  $('#seguir').addEventListener('click', () => seguir(!seguindo)); mapa.on('dragstart', () => seguir(false));
   function tudo() {
     if (!d) return; if (!$('#dia').value) $('#dia').value = d.dia; $('#dia').max = d.dia;
-    lista(); desenharMotos(); base(); const a = d.aparelhos.find((x) => x.id === sel);
-    if (deHoje()) { alertas(d.alertas, 'Nenhum alerta. Tudo certo por enquanto.'); desenharRota(a && a.ml); enquadrar(a && a.ml); }
-    if ($('#d-aparelhos').open) aparelhos();
+    if (sel && sel !== 'todos' && !itens().some((a) => a.id === sel)) { const antes = sel; sel = null; const q = d.aparelhos.find((a) => a.quem && `r:${a.quem.id}` === antes); if (q) return escolher(q.id); }
+    if (!sel) { const l = itens(); const r = l.filter((a) => a.rota || a.ponto); const alvo = r.length > 1 ? 'todos' : (r[0] || l.find((a) => a.quem) || l[0] || {}).id; if (alvo) return escolher(alvo); if (d.config.base && !enquadrado) { enquadrado = 'base'; mapa.setView([d.config.base.lat, d.config.base.lng], 15); } }
+    lista(); desenharMotos(); base();
+    if (deHoje()) { alertas(d.alertas, 'Nenhum alerta. Tudo certo por enquanto.'); const r = vistos().map((a) => [a, a.ml]); desenharRotas(r); enquadrar(r); }
+    acompanhar(); if ($('#d-aparelhos').open) aparelhos(); if ($('#d-pessoas').open && document.activeElement.tagName !== 'SELECT') listaPessoas();
   }
+  const tracar = (a) => { let k = linhas.get(a.id); if (!k) { k = L.polyline([], { weight: 5, opacity: 0.85 }).addTo(mapa); linhas.set(a.id, k); } k.setStyle({ color: cor(a) }); k.setLatLngs((pontos.get(a.id) || []).map((p) => [p.lat, p.lng])); };
   async function carregarTrajeto() {
-    const a = d && d.aparelhos.find((x) => x.id === sel); const n = ++pedido; linha.setLatLngs([]); pontos = [];
-    const pessoa = a && (a.quem ? a.quem.id : (d.pessoas.find((p) => p.nome === a.dono) || {}).id); if (!pessoa) return;
+    const n = ++pedido; for (const k of linhas.values()) k.remove(); linhas.clear(); pontos.clear(); const res = $('#resumo') || el('p', { id: 'resumo', class: 'mt-vazio' }); $('#lista').after(res); res.textContent = '';
     try {
-      const t = await api(`/trajeto?dia=${vendo()}&pessoa=${encodeURIComponent(pessoa)}`); if (n !== pedido) return;
-      pontos = t.pontos; linha.setLatLngs(pontos.map((p) => [p.lat, p.lng])); desenharRota(t.ml); enquadrar(t.ml);
-      const r = t.resumo; $('#ligacao').title = '';
-      if (!deHoje()) { alertas(t.alertas, 'Nenhum alerta neste dia.'); }
-      const res = $('#resumo') || el('p', { id: 'resumo', class: 'mt-vazio' }); res.textContent = r.inicio ? `${r.km.toLocaleString('pt-BR')} km · das ${hora(r.inicio)} às ${hora(r.fim)} · ${r.paradas} parada(s) de 3 min ou mais, ${r.paradoMin} min no total` : 'Sem trajeto registrado neste dia.'; $('#lista').after(res);
+      const l = (await Promise.all(vistos().map(async (a) => { const p = pessoaDe(a); return p ? [a, await api(`/trajeto?dia=${vendo()}&pessoa=${encodeURIComponent(p)}`)] : null; }))).filter(Boolean); if (n !== pedido) return;
+      for (const [a, t] of l) { pontos.set(a.id, t.pontos); tracar(a); }
+      const r = l.map(([a, t]) => [a, t.ml]); desenharRotas(r); enquadrar(r);
+      if (!deHoje()) alertas(l.flatMap(([a, t]) => t.alertas.map((x) => ({ ...x, nome: nome(a) }))).sort((x, y) => y.inicio - x.inicio), 'Nenhum alerta neste dia.');
+      if (l.length === 1) { const s = l[0][1].resumo; res.textContent = s.inicio ? `${s.km.toLocaleString('pt-BR')} km · das ${hora(s.inicio)} às ${hora(s.fim)} · ${s.paradas ? `${s.paradas} parada(s) de 3 min ou mais, ${s.paradoMin} min no total` : 'nenhuma parada longa'}` : l[0][0].semApp ? 'O GPS aparece quando o celular dele estiver com o app. Gere o código em “Aparelhos”.' : 'Sem trajeto registrado neste dia.'; }
+      acompanhar();
     } catch (e) { if (n === pedido) $('#ligacao').textContent = e.message; }
   }
-  function escolher(id) { sel = id; assinatura = ''; enquadrado = ''; tudo(); carregarTrajeto(); }
+  function escolher(id) { sel = id; assinatura = ''; enquadrado = ''; seguindo = true; $('#seguir').setAttribute('aria-pressed', 'true'); $('#seguir').textContent = 'Seguindo'; tudo(); carregarTrajeto(); }
   $('#dia').addEventListener('change', () => { assinatura = ''; enquadrado = ''; tudo(); carregarTrajeto(); });
 
   // ---------- ao vivo ----------
@@ -93,8 +119,11 @@
     ws.onopen = () => { espera = 1000; $('#ligacao').textContent = 'Ao vivo'; $('#ligacao').classList.add('ok'); if (sel) carregarTrajeto(); };
     ws.onmessage = (m) => {
       const o = JSON.parse(m.data);
-      if (o.t === 'estado') { const primeira = !d; d = o; if (primeira) { const a = d.aparelhos.find((x) => x.rota) || d.aparelhos.find((x) => x.ponto) || d.aparelhos[0]; if (a) return escolher(a.id); if (d.config.base) mapa.setView([d.config.base.lat, d.config.base.lng], 15); } tudo(); }
-      if (o.t === 'p' && d) { const a = d.aparelhos.find((x) => x.id === o.id); if (!a || !a.quem) return; a.ponto = o.l[o.l.length - 1]; if (deHoje()) { desenharMotos(); if (o.id === sel) { pontos.push(...o.l); pontos.sort((x, y) => x.em - y.em); linha.setLatLngs(pontos.map((p) => [p.lat, p.lng])); } } }
+      if (o.t === 'estado') { d = o; tudo(); }
+      if (o.t === 'p' && d) {
+        const a = d.aparelhos.find((x) => x.id === o.id); if (!a || !a.quem) return; a.ponto = o.l[o.l.length - 1]; if (!deHoje() || !vistos().includes(a)) return;
+        const l = pontos.get(a.id) || []; l.push(...o.l); l.sort((x, y) => x.em - y.em); pontos.set(a.id, l); tracar(a); desenharMotos(); acompanhar();
+      }
     };
     ws.onclose = () => { $('#ligacao').textContent = 'Reconectando…'; $('#ligacao').classList.remove('ok'); setTimeout(ligar, espera); espera = Math.min(60000, espera * 2); };
   }
@@ -119,6 +148,14 @@
     ev.preventDefault(); $('#n-erro').textContent = '';
     try { const nome = $('#n-nome').value; const r = await api('/aparelhos', { method: 'POST', body: { nome, modo: modo(), pessoa: modo() === 'pessoal' ? $('#n-pessoa').value : null } }); mostrarCodigo(r.codigo, nome); $('#n-nome').value = ''; } catch (e) { $('#n-erro').textContent = e.message; }
   });
+
+  // ---------- entregadores ----------
+  const opcoes = (atual, padrao) => [el('option', { value: '' }, padrao), ...d.motoristas.map((m) => el('option', { value: m, selected: m === atual }, m))];
+  function listaPessoas() {
+    $('#pessoas').replaceChildren(...(d.pessoas.length ? d.pessoas.map((p) => el('li', {}, el('strong', {}, p.nome), el('label', { class: 'mt-campo' }, 'Rota do Mercado Livre', el('select', { onchange: async (ev) => { try { await api(`/pessoas/${p.id}/rota`, { method: 'PUT', body: { rota: ev.target.value || null } }); } catch (e) { $('#p-erro').textContent = e.message; } } }, opcoes(p.rota, p.ml ? `A dele (${p.ml})` : 'Nenhuma, só o GPS'))))) : [el('li', {}, 'Nenhum entregador ainda.')]));
+  }
+  $('#abrir-pessoas').addEventListener('click', () => { if (!d) return; $('#p-erro').textContent = ''; $('#p-rota').replaceChildren(...opcoes(null, 'Nenhuma, só o GPS')); listaPessoas(); $('#d-pessoas').showModal(); });
+  $('#f-pessoa').addEventListener('submit', async (ev) => { ev.preventDefault(); $('#p-erro').textContent = ''; try { await api('/pessoas', { method: 'POST', body: { nome: $('#p-nome').value, rota: $('#p-rota').value || null } }); $('#p-nome').value = ''; $('#p-rota').value = ''; } catch (e) { $('#p-erro').textContent = e.message; } });
 
   // ---------- ajustes ----------
   const F = $('#f-ajustes');
