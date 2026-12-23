@@ -19,9 +19,9 @@
   async function ouvir({ aoOuvir = () => {}, aoParar = () => {} } = {}) {
     if (atual) { atual.parar(); return ''; }
     let fluxo;
-    try { fluxo = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }); }
+    try { fluxo = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: false, channelCount: 1 } }); }
     catch (e) { throw Object.assign(new Error(e.name === 'NotAllowedError' ? 'o microfone está sem permissão' : 'não consegui abrir o microfone'), { semMicrofone: true }); }
-    const ctx = new (window.AudioContext || window.webkitAudioContext)(); const pedacos = []; let pico = 0; let piso = 1; let falou = 0; let calado = 0; let total = 0;
+    const ctx = new (window.AudioContext || window.webkitAudioContext)(); const pedacos = []; let pico = 0; let piso = 1; let falou = 0; let calado = 0; let total = 0; let alto = 0;
     const gravado = await new Promise((fim) => {
       const fonte = ctx.createMediaStreamSource(fluxo); const an = ctx.createAnalyser(); an.fftSize = 128; an.smoothingTimeConstant = 0.75; const no = ctx.createScriptProcessor(PASSO, 1, 1); let acabou = false;
       const parar = () => { if (acabou) return; acabou = true; no.onaudioprocess = null; try { fonte.disconnect(); no.disconnect(); an.disconnect(); } catch { /* já solto */ } for (const f of fluxo.getTracks()) f.stop(); fim(true); };
@@ -29,8 +29,10 @@
         const x = new Float32Array(ev.inputBuffer.getChannelData(0)); pedacos.push(x); let s = 0; for (const a of x) { s += a * a; const b = Math.abs(a); if (b > pico) pico = b; }
         const rms = Math.sqrt(s / x.length); const seg = x.length / ctx.sampleRate; total += seg;
         if (rms > 1e-5) piso = rms < piso ? rms : piso * 1.01; // barulho de fundo: cai na hora, sobe devagar
-        if (rms > Math.max(0.006, piso * 2.6)) { falou += seg; calado = 0; } else calado += seg;
-        if ((falou > 0.25 && calado > 1.3) || (falou <= 0.25 && total > 7) || total > 15) parar();
+        // Fala = bem acima do fundo e perto do volume de quem está falando. Em loja barulhenta, o fundo não conta como fala.
+        alto = Math.max(alto * 0.985, rms); const fala = rms > Math.max(0.004, piso * 2.2) && (falou < 0.25 || rms > alto * 0.22);
+        if (fala) { falou += seg; calado = 0; } else calado += seg;
+        if ((falou > 0.25 && calado > 1.1) || (falou <= 0.25 && total > 7) || total > 12) parar();
       };
       fonte.connect(an); an.connect(no); no.connect(ctx.destination); atual = { parar }; if (ctx.state === 'suspended') ctx.resume(); aoOuvir(an);
     });
