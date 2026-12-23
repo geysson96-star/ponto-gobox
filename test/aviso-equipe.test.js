@@ -37,3 +37,9 @@ test('resumo dos colaboradores: monta ML e Shopee e manda uma vez por dia na hor
   assert.equal(eq.proximo(db, t(11)), null);
   assert.ok(eq.proximo(db, t(9) + 86400_000), 'no dia seguinte manda de novo');
 });
+test('segundo envio no dia avisa que substitui o anterior e pode mandar só uma lista', () => {
+  const db = require('../src/db').openDb(':memory:'); const a = require('../src/aviso-equipe'); const t = Date.parse('2026-12-23T14:05:00Z');
+  a.enviarAgora(db); const p = a.proximo(db, t); assert.equal(p.mensagens.length, 2); assert.doesNotMatch(p.mensagens[0], /ATUALIZADA/); a.resultado(db, '2026-12-23', { ok: true }, t);
+  a.enviarAgora(db, { so: 'ml' }); const q = a.proximo(db, t + 60_000); assert.equal(q.mensagens.length, 1); assert.match(q.mensagens[0], /^\*LISTA ATUALIZADA às 11:06\*\n.*\n\n\*Mercado Livre/); a.resultado(db, q.id, { ok: true }, t + 60_000);
+  assert.equal(a.proximo(db, t + 120_000), null, 'manda uma vez só');
+});

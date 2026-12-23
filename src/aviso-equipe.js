@@ -96,7 +96,13 @@ function proximo(db, agora = Date.now()) {
   }
   if (e.enviandoEm && agora - Date.parse(e.enviandoEm) < 10 * 60_000) return null;
   gravar(db, 'estado', { ...e, enviandoEm: new Date(agora).toISOString() });
-  return { id: forcar ? `manual-${agora}` : dia, grupo: c.grupo, mensagens: montar(db, agora) };
+  let mensagens = montar(db, agora);
+  if (forcar) {
+    if (e.forcar.so === 'ml') mensagens = mensagens.slice(0, 1); else if (e.forcar.so === 'shopee') mensagens = mensagens.slice(1);
+    // Segundo envio no mesmo dia: avisa que substitui o anterior, para ninguém seguir a lista velha.
+    if (e.ultimoDia === dia) mensagens = mensagens.map((m) => `*LISTA ATUALIZADA às ${hm(new Date(agora).toISOString())}*\nVale esta no lugar da que foi enviada mais cedo.\n\n${m}`);
+  }
+  return { id: forcar ? `manual-${agora}` : dia, grupo: c.grupo, mensagens };
 }
 
 function resultado(db, id, { ok, erro } = {}, agora = Date.now()) {
@@ -108,7 +114,8 @@ function resultado(db, id, { ok, erro } = {}, agora = Date.now()) {
   return { ok: true };
 }
 
-function enviarAgora(db) { const e = ler(db, 'estado', {}); gravar(db, 'estado', { ...e, forcar: true, enviandoEm: null }); return { ok: true }; }
+// so: 'ml' ou 'shopee' manda só uma das listas.
+function enviarAgora(db, { so } = {}) { const e = ler(db, 'estado', {}); gravar(db, 'estado', { ...e, forcar: { so: ['ml', 'shopee'].includes(so) ? so : null }, enviandoEm: null }); return { ok: true }; }
 
 function resumo(db, agora = Date.now()) {
   const e = ler(db, 'estado', {});
