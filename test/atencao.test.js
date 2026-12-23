@@ -94,3 +94,10 @@ test('relatório: horários de pico por hora (Bahia) e por dia da semana', () =>
   assert.equal(r.picos.retiradas, 17);
   assert.equal(r.picos.diaMaisForte, 'Segunda');
 });
+
+test('ML: Delivery "found" é da coleta, "on_time" vai para rota, e retirada cancelada vai para a coleta (como no Places)', () => {
+  const db = require('../src/db').openDb(':memory:'); const at = require('../src/atencao'); const agora = Date.parse('2026-12-23T12:00:00Z'); const em = '2026-12-21T14:45:00Z'; const d = 'Para distribuir (ainda não saiu em rota)';
+  at.registrar(db, { fonte: 'ml', resumo: {}, itens: [{ codigo: '48820516431', tipo: 'delivery', status: d, detalhe: 'delivery_cell / found', recebidoEm: em }, { codigo: '48805223432', tipo: 'delivery', status: d, detalhe: 'delivery_cell / on_time', recebidoEm: em }, { codigo: '48651543000', tipo: 'retirada', status: 'canceled', detalhe: 'pick_up / canceled', recebidoEm: em, problema: true }] }, agora);
+  const l = Object.fromEntries(at.listar(db, agora).ml.map((i) => [i.codigo, i])); assert.equal(l['48820516431'].categoria, 'coleta'); assert.equal(l['48820516431'].status, 'Aguardando a coleta do ML'); assert.equal(l['48805223432'].categoria, 'distribuir'); assert.equal(l['48651543000'].categoria, 'coleta');
+  const [ml] = require('../src/aviso-equipe').montar(db, agora); assert.match(ml, /Para distribuir \(1\)[\s\S]*48805223432/); assert.match(ml, /Para coleta do ML \(2\)[\s\S]*48820516431/);
+});

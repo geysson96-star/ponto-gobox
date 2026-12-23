@@ -52,7 +52,9 @@ function categoria(fonte, i) {
   // para a coleta do ML. Insucesso de NEx e devoluções aguardam a coleta do ML.
   if (i.tipo === 'delivery' && /prazo vencido|expired/i.test(`${i.status || ''} ${i.detalhe || ''}`)) return 'coleta';
   if (i.tipo === 'delivery' && /falha na entrega|voltou da rota/i.test(i.status || '')) return 'nova';
-  if (i.tipo === 'delivery') return 'distribuir';
+  // O Places separa assim: "on_time" ainda pode ir para rota; "found" (passou do dia) ele espera na coleta.
+  if (i.tipo === 'delivery') return /\/ found$/.test(i.detalhe || '') ? 'coleta' : 'distribuir';
+  if (i.tipo === 'retirada' && /cancel/i.test(`${i.status || ''} ${i.detalhe || ''}`)) return 'coleta';
   if (i.tipo === 'retirada') return /vencid|expired/i.test(`${i.status || ''} ${i.detalhe || ''}`) ? 'retirada' : 'compradores';
   return 'coleta';
 }
@@ -132,7 +134,7 @@ function registrar(db, { fonte, itens, resumo } = {}, agora = Date.now()) {
       n += 1;
       agoraNa.add(codigo);
       // Histórico: abre quando entra, atualiza status/abinha enquanto continua.
-      const cat = categoria(fonte, { status: traduzir(txt(it.status, 80)), statusPortal: txt(it.status, 80), tipo: txt(it.tipo, 20) });
+      const cat = categoria(fonte, { status: traduzir(txt(it.status, 80)), statusPortal: txt(it.status, 80), tipo: txt(it.tipo, 20), detalhe: txt(it.detalhe, 120) });
       const aberto = db.prepare('SELECT id FROM atencao_hist WHERE fonte = ? AND codigo = ? AND saiu_em IS NULL').get(fonte, codigo);
       if (aberto) db.prepare('UPDATE atencao_hist SET categoria = CASE WHEN categoria = \'perdido\' THEN categoria ELSE ? END, status = ?, visto_em = ? WHERE id = ?').run(cat, txt(it.status, 80), em, aberto.id);
       else db.prepare('INSERT INTO atencao_hist (fonte, codigo, categoria, status, tipo, cliente, entrou_em, visto_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(fonte, codigo, cat, txt(it.status, 80), txt(it.tipo, 20), txt(it.cliente, 60), rec || em, em);
@@ -160,7 +162,7 @@ function listar(db, agora = Date.now()) {
     out[l.fonte].push({ codigo: l.codigo, status, statusPortal: l.status, detalhe: l.detalhe, tipo: l.tipo, recebidoEm: l.recebido_em, ultimoEm: l.ultimo_em, cliente: l.cliente, telefone: l.telefone, local: l.local, dias, perdidoEm: marcas.get(`${l.fonte}|${l.codigo}`) || null, perdidoManual: marcas.has(`${l.fonte}|${l.codigo}`), problema: Boolean(l.problema) || /fail|retry|lost|exception|intercept|perdid|falha/i.test(l.status || '') });
     if (!out.atualizado[l.fonte] || l.atualizado_em > out.atualizado[l.fonte]) out.atualizado[l.fonte] = l.atualizado_em;
   }
-  for (const f of ['shopee', 'ml', 'correios']) { for (const i of out[f]) i.categoria = categoria(f, i); out[f].sort((a, b) => (b.dias ?? -1) - (a.dias ?? -1)); }
+  for (const f of ['shopee', 'ml', 'correios']) { for (const i of out[f]) { i.categoria = categoria(f, i); if (i.categoria === 'coleta' && /^Para distribuir/.test(i.status || '')) i.status = 'Aguardando a coleta do ML'; } out[f].sort((a, b) => (b.dias ?? -1) - (a.dias ?? -1)); }
   // Marcados como perdidos que já saíram da lista do portal continuam aparecendo.
   const presentes = new Set(linhas.map((l) => `${l.fonte}|${l.codigo}`));
   for (const [k, em] of marcas) if (!presentes.has(k)) { const [f, c] = k.split('|'); if (out[f]) out[f].push({ codigo: c, status: 'Marcado como perdido', perdidoEm: em, perdidoManual: true, categoria: 'perdido', dias: null, problema: true, foraDoPortal: true }); }
