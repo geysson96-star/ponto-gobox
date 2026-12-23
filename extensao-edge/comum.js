@@ -40,13 +40,16 @@ function goboxEnviar(fonte, resultado) {
   try {
     chrome.runtime.sendMessage({ tipo: 'gobox-sincronizar', fonte, ...resultado });
   } catch {
-    // Extensão recarregada: a próxima passada envia.
+    globalThis.__goboxMorto = true; // Extensão recarregada: a versão nova assume esta aba.
   }
 }
 
 // Executa a leitura agora, a cada X minutos enquanto a aba estiver aberta,
 // e quando o popup pedir "Sincronizar agora".
+// Uma vez por aba: ao abrir o navegador a extensão era colocada duas vezes na mesma aba e tudo chegava em dobro.
 function goboxAgendar(fonte, ler, intervaloMin = GOBOX_INTERVALO_MIN) {
+  if (globalThis.__goboxLendo && !globalThis.__goboxMorto) return;
+  globalThis.__goboxLendo = true; globalThis.__goboxMorto = false;
   let rodando = false;
   const passada = async () => {
     if (rodando) return;

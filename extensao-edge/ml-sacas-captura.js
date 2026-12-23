@@ -3,6 +3,7 @@
 // Só observa as respostas que a página já recebe do Mercado Livre (fetch/XHR em JSON)
 // e repassa para o leitor da extensão. Não faz nenhuma chamada nova.
 (function () {
+  if (window.__goboxCaptura) return; window.__goboxCaptura = true; // uma vez por aba
   const MARCA = 'gobox-sacas-resposta';
   const LIMITE = 400_000; // caracteres
   function repassar(url, texto) {

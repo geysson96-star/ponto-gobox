@@ -501,28 +501,28 @@ function diaADia(db, mes = mesAtual()) {
 function calcularDias(db, mes) {
   const r = resumo(db, mes);
   const { ini, fim, ultimoDia } = limitesDoMes(mes);
-  const dia = (col) => `CAST(strftime('%d', datetime(${col}, '-3 hours')) AS INTEGER)`;
+  // Agrupa pela hora (UTC) e o dia local sai aqui: calcular a data de cada pacote no banco levava 5 s no celular.
+  const diaDe = (h) => new Date(Date.parse(`${h}:00:00Z`) + FUSO_MS).getUTCDate();
   const vazio = () => ({ entraram: { shopee: 0, ml: 0, correios: 0 }, sairam: 0, shopeeExp: 0, shopeeRet: 0, ml: { delivery: 0, pickup: 0 }, correios: 0 });
   const dias = Array.from({ length: ultimoDia }, vazio);
   const chegada = 'COALESCE(recebido_em, first_seen_at)';
-  for (const l of db.prepare(`SELECT source, ${dia(chegada)} AS d, COUNT(*) AS n FROM packages
-    WHERE ${chegada} >= ? AND ${chegada} < ? AND (volume IS NULL OR volume = 'shipment') GROUP BY 1, 2`).all(ini, fim)) {
-    if (dias[l.d - 1] && l.source in dias[l.d - 1].entraram) dias[l.d - 1].entraram[l.source] = l.n;
-  }
-  for (const l of db.prepare(`SELECT ${dia('saida_em')} AS d, COUNT(*) AS n FROM packages
-    WHERE saida_em >= ? AND saida_em < ? GROUP BY 1`).all(ini, fim)) if (dias[l.d - 1]) dias[l.d - 1].sairam = l.n;
-  for (const l of db.prepare(`SELECT ${dia('saida_em')} AS d, COALESCE(tipo, '') = 'retirada' AS ret, COUNT(*) AS n FROM packages
-    WHERE source = 'shopee' AND saida_em >= ? AND saida_em < ? AND (
-      (COALESCE(tipo, '') = 'retirada' AND situacao = 'retirado') OR (COALESCE(tipo, '') <> 'retirada' AND situacao IN ('enviado', 'saiu')))
-    GROUP BY 1, 2`).all(ini, fim)) if (dias[l.d - 1]) dias[l.d - 1][l.ret ? 'shopeeRet' : 'shopeeExp'] = l.n;
-  for (const l of db.prepare(`SELECT source, tipo, ${dia(chegada)} AS d, COUNT(*) AS n FROM packages
-    WHERE source IN ('ml', 'correios') AND ${chegada} >= ? AND ${chegada} < ? AND (volume IS NULL OR volume = 'shipment')
-    GROUP BY 1, 2, 3`).all(ini, fim)) {
-    const x = dias[l.d - 1];
+  const FONTES = "source IN ('shopee', 'ml', 'correios')";
+  for (const l of db.prepare(`SELECT source, tipo, substr(${chegada}, 1, 13) AS h, COUNT(*) AS n FROM packages
+    WHERE ${FONTES} AND ${chegada} >= ? AND ${chegada} < ? AND (volume IS NULL OR volume = 'shipment') GROUP BY 1, 2, 3`).all(ini, fim)) {
+    const x = dias[diaDe(l.h) - 1];
     if (!x) continue;
+    x.entraram[l.source] += l.n;
     if (l.source === 'correios') x.correios += l.n;
-    else if (l.tipo === 'retirada') x.ml.pickup += l.n;
-    else if (l.tipo !== 'nex') x.ml.delivery += l.n;
+    else if (l.source === 'ml' && l.tipo === 'retirada') x.ml.pickup += l.n;
+    else if (l.source === 'ml' && l.tipo !== 'nex') x.ml.delivery += l.n;
+  }
+  for (const l of db.prepare(`SELECT source, tipo, situacao, substr(saida_em, 1, 13) AS h, COUNT(*) AS n FROM packages
+    WHERE ${FONTES} AND saida_em >= ? AND saida_em < ? GROUP BY 1, 2, 3, 4`).all(ini, fim)) {
+    const x = dias[diaDe(l.h) - 1];
+    if (!x) continue;
+    x.sairam += l.n;
+    if (l.source !== 'shopee') continue;
+    if (l.tipo === 'retirada') { if (l.situacao === 'retirado') x.shopeeRet += l.n; } else if (l.situacao === 'enviado' || l.situacao === 'saiu') x.shopeeExp += l.n;
   }
   // Valor bruto de cada dia (Shopee em faixas acumuladas no mês).
   let accExp = 0; let accRet = 0;

@@ -55,10 +55,12 @@ function decidir(abas, memoria, agora = Date.now()) {
   }
   for (const id of Object.keys(memoria.semResposta)) if (!vivos.has(id)) delete memoria.semResposta[id];
   for (const p of PORTAIS) {
-    if (situacao[p.id]) continue;
+    if (situacao[p.id]) { if (memoria.fechadaEm) delete memoria.fechadaEm[p.id]; continue; }
     // O login do ML e das sacas é o mesmo: esperando login em um, não abre o outro.
     if (p.id === 'sacas' && situacao.ml === 'login') { situacao.sacas = 'login'; continue; }
     situacao[p.id] = 'fechada';
+    // Navegador acabando de abrir: as abas ainda não apareceram. Confirma na passada seguinte, para não abrir em dobro.
+    const f = memoria.fechadaEm = memoria.fechadaEm || {}; if (!f[p.id]) { f[p.id] = agora; continue; }
     if (agora - (memoria.abertaEm[p.id] || 0) > REABRIR_MS) { memoria.abertaEm[p.id] = agora; acoes.push({ tipo: 'abrir', portal: p.id, url: p.url }); }
   }
   sobrando(abas, memoria, agora, acoes, situacao);

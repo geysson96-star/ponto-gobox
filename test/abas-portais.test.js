@@ -23,8 +23,9 @@ test('tela de login não é recarregada nem ganha outra aba', () => {
 });
 test('aba fechada é reaberta uma vez, sem abrir várias', () => {
   const m = {}; const abas = todas().filter((a) => a.id !== 'Tml');
-  assert.deepEqual(decidir(abas, m, 1e12).acoes.map((a) => a.tipo), ['abrir']);
-  assert.deepEqual(decidir(abas, m, 1e12 + 120_000).acoes, []);
+  assert.deepEqual(decidir(abas, m, 1e12).acoes, [], 'confirma na passada seguinte: o navegador pode estar só abrindo');
+  assert.deepEqual(decidir(abas, m, 1e12 + 120_000).acoes.map((a) => a.tipo), ['abrir']);
+  assert.deepEqual(decidir(abas, m, 1e12 + 240_000).acoes, []);
 });
 test('aba travada só é trocada depois de 3 vezes sem responder', () => {
   const m = {}; const abas = todas({ ml: { respondeu: false, href: '' } });

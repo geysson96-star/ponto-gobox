@@ -123,7 +123,10 @@ function migrate(db) {
   add('packages', 'voltou_em', 'TEXT');   // saiu da agência e voltou (ex.: entrega que não deu certo)      // pacote (shipment) ou saca, quando o portal informa
   add('import_rows', 'dados', 'TEXT');    // detalhes do pacote (JSON) vindos do portal
   // Índices por data (Faturamento e relatório do ano buscam por faixa de datas).
-  db.exec(`CREATE INDEX IF NOT EXISTS idx_packages_saida ON packages (source, saida_em);
+  // Os de entrada e saída já levam as colunas que o dia a dia usa: o banco responde só pelo índice.
+  db.exec(`DROP INDEX IF EXISTS idx_packages_saida;
+    CREATE INDEX IF NOT EXISTS idx_packages_saiu ON packages (source, saida_em, tipo, situacao);
+    CREATE INDEX IF NOT EXISTS idx_packages_chegou ON packages (source, COALESCE(recebido_em, first_seen_at), tipo, volume);
     CREATE INDEX IF NOT EXISTS idx_packages_recebido ON packages (source, recebido_em);
     CREATE INDEX IF NOT EXISTS idx_packages_primeiro ON packages (source, first_seen_at);
     -- "O que está na agência agora" são poucas dezenas entre mais de 100 mil: com o índice, não lê a tabela toda.

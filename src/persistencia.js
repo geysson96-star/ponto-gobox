@@ -1,6 +1,6 @@
 'use strict';
 // Guarda os dados do site no Firebase (Firestore) do Ponto GoBox, para que nada se perca
-// quando o servidor do Render dorme, reinicia ou é publicado de novo.
+// quando o celular-servidor quebra ou é trocado.
 //
 // Leve de propósito:
 //  - pacotes: um documento compactado (gzip) por empresa, gravado só quando algo mudou;
@@ -108,38 +108,13 @@ function criar({ db, config, fetchFn = fetch, log = console }) {
   const hash = (txt) => crypto.createHash('sha1').update(txt).digest('hex');
 
   // ---------- pacotes ----------
-  const seg = (iso) => (iso ? Math.round(Date.parse(iso) / 1000) : 0);
   const iso = (s) => (s ? new Date(s * 1000).toISOString() : null);
 
+  // Limpeza: pacotes que já saíram há mais tempo que a retenção.
+  function limpar(fonte) { db.prepare('DELETE FROM packages WHERE source = ? AND active = 0 AND COALESCE(saida_em, last_updated_at) < ?').run(fonte, new Date(Date.now() - retencaoMs).toISOString()); }
   async function fotoPacotes(fonte) {
-    // Limpeza: pacotes que já saíram há mais tempo que a retenção.
-    const corte = new Date(Date.now() - retencaoMs).toISOString();
-    db.prepare(`DELETE FROM packages WHERE source = ? AND active = 0 AND COALESCE(saida_em, last_updated_at) < ?`).run(fonte, corte);
-    // Lê em blocos, devolvendo a vez ao site entre um bloco e outro (servidor fraco: não trava).
-    const bloco = db.prepare(
-      `SELECT code, external_id, active, first_seen_at, last_updated_at, situacao, rotulo, tipo, recebido_em, saida_em, volume
-       FROM packages WHERE source = ? AND code > ? ORDER BY code LIMIT 4000`
-    );
-    const rows = [];
-    for (let depois = ''; ;) {
-      const parte = bloco.all(fonte, depois);
-      for (const r of parte) rows.push(r);
-      if (parte.length < 4000) break;
-      depois = parte[parte.length - 1].code;
-      await new Promise((r) => setImmediate(r));
-    }
-    // Dicionário de textos repetidos (situação, rótulo, tipo, volume) para ficar compacto.
-    const textos = [];
-    const indice = new Map();
-    const t = (s) => { if (s === null || s === undefined) return -1; if (!indice.has(s)) { indice.set(s, textos.length); textos.push(s); } return indice.get(s); };
-    const p = rows.map((r) => [
-      r.code, r.external_id && r.external_id !== r.code ? r.external_id : 0, r.active ? 1 : 0,
-      seg(r.first_seen_at), seg(r.last_updated_at), t(r.situacao), t(r.rotulo), t(r.tipo), seg(r.recebido_em), seg(r.saida_em), t(r.volume)
-    ]);
-    const ultima = db.prepare(
-      "SELECT finished_at FROM imports WHERE source = ? AND status = 'sucesso' ORDER BY id DESC LIMIT 1"
-    ).get(fonte);
-    return { v: 1, t: textos, p, ultimaSync: ultima ? ultima.finished_at : null };
+    limpar(fonte);
+    return require('./persistencia-copia').ler(db, fonte);
   }
 
   function restaurarPacotes(fonte, foto) {
@@ -197,6 +172,14 @@ function criar({ db, config, fetchFn = fetch, log = console }) {
 
   // ---------- salvar ----------
   const ultimoTamanho = new Map();
+  // Banco em arquivo: monta a cópia em outra linha de execução. Banco na memória (testes): aqui mesmo.
+  async function salvarPacotes(fonte) {
+    const id = `pacotes_${fonte}`; const emArquivo = config.DB_FILE && config.DB_FILE !== ':memory:' && require('node:fs').existsSync(config.DB_FILE);
+    if (!emArquivo) { const foto = await fotoPacotes(fonte); return salvar(id, foto, { quantidade: foto.p.length }); }
+    limpar(fonte); const c = await require('./persistencia-copia').emOutraLinha(config.DB_FILE, fonte); ultimoTamanho.set(fonte, Math.round(c.texto.length / 1024));
+    if (ultimoHash.get(id) === c.hash) return false;
+    await gravarGrande(id, c.texto, { hash: c.hash, salvoEm: new Date().toISOString(), quantidade: c.quantidade }); ultimoHash.set(id, c.hash); return true;
+  }
   async function salvar(id, foto, extra = {}) {
     const texto = await compactar(foto);
     ultimoTamanho.set(id.replace(/^pacotes_/, ''), Math.round(texto.length / 1024));
@@ -212,10 +195,7 @@ function criar({ db, config, fetchFn = fetch, log = console }) {
     try {
       let gravou;
       if (alvo === 'estado') gravou = await salvar('estado', fotoEstado());
-      else {
-        const foto = await fotoPacotes(alvo);
-        gravou = await salvar(`pacotes_${alvo}`, foto, { quantidade: foto.p.length });
-      }
+      else gravou = await salvarPacotes(alvo);
       log.log(`[persistência] ${alvo}: ${gravou ? 'gravado' : 'sem mudança'} (${Date.now() - t0} ms, ${ultimoTamanho.get(alvo) || 0} KB)`);
       falhas = 0;
     } catch (e) {
