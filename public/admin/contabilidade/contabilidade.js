@@ -74,7 +74,7 @@ const rotuloQ = ref => { const l = limitesQ(ref); return `${l.q}ª quinzena de $
 
 /* ---------------- Ponto GoBox ---------------- */
 async function conectarPonto() {
-  if (!P) P = await import("../ponto/common.js?v=turnos1");
+  if (!P) P = await import("../ponto/common.js?v=turnos2");
   const { configured, auth, db, signInWithEmailAndPassword, signInWithCustomToken, doc, collection, getDoc, getDocs, setRodizio } = P;
   if (!configured) throw new Error("O Ponto GoBox não está configurado.");
   if (auth.authStateReady) await auth.authStateReady();

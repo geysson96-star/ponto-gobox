@@ -2,7 +2,8 @@
 // Saída automática no Ponto GoBox: quando o funcionário bateu a entrada e esqueceu a saída,
 // lança a saída no horário normal dele: o fim do turno cadastrado. Quem ainda não tem turno com
 // horário recebe entrada + horas previstas do dia + pausas.
-// Esqueceu também de voltar da pausa: lança a volta depois do intervalo do turno e a saída normal.
+// Esqueceu também a pausa ou a volta: entra o intervalo do turno. O total nunca passa do previsto do dia
+// (marcação esquecida não vira hora extra).
 // Lança quando virou o dia ou quando já passou PONTO_SAIDA_FOLGA_MIN (padrão 240) do horário previsto.
 // Também corrige os dias dos últimos 15 dias que ficaram como "Sem saída".
 // A marcação automática fica com "auto: true" e o dia como "editado" (aparece "Ajustado" no Ponto).
@@ -47,7 +48,7 @@ function turnoDe(e, dia, semanaA) {
 // Previsto do dia: { min, ini, fim, pausaMin } (ini/fim só quando há horário cadastrado).
 function previsto(e, dia, escalas, rod, semanaA) {
   const ov = escalas && escalas[dia.slice(0, 7)] && escalas[dia.slice(0, 7)][e.id] && escalas[dia.slice(0, 7)][e.id][dia.slice(8)];
-  const comHora = (t) => ({ min: minTurno(t), ini: t.i, fim: t.f, pausaMin: Number(t.p) || 0 });
+  const comHora = (t) => ({ min: minTurno(t), ini: t.i, fim: t.f, pausaMin: Number(t.p) || 0, pausaIni: t.pi || '' });
   if (ov && ov.tipo) return ov.tipo !== 'trabalho' ? { min: 0 } : ov.i && ov.f ? comHora(ov) : { min: Number(ov.min) || 0 };
   const t = turnoDe(e, dia, semanaA);
   if (t) return t.i && t.f ? comHora(t) : { min: 0 };
@@ -56,38 +57,70 @@ function previsto(e, dia, escalas, rod, semanaA) {
 }
 const previstoMin = (e, dia, escalas, rod, semanaA) => previsto(e, dia, escalas, rod, semanaA).min;
 
-// Calcula a saída que falta (e a volta da pausa, se também faltou). Devolve null se o dia já está fechado.
-// prev = minutos previstos ou { min, fim, pausaMin }. Dia sem jornada prevista (folga trabalhada): usa 4 horas.
+/* Marcação esquecida: completa o dia sem nunca dar hora extra (o total não passa do previsto).
+   - não voltou da pausa: a volta entra depois do intervalo dele, ou mais tarde, até o dia caber no previsto;
+   - não marcou a pausa: o intervalo do turno é descontado;
+   - não marcou a saída: entra no horário normal de saída.
+   Dia com todas as marcações feitas pela pessoa não muda: hora extra de verdade continua valendo.
+   p = { min, ini, fim, pausaMin, pausaIni }; naHora("HH:MM") = instante desse horário no dia.
+   Devolve null (nada a completar) ou { add: [marcações], volta, pausa, saida, motivo }. Cópia igual em public/admin/ponto/common.js e no app do Ponto. */
+function completarEsquecido(marc, p, naHora) {
+  const MIN = 60000, m = [...(marc || [])].sort((a, b) => a.ts - b.ts); if (!m.length) return null;
+  const lim = p.min > 0 ? p.min * MIN : null, pz = (p.ini ? Number(p.pausaMin) || 0 : p.min > 360 ? 60 : p.min > 240 ? 15 : 0) * MIN;
+  const ent = (m.find(x => x.t === "entrada") || m[0]).ts, ult = m[m.length - 1], add = [], r = { motivo: "" };
+  let fechado = 0, aberto = null, pausas = 0, pausaEm = null;
+  for (const x of m) {
+    if (x.t === "entrada" || x.t === "retorno") { if (aberto === null) aberto = x.ts; if (x.t === "retorno" && pausaEm !== null) { pausas += x.ts - pausaEm; pausaEm = null; } }
+    else { if (aberto !== null) { fechado += x.ts - aberto; aberto = null; } if (x.t === "pausa") pausaEm = x.ts; }
+  }
+  const por = (t, ts) => { add.push({ t, ts, auto: true }); return ts; };
+  const semPausa = !m.some(x => x.t === "pausa");
+  // Intervalo que faltou entre a entrada e "ate": começa no horário do turno e nunca deixa o dia passar do previsto.
+  const intervalo = ate => {
+    let pi = p.pausaIni ? naHora(p.pausaIni) : ent + 240 * MIN;
+    if (!pz || pi <= ent || pi + pz >= ate || (!p.ini && ate - ent <= 360 * MIN)) return null;
+    const dur = Math.max(pz, lim ? ate - ent - lim : 0); if (pi + dur >= ate) pi = ent + (ate - ent - dur) / 2;
+    return { pi: Math.round(pi), dur };
+  };
+  if (ult.t === "saida") {
+    const ant = m[m.length - 2];
+    if (ant && ant.t === "pausa" && ult.ts - ant.ts > 20 * MIN) {
+      const volta = Math.max(ant.ts + (pz || 60 * MIN), lim ? ult.ts - Math.max(0, lim - fechado) : 0);
+      if (volta >= ult.ts) return null;
+      r.volta = por("retorno", volta); r.motivo = "faltou a volta da pausa";
+    } else if (semPausa) {
+      const i = intervalo(ult.ts); if (!i) return null;
+      r.pausa = por("pausa", i.pi); r.volta = por("retorno", i.pi + i.dur); r.motivo = "faltou marcar a pausa";
+    } else return null;
+    return { ...r, add };
+  }
+  let fim = p.fim ? naHora(p.fim) : null; if (fim && p.ini && fim <= naHora(p.ini)) fim += 1440 * MIN;
+  if (ult.t === "pausa") {
+    const volta = ult.ts + (pz || 60 * MIN);
+    if (!fim || volta >= fim) { r.saida = por("saida", ult.ts + MIN); return { ...r, add, motivo: "pausa sem retorno" }; }
+    aberto = r.volta = por("retorno", volta); r.motivo = "horário normal; também faltou a volta da pausa";
+  } else if (fim && fim > ult.ts && semPausa) {
+    const i = intervalo(fim); if (i) { r.pausa = por("pausa", i.pi); r.volta = por("retorno", i.pi + i.dur); fechado += i.pi - aberto; aberto = r.volta; r.motivo = "horário normal; também faltou a pausa"; }
+  }
+  let sai = fim && fim > ult.ts ? fim : ent + (lim || 240 * MIN) + pausas;
+  if (!r.motivo) r.motivo = fim && fim > ult.ts ? "horário normal de saída" : lim ? `${Math.round(p.min / 6) / 10}h previstas` : "dia sem jornada (4h)";
+  if (lim) sai = Math.min(sai, aberto + lim - fechado);
+  r.saida = por("saida", Math.max(sai, aberto + MIN, ult.ts + MIN));
+  return { ...r, add };
+}
+const horaNoDia = (dia) => (t) => Date.parse(`${dia}T00:00:00Z`) - FUSO + hmMin(t) * 60_000; // horário da Bahia
+
+// Só para dia sem saída. prev = minutos previstos ou { min, ini, fim, pausaMin, pausaIni }. Devolve null se já tem saída.
 function calcularSaida(marcacoes, prev, dia) {
   const p = typeof prev === 'number' ? { min: prev } : prev || { min: 0 };
   const m = [...(marcacoes || [])].sort((a, b) => a.ts - b.ts);
-  if (!m.length) return null;
-  const ultima = m[m.length - 1];
-  if (ultima.t === 'saida') return null;
-  const entrada = m.find((x) => x.t === 'entrada') || m[0];
-  const oDia = dia || diaDe(entrada.ts);
-  // Fim do turno em horário da Bahia; turno que passa da meia-noite termina no dia seguinte.
-  let fim = null;
-  if (p.fim) { fim = Date.parse(`${oDia}T00:00:00Z`) - FUSO + hmMin(p.fim) * 60_000; if (p.ini && hmMin(p.fim) <= hmMin(p.ini)) fim += 86400_000; }
-  if (ultima.t === 'pausa') {
-    const volta = ultima.ts + (p.pausaMin || 60) * 60_000;
-    // Com horário de saída conhecido: voltou depois do intervalo normal e saiu no horário.
-    if (fim && volta < fim) return { ts: fim, retorno: volta, motivo: 'horário normal; também faltou a volta da pausa' };
-    return { ts: ultima.ts + 60_000, motivo: 'pausa sem retorno' };
-  }
-  if (fim && fim > ultima.ts) return { ts: fim, motivo: 'horário normal de saída' };
-  let pausas = 0; let abertaPausa = null;
-  for (const x of m) {
-    if (x.t === 'pausa') abertaPausa = x.ts;
-    else if (x.t === 'retorno' && abertaPausa !== null) { pausas += x.ts - abertaPausa; abertaPausa = null; }
-  }
-  const min = p.min > 0 ? p.min : 240;
-  const ts = Math.max(entrada.ts + min * 60_000 + pausas, ultima.ts + 60_000);
-  return { ts, motivo: p.min > 0 ? `${Math.round(min / 60 * 10) / 10}h previstas` : 'dia sem jornada (4h)' };
+  if (!m.length || m[m.length - 1].t === 'saida') return null;
+  const r = completarEsquecido(m, p, horaNoDia(dia || diaDe((m.find((x) => x.t === 'entrada') || m[0]).ts)));
+  return { ts: r.saida, ...(r.volta ? { retorno: r.volta } : {}), add: r.add, motivo: r.motivo };
 }
 // Marcações do dia com o que faltava, já em ordem.
 function completar(marcacoes, s) {
-  return [...marcacoes.map((x) => ({ t: x.t, ts: x.ts, ...(x.auto ? { auto: true } : {}) })), ...(s.retorno ? [{ t: 'retorno', ts: s.retorno, auto: true }] : []), { t: 'saida', ts: s.ts, auto: true }].sort((a, b) => a.ts - b.ts);
+  return [...marcacoes.map((x) => ({ t: x.t, ts: x.ts, ...(x.auto ? { auto: true } : {}) })), ...s.add].sort((a, b) => a.ts - b.ts);
 }
 function minutosFechados(marc) {
   let fechado = 0; let aberto = null;
@@ -167,18 +200,36 @@ function criar({ config, dataDir, fetchFn = fetch, log = console }) {
     return (d || []).filter((x) => x.document).map((x) => ({ id: x.document.name.split('/').pop(), ...docObj(x.document) }));
   }
 
-  function avisar(texto) {
+  function avisar(texto, titulo = 'Ponto: saída automática') {
     try {
       const fs = require('node:fs'); const path = require('node:path');
       const topico = JSON.parse(fs.readFileSync(path.join(dataDir, 'monitor.json'), 'utf8')).topico;
       if (!topico) return;
-      const titulo = 'Ponto: saída automática';
       fetchFn(`https://ntfy.sh/${encodeURIComponent(topico)}`, { method: 'POST', headers: { Title: `=?UTF-8?B?${Buffer.from(titulo).toString('base64')}?=`, Tags: 'clock' }, body: texto }).catch(() => {});
     } catch { /* sem monitor */ }
   }
 
   const hora = (ts) => { const d = new Date(ts + FUSO); return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`; };
   const dm = (dia) => dia.split('-').reverse().slice(0, 2).join('/');
+
+  // O celular do ponto completa sozinho a pausa esquecida (sem dar hora extra). Aqui o dono fica sabendo,
+  // uma vez por dia e pessoa, com o tempo que ela ficou na loja: se foi hora extra de verdade, ele ajusta.
+  function avisarCompletados(funcionarios, hoje) {
+    try {
+      const fs = require('node:fs'); const path = require('node:path'); const arq = path.join(dataDir, 'ponto-completados.json');
+      let ja = {}; try { ja = JSON.parse(fs.readFileSync(arq, 'utf8')); } catch { /* primeira vez */ }
+      const linhas = []; const hm2 = (min) => `${Math.floor(min / 60)}h${pad(Math.round(min % 60))}`;
+      for (const e of funcionarios) {
+        const m = [...(Array.isArray(e.hoje) ? e.hoje : [])].sort((a, b) => a.ts - b.ts);
+        if (e.dia !== hoje || e.status !== 'fora' || m.length < 2 || m[m.length - 1].t !== 'saida' || m[m.length - 1].auto || !m.some((x) => x.auto)) continue;
+        if (ja[e.id] === hoje) continue; ja[e.id] = hoje;
+        const v = m.find((x) => x.auto && x.t === 'retorno'); const pz = m.find((x) => x.auto && x.t === 'pausa');
+        linhas.push(`${e.nome || e.id}: ${pz ? `pausa das ${hora(pz.ts)} às ${hora(v ? v.ts : pz.ts)}` : v ? `volta da pausa às ${hora(v.ts)}` : 'dia completado'}. Da entrada à saída foram ${hm2((m[m.length - 1].ts - m[0].ts) / 60000)}; o dia fechou em ${hm2(minutosFechados(m))}.`);
+      }
+      if (!linhas.length) return; fs.writeFileSync(arq, JSON.stringify(ja));
+      avisar(`${linhas.join('\n')}\nSe foi hora extra de verdade, ajuste no Relatório.`, 'Ponto: marcação esquecida');
+    } catch (e) { log.warn('[ponto] aviso de marcação esquecida:', e.message); }
+  }
 
   // simular=true: só diz o que faria.
   async function passada({ simular = false, agora = Date.now() } = {}) {
@@ -194,6 +245,7 @@ function criar({ config, dataDir, fetchFn = fetch, log = console }) {
     const escalas = {};
     const escala = async (mes) => { if (!(mes in escalas)) escalas[mes] = await lerDoc(`escala/${mes}`).catch(() => null) || {}; return escalas; };
     const feitos = [];
+    if (!simular) avisarCompletados(funcionarios, hoje);
     for (const e of funcionarios) {
       if (e.ativo === false) continue;
       // 1) Dia em aberto no resumo do funcionário.
@@ -240,4 +292,4 @@ function criar({ config, dataDir, fetchFn = fetch, log = console }) {
   return { ativo, passada, ligar };
 }
 
-module.exports = { criar, calcularSaida, completar, previsto, previstoMin, minutosFechados, semanaDe };
+module.exports = { completarEsquecido, horaNoDia, criar, calcularSaida, completar, previsto, previstoMin, minutosFechados, semanaDe };
