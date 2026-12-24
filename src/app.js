@@ -71,7 +71,7 @@ function createApp({ config, db }) {
   const jsonPequeno = express.json({ limit: '4kb' });
   const jsonContabilidade = express.json({ limit: '64kb' }); // modelos e documentos de emissão das notas
   app.use((req, res, next) => (req.path.startsWith('/api/extensao/') ? next()
-    : /^\/admin\/api\/(contabilidade|entregadores|site)\b/.test(req.path) ? jsonContabilidade(req, res, next) : jsonPequeno(req, res, next)));
+    : /^\/admin\/api\/(contabilidade|entregadores|site|rastreio\/teste)\b/.test(req.path) ? jsonContabilidade(req, res, next) : jsonPequeno(req, res, next)));
 
   const publicDir = path.join(config.ROOT, 'public');
   // Leitor de QR para quem não tem um no navegador (iPhone). Vem do próprio site.
@@ -829,6 +829,21 @@ function createApp({ config, db }) {
   const rst = app.locals.rastreio;
   admin.get('/rastreio', requireAdmin, entregasRota(() => rst.estadoPainel()));
   admin.get('/rastreio/trajeto', requireAdmin, entregasRota((req) => rst.trajeto(String(req.query.dia || ''), String(req.query.pessoa || ''))));
+  // Rota de teste: endereços colados viram uma rota "TESTE AZUL" igual às do Mercado Livre.
+  admin.post('/rastreio/teste', requireAdmin, async (req, res) => {
+    const ml = require('./rotas-ml');
+    try {
+      const b = req.body || {};
+      const r = await ml.criarRotaTeste(db, b);
+      if (b.pessoa) { try { rst.definirRota(String(b.pessoa), ml.MOTORISTA_TESTE); r.ligadaA = String(b.pessoa); } catch (e) { r.avisoLigar = e.message; } }
+      rst.avisarTodos(); res.json(r);
+    } catch (e) { res.status(e.status || 400).json({ erro: e.message }); }
+  });
+  admin.delete('/rastreio/teste', requireAdmin, entregasRota(() => {
+    const ml = require('./rotas-ml');
+    for (const [id, m] of Object.entries(rst.cfg().rotaDe || {})) if (m === ml.MOTORISTA_TESTE) { try { rst.definirRota(id, ''); } catch { /* entregador já saiu */ } }
+    const r = ml.apagarRotaTeste(db); rst.avisarTodos(); return r;
+  }));
   admin.put('/rastreio/config', requireAdmin, entregasRota((req) => rst.salvarCfg(req.body || {})));
   admin.post('/rastreio/pessoas', requireAdmin, entregasRota((req) => rst.criarPessoa(req.body || {})));
   admin.put('/rastreio/pessoas/:id/rota', requireAdmin, entregasRota((req) => rst.definirRota(String(req.params.id), (req.body || {}).rota)));

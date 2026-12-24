@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="leaflet/leaflet.css?v=194">
 <link rel="stylesheet" href="monitoramento.css?v=2">
 <script src="leaflet/leaflet.js?v=194" defer></script>
-<script src="monitoramento.js?v=3" defer></script>
+<script src="monitoramento.js?v=4" defer></script>
 </head>
 <body>
 <header class="mt-topo">
@@ -20,6 +20,7 @@
     <button type="button" class="mt-btn" id="abrir-pessoas">Entregadores</button>
     <button type="button" class="mt-btn" id="abrir-aparelhos">Aparelhos</button>
     <button type="button" class="mt-btn" id="abrir-ajustes">Ajustes</button>
+    <button type="button" class="mt-btn" id="abrir-teste">Rota de teste</button>
   </div>
 </header>
 <div class="mt">
@@ -82,6 +83,18 @@
     <button type="button" class="mt-btn" id="marcar-base">Marcar a GoBox no mapa</button>
     <p class="mt-erro" id="j-erro" role="alert"></p>
     <div class="mt-fim"><button type="button" class="mt-btn" data-fechar>Cancelar</button><button type="submit" class="mt-btn primario">Salvar</button></div>
+  </form>
+</dialog>
+
+<dialog id="d-teste" class="mt-dialogo" aria-labelledby="tt">
+  <form id="f-teste">
+    <h2 id="tt">Rota de teste</h2>
+    <p class="mt-nota">Para testar o rastreio sem rota do Mercado Livre. Cole os endereços, um por linha, no formato <em>Rua, número - Bairro</em> (todos em Tobias Barreto). Também vale <em>latitude, longitude</em>. A rota entra como se fosse do ML, no motorista “TESTE AZUL”, e não entra nos pagamentos se for apagada no fim.</p>
+    <label class="mt-campo">Endereços <textarea id="t-texto" rows="10" maxlength="8000" required></textarea></label>
+    <label class="mt-campo">Quem vai fazer a rota <select id="t-pessoa"></select></label>
+    <p class="mt-nota" id="t-status" role="status"></p>
+    <p class="mt-erro" id="t-erro" role="alert"></p>
+    <div class="mt-fim"><button type="button" class="mt-btn" id="t-apagar">Apagar teste</button><button type="button" class="mt-btn" data-fechar>Fechar</button><button type="submit" class="mt-btn primario" id="t-criar">Criar rota</button></div>
   </form>
 </dialog>
 </body>

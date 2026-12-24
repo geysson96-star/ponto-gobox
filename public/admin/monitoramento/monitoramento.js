@@ -159,6 +159,24 @@
 
   // ---------- ajustes ----------
   const F = $('#f-ajustes');
+  // ---------- rota de teste ----------
+  $('#abrir-teste').addEventListener('click', () => {
+    if (!d) return; $('#t-erro').textContent = ''; $('#t-status').textContent = d.motoristas.includes('TESTE AZUL') ? 'Já existe uma rota de teste hoje. Criar outra soma as duas; use “Apagar teste” para começar do zero.' : '';
+    $('#t-pessoa').replaceChildren(el('option', { value: '' }, 'O próprio “TESTE AZUL” (escolha esse nome no app)'), ...d.pessoas.filter((p) => p.ml !== 'TESTE AZUL').map((p) => el('option', { value: p.id }, p.nome)));
+    $('#d-teste').showModal();
+  });
+  $('#f-teste').addEventListener('submit', async (ev) => {
+    ev.preventDefault(); const b = $('#t-criar'); b.disabled = true; $('#t-erro').textContent = '';
+    const n = $('#t-texto').value.split('\n').filter((x) => x.trim()).length; $('#t-status').textContent = `Procurando ${n} endereço(s) no mapa… leva uns ${Math.ceil(n * 1.3)} segundos.`;
+    try {
+      const r = await api('/teste', { method: 'POST', body: { texto: $('#t-texto').value, pessoa: $('#t-pessoa').value || undefined } });
+      $('#t-status').textContent = `Rota criada com ${r.paradas} parada(s).${r.naoAchados.length ? ` Não achei no mapa: ${r.naoAchados.join(' | ')}` : ''}${r.avisoLigar ? ` (${r.avisoLigar})` : ''}`;
+    } catch (e) { $('#t-erro').textContent = e.message; $('#t-status').textContent = ''; } finally { b.disabled = false; }
+  });
+  $('#t-apagar').addEventListener('click', async () => {
+    if (!confirm('Apagar a rota de teste, as paradas e o entregador TESTE AZUL?')) return; $('#t-erro').textContent = '';
+    try { const r = await api('/teste', { method: 'DELETE' }); $('#t-status').textContent = r.rotas ? 'Rota de teste apagada.' : 'Não havia rota de teste.'; } catch (e) { $('#t-erro').textContent = e.message; }
+  });
   $('#abrir-ajustes').addEventListener('click', () => { if (!d) return; for (const [k, v] of Object.entries(d.config)) if (F.elements[k]) { if (F.elements[k].type === 'checkbox') F.elements[k].checked = v; else F.elements[k].value = v; } $('#base-nota').textContent = d.config.base ? 'A GoBox já está marcada no mapa. Ficar parado nela não gera alerta.' : 'Marque a GoBox no mapa para o sistema não alertar quando ele estiver na agência.'; $('#j-erro').textContent = ''; $('#d-ajustes').showModal(); });
   F.addEventListener('submit', async (ev) => { ev.preventDefault(); const b = { avisar: F.elements.avisar.checked }; for (const k of ['paradoMin', 'paradoEntregaMin', 'desvioM', 'semSinalMin', 'guardarDias']) b[k] = Number(F.elements[k].value); b.inicio = F.elements.inicio.value; b.fim = F.elements.fim.value; try { await api('/config', { method: 'PUT', body: b }); $('#d-ajustes').close(); } catch (e) { $('#j-erro').textContent = e.message; } });
   function marcar(v) { marcando = v; $('#marcar').hidden = !v; mapa.getContainer().style.cursor = v ? 'crosshair' : ''; }

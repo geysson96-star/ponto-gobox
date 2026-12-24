@@ -516,4 +516,66 @@ function relatorioSemanal(db, dataDir, agora = Date.now(), fetchFn = fetch) {
   return true;
 }
 
-module.exports = { motoristas, paradas, limparParadas, retornoMotoristas, pagar, desfazerPagamento, pagoAte, sincronizarPessoas, paraMotorista, editarDia, informarInsucessos, informado, motoristaDoNome, totalMes, edicao, relatorioSemanal, textoRelatorio, garantir, registrar, resumo, conferencia, avisoDiario, configMl, salvarConfigMl, ajustar };
+
+// ---------- Rota de teste (aba Monitoramento) ----------
+// Para testar o rastreio sem rota do Mercado Livre: o dono cola endereços (um por linha) e o servidor
+// acha cada um no mapa (OpenStreetMap) e cria uma rota igual às do ML, no nome do motorista TESTE AZUL.
+// "Apagar teste" tira a rota, os pacotes, as paradas e o entregador criado para ela.
+const MOTORISTA_TESTE = 'TESTE AZUL';
+const CIDADE_TESTE = { cidade: 'Tobias Barreto', estado: 'Sergipe' };
+const esperar = (ms) => new Promise((r) => { setTimeout(r, ms); });
+function linhaTeste(linha) {
+  const l = txt(linha, 200);
+  const coord = l.match(/^(-?\d{1,2}\.\d+)\s*[,;]\s*(-?\d{1,3}\.\d+)/);
+  if (coord) return { linha: l, lat: Number(coord[1]), lng: Number(coord[2]), bairro: txt(l.slice(coord[0].length).replace(/^[\s,;-]+/, ''), 60) };
+  // "Rua X, 123 - Bairro": o bairro vem depois do último " - ".
+  const partes = l.split(/\s+-\s+/);
+  const bairro = partes.length > 1 ? txt(partes.pop(), 60) : '';
+  const rua = partes.join(' - ').replace(/\b(s\/?n|sn)\b/ig, '').replace(/\b(cond|condominio|condomínio|bloco|ap|apto)\b.*$/i, '').replace(/[,\s]+$/, '').trim();
+  const expandida = rua.replace(/^R\.?\s+/i, 'Rua ').replace(/^Av\.?\s+/i, 'Avenida ').replace(/\bMons\.?\s+/i, 'Monsenhor ').replace(/\bDr\.?\s+/i, 'Doutor ').replace(/\bPe\.?\s+/i, 'Padre ');
+  return { linha: l, rua: expandida, bairro };
+}
+async function geocodificar(rua, bairro, fetchFn) {
+  const tentar = async (q) => {
+    const u = new URL('https://nominatim.openstreetmap.org/search');
+    for (const [k, v] of Object.entries({ ...q, city: CIDADE_TESTE.cidade, state: CIDADE_TESTE.estado, country: 'Brasil', format: 'json', limit: '1' })) u.searchParams.set(k, v);
+    const r = await fetchFn(u, { headers: { 'User-Agent': 'GoBox-painel/1.0 (goboxtobias.com.br)', 'Accept-Language': 'pt-BR' }, signal: AbortSignal.timeout(10_000) });
+    if (!r.ok) return null;
+    const j = await r.json(); const x = Array.isArray(j) && j[0];
+    return x ? { lat: Number(x.lat), lng: Number(x.lon) } : null;
+  };
+  const semNumero = rua.replace(/,?\s*\d+\s*$/, '').trim();
+  return (await tentar({ street: rua })) || (semNumero !== rua && (await tentar({ street: semNumero }))) || (bairro && (await tentar({ q: `${semNumero}, ${bairro}` }))) || null;
+}
+async function criarRotaTeste(db, b = {}, { fetchFn = fetch, agora = Date.now(), pausaMs = 1100 } = {}) {
+  garantir(db);
+  const linhas = String(b.texto || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean).slice(0, 60);
+  if (!linhas.length) throw Object.assign(new Error('Cole pelo menos um endereço (um por linha).'), { status: 400 });
+  const achados = []; const naoAchados = [];
+  for (const [i, linha] of linhas.entries()) {
+    const e = linhaTeste(linha);
+    if (e.lat === undefined) {
+      if (i) await esperar(pausaMs); // o OpenStreetMap pede no máximo 1 busca por segundo
+      let g = null; try { g = await geocodificar(e.rua, e.bairro, fetchFn); } catch { g = null; }
+      if (g) Object.assign(e, g);
+    }
+    if (Number.isFinite(e.lat) && Number.isFinite(e.lng)) achados.push(e); else naoAchados.push(e.linha);
+  }
+  if (!achados.length) throw Object.assign(new Error('Nenhum endereço foi encontrado no mapa. Confira os endereços ou use "latitude, longitude".'), { status: 400 });
+  const routeId = `9${agora}`;
+  const paradas = achados.map((e, i) => ({ id: `t${i + 1}`, seq: i + 1, lat: e.lat, lng: e.lng, bairro: e.bairro || '', unidades: [`${routeId}${String(i + 1).padStart(2, '0')}`] }));
+  registrar(db, { dia: entregas.hoje(agora), rotas: [{ routeId, driverName: MOTORISTA_TESTE, status: 'active',
+    unidades: paradas.map((p) => ({ id: p.unidades[0], status: 'pending' })), paradas }] }, agora);
+  return { motorista: MOTORISTA_TESTE, rota: routeId, paradas: achados.length, achados: achados.map(({ linha, lat, lng }) => ({ linha, lat, lng })), naoAchados };
+}
+function apagarRotaTeste(db) {
+  garantir(db);
+  const ids = db.prepare('SELECT route_id FROM ml_rotas WHERE motorista = ?').all(MOTORISTA_TESTE).map((r) => r.route_id);
+  for (const id of ids) for (const t of ['ml_paradas', 'ml_unidades', 'ml_rotas']) db.prepare(`DELETE FROM ${t} WHERE route_id = ?`).run(id);
+  for (const t of ['ml_edicoes', 'ml_informados', 'ml_ajustes', 'ml_pagamentos']) db.prepare(`DELETE FROM ${t} WHERE motorista = ?`).run(MOTORISTA_TESTE);
+  const lista = entregas.pessoas(db); const fica = lista.filter((p) => p.ml !== MOTORISTA_TESTE);
+  if (fica.length !== lista.length) db.prepare('INSERT INTO financeiro (chave, json) VALUES (?, ?) ON CONFLICT(chave) DO UPDATE SET json=excluded.json').run('entregas:pessoas', JSON.stringify(fica));
+  return { rotas: ids.length, entregadores: lista.length - fica.length };
+}
+
+module.exports = { MOTORISTA_TESTE, criarRotaTeste, apagarRotaTeste, linhaTeste, motoristas, paradas, limparParadas, retornoMotoristas, pagar, desfazerPagamento, pagoAte, sincronizarPessoas, paraMotorista, editarDia, informarInsucessos, informado, motoristaDoNome, totalMes, edicao, relatorioSemanal, textoRelatorio, garantir, registrar, resumo, conferencia, avisoDiario, configMl, salvarConfigMl, ajustar };
