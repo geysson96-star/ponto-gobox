@@ -121,7 +121,7 @@ test('rastreio: quem tem rota aparece sem app; pessoa nova pode fazer a rota de 
 test('rastreio: o nome de quem recebe chega ao app também para a tela antiga (campo bairro)', () => {
   const x = montar(); ml.registrar(x.db, { dia: DIA, rotas: [{ routeId: '10', driverId: '1', driverName: 'Ana Souza', status: 'active', unidades: [{ id: '1', status: 'pending' }], paradas: [{ id: 's0', seq: 1, lat: A[0], lng: A[1], bairro: 'Centro', nome: 'Maria', unidades: ['1'] }, { id: 's1', seq: 2, lat: B[0], lng: B[1], bairro: 'Bela Vista', unidades: ['1'] }] }] }, T0);
   x.manda({ t: 'quem', pessoa: x.ana.id }, { t: 'aceite', termo: 1 }, { t: 'iniciar' });
-  assert.deepEqual(x.r.estadoApp(x.id).ml.paradas.map((p) => [p.bairro, p.nome, p.local]), [['Maria', 'Maria', 'Centro'], ['Bela Vista', '', '']]); x.fim();
+  assert.deepEqual(x.r.estadoApp(x.id).ml.paradas.map((p) => [p.bairro, p.nome, p.local]), [['Maria · Centro', 'Maria', 'Centro'], ['Bela Vista', '', '']]); x.fim();
 });
 
 test('rastreio: ordem sempre da mais perto para a próxima mais perto, a partir de onde ele iniciou', () => {

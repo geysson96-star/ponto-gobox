@@ -348,14 +348,14 @@ function criar({ db, config = {}, avisar = require('./avisar').avisar, agora = D
   function paraApp({ seq, original, passou, chave, lat, lng, status, bairro, nome, pacotes }) {
     const doMl = original && original !== seq && !/:t\d+$/.test(chave) ? `nº ${original} no Mercado Livre` : ''; const foi = passou && status === 'pendente' ? `passou às ${horaLocal(passou)}` : '';
     const extra = [nome ? bairro : '', doMl, foi].filter(Boolean).join(' · ');
-    return { cod: codDe(chave), seq, lat, lng, status, bairro: nome || bairro || (extra ? `Parada ${seq}` : ''), nome: nome || (extra ? bairro || `Parada ${seq}` : ''), local: extra, pacotes };
+    return { cod: codDe(chave), seq, lat, lng, status, bairro: nome ? [nome, bairro].filter(Boolean).join(' · ') : bairro || (extra ? `Parada ${seq}` : ''), nome: nome || (extra ? bairro || `Parada ${seq}` : ''), local: extra, pacotes };
   }
   function estadoApp(id) {
     const a = aparelho(id); if (!a) return null;
     const c = cfg(); const q = quem(a); const p = q && pessoa(q); const r = rotaAberta(a); const ml = q ? rotaOrdenada(q, entregas.hoje(agora()), r) : null;
     return { t: 'estado', aparelho: a.nome, modo: a.modo, quem: p ? { id: p.id, nome: p.nome } : null, pessoas: a.modo === 'agencia' ? pessoas().map((x) => ({ id: x.id, nome: x.nome })) : [],
       aceito: aceitou(q), termo: { v: TERMO_VERSAO, texto: TERMO }, servico: Boolean(a.servico), horario: { inicio: c.inicio, fim: c.fim }, rota: r ? { inicio: r.inicio } : null,
-      // "bairro" leva o nome quando existe: a tela antiga do app só mostra esse campo. O lugar vai em "local".
+      // "bairro" leva nome e endereço juntos: a tela antiga do app só mostra esse campo. O lugar vai em "local".
       // Sem iniciar a rota, o app mostra só a quantidade: as paradas aparecem depois.
       ml: ml ? { total: ml.paradas.length, entregues: ml.entregues, falhas: ml.falhas, pendentes: ml.pendentes, lidoEm: ml.lidoEm, doMl: ml.paradas.some((p) => !/:t\d+$/.test(p.chave)), paradas: r ? ml.paradas.map(paraApp) : [] } : null,
       // Menu do app: a devolução (igual para todos) e, só no celular da própria pessoa, a semana dela.
