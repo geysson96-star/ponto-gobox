@@ -66,6 +66,8 @@ function preparar(db) {
   db.exec('CREATE TABLE IF NOT EXISTS rastreio_alertas (id INTEGER PRIMARY KEY, aparelho TEXT NOT NULL, pessoa TEXT NOT NULL, dia TEXT NOT NULL, tipo TEXT NOT NULL, texto TEXT NOT NULL, inicio INTEGER NOT NULL, fim INTEGER, lat REAL, lng REAL)');
   // Baixa que o entregador dá no app (Entregue / Não consegui). Não mexe na baixa nem no pagamento do Mercado Livre.
   db.exec('CREATE TABLE IF NOT EXISTS rastreio_baixas (chave TEXT PRIMARY KEY, dia TEXT NOT NULL, pessoa TEXT NOT NULL, status TEXT NOT NULL, em INTEGER NOT NULL)');
+  // Qual tela cada celular recebeu e se ela avisou que abriu.
+  db.exec('CREATE TABLE IF NOT EXISTS rastreio_telas (aparelho TEXT PRIMARY KEY, base TEXT NOT NULL, n INTEGER NOT NULL, em INTEGER NOT NULL, aberta INTEGER)');
   db.exec('CREATE TABLE IF NOT EXISTS rastreio_config (id INTEGER PRIMARY KEY CHECK (id = 1), json TEXT NOT NULL)');
 }
 
@@ -275,7 +277,7 @@ function criar({ db, config = {}, avisar = require('./avisar').avisar, agora = D
       } else if (it.t === 'aceite' && q && Number(it.termo) === TERMO_VERSAO) fazer('INSERT OR IGNORE INTO rastreio_aceites (pessoa, termo, aparelho, em) VALUES (?,?,?,?)', q, TERMO_VERSAO, a.id, new Date(em).toISOString());
       // O app manda a baixa pelo mesmo caminho do aceite, com um número maior: assim funciona sem reinstalar o app.
       else if (it.t === 'aceite' && q && Number(it.termo) >= BAIXA) darBaixa(q, Number(it.termo), em);
-      else if (it.t === 'aceite' && Number(it.termo) >= TELA) console.log(`[app] ${a.nome} abriu a tela ${Number(it.termo) - TELA}`);
+      else if (it.t === 'aceite' && Number(it.termo) >= TELA) telaAberta(a, Number(it.termo) - TELA);
       else if (it.t === 'servico' && a.modo === 'pessoal') {
         fazer('UPDATE rastreio_aparelhos SET servico = ? WHERE id = ?', it.ligado ? 1 : 0, a.id);
         if (!it.ligado) { if (rota) encerrar(a, rota, em, 'servico'); fecharAlertas(a, null, em); memoria.delete(a.id); }
@@ -315,10 +317,31 @@ function criar({ db, config = {}, avisar = require('./avisar').avisar, agora = D
 
   // ---------- estado para o app ----------
   const versoes = () => {
-    let tela = ''; try { tela = sha(fs.readFileSync(path.join(publico, 'app', 'tela.html'))).slice(0, 12); } catch { /* sem tela */ }
     let apk = null; try { apk = JSON.parse(fs.readFileSync(path.join(publico, 'app', 'versao.json'), 'utf8')); } catch { /* ainda sem apk */ }
-    return { tela, apk };
+    return { apk };
   };
+  // A tela nova que chega com o app em segundo plano pode ser recusada por ele (não abre a tempo), e ele não tenta
+  // a mesma de novo. Por isso cada tela leva um número; se o celular não avisar que abriu, em 3 min vai a mesma com outro número.
+  let base = ''; let html = ''; try { html = fs.readFileSync(path.join(publico, 'app', 'tela.html'), 'utf8'); base = sha(html).slice(0, 12); } catch { /* sem tela */ }
+  const REPETIR = 180_000; const feitas = new Map();
+  function telaN(n) {
+    if (!feitas.has(n)) { const num = parseInt(sha(base + n).slice(0, 12), 16) % 100_000_000; const corpo = html.replace('TELA = 0', `TELA = ${num}`); feitas.set(n, { num, corpo, hash: sha(corpo).slice(0, 12) }); }
+    return feitas.get(n);
+  }
+  function telaDe(id) {
+    if (!base) return ''; const t = agora(); let x = um('SELECT * FROM rastreio_telas WHERE aparelho = ?', id);
+    if (!x || x.base !== base) { fazer('INSERT INTO rastreio_telas (aparelho, base, n, em, aberta) VALUES (?,?,0,?,NULL) ON CONFLICT(aparelho) DO UPDATE SET base = excluded.base, n = 0, em = excluded.em, aberta = NULL', id, base, t); x = { n: 0 }; }
+    return telaN(x.n).hash;
+  }
+  function telaAberta(a, num) {
+    const x = um('SELECT * FROM rastreio_telas WHERE aparelho = ? AND base = ?', a.id, base); if (!x || telaN(x.n).num !== num || x.aberta) return;
+    fazer('UPDATE rastreio_telas SET aberta = ? WHERE aparelho = ?', agora(), a.id); console.log(`[app] ${a.nome} abriu a tela ${telaN(x.n).hash}`);
+  }
+  // Depois de cinco tentativas espaça para 15 min, para não gastar a internet do celular à toa.
+  function repetirTelas(ids = ligados.keys()) {
+    for (const id of ids) if (fazer('UPDATE rastreio_telas SET n = n + 1, em = ? WHERE aparelho = ? AND aberta IS NULL AND em < ? - CASE WHEN n < 5 THEN ? ELSE ? END', agora(), id, agora(), REPETIR, REPETIR * 5).changes) mandarEstado(id);
+  }
+  const telaPorHash = (h) => { for (const x of feitas.values()) if (x.hash === h) return x.corpo; for (const { n } of todos('SELECT DISTINCT n FROM rastreio_telas')) if (telaN(n).hash === h) return telaN(n).corpo; return null; };
   const vers = versoes(); // o servidor reinicia a cada publicação
   const devolver = () => { try { const x = require('./autodevolucao').config(db); return x.ativo ? `/devolver/${x.token}` : null; } catch { return null; } };
   // "original" é o número que o Mercado Livre deu à parada (o que pode estar anotado no pacote).
@@ -338,7 +361,7 @@ function criar({ db, config = {}, avisar = require('./avisar').avisar, agora = D
       // Menu do app: a devolução (igual para todos) e, só no celular da própria pessoa, a semana dela.
       paginas: { devolver: devolver(), semana: a.modo === 'pessoal' && p && p.ativo && p.token ? `/rota/${p.token}` : null },
       // Endereço atual do site: se mudar (domínio próprio), o app passa a usar o novo sozinho.
-      servidor: String(process.env.SITE_FIXO || '').replace(/\/$/, '') || null, versoes: vers, dia: entregas.hoje(agora()), agora: agora() };
+      servidor: String(process.env.SITE_FIXO || '').replace(/\/$/, '') || null, versoes: { ...vers, tela: telaDe(id) }, dia: entregas.hoje(agora()), agora: agora() };
   }
 
   // ---------- painel ----------
@@ -414,11 +437,11 @@ function criar({ db, config = {}, avisar = require('./avisar').avisar, agora = D
     if (c === '/api/rastreio/ws') upgradeApp(req, socket, head); else if (c === '/admin/rastreio-ws') upgradePainel(req, socket, head); else return false;
     return true;
   }
-  const relogios = [setInterval(() => { try { vigiar(); } catch (e) { console.error('[rastreio] vigia', e.message); } }, 30_000),
+  const relogios = [setInterval(() => { try { vigiar(); repetirTelas(); } catch (e) { console.error('[rastreio] vigia', e.message); } }, 30_000),
     setInterval(() => { for (const ws of [...ligados.values(), ...paineis]) { if (!ws.vivo) { ws.terminate(); continue; } ws.vivo = false; ws.ping(); } }, 45_000)];
   for (const r of relogios) r.unref();
   function parar() { relogios.forEach(clearInterval); clearTimeout(painelT); wss.clients.forEach((w) => w.terminate()); }
 
-  return { cfg, salvarCfg, criarPessoa, definirRota, criarAparelho, outroCodigo, excluirAparelho, parear, receber, vigiar, estadoApp, estadoPainel, trajeto, upgrade, avisarTodos, parar };
+  return { cfg, salvarCfg, criarPessoa, definirRota, criarAparelho, outroCodigo, excluirAparelho, parear, receber, vigiar, repetirTelas, telaPorHash, estadoApp, estadoPainel, trajeto, upgrade, avisarTodos, parar };
 }
 module.exports = { criar, ordenar, novasVisitas, anotarVisita, metros, distanciaDaRota, noHorario, TERMO_VERSAO };

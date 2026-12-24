@@ -65,7 +65,7 @@ label.ck{display:flex;gap:12px;align-items:center;font-size:17px}label.ck input{
 
   // ---------- baixa das entregas ----------
   // Vale na hora na tela, mesmo sem internet; sai daqui quando a GoBox confirma.
-  var marcas = {}, ultima = null, escolhida = null, avisouTela = false, TELA = 3;
+  var marcas = {}, ultima = null, escolhida = null, avisouTela = false, TELA = 0;
   function refazer() { ultimo = ''; desenhar(JSON.parse(G.estado())); }
   function marcar(p, s) { marcas[p.cod] = s; ultima = s === 'pendente' ? null : { cod: p.cod, nome: p.nome || p.bairro, s: s, lat: p.lat, lng: p.lng }; escolhida = s === 'pendente' ? p.cod : null; acao({ t: 'aceite', termo: 1000000000 + p.cod * 10 + (s === 'entregue' ? 1 : s === 'falhou' ? 2 : 0) }); refazer(); window.scrollTo(0, 0); }
   function comMarcas(ml) {

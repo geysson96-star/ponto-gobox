@@ -143,3 +143,14 @@ test('rastreio: ordem sempre da mais perto para a próxima mais perto, a partir 
   assert.deepEqual(x.r.trajeto(DIA, x.ana.id).ml.paradas.map((p) => p.nome), ordem());
   x.fim();
 });
+
+test('rastreio: a tela nova vai de novo, com outro número, até o celular avisar que abriu', () => {
+  const x = montar(); const crypto = require('node:crypto'); const tela = () => x.r.estadoApp(x.id).versoes.tela;
+  const num = () => Number(/TELA = (\d+)/.exec(x.r.telaPorHash(tela()))[1]); const abriu = (n) => x.manda({ t: 'aceite', termo: 900_000_000 + n });
+  const t1 = tela(); const corpo = x.r.telaPorHash(t1); assert.ok(crypto.createHash('sha256').update(corpo).digest('hex').startsWith(t1), 'o app confere o arquivo pelo código');
+  assert.equal(tela(), t1); x.rel.t += 2 * MIN; x.r.repetirTelas([x.id]); assert.equal(tela(), t1, 'ainda no prazo');
+  const velho = num(); x.rel.t += 2 * MIN; x.r.repetirTelas([x.id]); const t2 = tela(); assert.notEqual(t2, t1); assert.ok(x.r.telaPorHash(t2));
+  abriu(velho); x.rel.t += 4 * MIN; x.r.repetirTelas([x.id]); const t3 = tela(); assert.notEqual(t3, t2, 'aviso de tela antiga não vale');
+  abriu(num()); x.rel.t += 60 * MIN; x.r.repetirTelas([x.id]); assert.equal(tela(), t3, 'abriu: não manda mais'); assert.equal(x.r.telaPorHash('nada'), null);
+  x.fim();
+});

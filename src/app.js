@@ -107,7 +107,7 @@ function createApp({ config, db }) {
   });
 
   // Registra quando o app baixa a tela nova (para saber se a atualização chegou ao celular).
-  app.get('/app/tela.html', (req, res, next) => { const ua = String(req.headers['user-agent'] || ''); if (/^GoBoxEntregador\/\d+$/.test(ua)) console.log(`[app] ${ua} baixou a tela ${String(req.query.v || '').replace(/\W/g, '').slice(0, 12)}`); next(); });
+  app.get('/app/tela.html', (req, res, next) => { const ua = String(req.headers['user-agent'] || ''); if (/^GoBoxEntregador\/\d+$/.test(ua)) console.log(`[app] ${ua} baixou a tela ${String(req.query.v || '').replace(/\W/g, '').slice(0, 12)}`); const t = app.locals.rastreio.telaPorHash(String(req.query.v || '')); if (t) return res.set('Cache-Control', 'no-store').type('html').send(t); next(); });
 
   // Monitoramento: só com a sessão do painel; o mapa vem do OpenStreetMap (que exige saber de qual site veio o pedido).
   app.use('/admin/monitoramento', (req, res, next) => {
