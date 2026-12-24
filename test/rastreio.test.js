@@ -154,3 +154,11 @@ test('rastreio: a tela nova vai de novo, com outro número, até o celular avisa
   abriu(num()); x.rel.t += 60 * MIN; x.r.repetirTelas([x.id]); assert.equal(tela(), t3, 'abriu: não manda mais'); assert.equal(x.r.telaPorHash('nada'), null);
   x.fim();
 });
+
+test('rastreio: app que já vem com a tela atual não baixa outra', () => {
+  const x = montar(); const fs = require('node:fs'); const crypto = require('node:crypto'); const v = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../public/app/versao.json')));
+  const sha = (f, n) => crypto.createHash('sha256').update(fs.readFileSync(path.resolve(__dirname, '../public/app', f))).digest('hex').slice(0, n);
+  assert.equal(v.sha256, sha('GoBox-Entregador.apk', 64)); const e = () => x.r.estadoApp(x.id).versoes; assert.equal(e().apk.v, v.v); assert.notEqual(e().tela, sha('tela.html', 12));
+  if (v.tela === sha('tela.html', 12)) { x.db.prepare('UPDATE rastreio_aparelhos SET versao = ? WHERE id = ?').run(v.v, x.id); assert.equal(e().tela, v.tela); x.rel.t += 60 * MIN; x.r.repetirTelas([x.id]); assert.equal(e().tela, v.tela); }
+  x.fim();
+});

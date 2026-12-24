@@ -277,6 +277,7 @@ function criar({ db, config = {}, avisar = require('./avisar').avisar, agora = D
       } else if (it.t === 'aceite' && q && Number(it.termo) === TERMO_VERSAO) fazer('INSERT OR IGNORE INTO rastreio_aceites (pessoa, termo, aparelho, em) VALUES (?,?,?,?)', q, TERMO_VERSAO, a.id, new Date(em).toISOString());
       // O app manda a baixa pelo mesmo caminho do aceite, com um número maior: assim funciona sem reinstalar o app.
       else if (it.t === 'aceite' && q && Number(it.termo) >= BAIXA) darBaixa(q, Number(it.termo), em);
+      else if (it.t === 'diag') console.log(`[app] ${a.nome}: ${String(it.texto || '').replace(/[^\p{L}\p{N} .,;:()_'-]/gu, ' ').slice(0, 300)}`);
       else if (it.t === 'aceite' && Number(it.termo) >= TELA) telaAberta(a, Number(it.termo) - TELA);
       else if (it.t === 'servico' && a.modo === 'pessoal') {
         fazer('UPDATE rastreio_aparelhos SET servico = ? WHERE id = ?', it.ligado ? 1 : 0, a.id);
@@ -328,18 +329,22 @@ function criar({ db, config = {}, avisar = require('./avisar').avisar, agora = D
     if (!feitas.has(n)) { const num = parseInt(sha(base + n).slice(0, 12), 16) % 100_000_000; const corpo = html.replace('TELA = 0', `TELA = ${num}`); feitas.set(n, { num, corpo, hash: sha(corpo).slice(0, 12) }); }
     return feitas.get(n);
   }
+  // O app instalado já vem com esta tela? Então não há o que trocar.
+  const vemNoApp = (id) => { const a = aparelho(id); return Boolean(a && vers.apk && vers.apk.tela === base && a.versao === vers.apk.v); };
   function telaDe(id) {
-    if (!base) return ''; const t = agora(); let x = um('SELECT * FROM rastreio_telas WHERE aparelho = ?', id);
+    if (!base) return ''; if (vemNoApp(id)) return base; const t = agora(); let x = um('SELECT * FROM rastreio_telas WHERE aparelho = ?', id);
     if (!x || x.base !== base) { fazer('INSERT INTO rastreio_telas (aparelho, base, n, em, aberta) VALUES (?,?,0,?,NULL) ON CONFLICT(aparelho) DO UPDATE SET base = excluded.base, n = 0, em = excluded.em, aberta = NULL', id, base, t); x = { n: 0 }; }
     return telaN(x.n).hash;
   }
+  const telaRegistrar = (id) => fazer('INSERT INTO rastreio_telas (aparelho, base, n, em, aberta) VALUES (?,?,0,?,?) ON CONFLICT(aparelho) DO UPDATE SET base = excluded.base, em = excluded.em, aberta = excluded.aberta', id, base, agora(), agora());
   function telaAberta(a, num) {
+    if (!num && vemNoApp(a.id)) { telaRegistrar(a.id); console.log(`[app] ${a.nome} abriu a tela que vem no app ${a.versao}`); return; }
     const x = um('SELECT * FROM rastreio_telas WHERE aparelho = ? AND base = ?', a.id, base); if (!x || telaN(x.n).num !== num || x.aberta) return;
     fazer('UPDATE rastreio_telas SET aberta = ? WHERE aparelho = ?', agora(), a.id); console.log(`[app] ${a.nome} abriu a tela ${telaN(x.n).hash}`);
   }
   // Depois de cinco tentativas espaça para 15 min, para não gastar a internet do celular à toa.
   function repetirTelas(ids = ligados.keys()) {
-    for (const id of ids) if (fazer('UPDATE rastreio_telas SET n = n + 1, em = ? WHERE aparelho = ? AND aberta IS NULL AND em < ? - CASE WHEN n < 5 THEN ? ELSE ? END', agora(), id, agora(), REPETIR, REPETIR * 5).changes) mandarEstado(id);
+    for (const id of ids) if (!vemNoApp(id) && fazer('UPDATE rastreio_telas SET n = n + 1, em = ? WHERE aparelho = ? AND aberta IS NULL AND em < ? - CASE WHEN n < 5 THEN ? ELSE ? END', agora(), id, agora(), REPETIR, REPETIR * 5).changes) mandarEstado(id);
   }
   const telaPorHash = (h) => { for (const x of feitas.values()) if (x.hash === h) return x.corpo; for (const { n } of todos('SELECT DISTINCT n FROM rastreio_telas')) if (telaN(n).hash === h) return telaN(n).corpo; return null; };
   const vers = versoes(); // o servidor reinicia a cada publicação
