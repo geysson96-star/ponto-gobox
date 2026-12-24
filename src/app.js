@@ -570,6 +570,7 @@ function createApp({ config, db }) {
   admin.get('/me', (req, res) => res.json({ autenticado: auth.isAuthenticated(db, req) }));
 
   const requireAdmin = auth.requireAdmin(db);
+  const roboNumeros = require('./robo-numeros');
 
   // ---------- Ponto (aba do painel) ----------
   // Entrega o acesso do Ponto GoBox só para quem já entrou no painel, para a aba
@@ -631,10 +632,7 @@ function createApp({ config, db }) {
     try { s.lojasShopee = { configurado: app.locals.lojasShopee.configurado(), lojas: app.locals.lojasShopee.lojas() }; } catch { s.lojasShopee = null; }
     try { const r = require('./achadinhos').resumo(db); s.achadinhos = { ativo: r.config.ativo, hoje: r.postadosHoje, fila: Object.values(r.porLoja).reduce((t, l) => t + l.novas, 0), falhou: r.ultimos.length > 0 && !r.ultimos[0].ok }; } catch { s.achadinhos = null; }
     try { s.pedidosPendentes = require('./pedidos').listar(config.DATA_DIR).filter((p) => p.status === 'pendente' || p.status === 'fazendo').length; } catch { s.pedidosPendentes = 0; }
-    try {
-      const st = JSON.parse(require('fs').readFileSync(require('path').join(config.DATA_DIR, 'robo-whatsapp-status.json'), 'utf8'));
-      s.whatsapp = { conectado: !!st.conectado, em: st.em, precisaQr: !!st.precisaQr };
-    } catch { s.whatsapp = null; }
+    s.whatsapp = roboNumeros.situacao(config.DATA_DIR);
     res.json(s);
   });
 
@@ -642,14 +640,34 @@ function createApp({ config, db }) {
 
   // Manual do dono (só logado) e QR para reconectar o WhatsApp do robô.
   app.get('/admin/manual', (req, res) => { res.set('Cache-Control', 'no-store'); if (!auth.isAuthenticated(db, req)) return res.redirect('/admin/servidor.html'); return res.sendFile(path.join(__dirname, 'manual-dono.html')); });
-  admin.get('/whatsapp-qr', requireAdmin, async (req, res) => {
-    res.set('Cache-Control', 'no-store'); const fs = require('node:fs');
-    let conectado = false; try { conectado = Boolean(JSON.parse(fs.readFileSync(path.join(config.DATA_DIR, 'robo-whatsapp-status.json'), 'utf8')).conectado); } catch { /* sem robô */ }
-    if (conectado) return res.json({ conectado: true });
+  // Números do WhatsApp do robô: o do servidor e o pessoal, QR de cada um e quem faz o quê.
+  admin.get('/whatsapp', requireAdmin, async (req, res) => {
+    res.set('Cache-Control', 'no-store'); const fs = require('node:fs'); const dir = config.DATA_DIR;
+    const d = roboNumeros.painel(dir);
+    if (req.query.qr === 'servidor' && d.numeroServidor && !d.servidor.conectado) roboNumeros.pedirQr(dir);
+    for (const n of roboNumeros.NUMEROS) {
+      if (d[n].conectado || (n === 'pessoal' && !d.pessoal.ativo)) continue;
+      try { const a = path.join(dir, roboNumeros.PASTAS[n].qr); if (Date.now() - fs.statSync(a).mtimeMs < 90_000) d[n].svg = await require('qrcode').toString(fs.readFileSync(a, 'utf8'), { type: 'svg', margin: 2 }); } catch { /* sem QR agora */ }
+    }
+    res.json(d);
+  });
+  const pedirRobo = async (caminho, corpo) => {
+    let r; try { r = await fetch(`http://127.0.0.1:${Number(process.env.ROBO_PORTA || 3901)}${caminho}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.EXTENSAO_CHAVE || ''}` }, body: JSON.stringify(corpo), signal: AbortSignal.timeout(60_000) }); } catch { throw Object.assign(new Error('O robô não respondeu. Toque em Religar o robô e tente de novo.'), { status: 502 }); }
+    const d = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(d.erro || 'O robô não conseguiu.'), { status: 409 });
+    return d;
+  };
+  admin.post('/whatsapp', requireAdmin, async (req, res) => {
+    const { acao, funcao, numero } = req.body || {}; const dir = config.DATA_DIR;
     try {
-      const a = path.join(config.DATA_DIR, 'robo-whatsapp-qr.txt'); if (Date.now() - fs.statSync(a).mtimeMs > 90_000) return res.json({ conectado: false });
-      return res.json({ conectado: false, svg: await require('qrcode').toString(fs.readFileSync(a, 'utf8'), { type: 'svg', margin: 2 }) });
-    } catch { return res.json({ conectado: false }); }
+      if (acao === 'passar') await pedirRobo('/numeros/passar', { funcao: String(funcao || '') });
+      else if (acao === 'voltar') roboNumeros.salvar(dir, { funcoes: { [String(funcao || '')]: 'pessoal' } });
+      else if (acao === 'sem-dividir') roboNumeros.salvar(dir, { aquecer: false });
+      else if (acao === 'recarreguei') roboNumeros.salvar(dir, { recarga: true });
+      else if (acao === 'numero') roboNumeros.salvar(dir, { numeroServidor: numero });
+      else if (acao === 'tirar-pessoal') await pedirRobo('/numeros/tirar-pessoal', {});
+      else return res.status(400).json({ erro: 'Pedido desconhecido.' });
+      return res.json(roboNumeros.painel(dir));
+    } catch (e) { return res.status(e.status || 500).json({ erro: e.message }); }
   });
 
   // Central do servidor: botões prontos, registros e navegador ao vivo.

@@ -60,11 +60,27 @@ chmod +x "$HOME/atualizar.sh"
 echo "== 6/6 Ligar tudo sozinho quando o celular reiniciar =="
 mkdir -p "$HOME/.termux/boot"
 cat > "$HOME/.termux/boot/start.sh" << 'EOS'
-#!/data/data/com.termux/files/usr/bin/sh
-termux-wake-lock
-sshd
-crond
-pm2 resurrect
+#!/data/data/com.termux/files/usr/bin/bash
+# O Termux:Boot abre este script sem o ambiente do Termux: sem o PATH e o termux-exec, o pm2 não é
+# achado e nada liga. O script se reabre uma vez com o ambiente certo.
+export HOME="${HOME:-/data/data/com.termux/files/home}"
+if [ -z "$GOBOX_BOOT" ]; then
+  export GOBOX_BOOT=1 PATH="/data/data/com.termux/files/usr/bin:$PATH" PREFIX=/data/data/com.termux/files/usr \
+    LD_PRELOAD=/data/data/com.termux/files/usr/lib/libtermux-exec-ld-preload.so TMPDIR=/data/data/com.termux/files/usr/tmp PM2_HOME="$HOME/.pm2"
+  exec /data/data/com.termux/files/usr/bin/bash "$0" "$@"
+fi
+L="$HOME/boot.log"
+echo "$(date '+%d/%m %H:%M:%S') boot: início" >> "$L"
+timeout 20 termux-wake-lock
+pgrep -x sshd >/dev/null || sshd
+pgrep -x crond >/dev/null || crond
+noar() { pm2 jlist 2>/dev/null | grep -o '"status":"online"' | wc -l; }
+for i in 1 2 3 4 5 6; do
+  [ "$(noar)" -gt 3 ] && break
+  pm2 resurrect >> "$L" 2>&1
+  sleep 20
+done
+echo "$(date '+%d/%m %H:%M:%S') boot: fim, $(noar) serviços no ar" >> "$L"
 EOS
 chmod +x "$HOME/.termux/boot/start.sh"
 sshd 2>/dev/null || true; crond 2>/dev/null || true

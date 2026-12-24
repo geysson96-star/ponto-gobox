@@ -7,30 +7,31 @@
 //    Fica quieto numa conversa quando alguém da GoBox responde à mão (60 min) ou quando
 //    o cliente pede uma pessoa (12 h). Nunca responde em grupos.
 //
-// Conecta pelo WhatsApp Web: na primeira vez mostra um QR Code (pm2 logs robo).
+// Usa até dois números ao mesmo tempo (src/robo-numeros.js): o do chip do servidor e o pessoal do dono.
+// Cada função sai pelo número escolhido no painel; se ele cair ou não estiver no grupo, o outro assume.
+// Conecta pelo WhatsApp Web: o QR Code aparece no painel (/admin/whatsapp.html).
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import makeWASocket, { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, Browsers, ALL_WA_PATCH_NAMES } from 'baileys';
-import qrcode from 'qrcode-terminal';
 import pino from 'pino';
 
 const require = createRequire(import.meta.url);
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const config = require('../src/config'); // carrega o .env do site
+const nums = require('../src/robo-numeros');
 const SITE = `http://127.0.0.1:${config.PORT}`;
 const CHAVE = process.env.EXTENSAO_CHAVE || '';
-const SESSAO = path.join(config.DATA_DIR, 'robo-whatsapp-sessao');
 const ESTADO_ARQ = path.join(config.DATA_DIR, 'robo-whatsapp.json');
-// Contatos salvos na agenda do WhatsApp: o atendimento NUNCA responde quem está aqui.
-const CONTATOS_ARQ = path.join(config.DATA_DIR, 'robo-whatsapp-contatos.json');
-const MIN_CONTATOS = 20; // abaixo disso a agenda não carregou: o atendimento fica calado
+const MIN_CONTATOS = 20; // no número pessoal, abaixo disso a agenda não carregou: o atendimento fica calado
 const GRUPOS = {
   delivery: process.env.ROBO_GRUPO_DELIVERY || 'Delivery - GoBox',
   nex: process.env.ROBO_GRUPO_NEX || 'Gobox_Entregadores'
 };
+const EQUIPE = process.env.ROBO_GRUPO_EQUIPE || 'GoBox_Colaboradores';
+const ACHADINHOS = '120363431704608762@g.us';
 const ATENDER = !['0', 'false', 'nao', 'não'].includes(String(process.env.ROBO_ATENDER || '1').toLowerCase());
 const SILENCIO_HUMANO_MS = 60 * 60_000;
 const SILENCIO_PEDIU_PESSOA_MS = 12 * 3600_000;
@@ -39,18 +40,6 @@ const JUNTAR_MS = 7000; // espera o cliente terminar de digitar várias mensagen
 const log = (...a) => console.log(new Date().toLocaleTimeString('pt-BR', { timeZone: 'America/Bahia' }), ...a);
 let estado = { conversas: {} };
 try { estado = { conversas: {}, ...JSON.parse(fs.readFileSync(ESTADO_ARQ, 'utf8')) }; } catch { /* primeira vez */ }
-let contatos = new Set();
-try { contatos = new Set(JSON.parse(fs.readFileSync(CONTATOS_ARQ, 'utf8'))); } catch { /* ainda não carregou */ }
-let gravarContatosT = null;
-function guardarContatos(lista) {
-  let novos = 0;
-  for (const c of lista || []) {
-    if (!c || !c.name) continue; // só quem tem nome salvo na agenda
-    for (const j of [c.id, c.lid, c.phoneNumber, c.jid]) if (j && !contatos.has(j)) { contatos.add(j); novos += 1; }
-  }
-  if (novos) { clearTimeout(gravarContatosT); gravarContatosT = setTimeout(() => { fs.writeFile(CONTATOS_ARQ, JSON.stringify([...contatos]), () => {}); log(`[contatos] agenda: ${contatos.size} números/ids salvos`); }, 3000); }
-}
-const ehContato = (...ids) => ids.some((j) => j && contatos.has(j));
 let gravarT = null;
 function gravar() { clearTimeout(gravarT); gravarT = setTimeout(() => fs.writeFile(ESTADO_ARQ, JSON.stringify(estado), () => {}), 2000); }
 function conversa(jid) {
@@ -75,45 +64,79 @@ async function avisarCelular(titulo, texto) {
   } catch { /* sem aviso */ }
 }
 
-let sock = null;
-let conectado = false;
-// Situação da conexão, lida pelo site (tela Deck): conectado ou não, desde quando.
-const STATUS_ARQ = path.join(config.DATA_DIR, 'robo-whatsapp-status.json');
-// QR para conectar o WhatsApp, mostrado no painel (/admin/whatsapp.html). Vale segundos e some ao conectar.
-const QR_ARQ = path.join(config.DATA_DIR, 'robo-whatsapp-qr.txt');
-function gravarQr(qr) { try { if (qr) fs.writeFileSync(QR_ARQ, qr, { mode: 0o600 }); else fs.rmSync(QR_ARQ, { force: true }); } catch { /* sem disco */ } }
-let avisouQr = 0;
-function gravarStatus(extra) { try { fs.writeFileSync(STATUS_ARQ, JSON.stringify({ conectado, em: new Date().toISOString(), contatos: contatos.size, ...extra })); } catch { /* sem disco */ } }
-let gruposCache = { em: 0, porNome: new Map() };
-async function jidDoGrupo(nome) {
-  if (Date.now() - gruposCache.em > 10 * 60_000 || !gruposCache.porNome.size) {
-    const g = await sock.groupFetchAllParticipating();
-    gruposCache = { em: Date.now(), porNome: new Map(Object.values(g).map((x) => [String(x.subject || '').trim().toLowerCase(), x.id])) };
+// ---------- os números ----------
+const naPasta = (nome) => path.join(config.DATA_DIR, nome);
+function criarNumero(id) {
+  const arq = nums.PASTAS[id];
+  const n = { id, arq, sock: null, conectado: false, rodando: false, state: null, contatos: new Set(), grupos: { em: 0, porNome: new Map() }, avisouQr: 0, gravarT: null };
+  // Contatos salvos na agenda do WhatsApp: o atendimento NUNCA responde quem está aqui.
+  try { n.contatos = new Set(JSON.parse(fs.readFileSync(naPasta(arq.contatos), 'utf8'))); } catch { /* ainda não carregou */ }
+  return n;
+}
+const numeros = { pessoal: criarNumero('pessoal'), servidor: criarNumero('servidor') };
+const cfg = () => nums.ler(config.DATA_DIR);
+const nome = (n) => (n.id === 'servidor' ? 'número do servidor' : 'número pessoal');
+const temSessao = (n) => { try { return Boolean(JSON.parse(fs.readFileSync(path.join(naPasta(n.arq.sessao), 'creds.json'), 'utf8')).me); } catch { return false; } };
+const meuId = (n) => (n.sock && n.sock.user) || {};
+const algumConectado = () => Object.values(numeros).some((n) => n.conectado);
+
+function guardarContatos(n, lista) {
+  let novos = 0;
+  for (const c of lista || []) {
+    if (!c || !c.name) continue; // só quem tem nome salvo na agenda
+    for (const j of [c.id, c.lid, c.phoneNumber, c.jid]) if (j && !n.contatos.has(j)) { n.contatos.add(j); novos += 1; }
+  }
+  if (novos) { clearTimeout(n.gravarT); n.gravarT = setTimeout(() => { fs.writeFile(naPasta(n.arq.contatos), JSON.stringify([...n.contatos]), () => {}); log(`[contatos] agenda do ${nome(n)}: ${n.contatos.size} números/ids salvos`); }, 3000); }
+}
+// Situação da conexão e QR, lidos pelo site (Deck e tela Conectar o WhatsApp).
+function gravarQr(n, qr) { try { if (qr) fs.writeFileSync(naPasta(n.arq.qr), qr, { mode: 0o600 }); else fs.rmSync(naPasta(n.arq.qr), { force: true }); } catch { /* sem disco */ } }
+function gravarStatus(n, extra) { try { fs.writeFileSync(naPasta(n.arq.status), JSON.stringify({ conectado: n.conectado, em: new Date().toISOString(), contatos: n.contatos.size, final: nums.soDigitos(meuId(n).id).slice(-4) || null, ...extra })); } catch { /* sem disco */ } }
+async function jidDoGrupo(n, qual) {
+  if (/@g\.us$/.test(qual)) return qual;
+  if (Date.now() - n.grupos.em > 10 * 60_000 || !n.grupos.porNome.size) {
+    const g = await n.sock.groupFetchAllParticipating();
+    n.grupos = { em: Date.now(), porNome: new Map(Object.values(g).map((x) => [String(x.subject || '').trim().toLowerCase(), x.id])) };
   }
   const limpar = (t) => String(t).toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
-  const alvo = limpar(nome);
-  const exato = gruposCache.porNome.get(String(nome).trim().toLowerCase());
+  const alvo = limpar(qual);
+  const exato = n.grupos.porNome.get(String(qual).trim().toLowerCase());
   if (exato) return exato;
-  for (const [n, id] of gruposCache.porNome) if (limpar(n) === alvo) return id; // ignora emoji, espaço, acento
+  for (const [t, id] of n.grupos.porNome) if (limpar(t) === alvo) return id; // ignora emoji, espaço, acento
   return null;
+}
+const ehPessoa = (p, alvo) => [p.id, p.lid, p.phoneNumber, p.jid].some((j) => j && (j === alvo.jid || j === alvo.lid || (!String(j).endsWith('@lid') && nums.mesmoNumero(j, alvo.jid))));
+const euNoGrupo = (n, m) => { const u = meuId(n); return m.participants.find((x) => ehPessoa(x, { jid: u.id, lid: u.lid && u.lid.replace(/:\d+@/, '@') })); };
+// Escolhe o número que vai mandar no grupo: o da função, ou o outro se este não puder postar lá.
+async function paraGrupo(funcao, qual, opcoes) {
+  let motivo = 'WhatsApp desconectado';
+  for (const id of nums.ordem(cfg(), funcao, opcoes)) {
+    const n = numeros[id]; if (!n.conectado) continue;
+    try {
+      const jid = await jidDoGrupo(n, qual); if (!jid) { motivo = `Grupo "${qual}" não encontrado neste WhatsApp.`; continue; }
+      const m = await n.sock.groupMetadata(jid); const eu = euNoGrupo(n, m);
+      if (!eu) { motivo = `O ${nome(n)} não está no grupo "${m.subject}".`; continue; }
+      if (m.announce && !eu.admin) { motivo = `O ${nome(n)} não é administrador do grupo "${m.subject}".`; continue; }
+      return { n, jid };
+    } catch (e) { motivo = e.message; }
+  }
+  throw new Error(motivo);
 }
 
 // ---------- 1) avisos das sacas ----------
 let enviandoSacas = false;
 async function cicloSacas() {
-  if (!conectado || enviandoSacas) return;
+  if (!algumConectado() || enviandoSacas) return;
   enviandoSacas = true;
   try {
     for (let i = 0; i < 5; i += 1) {
       const a = await site('/api/sacas/proximo');
       if (!a) break;
-      const nome = GRUPOS[a.grupo] || GRUPOS.delivery;
+      const grupo = GRUPOS[a.grupo] || GRUPOS.delivery;
       try {
-        const jid = await jidDoGrupo(nome);
-        if (!jid) throw new Error(`Grupo "${nome}" não encontrado neste WhatsApp.`);
-        await sock.sendMessage(jid, { text: a.texto });
+        const { n, jid } = await paraGrupo('sacas', grupo);
+        await n.sock.sendMessage(jid, { text: a.texto });
         await site(`/api/sacas/avisos/${encodeURIComponent(a.id)}/resultado`, { ok: true });
-        log(`[sacas] aviso ${a.grupoRotulo || a.grupo} enviado para "${nome}"`);
+        log(`[sacas] aviso ${a.grupoRotulo || a.grupo} enviado para "${grupo}" pelo ${nome(n)}`);
       } catch (e) {
         await site(`/api/sacas/avisos/${encodeURIComponent(a.id)}/resultado`, { ok: false, erro: e.message }).catch(() => {});
         log('[sacas] falhou:', e.message);
@@ -125,16 +148,19 @@ async function cicloSacas() {
 }
 
 // ---------- 2) atendimento ----------
-const pendentes = new Map(); // jid -> { textos, timer, nome }
+const pendentes = new Map(); // número e jid -> { textos, timer, nome }
+// A conversa do número pessoal continua com a chave antiga (só o jid).
+const chaveConversa = (n, jid) => (n.id === 'pessoal' ? jid : `${n.id}:${jid}`);
 const enviadasPeloRobo = new Set(); // para não confundir a resposta do robô com alguém da GoBox digitando
 function textoDa(m) {
   const x = m.message || {};
   return x.conversation || (x.extendedTextMessage && x.extendedTextMessage.text) || (x.imageMessage && x.imageMessage.caption) || '';
 }
-async function responder(jid) {
-  const p = pendentes.get(jid); pendentes.delete(jid);
+async function responder(n, jid) {
+  const ch = chaveConversa(n, jid); const sock = n.sock;
+  const p = pendentes.get(ch); pendentes.delete(ch);
   if (!p || !p.textos.length) return;
-  const c = conversa(jid);
+  const c = conversa(ch);
   const mensagem = p.textos.join('\n');
   if (Date.now() < c.humanoAte) { c.historico.push({ de: 'cliente', texto: mensagem }); gravar(); return; }
   try {
@@ -154,152 +180,185 @@ async function responder(jid) {
   finally { sock.sendPresenceUpdate('paused', jid).catch(() => {}); }
 }
 
-async function iniciar() {
+async function iniciar(n) {
+  n.rodando = true;
+  const SESSAO = naPasta(n.arq.sessao);
   fs.mkdirSync(SESSAO, { recursive: true });
   const { state, saveCreds } = await useMultiFileAuthState(SESSAO);
   let version;
   try { ({ version } = await fetchLatestBaileysVersion()); } catch { /* usa a padrão */ }
-  sock = makeWASocket({ auth: state, version, logger: pino({ level: 'silent' }), browser: Browsers.ubuntu('GoBox Robô'), markOnlineOnConnect: false, syncFullHistory: false });
+  const sock = makeWASocket({ auth: state, version, logger: pino({ level: 'silent' }), browser: Browsers.ubuntu('GoBox Robô'), markOnlineOnConnect: false, syncFullHistory: false });
+  n.sock = sock; n.state = state;
   sock.ev.on('creds.update', saveCreds);
   sock.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
     if (qr) {
-      gravarStatus({ precisaQr: true }); gravarQr(qr);
-      log('Precisa do QR: painel > Servidor > Conectar o WhatsApp (ou leia aqui: WhatsApp da GoBox > Aparelhos conectados > Conectar aparelho)');
-      qrcode.generate(qr, { small: true });
-      // O QR muda a cada poucos segundos: um aviso a cada 6 horas basta.
-      if (Date.now() - avisouQr > 6 * 3600_000) { avisouQr = Date.now(); avisarCelular('Robô do WhatsApp', 'Precisa conectar de novo. Abra o painel › Servidor › Conectar o WhatsApp e leia o QR com o WhatsApp da GoBox.'); }
+      gravarStatus(n, { precisaQr: true }); gravarQr(n, qr);
+      // O QR muda a cada poucos segundos: um aviso a cada 6 horas basta. O do servidor só é gerado com a tela aberta.
+      if (n.id === 'pessoal' && Date.now() - n.avisouQr > 6 * 3600_000) { n.avisouQr = Date.now(); log('Precisa do QR: painel > Servidor > Conectar o WhatsApp'); avisarCelular('Robô do WhatsApp', 'Precisa conectar de novo. Abra o painel › Servidor › Conectar o WhatsApp e leia o QR.'); }
     }
-    if (connection === 'open') {
-      conectado = true; gravarQr(null); avisouQr = 0; log('Conectado ao WhatsApp.'); gruposCache.em = 0; gravarStatus();
-      setTimeout(async () => { try { const g = await sock.groupMetadata('120363431704608762@g.us'); log(`[achadinhos] grupo encontrado: "${g.subject}" (${g.participants.length} participantes)`); } catch (e) { log('[achadinhos] grupo dos Achadinhos NÃO encontrado neste WhatsApp:', e.message); } }, 8000);
-      // Confere se está no grupo dos colaboradores.
-      setTimeout(async () => { try { const jid = await jidDoGrupo(process.env.ROBO_GRUPO_EQUIPE || 'GoBox_Colaboradores'); log(jid ? '[equipe] grupo dos colaboradores encontrado' : '[equipe] grupo dos colaboradores NÃO encontrado neste WhatsApp'); } catch (e) { log('[equipe] não consegui listar os grupos:', e.message); } }, 12000);
-      if (contatos.size < MIN_CONTATOS) {
-        // A agenda só vem inteira no primeiro pareamento: pede de novo, do zero.
-        setTimeout(async () => {
-          try {
-            await state.keys.set({ 'app-state-sync-version': Object.fromEntries(ALL_WA_PATCH_NAMES.map((n) => [n, null])) });
-            await sock.resyncAppState(ALL_WA_PATCH_NAMES, true);
-            log(`[contatos] agenda recarregada: ${contatos.size} números/ids`);
-          } catch (e) { log('[contatos] não consegui recarregar a agenda:', e.message); }
-        }, 5000);
-      } else log(`[contatos] agenda: ${contatos.size} números/ids salvos`);
-      // Confere os grupos dos avisos (sem mandar nada).
-      setTimeout(async () => {
-        for (const [tipo, nome] of Object.entries(GRUPOS)) {
-          try { log(`[grupos] ${tipo}: "${nome}" ${await jidDoGrupo(nome) ? 'encontrado' : 'NÃO encontrado neste WhatsApp'}`); }
-          catch (e) { log('[grupos] erro ao listar:', e.message); }
-        }
-        try { log(`[grupos] ${gruposCache.porNome.size} grupos neste WhatsApp`); } catch { /* sem lista */ }
-      }, 3000);
-    }
+    if (connection === 'open') aoConectar(n).catch((e) => log(`[${nome(n)}]`, e.message));
     if (connection === 'close') {
-      conectado = false; gravarStatus();
+      n.conectado = false;
       const cod = lastDisconnect && lastDisconnect.error && lastDisconnect.error.output ? lastDisconnect.error.output.statusCode : 0;
+      if (n.recusado) { fs.rmSync(SESSAO, { recursive: true, force: true }); gravarQr(n, null); gravarStatus(n, { final: null, ...n.recusado }); n.recusado = null; n.rodando = false; return; }
+      gravarStatus(n);
+      if (n.id === 'pessoal' && !cfg().pessoalAtivo) { fs.rmSync(SESSAO, { recursive: true, force: true }); gravarQr(n, null); n.rodando = false; log('O número pessoal saiu do robô.'); return; }
       if (cod === DisconnectReason.loggedOut) {
-        log('O WhatsApp desconectou este aparelho. Apagando a sessão; vai pedir QR de novo.');
+        log(`O WhatsApp desconectou o ${nome(n)}. Apagando a sessão; vai pedir QR de novo.`);
         fs.rmSync(SESSAO, { recursive: true, force: true });
-        avisarCelular('Robô do WhatsApp desconectado', 'O aparelho foi desconectado. Abra o painel › Servidor › Conectar o WhatsApp e leia o QR com o WhatsApp da GoBox.');
-      } else log('Conexão caiu (código', cod, '). Reconectando…');
-      setTimeout(iniciar, 5000);
+        avisarCelular('Robô do WhatsApp desconectado', `O ${nome(n)} foi desconectado. Abra o painel › Servidor › Conectar o WhatsApp e leia o QR.`);
+      } else log(`Conexão do ${nome(n)} caiu (código`, cod, '). Reconectando…');
+      // Sem sessão, o número do servidor só volta a pedir o QR quando a tela for aberta de novo.
+      if (n.id === 'servidor' && !temSessao(n) && !nums.qrPedido(config.DATA_DIR)) { gravarQr(n, null); n.rodando = false; return; }
+      setTimeout(() => iniciar(n).catch((e) => { n.rodando = false; log(`[${nome(n)}] não consegui iniciar:`, e.message); }), 5000);
     }
   });
-  sock.ev.on('contacts.upsert', guardarContatos);
-  sock.ev.on('contacts.update', guardarContatos);
-  sock.ev.on('messaging-history.set', ({ contacts: cs }) => guardarContatos(cs));
-  sock.ev.on('messages.upsert', ({ messages, type }) => {
-    if (type !== 'notify') return;
-    for (const m of messages) {
-      const jid = m.key.remoteJid || '';
-      if (!jid.endsWith('@s.whatsapp.net') && !jid.endsWith('@lid')) continue; // só conversas privadas
-      if (m.key.fromMe && enviadasPeloRobo.has(m.key.id)) continue;
-      if (m.key.fromMe) { conversa(jid).humanoAte = Math.max(conversa(jid).humanoAte, Date.now() + SILENCIO_HUMANO_MS); gravar(); continue; }
-      if (!ATENDER) continue;
-      if (contatos.size < MIN_CONTATOS) continue; // agenda não carregada: não arrisca responder conhecidos
-      if (ehContato(jid, m.key.remoteJidAlt, m.key.senderPn, m.key.participantAlt)) continue; // contato salvo: é pessoal
-      const t = textoDa(m).trim();
-      if (!t) continue;
-      const p = pendentes.get(jid) || { textos: [], nome: m.pushName || '' };
-      p.textos.push(t); clearTimeout(p.timer);
-      p.timer = setTimeout(() => responder(jid), JUNTAR_MS);
-      pendentes.set(jid, p);
-    }
-  });
+  sock.ev.on('contacts.upsert', (l) => guardarContatos(n, l));
+  sock.ev.on('contacts.update', (l) => guardarContatos(n, l));
+  sock.ev.on('messaging-history.set', ({ contacts: cs }) => guardarContatos(n, cs));
+  sock.ev.on('messages.upsert', ({ messages, type }) => { if (type === 'notify') for (const m of messages) aoReceber(n, m); });
 }
+
+async function aoConectar(n) {
+  // Leram o QR com outro WhatsApp (o iPhone, por exemplo): desfaz, para não trocar o número sem querer.
+  if (n.id === 'servidor' && !nums.mesmoNumero(meuId(n).id, cfg().numeroServidor)) {
+    const final = nums.soDigitos(meuId(n).id).slice(-4);
+    n.recusado = { erro: 'outro-numero', outro: final };
+    log(`[número do servidor] o QR foi lido por outro WhatsApp (final ${final}). Desfazendo.`);
+    try { await n.sock.logout(); } catch { n.sock.end(new Error('outro número')); }
+    return;
+  }
+  if (n.id === 'servidor' && !estado.servidorEstreou) { estado.servidorEstreou = true; estado.vezAchadinhos = 0; gravar(); } // a próxima oferta já sai por ele
+  n.conectado = true; gravarQr(n, null); n.avisouQr = 0; n.grupos.em = 0; gravarStatus(n);
+  log(`Conectado ao WhatsApp: ${nome(n)}, final ${nums.soDigitos(meuId(n).id).slice(-4)}.`);
+  if (n.id === 'pessoal' && n.contatos.size < MIN_CONTATOS) {
+    // A agenda só vem inteira no primeiro pareamento: pede de novo, do zero.
+    setTimeout(async () => {
+      try {
+        await n.state.keys.set({ 'app-state-sync-version': Object.fromEntries(ALL_WA_PATCH_NAMES.map((x) => [x, null])) });
+        await n.sock.resyncAppState(ALL_WA_PATCH_NAMES, true);
+        log(`[contatos] agenda recarregada: ${n.contatos.size} números/ids`);
+      } catch (e) { log('[contatos] não consegui recarregar a agenda:', e.message); }
+    }, 5000);
+  } else log(`[contatos] agenda do ${nome(n)}: ${n.contatos.size} números/ids salvos`);
+  // Confere por qual número cada grupo vai sair (sem mandar nada).
+  setTimeout(async () => {
+    for (const [funcao, qual] of [['achadinhos', ACHADINHOS], ['sacas', GRUPOS.delivery], ['sacas', GRUPOS.nex], ['equipe', EQUIPE]]) {
+      try { const r = await paraGrupo(funcao, qual); log(`[grupos] ${funcao}: "${qual}" sai pelo ${nome(r.n)}`); }
+      catch (e) { log(`[grupos] ${funcao}:`, e.message); }
+    }
+  }, 6000);
+}
+
+function aoReceber(n, m) {
+  const jid = m.key.remoteJid || '';
+  if (!jid.endsWith('@s.whatsapp.net') && !jid.endsWith('@lid')) return; // só conversas privadas
+  if (m.key.fromMe && enviadasPeloRobo.has(m.key.id)) return;
+  const ch = chaveConversa(n, jid);
+  if (m.key.fromMe) { conversa(ch).humanoAte = Math.max(conversa(ch).humanoAte, Date.now() + SILENCIO_HUMANO_MS); gravar(); return; }
+  if (!ATENDER || cfg().funcoes.atendimento !== n.id) return;
+  if (n.id === 'pessoal' && n.contatos.size < MIN_CONTATOS) return; // agenda não carregada: não arrisca responder conhecidos
+  if ([jid, m.key.remoteJidAlt, m.key.senderPn, m.key.participantAlt].some((j) => j && n.contatos.has(j))) return; // contato salvo: é pessoal
+  const t = textoDa(m).trim();
+  if (!t) return;
+  const p = pendentes.get(ch) || { textos: [], nome: m.pushName || '' };
+  p.textos.push(t); clearTimeout(p.timer);
+  p.timer = setTimeout(() => responder(n, jid), JUNTAR_MS);
+  pendentes.set(ch, p);
+}
+
+// Um erro solto do WhatsApp num número não pode derrubar o outro.
+process.on('unhandledRejection', (e) => log('[erro]', (e && e.message) || e));
 
 if (!CHAVE) { console.error('Falta EXTENSAO_CHAVE no .env do site.'); process.exit(1); }
 
 // ---------- comandos do próprio site (só de dentro do celular, com a chave do site) ----------
-const soDigitos = (x) => String(x || '').split(/[:@]/)[0].replace(/\D/g, '');
-// O WhatsApp guarda muitos números do Brasil sem o 9 da frente: compara o DDD e os 8 últimos.
-const mesmoNumero = (a, b) => { const n = (x) => { const d = soDigitos(x).replace(/^55(?=\d{10,11}$)/, ''); return d.length >= 10 ? d.slice(0, 2) + d.slice(-8) : ''; }; return !!n(a) && n(a) === n(b); };
-const ehPessoa = (p, alvo) => [p.id, p.lid, p.phoneNumber, p.jid].some((j) => j && (j === alvo.jid || j === alvo.lid || (!String(j).endsWith('@lid') && mesmoNumero(j, alvo.jid))));
-
-// Coloca um número num grupo em que este WhatsApp é administrador e, se pedido, o torna administrador.
-async function colocarNoGrupo({ grupo, numero, administrador }) {
-  const [achado] = (await sock.onWhatsApp(soDigitos(numero))) || [];
-  if (!achado || !achado.exists) throw new Error('Esse número ainda não tem WhatsApp.');
-  const alvo = { jid: achado.jid, lid: achado.lid };
-  const jid = /@g\.us$/.test(grupo) ? grupo : await jidDoGrupo(GRUPOS[grupo] || grupo);
-  if (!jid) throw new Error(`Grupo "${grupo}" não encontrado neste WhatsApp.`);
-  const olhar = async () => { const m = await sock.groupMetadata(jid); return { m, p: m.participants.find((x) => ehPessoa(x, alvo)) }; };
-  let { m, p } = await olhar();
-  const eu = m.participants.find((x) => ehPessoa(x, { jid: sock.user.id, lid: sock.user.lid && sock.user.lid.replace(/:\d+@/, '@') }));
-  if (!eu || !eu.admin) throw new Error(`O WhatsApp do robô não é administrador do grupo "${m.subject}".`);
-  const passos = [];
+// O número pessoal põe o do servidor num grupo e, quando precisa, o torna administrador.
+async function colocarNoGrupo(grupo, administrador) {
+  const dono = numeros.pessoal; const novo = numeros.servidor;
+  if (!novo.conectado) throw new Error('Conecte primeiro o número do servidor.');
+  if (!dono.conectado) throw new Error('O número pessoal está desconectado: é ele que coloca o novo nos grupos.');
+  const u = meuId(novo); const alvo = { jid: `${nums.soDigitos(u.id)}@s.whatsapp.net`, lid: u.lid && u.lid.replace(/:\d+@/, '@') };
+  const jid = await jidDoGrupo(dono, grupo);
+  if (!jid) throw new Error(`Grupo "${grupo}" não encontrado no número pessoal.`);
+  const olhar = async () => { const m = await dono.sock.groupMetadata(jid); return { m, p: m.participants.find((x) => ehPessoa(x, alvo)) }; };
+  const espera = () => new Promise((ok) => setTimeout(ok, 3000));
+  let { m, p } = await olhar(); const passos = [];
   if (!p) {
-    const [r] = await sock.groupParticipantsUpdate(jid, [alvo.jid], 'add');
-    if (r && r.status !== '200' && r.status !== '409') throw new Error(r.status === '403' ? 'A privacidade desse número não deixa ser colocado em grupo: entre pelo link de convite.' : `O WhatsApp recusou (código ${r.status}).`);
-    passos.push('entrou'); await new Promise((ok) => setTimeout(ok, 3000)); ({ m, p } = await olhar());
-    if (!p) throw new Error('O WhatsApp aceitou, mas o número ainda não aparece no grupo.');
+    const [r] = await dono.sock.groupParticipantsUpdate(jid, [alvo.jid], 'add');
+    if (r && r.status === '403') await novo.sock.groupAcceptInvite(await dono.sock.groupInviteCode(jid)); // a privacidade não deixa pôr direto: entra pelo convite
+    else if (r && r.status !== '200' && r.status !== '409') throw new Error(`O WhatsApp recusou (código ${r.status}).`);
+    passos.push('entrou'); await espera(); ({ m, p } = await olhar());
+    if (!p) throw new Error(`O número do servidor ainda não aparece em "${m.subject}".`);
   }
-  if (administrador && !p.admin) {
-    await sock.groupParticipantsUpdate(jid, [p.id], 'promote');
-    passos.push('virou administrador'); await new Promise((ok) => setTimeout(ok, 3000)); ({ m, p } = await olhar());
+  if ((administrador || m.announce) && !p.admin) {
+    await dono.sock.groupParticipantsUpdate(jid, [p.id], 'promote');
+    passos.push('virou administrador'); await espera(); ({ m, p } = await olhar());
+    if (!p.admin) throw new Error(`Não consegui tornar o número do servidor administrador de "${m.subject}".`);
   }
+  novo.grupos.em = 0;
   log(`[numeros] "${m.subject}": ${passos.join(' e ') || 'já estava certo'}`);
-  return { grupo: m.subject, noGrupo: !!p, administrador: !!(p && p.admin), passos, soAdministradorPosta: !!m.announce, administradores: m.participants.filter((x) => x.admin).length };
+  return { grupo: m.subject, administrador: Boolean(p.admin), passos };
+}
+async function passarFuncao(funcao) {
+  const grupos = { achadinhos: [[ACHADINHOS, true]], sacas: [[GRUPOS.delivery, false], [GRUPOS.nex, false]], equipe: [[EQUIPE, false]], atendimento: [] }[funcao];
+  if (!grupos) throw new Error('Função desconhecida.');
+  if (!numeros.servidor.conectado) throw new Error('Conecte primeiro o número do servidor.');
+  const feitos = []; for (const [g, adm] of grupos) feitos.push(await colocarNoGrupo(g, adm));
+  nums.salvar(config.DATA_DIR, { funcoes: { [funcao]: 'servidor' } });
+  log(`[numeros] ${funcao} agora sai pelo número do servidor`);
+  return { ok: true, grupos: feitos };
+}
+async function tirarPessoal() {
+  if (!nums.painel(config.DATA_DIR).podeTirarPessoal || !numeros.servidor.conectado) throw new Error('Antes, passe todas as funções para o número do servidor.');
+  nums.salvar(config.DATA_DIR, { pessoalAtivo: false });
+  if (numeros.pessoal.sock) { try { await numeros.pessoal.sock.logout(); } catch { /* já estava fora */ } }
+  return { ok: true };
 }
 
-// POST /enviar {"grupo":"delivery"|"nex"|"<nome do grupo>","texto":"..."} · POST /grupo {"grupo","numero","administrador"}
+// POST /enviar {"grupo":"delivery"|"nex"|"<nome do grupo>","texto":"..."} · /numeros/passar {"funcao"} · /numeros/tirar-pessoal
+const ROTAS = {
+  '/enviar': async ({ grupo, texto }) => {
+    if (!String(texto || '').trim()) throw new Error('Texto vazio.');
+    const qual = GRUPOS[grupo] || grupo; const { n, jid } = await paraGrupo(qual === EQUIPE ? 'equipe' : 'sacas', qual);
+    await n.sock.sendMessage(jid, { text: String(texto).slice(0, 2000) });
+    log(`[manual] mensagem enviada para "${qual}" pelo ${nome(n)}`);
+    return { ok: true, grupo: qual, numero: n.id };
+  },
+  '/numeros/passar': ({ funcao }) => passarFuncao(funcao),
+  '/numeros/tirar-pessoal': () => tirarPessoal()
+};
 http.createServer((req, res) => {
   const responder = (st, obj) => { res.writeHead(st, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
-  if (req.method !== 'POST' || !['/enviar', '/grupo'].includes(req.url) || req.headers.authorization !== `Bearer ${CHAVE}`) return responder(404, { erro: 'não encontrado' });
+  if (req.method !== 'POST' || !Object.hasOwn(ROTAS, req.url) || req.headers.authorization !== `Bearer ${CHAVE}`) return responder(404, { erro: 'não encontrado' });
   let b = '';
   req.on('data', (c) => { b += c; if (b.length > 5000) req.destroy(); });
   req.on('end', async () => {
     try {
-      const corpo = JSON.parse(b || '{}');
-      if (!conectado) return responder(503, { erro: 'WhatsApp desconectado' });
-      if (req.url === '/grupo') return responder(200, await colocarNoGrupo(corpo));
-      const { grupo, texto } = corpo;
-      const nome = GRUPOS[grupo] || grupo;
-      const jid = await jidDoGrupo(nome);
-      if (!jid || !String(texto || '').trim()) return responder(400, { erro: `grupo "${nome}" não encontrado ou texto vazio` });
-      await sock.sendMessage(jid, { text: String(texto).slice(0, 2000) });
-      log(`[manual] mensagem enviada para "${nome}"`);
-      responder(200, { ok: true, grupo: nome });
+      if (!algumConectado()) return responder(503, { erro: 'WhatsApp desconectado' });
+      responder(200, await ROTAS[req.url](JSON.parse(b || '{}')));
     } catch (e) { responder(500, { erro: e.message }); }
   });
 }).listen(Number(process.env.ROBO_PORTA || 3901), '127.0.0.1');
 // ---------- 3) Achadinhos do Dia: posta a oferta que o site mandar, no grupo pelo endereço (jid) ----------
 let enviandoAch = false;
 async function cicloAchadinhos() {
-  if (!conectado || enviandoAch) return;
+  if (!algumConectado() || enviandoAch) return;
   enviandoAch = true;
   let a = null;
   try {
     a = await site('/api/achadinhos/proximo');
     if (!a) return;
-    try { await sock.groupMetadata(a.grupo); } catch { throw new Error('Este WhatsApp não está no grupo dos Achadinhos.'); }
+    const { n, jid } = await paraGrupo('achadinhos', a.grupo, { vez: estado.vezAchadinhos || 0 });
     let enviado = false;
     if (a.imagem) {
-      try { await sock.sendMessage(a.grupo, { image: { url: a.imagem }, caption: a.texto }); enviado = true; }
+      try { await n.sock.sendMessage(jid, { image: { url: a.imagem }, caption: a.texto }); enviado = true; }
       catch (e) { log('[achadinhos] imagem falhou, vai só o texto:', e.message); }
     }
-    if (!enviado) await sock.sendMessage(a.grupo, { text: a.texto });
+    if (!enviado) await n.sock.sendMessage(jid, { text: a.texto });
     await site('/api/achadinhos/resultado', { chave: a.chave, ok: true });
-    log(`[achadinhos] oferta postada (${a.loja})`);
+    estado.vezAchadinhos = ((estado.vezAchadinhos || 0) + 1) % 3; gravar();
+    log(`[achadinhos] oferta postada (${a.loja}) pelo ${nome(n)}`);
   } catch (e) {
     log('[achadinhos] falhou:', e.message);
     if (a) await site('/api/achadinhos/resultado', { chave: a.chave, ok: false, erro: e.message }).catch(() => {});
@@ -309,20 +368,19 @@ async function cicloAchadinhos() {
 // ---------- 4) resumo diário para o grupo dos colaboradores (aba Sacas do painel) ----------
 let enviandoEquipe = false;
 async function cicloEquipe() {
-  if (!conectado || enviandoEquipe) return;
+  if (!algumConectado() || enviandoEquipe) return;
   enviandoEquipe = true;
   let a = null;
   try {
     a = await site('/api/aviso-equipe/proximo');
     if (!a) return;
-    const jid = await jidDoGrupo(a.grupo);
-    if (!jid) throw new Error(`Grupo "${a.grupo}" não encontrado neste WhatsApp.`);
+    const { n, jid } = await paraGrupo('equipe', a.grupo);
     for (const texto of a.mensagens || []) {
-      await sock.sendMessage(jid, { text: texto });
+      await n.sock.sendMessage(jid, { text: texto });
       await new Promise((r) => setTimeout(r, 3000));
     }
     await site('/api/aviso-equipe/resultado', { id: a.id, ok: true });
-    log(`[equipe] resumo do dia enviado para "${a.grupo}"`);
+    log(`[equipe] resumo do dia enviado para "${a.grupo}" pelo ${nome(n)}`);
   } catch (e) {
     log('[equipe] falhou:', e.message);
     if (a) {
@@ -332,7 +390,23 @@ async function cicloEquipe() {
   } finally { enviandoEquipe = false; }
 }
 
-iniciar();
+// Liga cada número: o pessoal enquanto estiver em uso; o do servidor quando já tem sessão ou a tela do QR está aberta.
+function ligarNumeros() {
+  const c = cfg();
+  for (const n of Object.values(numeros)) {
+    if (n.rodando) continue;
+    if (n.id === 'pessoal' ? !c.pessoalAtivo : !c.numeroServidor || !(temSessao(n) || nums.qrPedido(config.DATA_DIR))) continue;
+    iniciar(n).catch((e) => { n.rodando = false; log(`[${nome(n)}] não consegui iniciar:`, e.message); });
+  }
+}
+ligarNumeros();
+setInterval(ligarNumeros, 3000);
+// O chip é pré-pago: sem recarga a linha é cancelada e o número se perde. Avisa uma vez por semana.
+setInterval(() => {
+  if (!nums.recargaVencendo(cfg()) || Date.now() - (estado.avisouRecarga || 0) < 7 * 86400_000) return;
+  estado.avisouRecarga = Date.now(); gravar();
+  avisarCelular('Recarregue o chip do servidor', 'Faz mais de 75 dias da última recarga. Sem recarga em 90 dias a Claro cancela a linha e o número do robô se perde. Depois de recarregar, toque em "Recarreguei hoje" em Conectar o WhatsApp.');
+}, 3600_000);
 setInterval(cicloSacas, 15_000);
 setInterval(cicloEquipe, 60_000);
 setInterval(cicloAchadinhos, 60_000);

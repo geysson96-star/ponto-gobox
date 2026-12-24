@@ -1,0 +1,15 @@
+[hidden] { display: none !important; }
+.zap-msg { min-height: 24px; margin: 0; color: #5A6275; } .zap-msg:empty { display: none; } .zap-msg.erro { color: #B3140A; font-weight: 500; }
+.zap-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .zap-topo h2 { margin: 0; }
+.zap-estado { font-size: 14px; font-weight: 500; color: #5A6275; white-space: nowrap; } .zap-estado::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; background: #9AA2B5; }
+.zap-estado.ok { color: #14663A; } .zap-estado.ok::before { background: #1F9D55; } .zap-estado.erro { color: #B3140A; } .zap-estado.erro::before { background: #FF1F06; }
+.zap-num { margin: 6px 0 0; font-size: 22px; font-weight: 600; color: #14192B; font-variant-numeric: tabular-nums; }
+.nota .zap-bt { display: block; margin-top: 10px; }
+.nota { margin: 8px 0 0; font-size: 14px; color: #5A6275; } #sv-passos { margin-top: 14px; } #sv-espera { text-align: center; }
+.zap-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } .zap-linha input { flex: 1 1 180px; min-height: 48px; } #sv-form label { display: block; margin: 12px 0 6px; font-size: 14px; font-weight: 500; }
+.zap-chip { justify-content: space-between; margin-top: 14px; padding-top: 12px; border-top: 1px solid #EDF0F6; font-size: 14px; color: #5A6275; }
+.zap-fn { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 12px 0; border-top: 1px solid #EDF0F6; } .zap-fn:first-child { border-top: 0; }
+.zap-fn > div { flex: 1 1 200px; min-width: 0; } .zap-fn b { display: block; font-weight: 500; } .zap-fn small { font-size: 14px; color: #5A6275; } .zap-fn small.sv { color: #14663A; }
+.zap-bt { min-height: 44px; padding: 0 16px; border: 1px solid #C9D0E0; border-radius: 12px; background: #fff; color: #001866; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.zap-bt:hover { background: #F4F6FB; } .zap-bt:disabled { opacity: .55; cursor: default; } .zap-bt.cheio { background: #001866; border-color: #001866; color: #fff; } .zap-bt.perigo { margin-top: 14px; border-color: #F2B8B2; color: #B3140A; }
+@media (max-width: 480px) { .zap-fn .zap-bt { flex: 1 1 100%; } }
