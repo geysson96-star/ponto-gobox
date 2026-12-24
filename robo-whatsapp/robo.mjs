@@ -355,6 +355,8 @@ const ROTAS = {
   },
   '/numeros/passar': ({ funcao }) => passarFuncao(funcao),
   '/numeros/ver': () => verNumeros(),
+  // Link de convite do grupo dos Achadinhos (só administrador consegue pegar).
+  '/achadinhos/convite': async () => { const { n } = await paraGrupo('achadinhos', ACHADINHOS); return { link: `https://chat.whatsapp.com/${await n.sock.groupInviteCode(ACHADINHOS)}` }; },
   '/numeros/deixar-administrador': () => pessoalDeixaAdministrador(),
   '/numeros/tirar-pessoal': () => tirarPessoal()
 };
