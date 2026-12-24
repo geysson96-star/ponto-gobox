@@ -117,3 +117,9 @@ test('rastreio: quem tem rota aparece sem app; pessoa nova pode fazer a rota de 
   assert.equal(entregas.pessoas(x.db).find((p) => p.id === caio.id).ml, null); assert.ok(ml.resumo(x.db, DIA, T0).motoristas.some((m) => m.motorista === 'Bruno Lima'));
   x.r.definirRota(caio.id, null); assert.deepEqual(x.r.estadoPainel().semApp.map((q) => q.quem.nome), ['Bruno Lima']); x.fim();
 });
+
+test('rastreio: o nome de quem recebe chega ao app também para a tela antiga (campo bairro)', () => {
+  const x = montar(); ml.registrar(x.db, { dia: DIA, rotas: [{ routeId: '10', driverId: '1', driverName: 'Ana Souza', status: 'active', unidades: [{ id: '1', status: 'pending' }], paradas: [{ id: 's0', seq: 1, lat: A[0], lng: A[1], bairro: 'Centro', nome: 'Maria', unidades: ['1'] }, { id: 's1', seq: 2, lat: B[0], lng: B[1], bairro: 'Bela Vista', unidades: ['1'] }] }] }, T0);
+  x.manda({ t: 'quem', pessoa: x.ana.id }, { t: 'aceite', termo: 1 }, { t: 'iniciar' });
+  assert.deepEqual(x.r.estadoApp(x.id).ml.paradas.map((p) => [p.bairro, p.nome, p.local]), [['Maria', 'Maria', 'Centro'], ['Bela Vista', '', '']]); x.fim();
+});

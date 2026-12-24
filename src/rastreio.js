@@ -253,8 +253,9 @@ function criar({ db, config = {}, avisar = require('./avisar').avisar, agora = D
     const c = cfg(); const q = quem(a); const p = q && pessoa(q); const r = rotaAberta(a); const ml = q ? rotaMl(q, entregas.hoje(agora())) : null;
     return { t: 'estado', aparelho: a.nome, modo: a.modo, quem: p ? { id: p.id, nome: p.nome } : null, pessoas: a.modo === 'agencia' ? pessoas().map((x) => ({ id: x.id, nome: x.nome })) : [],
       aceito: aceitou(q), termo: { v: TERMO_VERSAO, texto: TERMO }, servico: Boolean(a.servico), horario: { inicio: c.inicio, fim: c.fim }, rota: r ? { inicio: r.inicio } : null,
+      // "bairro" leva o nome quando existe: a tela antiga do app só mostra esse campo. O lugar vai em "local".
       // Sem iniciar a rota, o app mostra só a quantidade: as paradas aparecem depois.
-      ml: ml ? { total: ml.paradas.length, entregues: ml.entregues, falhas: ml.falhas, pendentes: ml.pendentes, lidoEm: ml.lidoEm, paradas: r ? ml.paradas.map(({ seq, lat, lng, status, bairro, nome, pacotes }) => ({ seq, lat, lng, status, bairro, nome, pacotes })) : [] } : null,
+      ml: ml ? { total: ml.paradas.length, entregues: ml.entregues, falhas: ml.falhas, pendentes: ml.pendentes, lidoEm: ml.lidoEm, paradas: r ? ml.paradas.map(({ seq, lat, lng, status, bairro, nome, pacotes }) => ({ seq, lat, lng, status, bairro: nome || bairro, nome, local: nome ? bairro : '', pacotes })) : [] } : null,
       // Menu do app: a devolução (igual para todos) e, só no celular da própria pessoa, a semana dela.
       paginas: { devolver: devolver(), semana: a.modo === 'pessoal' && p && p.ativo && p.token ? `/rota/${p.token}` : null },
       // Endereço atual do site: se mudar (domínio próprio), o app passa a usar o novo sozinho.
