@@ -28,9 +28,9 @@
     for (const f of d.funcoes) {
       const no = f.numero === 'servidor'; const l = document.createElement('div'); l.className = 'zap-fn';
       const t = document.createElement('div'); const b = document.createElement('b'); b.textContent = f.nome; const s = document.createElement('small');
-      s.textContent = !no ? 'Seu número' : sv.conectado ? (f.id === 'achadinhos' && d.aquecendoAte ? 'Número do servidor e o seu, dividindo' : 'Número do servidor') : ps.ativo && f.id !== 'atendimento' ? 'Número do servidor, assim que conectar. Até lá, o seu' : 'Número do servidor';
+      s.textContent = !no ? 'Seu número' : sv.conectado ? (f.id === 'achadinhos' && d.aquecendoAte ? 'Número do servidor e o seu, dividindo' : 'Número do servidor') : ps.ativo && f.id !== 'atendimento' && !(f.id === 'achadinhos' && d.achadinhosSoServidor) ? 'Número do servidor, assim que conectar. Até lá, o seu' : 'Número do servidor';
       s.className = no && sv.conectado ? 'sv' : ''; t.append(b, s); l.append(t);
-      if (!no || ps.ativo) {
+      if (!no || (ps.ativo && !(f.id === 'achadinhos' && d.achadinhosSoServidor))) {
         const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'zap-bt' + (no ? '' : ' cheio'); bt.textContent = no ? 'Voltar para o meu' : 'Passar para o servidor';
         bt.disabled = !no && !sv.conectado; bt.setAttribute('aria-label', `${bt.textContent}: ${f.nome}`);
         bt.addEventListener('click', () => fazer({ acao: no ? 'voltar' : 'passar', funcao: f.id }, no ? 'Voltou para o seu número.' : 'Pronto, passou para o número do servidor.')); l.append(bt);
@@ -41,6 +41,9 @@
     if (d.aquecendoAte) {
       n.append(`Até ${data(d.aquecendoAte)}, o número do servidor posta 1 de cada 3 ofertas e o seu posta as outras. Número novo que já começa mandando muita propaganda é bloqueado mais fácil. `);
       const b = document.createElement('button'); b.type = 'button'; b.className = 'zap-bt'; b.textContent = 'Usar só o do servidor já'; b.addEventListener('click', () => { if (confirm('O risco de o WhatsApp bloquear o número novo aumenta. Usar só ele mesmo assim?')) fazer({ acao: 'sem-dividir' }, 'Agora só o número do servidor posta.'); }); n.append(b);
+    } else if (d.devagarAte) {
+      n.append(`Até ${data(d.devagarAte)}, as ofertas saem três vezes mais espaçadas: só o número do servidor posta, e número novo que manda muita propaganda é bloqueado mais fácil. `);
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'zap-bt'; b.textContent = 'Voltar ao ritmo normal já'; b.addEventListener('click', () => { if (confirm('O risco de o WhatsApp bloquear o número novo aumenta. Voltar ao ritmo normal mesmo assim?')) fazer({ acao: 'sem-dividir' }, 'Ofertas no ritmo normal.'); }); n.append(b);
     } else n.textContent = 'Se um número cair, o outro assume os grupos até ele voltar.';
 
     estado($('#ps-estado'), ps.conectado, 'Conectado', ps.ativo ? 'Desconectado' : 'Fora do robô');

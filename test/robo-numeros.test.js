@@ -43,3 +43,15 @@ test('o Deck avisa quando um número em uso está fora e número incompleto não
   assert.equal(rn.recargaVencendo({ recargaEm: 1 }, 76 * 86400_000), true); assert.equal(rn.recargaVencendo({ recargaEm: 0 }, 1e13), false);
 });
 test('o QR do servidor só é pedido com a tela aberta', () => { const d = pasta(); assert.equal(rn.qrPedido(d), false); rn.pedirQr(d); assert.equal(rn.qrPedido(d), true); assert.equal(rn.qrPedido(d, Date.now() + 61_000), false); });
+test('sem o pessoal como administrador, só o servidor posta e mais devagar na primeira semana', () => {
+  const d = pasta(); const t = Date.parse('2026-12-23T22:00:00Z');
+  const c = rn.salvar(d, { funcoes: { achadinhos: 'servidor' }, achadinhosSoServidor: true }, t);
+  assert.deepEqual(rn.ordem(c, 'achadinhos', { vez: 1, agora: t }), ['servidor']);
+  assert.equal(rn.aquecendo(c, t), false); assert.equal(rn.ritmo(d, t), 3); assert.equal(rn.ritmo(d, t + 8 * 86400_000), 1);
+  assert.throws(() => rn.salvar(d, { funcoes: { achadinhos: 'pessoal' } }, t), /administrador/);
+  rn.salvar(d, { aquecer: false }, t); assert.equal(rn.ritmo(d, t), 1);
+  const ach = require('../src/achadinhos'); const db = new (require('node:sqlite').DatabaseSync)(':memory:'); ach.garantir(db);
+  ach.salvarConfig(db, { ativo: true, intervaloMin: 10, intervaloMax: 10 });
+  const falta = (ritmo) => { ach.adicionar(db, [{ chave: 'k' + ritmo, tipo: 'oferta', loja: 'Shopee', titulo: 'x', preco: 10, link: 'https://s.shopee.com.br/abc' }]); const o = ach.proximo(db, t, { forcar: true }); ach.resultado(db, o.chave, { ok: true, ritmo }, t); return JSON.parse(db.prepare("SELECT v FROM ach_estado WHERE k = 'proximoEm'").get().v) - t; };
+  assert.equal(falta(1), 600_000); assert.equal(falta(3), 1800_000);
+});

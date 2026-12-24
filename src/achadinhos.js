@@ -213,7 +213,8 @@ function proximo(db, agora = Date.now(), { forcar = false } = {}) {
   return { chave: e.oferta.chave, grupo: cfg.grupo, texto: texto(e.oferta), imagem: e.oferta.img || null, loja: e.oferta.loja };
 }
 
-function resultado(db, chave, { ok, erro } = {}, agora = Date.now()) {
+// `ritmo` espaça mais as postagens (3 = três vezes mais devagar), para o número novo não ser bloqueado.
+function resultado(db, chave, { ok, erro, ritmo = 1 } = {}, agora = Date.now()) {
   garantir(db);
   const cfg = config(db);
   const em = new Date(agora).toISOString();
@@ -225,7 +226,7 @@ function resultado(db, chave, { ok, erro } = {}, agora = Date.now()) {
     const o = db.prepare('SELECT loja FROM ach_ofertas WHERE chave = ?').get(String(chave));
     if (o) gravar(db, 'ultimaLoja', o.loja);
     if (env && env.cupomHora) gravar(db, 'cupomFeito', env.cupomHora);
-    const espera = (cfg.intervaloMin + Math.random() * (cfg.intervaloMax - cfg.intervaloMin)) * 60_000;
+    const espera = (cfg.intervaloMin + Math.random() * (cfg.intervaloMax - cfg.intervaloMin)) * 60_000 * ritmo;
     gravar(db, 'proximoEm', agora + espera);
   } else {
     gravar(db, 'proximoEm', agora + 10 * 60_000); // tenta de novo em 10 min

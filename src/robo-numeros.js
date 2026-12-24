@@ -14,9 +14,10 @@ const FUNCOES = {
   equipe: 'Resumo dos colaboradores',
   atendimento: 'Responder os clientes'
 };
-const PADRAO = { numeroServidor: '', pessoalAtivo: true, aquecerAte: 0, recargaEm: 0, funcoes: { achadinhos: 'pessoal', sacas: 'pessoal', equipe: 'pessoal', atendimento: 'pessoal' } };
+const PADRAO = { numeroServidor: '', pessoalAtivo: true, achadinhosSoServidor: false, aquecerAte: 0, recargaEm: 0, funcoes: { achadinhos: 'pessoal', sacas: 'pessoal', equipe: 'pessoal', atendimento: 'pessoal' } };
 // Número novo que já começa mandando muita propaganda é bloqueado mais fácil: na primeira semana ele
-// faz 1 de cada 3 postagens dos Achadinhos e o pessoal faz as outras.
+// faz 1 de cada 3 postagens dos Achadinhos e o pessoal faz as outras. Se o pessoal já não é administrador
+// (só o do servidor pode postar), as ofertas saem três vezes mais espaçadas nessa semana.
 const AQUECER_MS = 7 * 86400_000;
 const RECARGA_AVISO_MS = 75 * 86400_000; // a Claro cancela a linha 90 dias depois da última recarga
 
@@ -44,21 +45,27 @@ function salvar(dir, m = {}, agora = Date.now()) {
   for (const [f, n] of Object.entries(m.funcoes || {})) {
     if (!FUNCOES[f] || !NUMEROS.includes(n)) continue;
     if (n === 'pessoal' && !c.pessoalAtivo) throw Object.assign(new Error('Seu número já saiu do robô.'), { status: 409 });
+    if (f === 'achadinhos' && n === 'pessoal' && c.achadinhosSoServidor) throw Object.assign(new Error('Seu número não é mais administrador dos Achadinhos: só o do servidor pode postar.'), { status: 409 });
     if (f === 'achadinhos' && n === 'servidor' && c.funcoes[f] !== 'servidor' && !c.aquecerAte) c.aquecerAte = agora + AQUECER_MS;
     c.funcoes[f] = n;
   }
   if (m.aquecer === false) c.aquecerAte = 1; // 1 = dispensado
   if (typeof m.pessoalAtivo === 'boolean') c.pessoalAtivo = m.pessoalAtivo;
+  if (typeof m.achadinhosSoServidor === 'boolean') c.achadinhosSoServidor = m.achadinhosSoServidor;
   if (m.recarga === true) c.recargaEm = agora;
   return gravar(dir, c);
 }
 
-const aquecendo = (c, agora = Date.now()) => c.funcoes.achadinhos === 'servidor' && c.pessoalAtivo && c.aquecerAte > agora;
+const novato = (c, agora) => c.funcoes.achadinhos === 'servidor' && c.aquecerAte > agora;
+const aquecendo = (c, agora = Date.now()) => novato(c, agora) && c.pessoalAtivo && !c.achadinhosSoServidor;
+const devagar = (c, agora = Date.now()) => novato(c, agora) && !aquecendo(c, agora);
+const ritmo = (dir, agora = Date.now()) => (devagar(ler(dir), agora) ? 3 : 1);
 // Ordem dos números para uma função. O segundo só entra se o primeiro estiver fora do ar ou fora do
 // grupo, para nada parar durante a troca. `vez` conta as postagens dos Achadinhos (aquecimento).
 function ordem(c, funcao, { vez = 0, agora = Date.now() } = {}) {
   const usa = (l) => l.filter((n) => n !== 'pessoal' || c.pessoalAtivo);
   if (c.funcoes[funcao] !== 'servidor') return usa(['pessoal', 'servidor']);
+  if (funcao === 'achadinhos' && c.achadinhosSoServidor) return ['servidor'];
   if (funcao === 'achadinhos' && aquecendo(c, agora) && vez % 3 !== 0) return usa(['pessoal', 'servidor']);
   return usa(['servidor', 'pessoal']);
 }
@@ -77,7 +84,7 @@ function painel(dir, agora = Date.now()) {
     numeroServidor: mostrar(c.numeroServidor), servidor: { conectado: !!sv.conectado, erro: sv.erro || null, final: sv.final || null },
     pessoal: { ativo: c.pessoalAtivo, conectado: c.pessoalAtivo && !!ps.conectado, final: ps.final || null },
     funcoes: Object.entries(FUNCOES).map(([id, nome]) => ({ id, nome, numero: c.funcoes[id] })),
-    aquecendoAte: aquecendo(c, agora) ? c.aquecerAte : null,
+    aquecendoAte: aquecendo(c, agora) ? c.aquecerAte : null, devagarAte: devagar(c, agora) ? c.aquecerAte : null, achadinhosSoServidor: c.achadinhosSoServidor,
     recargaAte: c.recargaEm ? c.recargaEm + 90 * 86400_000 : null,
     podeTirarPessoal: c.pessoalAtivo && !!sv.conectado && Object.values(c.funcoes).every((n) => n === 'servidor') && !aquecendo(c, agora)
   };
@@ -86,4 +93,4 @@ function painel(dir, agora = Date.now()) {
 function pedirQr(dir) { fs.writeFileSync(path.join(dir, PASTAS.servidor.pedido), String(Date.now())); }
 function qrPedido(dir, agora = Date.now()) { try { return agora - Number(fs.readFileSync(path.join(dir, PASTAS.servidor.pedido), 'utf8')) < 60_000; } catch { return false; } }
 
-module.exports = { NUMEROS, FUNCOES, PASTAS, ler, salvar, ordem, aquecendo, recargaVencendo, situacao, status, painel, pedirQr, qrPedido, mesmoNumero, soDigitos, mostrar };
+module.exports = { NUMEROS, FUNCOES, PASTAS, ler, salvar, ordem, aquecendo, ritmo, recargaVencendo, situacao, status, painel, pedirQr, qrPedido, mesmoNumero, soDigitos, mostrar };

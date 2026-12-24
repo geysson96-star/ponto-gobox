@@ -300,6 +300,7 @@ function createApp({ config, db }) {
   });
 
   // Achadinhos do Dia: o robô pergunta se é hora de postar uma oferta no grupo e depois confirma.
+  const roboNumeros = require('./robo-numeros');
   const achadinhos = require('./achadinhos');
   const achRobo = process.env.NODE_ENV === 'test' ? null : achadinhos.iniciar({ db, dataDir: config.DATA_DIR });
   const avisoEquipe = require('./aviso-equipe');
@@ -319,7 +320,7 @@ function createApp({ config, db }) {
   });
   app.post('/api/achadinhos/resultado', extensaoLimiter, exigirChaveExtensao, express.json(), (req, res) => {
     const b = req.body || {};
-    res.json(achadinhos.resultado(db, String(b.chave || ''), { ok: b.ok === true, erro: b.erro }));
+    res.json(achadinhos.resultado(db, String(b.chave || ''), { ok: b.ok === true, erro: b.erro, ritmo: roboNumeros.ritmo(config.DATA_DIR) }));
   });
   // Robô do WhatsApp (roda no mesmo celular): resposta automática ao cliente, só com dados públicos.
   app.post('/api/robo/responder', extensaoLimiter, exigirChaveExtensao, async (req, res) => {
@@ -570,7 +571,6 @@ function createApp({ config, db }) {
   admin.get('/me', (req, res) => res.json({ autenticado: auth.isAuthenticated(db, req) }));
 
   const requireAdmin = auth.requireAdmin(db);
-  const roboNumeros = require('./robo-numeros');
 
   // ---------- Ponto (aba do painel) ----------
   // Entrega o acesso do Ponto GoBox só para quem já entrou no painel, para a aba

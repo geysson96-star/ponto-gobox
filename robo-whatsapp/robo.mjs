@@ -309,6 +309,24 @@ async function passarFuncao(funcao) {
   log(`[numeros] ${funcao} agora sai pelo número do servidor`);
   return { ok: true, grupos: feitos };
 }
+// Tira o número pessoal da administração dos Achadinhos (ele continua participante). O do servidor fica sozinho.
+async function pessoalDeixaAdministrador() {
+  const dono = numeros.pessoal; const novo = numeros.servidor;
+  if (!dono.conectado || !novo.conectado) throw new Error('Os dois números precisam estar conectados.');
+  const olhar = async () => { const m = await novo.sock.groupMetadata(ACHADINHOS); return { m, eu: euNoGrupo(novo, m), ele: euNoGrupo(dono, m) }; };
+  let v = await olhar();
+  if (!v.eu || !v.eu.admin) throw new Error('O número do servidor ainda não é administrador dos Achadinhos.');
+  const tentativas = [];
+  for (const n of [dono, novo]) {
+    if (!v.ele || !v.ele.admin) break;
+    try { const [r] = await n.sock.groupParticipantsUpdate(ACHADINHOS, [v.ele.id], 'demote'); tentativas.push(`${n.id}: ${r && r.status}`); } catch (e) { tentativas.push(`${n.id}: ${e.message}`); }
+    await new Promise((ok) => setTimeout(ok, 3000)); v = await olhar();
+  }
+  const saiu = !v.ele || !v.ele.admin;
+  if (saiu) nums.salvar(config.DATA_DIR, { funcoes: { achadinhos: 'servidor' }, achadinhosSoServidor: true });
+  log(`[numeros] número pessoal ${saiu ? 'não é mais administrador' : 'continua administrador'} dos Achadinhos (${tentativas.join(' · ')})`);
+  return { ok: saiu, papel: v.ele ? v.ele.admin || 'participante' : 'fora do grupo', servidor: v.eu.admin, tentativas, administradores: v.m.participants.filter((x) => x.admin).length, participantes: v.m.participants.length };
+}
 async function tirarPessoal() {
   if (!nums.painel(config.DATA_DIR).podeTirarPessoal || !numeros.servidor.conectado) throw new Error('Antes, passe todas as funções para o número do servidor.');
   nums.salvar(config.DATA_DIR, { pessoalAtivo: false });
@@ -326,6 +344,7 @@ const ROTAS = {
     return { ok: true, grupo: qual, numero: n.id };
   },
   '/numeros/passar': ({ funcao }) => passarFuncao(funcao),
+  '/numeros/deixar-administrador': () => pessoalDeixaAdministrador(),
   '/numeros/tirar-pessoal': () => tirarPessoal()
 };
 http.createServer((req, res) => {
