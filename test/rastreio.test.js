@@ -131,13 +131,15 @@ test('rastreio: ordem sempre da mais perto para a próxima mais perto, a partir 
   x.manda({ t: 'quem', pessoa: x.ana.id }, { t: 'aceite', termo: 1 }); x.anda(-11.1800, -38.0); x.manda({ t: 'iniciar' });
   assert.deepEqual(ordem(), ['perto', 'meio', 'longe', 'atras']); assert.deepEqual(painel(), ordem());
   assert.deepEqual(x.r.estadoApp(x.id).ml.paradas.map((p) => p.seq), [1, 2, 3, 4]); assert.match(x.r.estadoApp(x.id).ml.paradas[0].local, /Centro · nº 2 no Mercado Livre/);
-  // Passou direto pela "perto" (sem parar) e fez a "meio" primeiro: o resto sai de lá.
-  x.anda(-11.1815, -38, 0.2); x.anda(-11.1850, -38); x.anda(-11.1850, -38); x.anda(-11.1850, -38);
-  assert.deepEqual(ordem(), ['meio', 'perto', 'atras', 'longe']); assert.match(x.r.estadoApp(x.id).ml.paradas[0].local, /passou às 10:0/);
-  // Seguindo a ordem, os números não mudam mais.
-  x.anda(-11.1815, -38); x.anda(-11.1815, -38); x.anda(-11.1815, -38); assert.deepEqual(ordem(), ['meio', 'perto', 'atras', 'longe']);
+  const cod = (n) => x.r.estadoApp(x.id).ml.paradas.find((p) => p.nome === n).cod; const baixa = (n, s) => x.manda({ t: 'aceite', termo: 1_000_000_000 + cod(n) * 10 + s });
+  // Só passar perto não muda a ordem; a baixa muda: o resto sai de onde ele entregou.
+  x.anda(-11.1850, -38); x.anda(-11.1850, -38); x.anda(-11.1850, -38); assert.deepEqual(ordem(), ['perto', 'meio', 'longe', 'atras']); assert.match(x.r.estadoApp(x.id).ml.paradas[1].local, /passou às 10:0/);
+  baixa('meio', 1); assert.deepEqual(ordem(), ['meio', 'perto', 'atras', 'longe']); let e = x.r.estadoApp(x.id).ml; assert.deepEqual([e.entregues, e.pendentes, e.falhas], [1, 3, 0]); assert.equal(e.paradas[0].status, 'entregue');
+  baixa('meio', 1); x.rel.t += 1000; baixa('perto', 2); assert.deepEqual(ordem(), ['meio', 'perto', 'atras', 'longe']); e = x.r.estadoApp(x.id).ml; assert.deepEqual([e.entregues, e.pendentes, e.falhas], [1, 2, 1]);
+  assert.equal(ml.resumo(x.db, DIA, T0).motoristas[0].entregues, 0, 'pagamento do ML não muda pela baixa do app');
+  baixa('perto', 0); assert.equal(x.r.estadoApp(x.id).ml.pendentes, 3); x.manda({ t: 'aceite', termo: 1_999_999_991 }); assert.equal(x.r.estadoApp(x.id).ml.pendentes, 3, 'código desconhecido não faz nada');
   // Servidor reiniciado: refaz a mesma ordem pelo que está gravado.
   const r2 = criar({ db: x.db, config: { ROOT: path.resolve(__dirname, '..') }, agora: () => x.rel.t, avisar: async () => {} }); assert.deepEqual(r2.estadoApp(x.id).ml.paradas.map((p) => p.nome), ordem()); r2.parar();
   assert.deepEqual(x.r.trajeto(DIA, x.ana.id).ml.paradas.map((p) => p.nome), ordem());
-  assert.equal(x.r.estadoApp(x.id).ml.pendentes, 4, 'passar não dá baixa'); x.fim();
+  x.fim();
 });
