@@ -229,17 +229,50 @@ async function iniciar() {
 
 if (!CHAVE) { console.error('Falta EXTENSAO_CHAVE no .env do site.'); process.exit(1); }
 
-// Envio manual só de dentro do celular (127.0.0.1), com a mesma chave do site:
-// POST /enviar {"grupo":"delivery"|"nex"|"<nome do grupo>","texto":"..."}. Usado para testes.
+// ---------- comandos do próprio site (só de dentro do celular, com a chave do site) ----------
+const soDigitos = (x) => String(x || '').split(/[:@]/)[0].replace(/\D/g, '');
+// O WhatsApp guarda muitos números do Brasil sem o 9 da frente: compara o DDD e os 8 últimos.
+const mesmoNumero = (a, b) => { const n = (x) => { const d = soDigitos(x).replace(/^55(?=\d{10,11}$)/, ''); return d.length >= 10 ? d.slice(0, 2) + d.slice(-8) : ''; }; return !!n(a) && n(a) === n(b); };
+const ehPessoa = (p, alvo) => [p.id, p.lid, p.phoneNumber, p.jid].some((j) => j && (j === alvo.jid || j === alvo.lid || (!String(j).endsWith('@lid') && mesmoNumero(j, alvo.jid))));
+
+// Coloca um número num grupo em que este WhatsApp é administrador e, se pedido, o torna administrador.
+async function colocarNoGrupo({ grupo, numero, administrador }) {
+  const [achado] = (await sock.onWhatsApp(soDigitos(numero))) || [];
+  if (!achado || !achado.exists) throw new Error('Esse número ainda não tem WhatsApp.');
+  const alvo = { jid: achado.jid, lid: achado.lid };
+  const jid = /@g\.us$/.test(grupo) ? grupo : await jidDoGrupo(GRUPOS[grupo] || grupo);
+  if (!jid) throw new Error(`Grupo "${grupo}" não encontrado neste WhatsApp.`);
+  const olhar = async () => { const m = await sock.groupMetadata(jid); return { m, p: m.participants.find((x) => ehPessoa(x, alvo)) }; };
+  let { m, p } = await olhar();
+  const eu = m.participants.find((x) => ehPessoa(x, { jid: sock.user.id, lid: sock.user.lid && sock.user.lid.replace(/:\d+@/, '@') }));
+  if (!eu || !eu.admin) throw new Error(`O WhatsApp do robô não é administrador do grupo "${m.subject}".`);
+  const passos = [];
+  if (!p) {
+    const [r] = await sock.groupParticipantsUpdate(jid, [alvo.jid], 'add');
+    if (r && r.status !== '200' && r.status !== '409') throw new Error(r.status === '403' ? 'A privacidade desse número não deixa ser colocado em grupo: entre pelo link de convite.' : `O WhatsApp recusou (código ${r.status}).`);
+    passos.push('entrou'); await new Promise((ok) => setTimeout(ok, 3000)); ({ m, p } = await olhar());
+    if (!p) throw new Error('O WhatsApp aceitou, mas o número ainda não aparece no grupo.');
+  }
+  if (administrador && !p.admin) {
+    await sock.groupParticipantsUpdate(jid, [p.id], 'promote');
+    passos.push('virou administrador'); await new Promise((ok) => setTimeout(ok, 3000)); ({ m, p } = await olhar());
+  }
+  log(`[numeros] "${m.subject}": ${passos.join(' e ') || 'já estava certo'}`);
+  return { grupo: m.subject, noGrupo: !!p, administrador: !!(p && p.admin), passos, soAdministradorPosta: !!m.announce, administradores: m.participants.filter((x) => x.admin).length };
+}
+
+// POST /enviar {"grupo":"delivery"|"nex"|"<nome do grupo>","texto":"..."} · POST /grupo {"grupo","numero","administrador"}
 http.createServer((req, res) => {
   const responder = (st, obj) => { res.writeHead(st, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
-  if (req.method !== 'POST' || req.url !== '/enviar' || req.headers.authorization !== `Bearer ${CHAVE}`) return responder(404, { erro: 'não encontrado' });
+  if (req.method !== 'POST' || !['/enviar', '/grupo'].includes(req.url) || req.headers.authorization !== `Bearer ${CHAVE}`) return responder(404, { erro: 'não encontrado' });
   let b = '';
   req.on('data', (c) => { b += c; if (b.length > 5000) req.destroy(); });
   req.on('end', async () => {
     try {
-      const { grupo, texto } = JSON.parse(b || '{}');
+      const corpo = JSON.parse(b || '{}');
       if (!conectado) return responder(503, { erro: 'WhatsApp desconectado' });
+      if (req.url === '/grupo') return responder(200, await colocarNoGrupo(corpo));
+      const { grupo, texto } = corpo;
       const nome = GRUPOS[grupo] || grupo;
       const jid = await jidDoGrupo(nome);
       if (!jid || !String(texto || '').trim()) return responder(400, { erro: `grupo "${nome}" não encontrado ou texto vazio` });
