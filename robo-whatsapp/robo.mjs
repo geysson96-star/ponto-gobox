@@ -327,6 +327,16 @@ async function pessoalDeixaAdministrador() {
   log(`[numeros] número pessoal ${saiu ? 'não é mais administrador' : 'continua administrador'} dos Achadinhos (${tentativas.join(' · ')})`);
   return { ok: saiu, papel: v.ele ? v.ele.admin || 'participante' : 'fora do grupo', servidor: v.eu.admin, tentativas, administradores: v.m.participants.filter((x) => x.admin).length, participantes: v.m.participants.length };
 }
+// Só olha: o número do servidor ainda existe no WhatsApp? Quem ainda está no grupo dos Achadinhos?
+async function verNumeros() {
+  const r = {};
+  for (const n of Object.values(numeros)) {
+    const x = r[n.id] = { conectado: n.conectado }; if (!n.conectado) continue;
+    try { const g = await n.sock.groupFetchAllParticipating(); x.grupos = Object.keys(g).length; const a = g[ACHADINHOS]; x.achadinhos = a ? { nome: a.subject, participantes: a.participants.length, papel: (euNoGrupo(n, a) || {}).admin || 'participante', administradores: a.participants.filter((p) => p.admin).length, soAdministradorPosta: !!a.announce } : 'fora do grupo'; x.parecidos = Object.values(g).filter((y) => /achad/i.test(y.subject || '')).map((y) => ({ nome: y.subject, mesmo: y.id === ACHADINHOS, participantes: y.participants.length })); } catch (e) { x.erro = e.message; }
+    try { const [w] = (await n.sock.onWhatsApp(cfg().numeroServidor)) || []; x.numeroDoServidorTemWhatsApp = !!(w && w.exists); } catch (e) { x.consulta = e.message; }
+  }
+  return r;
+}
 async function tirarPessoal() {
   if (!nums.painel(config.DATA_DIR).podeTirarPessoal || !numeros.servidor.conectado) throw new Error('Antes, passe todas as funções para o número do servidor.');
   nums.salvar(config.DATA_DIR, { pessoalAtivo: false });
@@ -344,6 +354,7 @@ const ROTAS = {
     return { ok: true, grupo: qual, numero: n.id };
   },
   '/numeros/passar': ({ funcao }) => passarFuncao(funcao),
+  '/numeros/ver': () => verNumeros(),
   '/numeros/deixar-administrador': () => pessoalDeixaAdministrador(),
   '/numeros/tirar-pessoal': () => tirarPessoal()
 };
