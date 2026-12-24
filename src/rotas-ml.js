@@ -206,7 +206,7 @@ function paradas(db, dia, motorista) {
     for (const p of db.prepare('SELECT * FROM ml_paradas WHERE route_id = ? ORDER BY seq, parada').all(x.route_id)) {
       const us = JSON.parse(p.unidades).map((u) => st.get(u) || 'pending');
       const status = us.some((s) => s !== 'delivered' && s !== 'failed') || !us.length ? 'pendente' : us.includes('failed') ? 'falhou' : 'entregue';
-      r.paradas.push({ seq: p.seq, lat: p.lat, lng: p.lng, bairro: p.bairro, nome: p.nome || '', status, pacotes: us.length });
+      r.paradas.push({ chave: `${x.route_id}:${p.parada}`, seq: p.seq, lat: p.lat, lng: p.lng, bairro: p.bairro, nome: p.nome || '', status, pacotes: us.length });
     }
   }
   return r;

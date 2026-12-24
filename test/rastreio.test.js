@@ -123,3 +123,21 @@ test('rastreio: o nome de quem recebe chega ao app também para a tela antiga (c
   x.manda({ t: 'quem', pessoa: x.ana.id }, { t: 'aceite', termo: 1 }, { t: 'iniciar' });
   assert.deepEqual(x.r.estadoApp(x.id).ml.paradas.map((p) => [p.bairro, p.nome, p.local]), [['Maria', 'Maria', 'Centro'], ['Bela Vista', '', '']]); x.fim();
 });
+
+test('rastreio: ordem sempre da mais perto para a próxima mais perto, a partir de onde ele iniciou', () => {
+  const x = montar(); const lista = [['longe', -11.2000], ['perto', -11.1815], ['meio', -11.1850], ['atras', -11.1700]];
+  ml.registrar(x.db, { dia: DIA, rotas: [{ routeId: '10', driverId: '1', driverName: 'Ana Souza', status: 'active', unidades: lista.map((_, i) => ({ id: String(50 + i), status: 'pending' })), paradas: lista.map(([n, lat], i) => ({ id: String(70 + i), seq: i + 1, lat, lng: -38, bairro: 'Centro', nome: n, unidades: [String(50 + i)] })) }] }, T0);
+  const ordem = () => x.r.estadoApp(x.id).ml.paradas.map((p) => p.nome); const painel = () => x.r.estadoPainel().aparelhos[0].ml.paradas.map((p) => p.nome);
+  x.manda({ t: 'quem', pessoa: x.ana.id }, { t: 'aceite', termo: 1 }); x.anda(-11.1800, -38.0); x.manda({ t: 'iniciar' });
+  assert.deepEqual(ordem(), ['perto', 'meio', 'longe', 'atras']); assert.deepEqual(painel(), ordem());
+  assert.deepEqual(x.r.estadoApp(x.id).ml.paradas.map((p) => p.seq), [1, 2, 3, 4]); assert.match(x.r.estadoApp(x.id).ml.paradas[0].local, /Centro · nº 2 no Mercado Livre/);
+  // Passou direto pela "perto" (sem parar) e fez a "meio" primeiro: o resto sai de lá.
+  x.anda(-11.1815, -38, 0.2); x.anda(-11.1850, -38); x.anda(-11.1850, -38); x.anda(-11.1850, -38);
+  assert.deepEqual(ordem(), ['meio', 'perto', 'atras', 'longe']); assert.match(x.r.estadoApp(x.id).ml.paradas[0].local, /passou às 10:0/);
+  // Seguindo a ordem, os números não mudam mais.
+  x.anda(-11.1815, -38); x.anda(-11.1815, -38); x.anda(-11.1815, -38); assert.deepEqual(ordem(), ['meio', 'perto', 'atras', 'longe']);
+  // Servidor reiniciado: refaz a mesma ordem pelo que está gravado.
+  const r2 = criar({ db: x.db, config: { ROOT: path.resolve(__dirname, '..') }, agora: () => x.rel.t, avisar: async () => {} }); assert.deepEqual(r2.estadoApp(x.id).ml.paradas.map((p) => p.nome), ordem()); r2.parar();
+  assert.deepEqual(x.r.trajeto(DIA, x.ana.id).ml.paradas.map((p) => p.nome), ordem());
+  assert.equal(x.r.estadoApp(x.id).ml.pendentes, 4, 'passar não dá baixa'); x.fim();
+});

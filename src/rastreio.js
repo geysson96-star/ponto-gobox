@@ -67,6 +67,35 @@ function preparar(db) {
   db.exec('CREATE TABLE IF NOT EXISTS rastreio_config (id INTEGER PRIMARY KEY CHECK (id = 1), json TEXT NOT NULL)');
 }
 
+// ---------- ordem das entregas: sempre a mais perto da anterior ----------
+// Visita: o celular ficou 1 min a menos de 60 m da parada, depois de já ter saído do ponto de partida.
+const VISITA_M = 60; const VISITA_MS = 60_000;
+const novasVisitas = (rota, origem) => ({ rota, origem, saiu: false, desde: new Map(), feitas: new Map() });
+function anotarVisita(v, p, paradas) {
+  if ((p.prec || 0) > 60) return;
+  if (!v.origem) v.origem = { lat: p.lat, lng: p.lng };
+  if (!v.saiu) { if (metros(v.origem, p) < 100) return; v.saiu = true; }
+  for (const x of paradas) {
+    if (v.feitas.has(x.chave)) continue;
+    if (metros(x, p) > VISITA_M) { v.desde.delete(x.chave); continue; }
+    if (!v.desde.has(x.chave)) v.desde.set(x.chave, p.em); else if (p.em - v.desde.get(x.chave) >= VISITA_MS) v.feitas.set(x.chave, v.desde.get(x.chave));
+  }
+}
+// Primeiro as já feitas (na ordem em que foram feitas); depois, a partir da última, sempre a mais perto.
+// Fez uma fora da ordem? O resto se reorganiza a partir dali. Sem ponto de partida, vale a ordem original.
+function ordenar(ml, v) {
+  if (!v || !v.origem || ml.paradas.length < 2) return ml;
+  const feita = (x) => v.feitas.has(x.chave) || x.status !== 'pendente';
+  const feitas = ml.paradas.filter(feita).sort((a, b) => (v.feitas.get(a.chave) || Infinity) - (v.feitas.get(b.chave) || Infinity) || 0);
+  const resto = ml.paradas.filter((x) => !feita(x)); const ordem = [...feitas];
+  const ultima = feitas.filter((x) => v.feitas.has(x.chave)).pop(); let de = ultima || v.origem;
+  while (resto.length) {
+    let k = 0; let menor = Infinity; resto.forEach((x, i) => { const d = metros(de, x); if (d < menor) { menor = d; k = i; } });
+    [de] = resto.splice(k, 1); ordem.push(de);
+  }
+  return { ...ml, paradas: ordem.map((x, i) => ({ ...x, seq: i + 1, original: x.seq, passou: v.feitas.get(x.chave) || null })) };
+}
+
 function criar({ db, config = {}, avisar = require('./avisar').avisar, agora = Date.now }) {
   preparar(db);
   const publico = path.join(config.ROOT || path.join(__dirname, '..'), 'public');
@@ -147,6 +176,28 @@ function criar({ db, config = {}, avisar = require('./avisar').avisar, agora = D
     return mot ? rotasMl.paradas(db, dia, mot) : { paradas: [], entregues: 0, falhas: 0, pendentes: 0, lidoEm: null };
   }
 
+  // De onde a rota partiu: a posição do celular ao iniciar (até 10 min antes, ou a primeira depois); sem GPS, a GoBox.
+  function partida(rota) {
+    const p = um('SELECT lat, lng FROM rastreio_pontos WHERE aparelho = ? AND em <= ? AND em >= ? AND prec <= 100 ORDER BY em DESC LIMIT 1', rota.aparelho, rota.inicio, rota.inicio - 600_000)
+      || um('SELECT lat, lng FROM rastreio_pontos WHERE aparelho = ? AND em > ? AND em <= ? AND prec <= 100 ORDER BY em LIMIT 1', rota.aparelho, rota.inicio, rota.fim || Number.MAX_SAFE_INTEGER);
+    return p ? { lat: p.lat, lng: p.lng } : cfg().base;
+  }
+  const visitas = new Map(); // rota -> visitas (refeito do banco quando o servidor reinicia)
+  function visitasDe(rota, paradas) {
+    let v = visitas.get(rota.id);
+    if (!v) {
+      v = novasVisitas(rota.id, partida(rota));
+      for (const p of todos('SELECT em, lat, lng, prec FROM rastreio_pontos WHERE aparelho = ? AND em >= ? AND rota = ? ORDER BY em', rota.aparelho, rota.inicio, rota.id)) anotarVisita(v, p, paradas);
+      if (visitas.size > 60) visitas.delete(visitas.keys().next().value);
+      visitas.set(rota.id, v);
+    } else if (!v.origem) v.origem = partida(rota);
+    return v;
+  }
+  function rotaOrdenada(pessoaId, dia, rota) {
+    const ml = rotaMl(pessoaId, dia); if (ml.paradas.length < 2) return ml;
+    return ordenar(ml, rota ? visitasDe(rota, ml.paradas) : novasVisitas(0, cfg().base));
+  }
+
   // ---------- alertas ----------
   const memoria = new Map(); // aparelho -> { ancora, foraDesde, foraN, ultimo }
   const mem = (id) => { if (!memoria.has(id)) memoria.set(id, { ancora: null, foraDesde: 0, foraN: 0, ultimo: null }); return memoria.get(id); };
@@ -171,7 +222,7 @@ function criar({ db, config = {}, avisar = require('./avisar').avisar, agora = D
     if (!naBase && minutos >= (perto ? c.paradoEntregaMin : c.paradoMin)) alertar(a, 'parado', `Parado há ${Math.floor(minutos)} min ${perto ? 'perto de uma entrega' : 'longe das entregas'}.`, p.em, p);
     // Fora da rota: precisa de pelo menos 3 posições boas seguidas e 2 minutos (um erro do GPS não dispara).
     if ((p.prec || 0) > 100) return;
-    const d = distanciaDaRota(p, ml.paradas, c.base);
+    const d = distanciaDaRota(p, ml.paradas, (visitas.get(rota.id) || {}).origem || c.base);
     if (d !== null && d > c.desvioM) {
       if (!m.foraN) m.foraDesde = p.em;
       m.foraN += 1;
@@ -183,7 +234,7 @@ function criar({ db, config = {}, avisar = require('./avisar').avisar, agora = D
   // Cada item: { i, t, em, ... }. O app guarda numa fila e só apaga depois do "ok"; repetir não duplica nada.
   function receber(id, itens) {
     const c = cfg(); const novos = []; let mudou = false; let ate = 0; const lidas = new Map();
-    const rotaDe = (q, dia) => { const k = `${q}|${dia}`; if (!lidas.has(k)) lidas.set(k, rotaMl(q, dia)); return lidas.get(k); };
+    const rotaDe = (q, dia) => { const k = `${q}|${dia}`; if (!lidas.has(k)) lidas.set(k, rotaOrdenada(q, dia, rotaAberta(aparelho(id)))); return lidas.get(k); };
     for (const it of (Array.isArray(itens) ? itens : []).slice(0, 500)) {
       const a = aparelho(id); if (!a) break;
       ate = Math.max(ate, Number(it.i) || 0);
@@ -194,11 +245,12 @@ function criar({ db, config = {}, avisar = require('./avisar').avisar, agora = D
         Object.assign(p, { em, vel: Math.max(0, Math.min(80, Number(it.v) || 0)), prec: Math.max(0, Math.min(5000, Number(it.a) || 0)) });
         const r = fazer('INSERT OR IGNORE INTO rastreio_pontos (aparelho, em, pessoa, dia, lat, lng, vel, prec, rota) VALUES (?,?,?,?,?,?,?,?,?)', a.id, em, q, entregas.hoje(em), p.lat, p.lng, p.vel, p.prec, rota ? rota.id : null);
         if (!r.changes) continue;
-        novos.push(p); conferirPonto(a, p, rota, rotaDe(q, entregas.hoje(em)), c);
+        novos.push(p);
+        { const k = entregas.hoje(em); const lista = rotaDe(q, k); if (rota && lista.paradas.length) { const v = visitasDe(rota, lista.paradas); const antes = v.feitas.size; anotarVisita(v, p, lista.paradas); if (v.feitas.size !== antes) { lidas.delete(`${q}|${k}`); mudou = true; } } conferirPonto(a, p, rota, rotaDe(q, k), c); }
         if (it.m) alertar(a, 'falso', 'O celular está usando um aplicativo de localização falsa.', em, p); else fecharAlertas(a, 'falso', em);
         continue;
       }
-      mudou = true;
+      mudou = true; lidas.clear();
       if (it.t === 'quem' && a.modo === 'agencia') {
         if (rota || !pessoas().some((x) => x.id === it.pessoa)) continue;
         fazer('UPDATE rastreio_aparelhos SET pessoa = ?, quem_dia = ? WHERE id = ?', it.pessoa, entregas.hoje(em), a.id); memoria.delete(a.id);
@@ -248,14 +300,20 @@ function criar({ db, config = {}, avisar = require('./avisar').avisar, agora = D
   };
   const vers = versoes(); // o servidor reinicia a cada publicação
   const devolver = () => { try { const x = require('./autodevolucao').config(db); return x.ativo ? `/devolver/${x.token}` : null; } catch { return null; } };
+  // "original" é o número que o Mercado Livre deu à parada (o que pode estar anotado no pacote).
+  function paraApp({ seq, original, passou, chave, lat, lng, status, bairro, nome, pacotes }) {
+    const doMl = original && original !== seq && !/:t\d+$/.test(chave) ? `nº ${original} no Mercado Livre` : ''; const foi = passou && status === 'pendente' ? `passou às ${horaLocal(passou)}` : '';
+    const extra = [nome ? bairro : '', doMl, foi].filter(Boolean).join(' · ');
+    return { seq, lat, lng, status, bairro: nome || bairro || (extra ? `Parada ${seq}` : ''), nome: nome || (extra ? bairro || `Parada ${seq}` : ''), local: extra, pacotes };
+  }
   function estadoApp(id) {
     const a = aparelho(id); if (!a) return null;
-    const c = cfg(); const q = quem(a); const p = q && pessoa(q); const r = rotaAberta(a); const ml = q ? rotaMl(q, entregas.hoje(agora())) : null;
+    const c = cfg(); const q = quem(a); const p = q && pessoa(q); const r = rotaAberta(a); const ml = q ? rotaOrdenada(q, entregas.hoje(agora()), r) : null;
     return { t: 'estado', aparelho: a.nome, modo: a.modo, quem: p ? { id: p.id, nome: p.nome } : null, pessoas: a.modo === 'agencia' ? pessoas().map((x) => ({ id: x.id, nome: x.nome })) : [],
       aceito: aceitou(q), termo: { v: TERMO_VERSAO, texto: TERMO }, servico: Boolean(a.servico), horario: { inicio: c.inicio, fim: c.fim }, rota: r ? { inicio: r.inicio } : null,
       // "bairro" leva o nome quando existe: a tela antiga do app só mostra esse campo. O lugar vai em "local".
       // Sem iniciar a rota, o app mostra só a quantidade: as paradas aparecem depois.
-      ml: ml ? { total: ml.paradas.length, entregues: ml.entregues, falhas: ml.falhas, pendentes: ml.pendentes, lidoEm: ml.lidoEm, paradas: r ? ml.paradas.map(({ seq, lat, lng, status, bairro, nome, pacotes }) => ({ seq, lat, lng, status, bairro: nome || bairro, nome, local: nome ? bairro : '', pacotes })) : [] } : null,
+      ml: ml ? { total: ml.paradas.length, entregues: ml.entregues, falhas: ml.falhas, pendentes: ml.pendentes, lidoEm: ml.lidoEm, paradas: r ? ml.paradas.map(paraApp) : [] } : null,
       // Menu do app: a devolução (igual para todos) e, só no celular da própria pessoa, a semana dela.
       paginas: { devolver: devolver(), semana: a.modo === 'pessoal' && p && p.ativo && p.token ? `/rota/${p.token}` : null },
       // Endereço atual do site: se mudar (domínio próprio), o app passa a usar o novo sozinho.
@@ -268,14 +326,14 @@ function criar({ db, config = {}, avisar = require('./avisar').avisar, agora = D
     // Quem está com rota hoje no Mercado Livre aparece mesmo sem o app (só as entregas, sem GPS).
     const noApp = new Set(todos('SELECT * FROM rastreio_aparelhos WHERE token_hash IS NOT NULL').map(quem).filter(Boolean)); const cobertas = new Set(gente.filter((p) => noApp.has(p.id) || c.rotaDe[p.id]).map(motoristaDe));
     const semApp = gente.filter((p) => !noApp.has(p.id)).map((p) => ({ p, mot: motoristaDe(p) })).filter(({ p, mot }) => mot && (c.rotaDe[p.id] || !cobertas.has(mot)))
-      .map(({ p }) => ({ id: `r:${p.id}`, semApp: true, quem: { id: p.id, nome: p.nome }, ml: rotaMl(p.id, dia) })).filter((x) => x.ml.lidoEm);
+      .map(({ p }) => ({ id: `r:${p.id}`, semApp: true, quem: { id: p.id, nome: p.nome }, ml: rotaOrdenada(p.id, dia, null) })).filter((x) => x.ml.lidoEm);
     return { t: 'estado', agora: agora(), dia, config: c, semApp, motoristas: rotasMl.motoristas(db), pessoas: gente.map((p) => ({ id: p.id, nome: p.nome, rota: c.rotaDe[p.id] || null, ml: p.ml || null })), apk: vers.apk,
       aparelhos: todos('SELECT * FROM rastreio_aparelhos ORDER BY nome').map((a) => {
         const q = quem(a); const r = rotaAberta(a); const m = mem(a.id);
         const u = q && um('SELECT em, lat, lng, vel, prec FROM rastreio_pontos WHERE aparelho = ? AND pessoa = ? AND dia = ? ORDER BY em DESC LIMIT 1', a.id, q, dia);
         return { id: a.id, nome: a.nome, modo: a.modo, quem: q ? { id: q, nome: (pessoa(q) || {}).nome || 'Entregador' } : null, dono: a.pessoa && a.modo === 'pessoal' ? (pessoa(a.pessoa) || {}).nome : null,
           ligado: Boolean(a.token_hash), online: ligados.has(a.id), visto: a.visto, bateria: a.bateria, versao: a.versao, gps: a.gps !== 0, servico: Boolean(a.servico), aceito: aceitou(q),
-          rastreando: podeRastrear(a, agora(), c), rota: r ? { inicio: r.inicio } : null, ponto: u || null, paradoDesde: r && m.ancora ? m.ancora.em : null, ml: q ? rotaMl(q, dia) : null };
+          rastreando: podeRastrear(a, agora(), c), rota: r ? { inicio: r.inicio } : null, ponto: u || null, paradoDesde: r && m.ancora ? m.ancora.em : null, ml: q ? rotaOrdenada(q, dia, r) : null };
       }),
       alertas: todos('SELECT * FROM rastreio_alertas WHERE dia = ? ORDER BY inicio DESC LIMIT 60', dia).map((x) => ({ ...x, titulo: TITULO[x.tipo], nome: (pessoa(x.pessoa) || {}).nome || '' })) };
   }
@@ -294,7 +352,7 @@ function criar({ db, config = {}, avisar = require('./avisar').avisar, agora = D
     const passo = Math.max(1, Math.ceil(pts.length / 3000));
     return { dia, pontos: pts.filter((_, i) => i % passo === 0 || i === pts.length - 1), resumo: { km: Math.round(m / 100) / 10, paradoMin: Math.round(paradas.reduce((t, x) => t + x.ate - x.em, 0) / 60_000), paradas: paradas.length, inicio: pts.length ? pts[0].em : null, fim: pts.length ? pts[pts.length - 1].em : null },
       paradasLongas: paradas.map((x) => ({ lat: x.lat, lng: x.lng, de: x.em, ate: x.ate })), rotas: todos('SELECT inicio, fim, faltavam FROM rastreio_rotas WHERE dia = ? AND pessoa = ? ORDER BY inicio', dia, String(pessoaId)),
-      ml: rotaMl(String(pessoaId), dia), alertas: todos('SELECT tipo, texto, inicio, fim, lat, lng FROM rastreio_alertas WHERE dia = ? AND pessoa = ? ORDER BY inicio', dia, String(pessoaId)).map((x) => ({ ...x, titulo: TITULO[x.tipo] })) };
+      ml: rotaOrdenada(String(pessoaId), dia, um('SELECT * FROM rastreio_rotas WHERE dia = ? AND pessoa = ? ORDER BY id DESC LIMIT 1', dia, String(pessoaId))), alertas: todos('SELECT tipo, texto, inicio, fim, lat, lng FROM rastreio_alertas WHERE dia = ? AND pessoa = ? ORDER BY inicio', dia, String(pessoaId)).map((x) => ({ ...x, titulo: TITULO[x.tipo] })) };
   }
 
   // ---------- conexões ----------
@@ -342,4 +400,4 @@ function criar({ db, config = {}, avisar = require('./avisar').avisar, agora = D
 
   return { cfg, salvarCfg, criarPessoa, definirRota, criarAparelho, outroCodigo, excluirAparelho, parear, receber, vigiar, estadoApp, estadoPainel, trajeto, upgrade, avisarTodos, parar };
 }
-module.exports = { criar, metros, distanciaDaRota, noHorario, TERMO_VERSAO };
+module.exports = { criar, ordenar, novasVisitas, anotarVisita, metros, distanciaDaRota, noHorario, TERMO_VERSAO };
