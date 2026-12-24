@@ -21,9 +21,11 @@ function garantir(db) {
   db.exec(`CREATE TABLE IF NOT EXISTS ml_unidades (
     unidade TEXT NOT NULL, route_id TEXT NOT NULL, dia TEXT NOT NULL, status TEXT NOT NULL, atualizado TEXT,
     PRIMARY KEY (unidade, route_id))`);
-  // Paradas da rota (ordem e ponto no mapa) para o Monitoramento. Sem nome, rua ou número do cliente.
+  // Paradas da rota (ordem e ponto no mapa) para o Monitoramento. "nome" é de quem recebe, para o entregador
+  // achar o pacote; é apagado no dia seguinte (limparNomes). Rua e número não são guardados.
   db.exec(`CREATE TABLE IF NOT EXISTS ml_paradas (route_id TEXT NOT NULL, parada TEXT NOT NULL, dia TEXT NOT NULL, seq INTEGER, lat REAL NOT NULL, lng REAL NOT NULL,
     bairro TEXT, unidades TEXT NOT NULL, PRIMARY KEY (route_id, parada))`);
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('ml_paradas') WHERE name = 'nome'").get()) db.exec('ALTER TABLE ml_paradas ADD COLUMN nome TEXT');
   db.exec('CREATE INDEX IF NOT EXISTS ml_unidades_dia ON ml_unidades (dia)');
   db.exec('CREATE TABLE IF NOT EXISTS ml_config (chave TEXT PRIMARY KEY, json TEXT NOT NULL)');
   // Edição à mão de um motorista num dia (substitui o que veio do ML naquele dia).
@@ -187,12 +189,12 @@ function registrar(db, corpo, agora = Date.now()) {
 
 // Paradas da rota: troca tudo a cada leitura (o motorista pode ganhar ou perder paradas no dia).
 function registrarParadas(db, rota, dia, lista) {
-  const boas = lista.map((p) => ({ id: txt(p.id, 30), seq: Math.trunc(Number(p.seq)) || 0, lat: p.lat == null ? NaN : Number(p.lat), lng: p.lng == null ? NaN : Number(p.lng), bairro: txt(p.bairro, 60), us: (Array.isArray(p.unidades) ? p.unidades : []).map((u) => txt(u, 30)).filter((u) => /^\d+$/.test(u)).slice(0, 100) }))
+  const boas = lista.map((p) => ({ id: txt(p.id, 30), seq: Math.trunc(Number(p.seq)) || 0, lat: p.lat == null ? NaN : Number(p.lat), lng: p.lng == null ? NaN : Number(p.lng), bairro: txt(p.bairro, 60), nome: txt(p.nome, 60), us: (Array.isArray(p.unidades) ? p.unidades : []).map((u) => txt(u, 30)).filter((u) => /^\d+$/.test(u)).slice(0, 100) }))
     .filter((p) => p.id && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180 && (p.lat || p.lng));
   if (!boas.length) return;
   db.prepare('DELETE FROM ml_paradas WHERE route_id = ?').run(rota);
-  const ins = db.prepare('INSERT OR REPLACE INTO ml_paradas (route_id, parada, dia, seq, lat, lng, bairro, unidades) VALUES (?,?,?,?,?,?,?,?)');
-  for (const p of boas) ins.run(rota, p.id, dia, p.seq, p.lat, p.lng, p.bairro, JSON.stringify(p.us));
+  const ins = db.prepare('INSERT OR REPLACE INTO ml_paradas (route_id, parada, dia, seq, lat, lng, bairro, unidades, nome) VALUES (?,?,?,?,?,?,?,?,?)');
+  for (const p of boas) ins.run(rota, p.id, dia, p.seq, p.lat, p.lng, p.bairro, JSON.stringify(p.us), p.nome || null);
 }
 function paradas(db, dia, motorista) {
   garantir(db);
@@ -204,13 +206,15 @@ function paradas(db, dia, motorista) {
     for (const p of db.prepare('SELECT * FROM ml_paradas WHERE route_id = ? ORDER BY seq, parada').all(x.route_id)) {
       const us = JSON.parse(p.unidades).map((u) => st.get(u) || 'pending');
       const status = us.some((s) => s !== 'delivered' && s !== 'failed') || !us.length ? 'pendente' : us.includes('failed') ? 'falhou' : 'entregue';
-      r.paradas.push({ seq: p.seq, lat: p.lat, lng: p.lng, bairro: p.bairro, status, pacotes: us.length });
+      r.paradas.push({ seq: p.seq, lat: p.lat, lng: p.lng, bairro: p.bairro, nome: p.nome || '', status, pacotes: us.length });
     }
   }
   return r;
 }
 // Contas de motorista que apareceram no Mercado Livre nos últimos 30 dias.
 function motoristas(db) { garantir(db); return db.prepare("SELECT DISTINCT motorista FROM ml_rotas WHERE dia >= date('now','-30 day') AND motorista <> 'Motorista' ORDER BY motorista").all().map((r) => r.motorista); }
+// O nome de quem recebe só serve no dia da entrega.
+function limparNomes(db, antesDe) { garantir(db); db.prepare('UPDATE ml_paradas SET nome = NULL WHERE dia < ? AND nome IS NOT NULL').run(antesDe); }
 function limparParadas(db, antesDe) { garantir(db); db.prepare('DELETE FROM ml_paradas WHERE dia < ?').run(antesDe); }
 
 // Cada motorista que aparece no Monitoramento do ML ganha um link sozinho (Entregas da rota).
@@ -524,7 +528,24 @@ function relatorioSemanal(db, dataDir, agora = Date.now(), fetchFn = fetch) {
 const MOTORISTA_TESTE = 'TESTE AZUL';
 const CIDADE_TESTE = { cidade: 'Tobias Barreto', estado: 'Sergipe' };
 const esperar = (ms) => new Promise((r) => { setTimeout(r, ms); });
+// O nome pode vir antes ou depois do endereço, separado por ";", "|" ou tabulação, ou antes dele com " - " ou ":":
+// "Maria Silva; Rua X, 12 - Centro", "Rua X, 12 - Centro | Maria Silva", "Maria Silva - Rua X, 12 - Centro".
+const LOGRADOURO = /^(rua|r\.?|avenida|av\.?|travessa|trav\.?|tv\.?|pra[çc]a|p[çc]a\.?|povoado|pov\.?|rodovia|rod\.?|loteamento|lot\.?|conjunto|conj\.?|estrada|beco|largo|s[ií]tio|fazenda|vila|alameda|al\.?)\s/i;
+const eEndereco = (s) => LOGRADOURO.test(s) || /^-?\d{1,2}\.\d+\s*[,;]\s*-?\d/.test(s);
+function separarNome(linha) {
+  const l = String(linha).trim(); if (/^-?\d{1,2}\.\d+\s*[,;]\s*-?\d/.test(l)) return { nome: '', resto: l };
+  const p = l.split(/\s*[;|\t]\s*/).filter(Boolean);
+  if (p.length > 1) {
+    let i = p.findIndex(eEndereco); if (i < 0) i = p.findIndex((x) => /\d/.test(x)); if (i < 0) i = 1;
+    const n = i === 0 ? 1 : 0; return { nome: txt(p[n], 60), resto: p.filter((_, k) => k !== n).join(' - ') };
+  }
+  const m = !eEndereco(l) && l.match(/^([^\d,]{2,60}?)\s*(?:\s-\s|:)\s*(.+)$/);
+  return m && eEndereco(m[2]) ? { nome: txt(m[1], 60), resto: m[2] } : { nome: '', resto: l };
+}
 function linhaTeste(linha) {
+  const { nome, resto } = separarNome(linha); const e = enderecoTeste(resto); return { ...e, linha: txt(linha, 200), nome };
+}
+function enderecoTeste(linha) {
   const l = txt(linha, 200);
   const coord = l.match(/^(-?\d{1,2}\.\d+)\s*[,;]\s*(-?\d{1,3}\.\d+)/);
   if (coord) return { linha: l, lat: Number(coord[1]), lng: Number(coord[2]), bairro: txt(l.slice(coord[0].length).replace(/^[\s,;-]+/, ''), 60) };
@@ -563,10 +584,10 @@ async function criarRotaTeste(db, b = {}, { fetchFn = fetch, agora = Date.now(),
   }
   if (!achados.length) throw Object.assign(new Error('Nenhum endereço foi encontrado no mapa. Confira os endereços ou use "latitude, longitude".'), { status: 400 });
   const routeId = `9${agora}`;
-  const paradas = achados.map((e, i) => ({ id: `t${i + 1}`, seq: i + 1, lat: e.lat, lng: e.lng, bairro: e.bairro || '', unidades: [`${routeId}${String(i + 1).padStart(2, '0')}`] }));
+  const paradas = achados.map((e, i) => ({ id: `t${i + 1}`, seq: i + 1, lat: e.lat, lng: e.lng, bairro: e.bairro || '', nome: e.nome || '', unidades: [`${routeId}${String(i + 1).padStart(2, '0')}`] }));
   registrar(db, { dia: entregas.hoje(agora), rotas: [{ routeId, driverName: MOTORISTA_TESTE, status: 'active',
     unidades: paradas.map((p) => ({ id: p.unidades[0], status: 'pending' })), paradas }] }, agora);
-  return { motorista: MOTORISTA_TESTE, rota: routeId, paradas: achados.length, achados: achados.map(({ linha, lat, lng }) => ({ linha, lat, lng })), naoAchados };
+  return { motorista: MOTORISTA_TESTE, rota: routeId, paradas: achados.length, comNome: achados.filter((e) => e.nome).length, achados: achados.map(({ linha, lat, lng }) => ({ linha, lat, lng })), naoAchados };
 }
 function apagarRotaTeste(db) {
   garantir(db);
@@ -578,4 +599,4 @@ function apagarRotaTeste(db) {
   return { rotas: ids.length, entregadores: lista.length - fica.length };
 }
 
-module.exports = { MOTORISTA_TESTE, criarRotaTeste, apagarRotaTeste, linhaTeste, motoristas, paradas, limparParadas, retornoMotoristas, pagar, desfazerPagamento, pagoAte, sincronizarPessoas, paraMotorista, editarDia, informarInsucessos, informado, motoristaDoNome, totalMes, edicao, relatorioSemanal, textoRelatorio, garantir, registrar, resumo, conferencia, avisoDiario, configMl, salvarConfigMl, ajustar };
+module.exports = { MOTORISTA_TESTE, criarRotaTeste, apagarRotaTeste, linhaTeste, motoristas, paradas, limparParadas, limparNomes, retornoMotoristas, pagar, desfazerPagamento, pagoAte, sincronizarPessoas, paraMotorista, editarDia, informarInsucessos, informado, motoristaDoNome, totalMes, edicao, relatorioSemanal, textoRelatorio, garantir, registrar, resumo, conferencia, avisoDiario, configMl, salvarConfigMl, ajustar };

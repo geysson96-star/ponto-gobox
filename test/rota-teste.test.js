@@ -36,3 +36,22 @@ test('rota de teste: sem nenhum endereço achado dá erro claro', async () => {
   await assert.rejects(ml.criarRotaTeste(db, { texto: 'Rua Inexistente, 1' }, { fetchFn: fakeFetch, pausaMs: 0 }), /Nenhum endereço/);
   await assert.rejects(ml.criarRotaTeste(db, { texto: '  ' }, { fetchFn: fakeFetch, pausaMs: 0 }), /Cole pelo menos/);
 });
+
+test('rota de teste: nome de quem recebe em vários formatos, sem confundir com o endereço', () => {
+  for (const [l, nome, rua, bairro] of [
+    ['Maria da Silva; Rua X, 12 - Centro', 'Maria da Silva', 'Rua X, 12', 'Centro'], ['Rua X, 12 - Centro | João Souza', 'João Souza', 'Rua X, 12', 'Centro'], ['Ana Lima\tAv. Sete, 5\tCentro', 'Ana Lima', 'Avenida Sete, 5', 'Centro'],
+    ['José Dias - R. X, 12 - Centro', 'José Dias', 'Rua X, 12', 'Centro'], ['Rita: Travessa B, 3 - Centro', 'Rita', 'Travessa B, 3', 'Centro'], ['Rua X, 12 - Centro', '', 'Rua X, 12', 'Centro'], ['Rua Pedro - Centro', '', 'Rua Pedro', 'Centro'],
+    ['Rafael Reis; Vila Nova, 8 - Centro', 'Rafael Reis', 'Vila Nova, 8', 'Centro']]) {
+    const e = ml.linhaTeste(l); assert.deepEqual([e.nome, e.rua, e.bairro], [nome, rua, bairro], l); assert.equal(e.linha.includes('undefined'), false);
+  }
+  const c = ml.linhaTeste('Bia; -11.19, -37.995 Centro'); assert.deepEqual([c.nome, c.lat, c.lng], ['Bia', -11.19, -37.995]); assert.equal(ml.linhaTeste('-11.19; -37.995').nome, '');
+});
+
+test('nome de quem recebe: chega na parada e some no dia seguinte', () => {
+  const db = new DatabaseSync(':memory:');
+  // Banco que já existia, sem a coluna do nome.
+  db.exec('CREATE TABLE ml_paradas (route_id TEXT NOT NULL, parada TEXT NOT NULL, dia TEXT NOT NULL, seq INTEGER, lat REAL NOT NULL, lng REAL NOT NULL, bairro TEXT, unidades TEXT NOT NULL, PRIMARY KEY (route_id, parada))');
+  ml.registrar(db, { dia: '2026-12-24', rotas: [{ routeId: '5', driverId: '1', driverName: 'Ana', status: 'active', unidades: [{ id: '1', status: 'pending' }], paradas: [{ id: 'a', seq: 1, lat: -11.1, lng: -38, bairro: 'Centro', nome: 'Maria da Silva', unidades: ['1'] }] }] }, Date.parse('2026-12-24T10:00:00-03:00'));
+  const n = () => ml.paradas(db, '2026-12-24', 'Ana').paradas[0].nome;
+  assert.equal(n(), 'Maria da Silva'); ml.limparNomes(db, '2026-12-24'); assert.equal(n(), 'Maria da Silva'); ml.limparNomes(db, '2026-12-25'); assert.equal(n(), '');
+});

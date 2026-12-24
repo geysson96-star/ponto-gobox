@@ -72,7 +72,7 @@
     const s = JSON.stringify([sel, vendo(), l.map(([a, ml]) => [a.id, cor(a), ml && ml.paradas])]); if (s === assinatura) return; assinatura = s; camadaRota.clearLayers();
     for (const [a, ml] of l) for (const p of (ml ? ml.paradas : [])) {
       const k = L.marker([p.lat, p.lng], { icon: L.divIcon({ className: '', html: `<div class="mt-pino ${['entregue', 'falhou'].includes(p.status) ? p.status : ''}">${Number(p.seq) || ''}</div>`, iconSize: [24, 24] }) })
-        .bindPopup(el('div', {}, el('strong', {}, `${nome(a)} · parada ${p.seq}`), el('br'), `${p.bairro || 'Bairro não informado'} · ${p.pacotes} pacote(s) · ${{ entregue: 'entregue', falhou: 'não entregue', pendente: 'pendente' }[p.status]}`)).addTo(camadaRota);
+        .bindPopup(el('div', {}, el('strong', {}, `${nome(a)} · parada ${p.seq}`), el('br'), ...(p.nome ? [p.nome, el('br')] : []), `${p.bairro || 'Bairro não informado'} · ${p.pacotes} pacote(s) · ${{ entregue: 'entregue', falhou: 'não entregue', pendente: 'pendente' }[p.status]}`)).addTo(camadaRota);
       const e = k.getElement().firstChild; e.style.width = '24px'; e.style.height = '24px'; if (sel === 'todos' && p.status === 'pendente') e.style.background = corDe(a);
     }
     $('#leg-pend i').hidden = sel === 'todos'; $('#leg-pend span').textContent = sel === 'todos' ? 'Pendente: cor de cada pessoa' : 'Pendente'; $('#leg-cam').hidden = sel === 'todos';
@@ -170,7 +170,7 @@
     const n = $('#t-texto').value.split('\n').filter((x) => x.trim()).length; $('#t-status').textContent = `Procurando ${n} endereço(s) no mapa… leva uns ${Math.ceil(n * 1.3)} segundos.`;
     try {
       const r = await api('/teste', { method: 'POST', body: { texto: $('#t-texto').value, pessoa: $('#t-pessoa').value || undefined } });
-      $('#t-status').textContent = `Rota criada com ${r.paradas} parada(s).${r.naoAchados.length ? ` Não achei no mapa: ${r.naoAchados.join(' | ')}` : ''}${r.avisoLigar ? ` (${r.avisoLigar})` : ''}`;
+      $('#t-status').textContent = `Rota criada com ${r.paradas} parada(s), ${r.comNome} com nome.${r.naoAchados.length ? ` Não achei no mapa: ${r.naoAchados.join(' | ')}` : ''}${r.avisoLigar ? ` (${r.avisoLigar})` : ''}`;
     } catch (e) { $('#t-erro').textContent = e.message; $('#t-status').textContent = ''; } finally { b.disabled = false; }
   });
   $('#t-apagar').addEventListener('click', async () => {

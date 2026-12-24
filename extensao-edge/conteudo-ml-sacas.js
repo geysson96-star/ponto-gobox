@@ -271,7 +271,7 @@
 
   // ---------- rotas dos motoristas (Monitoramento de entregas) ----------
   // Lê as rotas do dia e, em cada uma, a situação de cada pacote (entregue, falha, pendente).
-  // Do endereço vai só o ponto no mapa e o bairro; o resto não é enviado.
+  // Do endereço vão o ponto no mapa, o bairro e o nome de quem recebe (o entregador procura o pacote pelo nome).
   async function lerRotas() {
     try {
       const lista = await goboxBuscarJson('/logistics/dist-ops/api/monitoring/search');
@@ -281,10 +281,10 @@
         const d = await goboxBuscarJson(`/logistics/dist-ops/api/monitoring/routes/${encodeURIComponent(r.routeId)}`);
         const unidades = []; const paradas = [];
         for (const st of (d && d.stops) || []) for (const u of st.transportUnits || []) unidades.push({ id: u.id, status: u.status });
-        // Para o mapa do Monitoramento: ordem, ponto e bairro. Nome, rua e número do cliente não são enviados.
+        // Para o mapa do Monitoramento: ordem, ponto, bairro e nome de quem recebe. Rua, número e telefone não são enviados.
         for (const st of (d && d.stops) || []) {
           const g = st.address && st.address.geolocation;
-          if (g && g.latitude && g.longitude) paradas.push({ id: st.id, seq: st.sequence, lat: g.latitude, lng: g.longitude, bairro: st.address.neighborhood || '', unidades: (st.transportUnits || []).map((u) => u.id) });
+          if (g && g.latitude && g.longitude) paradas.push({ id: st.id, seq: st.sequence, lat: g.latitude, lng: g.longitude, bairro: st.address.neighborhood || '', nome: (st.address.contact && st.address.contact.name) || '', unidades: (st.transportUnits || []).map((u) => u.id) });
         }
         rotas.push({ routeId: r.routeId, driverId: r.driverId, driverName: r.driverName, licensePlate: r.licensePlate,
           status: r.status, delivered: r.delivered, pending: r.pending, failed: r.failed, unidades, paradas });

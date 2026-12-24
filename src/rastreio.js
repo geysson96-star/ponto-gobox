@@ -235,7 +235,7 @@ function criar({ db, config = {}, avisar = require('./avisar').avisar, agora = D
     if (t - limpoEm > 3600_000) {
       limpoEm = t; const corte = entregas.somarDias(entregas.hoje(t), -c.guardarDias);
       for (const x of ['rastreio_pontos', 'rastreio_alertas', 'rastreio_rotas']) fazer(`DELETE FROM ${x} WHERE dia < ?`, corte);
-      rotasMl.limparParadas(db, corte);
+      rotasMl.limparParadas(db, corte); rotasMl.limparNomes(db, entregas.hoje(t));
     }
     if (mudou) painel();
   }
@@ -254,7 +254,7 @@ function criar({ db, config = {}, avisar = require('./avisar').avisar, agora = D
     return { t: 'estado', aparelho: a.nome, modo: a.modo, quem: p ? { id: p.id, nome: p.nome } : null, pessoas: a.modo === 'agencia' ? pessoas().map((x) => ({ id: x.id, nome: x.nome })) : [],
       aceito: aceitou(q), termo: { v: TERMO_VERSAO, texto: TERMO }, servico: Boolean(a.servico), horario: { inicio: c.inicio, fim: c.fim }, rota: r ? { inicio: r.inicio } : null,
       // Sem iniciar a rota, o app mostra só a quantidade: as paradas aparecem depois.
-      ml: ml ? { total: ml.paradas.length, entregues: ml.entregues, falhas: ml.falhas, pendentes: ml.pendentes, lidoEm: ml.lidoEm, paradas: r ? ml.paradas.map(({ seq, lat, lng, status, bairro, pacotes }) => ({ seq, lat, lng, status, bairro, pacotes })) : [] } : null,
+      ml: ml ? { total: ml.paradas.length, entregues: ml.entregues, falhas: ml.falhas, pendentes: ml.pendentes, lidoEm: ml.lidoEm, paradas: r ? ml.paradas.map(({ seq, lat, lng, status, bairro, nome, pacotes }) => ({ seq, lat, lng, status, bairro, nome, pacotes })) : [] } : null,
       // Menu do app: a devolução (igual para todos) e, só no celular da própria pessoa, a semana dela.
       paginas: { devolver: devolver(), semana: a.modo === 'pessoal' && p && p.ativo && p.token ? `/rota/${p.token}` : null },
       // Endereço atual do site: se mudar (domínio próprio), o app passa a usar o novo sozinho.
