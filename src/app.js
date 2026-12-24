@@ -640,6 +640,11 @@ function createApp({ config, db }) {
 
   // Manual do dono (só logado) e QR para reconectar o WhatsApp do robô.
   app.get('/admin/manual', (req, res) => { res.set('Cache-Control', 'no-store'); if (!auth.isAuthenticated(db, req)) return res.redirect('/admin/servidor.html'); return res.sendFile(path.join(__dirname, 'manual-dono.html')); });
+  // Aba Aplicativos: os apps da GoBox com versão, link e QR.
+  admin.get('/aplicativos', requireAdmin, async (req, res) => {
+    const base = (require('./servidor').enderecoPublico() || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+    try { res.set('Cache-Control', 'no-store').json(await require('./aplicativos').lista({ base, publicDir, casa: require('node:os').homedir() })); } catch (e) { res.status(500).json({ erro: e.message }); }
+  });
   // Números do WhatsApp do robô: o do servidor e o pessoal, QR de cada um e quem faz o quê.
   admin.get('/whatsapp', requireAdmin, async (req, res) => {
     res.set('Cache-Control', 'no-store'); const fs = require('node:fs'); const dir = config.DATA_DIR;

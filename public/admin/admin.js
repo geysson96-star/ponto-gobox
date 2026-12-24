@@ -129,7 +129,7 @@
     if (aba === 'importacoes') carregarImportacoes();
     if (aba === 'configuracoes') carregarConfiguracoes();
     for (const [nome, mod] of [['financeiro', 'goboxFinanceiro'], ['sacas', 'goboxSacas'], ['atencao', 'goboxAtencao'], ['acessos', 'goboxAcessos'], ['fretes', 'goboxFretes'],
-      ['inicio', 'goboxInicio'], ['motoboys', 'goboxEntregadores'], ['entregas', 'goboxEntregas'], ['site', 'goboxSite'], ['acesso-equipe', 'goboxAcessoEquipe']]) {
+      ['inicio', 'goboxInicio'], ['motoboys', 'goboxEntregadores'], ['entregas', 'goboxEntregas'], ['site', 'goboxSite'], ['acesso-equipe', 'goboxAcessoEquipe'], ['aplicativos', 'goboxAplicativos']]) {
       if (window[mod]) window[mod][aba === nome ? 'abrir' : 'fechar']();
     }
     // Ponto e Folha: carregam só quando abertas pela primeira vez (entram sozinhas, sem login).

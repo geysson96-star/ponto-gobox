@@ -8,6 +8,7 @@
 <link rel="icon" href="/assets/cubo.png">
 <link rel="stylesheet" href="/base.css">
 <link rel="stylesheet" href="/admin/admin.css?v=20261223b">
+<link rel="stylesheet" href="/admin/aplicativos.css?v=1">
 </head>
 <body class="admin">
 
@@ -68,6 +69,7 @@
       </div>
       <div class="grupo-menu" role="group" aria-labelledby="gm-sistema">
         <span class="titulo-grupo" id="gm-sistema">Sistema</span>
+        <button type="button" class="item-menu" data-aba="aplicativos"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><path d="M16.75 13.5v6.5M13.5 16.75H20"/></svg><span>Aplicativos</span></button>
         <button type="button" class="item-menu" data-aba="acesso-equipe"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Acesso dos funcionários</span></button>
         <button type="button" class="item-menu" data-aba="configuracoes"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Integrações e site</span></button>
       </div>
@@ -567,6 +569,18 @@
     </section>
 
     <!-- Aba Acesso dos funcionários -->
+    <section id="aba-aplicativos" class="aba" hidden>
+      <div class="cabecalho">
+        <div>
+          <h1>Aplicativos</h1>
+          <p class="descricao">Tudo da GoBox num lugar só: o que se instala no celular e o que abre direto no navegador.</p>
+        </div>
+      </div>
+      <p id="app-msg" class="nota" role="status"></p>
+      <div class="app-bloco"><h2>Para instalar no celular Android</h2><div id="app-instalar" class="app-grade"></div></div>
+      <div class="app-bloco"><h2>Abrem direto, sem instalar</h2><ul id="app-telas" class="app-telas"></ul></div>
+    </section>
+
     <section id="aba-acesso-equipe" class="aba" hidden>
       <div class="cabecalho">
         <div>
@@ -678,7 +692,8 @@
 </dialog>
 
 <script src="/voltar-deck.js?v=1" defer></script>
-<script src="/admin/admin.js?v=20261223a" defer></script>
+<script src="/admin/admin.js?v=20261224a" defer></script>
+<script src="/admin/aplicativos.js?v=1" defer></script>
 <script src="/admin/financeiro.js?v=20261221m" defer></script>
 <script src="/admin/sacas.js?v=20261223" defer></script>
 <script src="/admin/atencao.js?v=13" defer></script>
