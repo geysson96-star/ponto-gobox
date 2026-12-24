@@ -55,3 +55,10 @@ test('sem o pessoal como administrador, só o servidor posta e mais devagar na p
   const falta = (ritmo) => { ach.adicionar(db, [{ chave: 'k' + ritmo, tipo: 'oferta', loja: 'Shopee', titulo: 'x', preco: 10, link: 'https://s.shopee.com.br/abc' }]); const o = ach.proximo(db, t, { forcar: true }); ach.resultado(db, o.chave, { ok: true, ritmo }, t); return JSON.parse(db.prepare("SELECT v FROM ach_estado WHERE k = 'proximoEm'").get().v) - t; };
   assert.equal(falta(1), 600_000); assert.equal(falta(3), 1800_000);
 });
+test('número sem sessão pede o QR, não só religar o robô (24/12)', () => {
+  const d = pasta(); st(d, 'pessoal', { conectado: true }); rn.salvar(d, { funcoes: { achadinhos: 'servidor' } });
+  st(d, 'servidor', { conectado: false, final: null }); // o código venceu sem ninguém ler
+  assert.deepEqual([rn.situacao(d).precisaQr, rn.situacao(d).falta], [true, ['servidor']]);
+  fs.mkdirSync(path.join(d, rn.PASTAS.servidor.sessao)); fs.writeFileSync(path.join(d, rn.PASTAS.servidor.sessao, 'creds.json'), '{"me":{"id":"1"}}');
+  assert.equal(rn.situacao(d).precisaQr, false, 'com sessão, é só queda de conexão');
+});

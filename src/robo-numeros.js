@@ -72,11 +72,14 @@ function ordem(c, funcao, { vez = 0, agora = Date.now() } = {}) {
 const recargaVencendo = (c, agora = Date.now()) => c.recargaEm > 0 && agora - c.recargaEm > RECARGA_AVISO_MS;
 
 function status(dir, numero) { return lerJson(dir, PASTAS[numero].status) || {}; }
+const temSessao = (dir, n) => Boolean((lerJson(path.join(dir, PASTAS[n].sessao), 'creds.json') || {}).me);
 // Situação para o painel e o Deck: só cobra os números que fazem alguma coisa.
 function situacao(dir) {
   const c = ler(dir); const emUso = NUMEROS.filter((n) => (n === 'pessoal' ? c.pessoalAtivo : Object.values(c.funcoes).includes('servidor')));
-  const st = emUso.map((n) => status(dir, n)); if (!st.length || !st.some((s) => s.em)) return null;
-  return { conectado: st.every((s) => s.conectado), em: st[0].em, precisaQr: st.some((s) => s.precisaQr || !s.em) };
+  const st = emUso.map((n) => ({ ...status(dir, n), nome: n })); if (!st.length || !st.some((s) => s.em)) return null;
+  // Sem sessão gravada, religar o robô não adianta: só lendo o QR.
+  const falta = st.filter((s) => !s.conectado && (s.precisaQr || !temSessao(dir, s.nome))).map((s) => s.nome);
+  return { conectado: st.every((s) => s.conectado), em: st[0].em || null, precisaQr: falta.length > 0, falta };
 }
 function painel(dir, agora = Date.now()) {
   const c = ler(dir); const sv = status(dir, 'servidor'); const ps = status(dir, 'pessoal');
@@ -93,4 +96,4 @@ function painel(dir, agora = Date.now()) {
 function pedirQr(dir) { fs.writeFileSync(path.join(dir, PASTAS.servidor.pedido), String(Date.now())); }
 function qrPedido(dir, agora = Date.now()) { try { return agora - Number(fs.readFileSync(path.join(dir, PASTAS.servidor.pedido), 'utf8')) < 60_000; } catch { return false; } }
 
-module.exports = { NUMEROS, FUNCOES, PASTAS, ler, salvar, ordem, aquecendo, ritmo, recargaVencendo, situacao, status, painel, pedirQr, qrPedido, mesmoNumero, soDigitos, mostrar };
+module.exports = { NUMEROS, FUNCOES, PASTAS, ler, salvar, ordem, aquecendo, ritmo, recargaVencendo, situacao, temSessao, status, painel, pedirQr, qrPedido, mesmoNumero, soDigitos, mostrar };
