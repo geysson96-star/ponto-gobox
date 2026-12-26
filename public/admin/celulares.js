@@ -15,7 +15,7 @@
 
   function passos(svg) {
     const q = el('div', { class: 'qr' }); q.innerHTML = svg; // desenhado pelo nosso servidor
-    return el('div', { class: 'ativar' }, el('div', {}, el('strong', {}, 'Ativação: apaga tudo que está no celular'), el('ol', {}, ['Guarde antes fotos e conversas que ainda servem, e tire a conta Google do celular (Configurações > Contas).', 'No celular, abra Configurações > Sobre o telefone > Redefinição de fábrica e apague tudo.', 'Quando ligar, na primeira tela (boas-vindas), toque 6 vezes no mesmo lugar.', 'Conecte o Wi-Fi e aponte a câmera para este código.', 'Siga aceitando. No fim ele abre na tela da GoBox, já ligado ao painel.'].map((x) => el('li', {}, x))), el('p', {}, 'O código vale por 2 horas.')), q);
+    return el('div', { class: 'ativar' }, el('div', {}, el('strong', {}, 'Ativação: apaga tudo que está no celular'), el('ol', {}, ['Guarde antes fotos e conversas que ainda servem, e saia da conta Google e da conta Mi/Xiaomi (Configurações > Contas). Sem isso o celular pode pedir a senha antiga depois de limpo.', 'No celular, abra Configurações > Sobre o telefone > Redefinição de fábrica e apague tudo.', 'Quando ligar, na primeira tela (boas-vindas), toque 6 vezes no mesmo lugar.', 'Conecte o Wi-Fi e aponte a câmera para este código.', 'Siga aceitando até o fim e abra o GoBox Celular: ele se liga ao painel sozinho.', 'Entre na Play Store com a conta da agência, instale os aplicativos da Shopee e do Mercado Livre e faça os logins.', 'Por último, marque Travar aqui embaixo e salve.'].map((x) => el('li', {}, x))), el('p', {}, 'O código vale por 2 horas.')), q);
   }
   function cartao(c) {
     const e = c.estado || {}; const r = rascunho[c.id] || c.regras; const mudou = Boolean(rascunho[c.id]);
