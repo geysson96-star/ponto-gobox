@@ -8,7 +8,7 @@
   const data = (t) => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'America/Bahia' });
   const estado = (el, ok, sim, nao) => { el.textContent = ok ? sim : nao; el.className = 'zap-estado ' + (ok ? 'ok' : 'erro'); };
   async function api(corpo) {
-    const r = await fetch('/admin/api/whatsapp' + (corpo ? '' : '?qr=servidor'), { method: corpo ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined });
+    const r = await fetch('/admin/api/whatsapp' + (corpo ? '' : '?qr=1'), { method: corpo ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined });
     if (r.status === 401) { location.href = '/admin/servidor.html'; throw new Error('Entre no painel de novo.'); }
     const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.erro || 'Não deu certo agora.');
     return d;
@@ -16,7 +16,8 @@
   function qr(el, svg) { el.hidden = !svg; el.replaceChildren(...(svg ? [document.importNode(new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement, true)] : [])); }
   function mostrar(d) {
     const sv = d.servidor; const ps = d.pessoal;
-    ['#servidor', '#funcoes', '#pessoal'].forEach((s) => { $(s).hidden = false; });
+    ['#servidor', '#empresa', '#funcoes', '#pessoal'].forEach((s) => { $(s).hidden = false; });
+    const em = d.empresa; const NOME = { servidor: 'Número do servidor', empresa: 'Número da empresa', pessoal: 'Seu número' };
     estado($('#sv-estado'), sv.conectado, 'Conectado', d.numeroServidor ? 'Falta conectar' : 'Falta o número');
     $('#sv-num').textContent = d.numeroServidor; $('#sv-form').hidden = !!d.numeroServidor;
     $('#sv-passos').hidden = sv.conectado || !d.numeroServidor; qr($('#sv-qr'), sv.svg);
@@ -24,18 +25,26 @@
     if (!sv.conectado && sv.erro === 'outro-numero') $('#sv-espera').textContent = 'O código foi lido por outro WhatsApp, não o do servidor. Desfiz. Leia com o WhatsApp do S23.';
     $('#sv-chip').hidden = !sv.conectado; $('#sv-recarga').textContent = d.recargaAte ? `Recarregue o chip até ${data(d.recargaAte)} para não perder o número.` : 'Anote a última recarga do chip para eu avisar da próxima.';
 
+    if (em.usar) estado($('#em-estado'), em.conectado, 'Conectado', 'Falta ler o código'); else { $('#em-estado').textContent = 'Não usado'; $('#em-estado').className = 'zap-estado'; }
+    $('#em-num').textContent = em.numero || ''; $('#em-num').hidden = !em.numero;
+    $('#em-passos').hidden = !em.usar || em.conectado; qr($('#em-qr'), em.svg);
+    $('#em-espera').textContent = em.svg ? 'Esperando a leitura. O código muda sozinho.' : 'Gerando o código. Leva uns 20 segundos…';
+    if (!em.conectado && em.erro === 'outro-numero') $('#em-espera').textContent = `O código foi lido pelo WhatsApp de final ${em.outro}, que é o seu ou o do servidor. Desfiz. Leia com o celular da empresa.`;
+    $('#em-salvos').hidden = !em.conectado; $('#em-salvos-campo').checked = !!em.responderSalvos;
+
     const lista = $('#fn-lista'); lista.replaceChildren();
+    const ligado = { servidor: sv.conectado, empresa: em.conectado, pessoal: ps.conectado };
     for (const f of d.funcoes) {
-      const no = f.numero === 'servidor'; const l = document.createElement('div'); l.className = 'zap-fn';
-      const t = document.createElement('div'); const b = document.createElement('b'); b.textContent = f.nome; const s = document.createElement('small');
-      s.textContent = !no ? 'Seu número' : sv.conectado ? (f.id === 'achadinhos' && d.aquecendoAte ? 'Número do servidor e o seu, dividindo' : 'Número do servidor') : ps.ativo && f.id !== 'atendimento' && !(f.id === 'achadinhos' && d.achadinhosSoServidor) ? 'Número do servidor, assim que conectar. Até lá, o seu' : 'Número do servidor';
-      s.className = no && sv.conectado ? 'sv' : ''; t.append(b, s); l.append(t);
-      if (!no || (ps.ativo && !(f.id === 'achadinhos' && d.achadinhosSoServidor))) {
-        const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'zap-bt' + (no ? '' : ' cheio'); bt.textContent = no ? 'Voltar para o meu' : 'Passar para o servidor';
-        bt.disabled = !no && !sv.conectado; bt.setAttribute('aria-label', `${bt.textContent}: ${f.nome}`);
-        bt.addEventListener('click', () => fazer({ acao: no ? 'voltar' : 'passar', funcao: f.id }, no ? 'Voltou para o seu número.' : 'Pronto, passou para o número do servidor.')); l.append(bt);
-      }
-      lista.append(l);
+      const l = document.createElement('div'); l.className = 'zap-fn';
+      const t = document.createElement('div'); const b = document.createElement('b'); b.textContent = f.nome; b.id = `fn-${f.id}`; const s = document.createElement('small');
+      const espera = f.numero !== 'pessoal' && !ligado[f.numero];
+      s.textContent = f.id === 'achadinhos' && d.aquecendoAte ? 'O do servidor e o seu, dividindo' : espera ? (ps.ativo && !(f.id === 'achadinhos' && d.achadinhosSoServidor) ? 'Falta conectar. Até lá, sai pelo seu' : 'Falta conectar') : 'Funcionando';
+      s.className = espera ? '' : 'sv'; t.append(b, s); l.append(t);
+      const sel = document.createElement('select'); sel.setAttribute('aria-labelledby', b.id);
+      for (const o of f.opcoes) { const op = document.createElement('option'); op.value = o; op.textContent = NOME[o]; op.selected = o === f.numero; sel.append(op); }
+      if (f.opcoes.length < 2) sel.disabled = true;
+      sel.addEventListener('change', () => fazer(sel.value === 'pessoal' ? { acao: 'voltar', funcao: f.id } : { acao: 'passar', funcao: f.id, para: sel.value }, `Pronto: ${f.nome} no ${NOME[sel.value].toLowerCase()}.`));
+      l.append(sel); lista.append(l);
     }
     const n = $('#fn-nota'); n.replaceChildren();
     if (d.aquecendoAte) {
@@ -44,17 +53,17 @@
     } else if (d.devagarAte) {
       n.append(`Até ${data(d.devagarAte)}, as ofertas saem três vezes mais espaçadas: só o número do servidor posta, e número novo que manda muita propaganda é bloqueado mais fácil. `);
       const b = document.createElement('button'); b.type = 'button'; b.className = 'zap-bt'; b.textContent = 'Voltar ao ritmo normal já'; b.addEventListener('click', () => { if (confirm('O risco de o WhatsApp bloquear o número novo aumenta. Voltar ao ritmo normal mesmo assim?')) fazer({ acao: 'sem-dividir' }, 'Ofertas no ritmo normal.'); }); n.append(b);
-    } else n.textContent = 'Se um número cair, o outro assume os grupos até ele voltar.';
+    } else n.textContent = ps.ativo ? 'Se o do servidor cair, o seu assume os grupos até ele voltar.' : '';
 
     estado($('#ps-estado'), ps.conectado, 'Conectado', ps.ativo ? 'Desconectado' : 'Fora do robô');
-    $('#ps-nota').textContent = !ps.ativo ? 'Seu número não faz mais nada no robô.' : d.podeTirarPessoal ? 'Tudo já sai pelo número do servidor. Você pode tirar o seu.' : 'Segura tudo que ainda não passou para o número do servidor. Dá para tirar quando as quatro funções passarem.';
+    $('#ps-nota').textContent = !ps.ativo ? 'Seu número não faz mais nada no robô.' : d.podeTirarPessoal ? 'Tudo já sai pelos outros números. Você pode tirar o seu.' : 'Segura o que ainda não passou e fica de reserva dos grupos. Dá para tirar quando nada mais depender dele.';
     qr($('#ps-qr'), ps.svg); $('#ps-tirar').hidden = !d.podeTirarPessoal;
   }
   async function fazer(corpo, feito) {
     if (ocupado) return; ocupado = true; dizer('Fazendo…');
-    document.querySelectorAll('main button').forEach((b) => { b.disabled = true; });
-    try { const d = await api(corpo); antes = ''; mostrar(d); dizer(feito); } catch (e) { antes = ''; dizer(e.message, true); }
-    document.querySelectorAll('main button').forEach((b) => { b.disabled = false; });
+    document.querySelectorAll('main button, main select, main input').forEach((b) => { b.disabled = true; });
+    try { const d = await api(corpo); antes = ''; mostrar(d); dizer(feito); } catch (e) { antes = ''; dizer(e.message, true); document.querySelectorAll('main select').forEach((x) => { x.disabled = false; }); }
+    document.querySelectorAll('main button, main input').forEach((b) => { b.disabled = false; });
     ocupado = false; ver(true);
   }
   let t = null;
@@ -68,6 +77,7 @@
   }
   $('#sv-form').addEventListener('submit', (e) => { e.preventDefault(); fazer({ acao: 'numero', numero: $('#sv-campo').value }, 'Número salvo.'); });
   document.querySelector('[data-acao=recarreguei]').addEventListener('click', () => fazer({ acao: 'recarreguei' }, 'Anotado.'));
+  $('#em-salvos-campo').addEventListener('change', (e) => fazer({ acao: 'responder-salvos', valor: e.target.checked }, e.target.checked ? 'Agora responde quem está salvo também.' : 'Só responde quem não está salvo.'));
   $('#ps-tirar').addEventListener('click', () => { if (confirm('Tirar seu número do robô? Você continua nos grupos; só o robô deixa de usar o seu WhatsApp.')) fazer({ acao: 'tirar-pessoal' }, 'Seu número saiu do robô.'); });
   ver();
 }());

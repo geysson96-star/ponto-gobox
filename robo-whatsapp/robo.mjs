@@ -7,7 +7,7 @@
 //    Fica quieto numa conversa quando alguém da GoBox responde à mão (60 min) ou quando
 //    o cliente pede uma pessoa (12 h). Nunca responde em grupos.
 //
-// Usa até dois números ao mesmo tempo (src/robo-numeros.js): o do chip do servidor e o pessoal do dono.
+// Usa até três números ao mesmo tempo (src/robo-numeros.js): o do chip do servidor, o da empresa e o pessoal do dono.
 // Cada função sai pelo número escolhido no painel; se ele cair ou não estiver no grupo, o outro assume.
 // Conecta pelo WhatsApp Web: o QR Code aparece no painel (/admin/whatsapp.html).
 import { createRequire } from 'node:module';
@@ -73,9 +73,9 @@ function criarNumero(id) {
   try { n.contatos = new Set(JSON.parse(fs.readFileSync(naPasta(arq.contatos), 'utf8'))); } catch { /* ainda não carregou */ }
   return n;
 }
-const numeros = { pessoal: criarNumero('pessoal'), servidor: criarNumero('servidor') };
+const numeros = { pessoal: criarNumero('pessoal'), servidor: criarNumero('servidor'), empresa: criarNumero('empresa') };
 const cfg = () => nums.ler(config.DATA_DIR);
-const nome = (n) => (n.id === 'servidor' ? 'número do servidor' : 'número pessoal');
+const nome = (n) => ({ servidor: 'número do servidor', empresa: 'número da empresa', pessoal: 'número pessoal' }[n.id]);
 const temSessao = (n) => { try { return Boolean(JSON.parse(fs.readFileSync(path.join(naPasta(n.arq.sessao), 'creds.json'), 'utf8')).me); } catch { return false; } };
 const meuId = (n) => (n.sock && n.sock.user) || {};
 const algumConectado = () => Object.values(numeros).some((n) => n.conectado);
@@ -208,8 +208,8 @@ async function iniciar(n) {
         fs.rmSync(SESSAO, { recursive: true, force: true });
         avisarCelular('Robô do WhatsApp desconectado', `O ${nome(n)} foi desconectado. Abra o painel › Servidor › Conectar o WhatsApp e leia o QR.`);
       } else log(`Conexão do ${nome(n)} caiu (código`, cod, '). Reconectando…');
-      // Sem sessão, o número do servidor só volta a pedir o QR quando a tela for aberta de novo.
-      if (n.id === 'servidor' && !temSessao(n) && !nums.qrPedido(config.DATA_DIR)) { gravarQr(n, null); n.rodando = false; return; }
+      // Sem sessão, o servidor e a empresa só voltam a pedir o QR quando a tela for aberta de novo.
+      if (n.id !== 'pessoal' && !temSessao(n) && !nums.qrPedido(config.DATA_DIR, Date.now(), n.id)) { gravarQr(n, null); n.rodando = false; return; }
       setTimeout(() => iniciar(n).catch((e) => { n.rodando = false; log(`[${nome(n)}] não consegui iniciar:`, e.message); }), 5000);
     }
   });
@@ -221,16 +221,23 @@ async function iniciar(n) {
 
 async function aoConectar(n) {
   // Leram o QR com outro WhatsApp (o iPhone, por exemplo): desfaz, para não trocar o número sem querer.
-  if (n.id === 'servidor' && !nums.mesmoNumero(meuId(n).id, cfg().numeroServidor)) {
+  const outro = n.id === 'servidor' ? !nums.mesmoNumero(meuId(n).id, cfg().numeroServidor)
+    : n.id === 'empresa' && (nums.mesmoNumero(meuId(n).id, cfg().numeroServidor) || nums.mesmoNumero(meuId(n).id, meuId(numeros.pessoal).id));
+  if (outro) {
     const final = nums.soDigitos(meuId(n).id).slice(-4);
     n.recusado = { erro: 'outro-numero', outro: final };
-    log(`[número do servidor] o QR foi lido por outro WhatsApp (final ${final}). Desfazendo.`);
+    log(`[${nome(n)}] o QR foi lido por outro WhatsApp (final ${final}). Desfazendo.`);
     try { await n.sock.logout(); } catch { n.sock.end(new Error('outro número')); }
     return;
   }
   if (n.id === 'servidor' && !estado.servidorEstreou) { estado.servidorEstreou = true; estado.vezAchadinhos = 0; gravar(); } // a próxima oferta já sai por ele
   n.conectado = true; gravarQr(n, null); n.avisouQr = 0; n.grupos.em = 0; gravarStatus(n);
   log(`Conectado ao WhatsApp: ${nome(n)}, final ${nums.soDigitos(meuId(n).id).slice(-4)}.`);
+  if (n.id === 'empresa') {
+    nums.salvar(config.DATA_DIR, { numeroEmpresa: meuId(n).id });
+    // Os clientes passam a escrever para a empresa: o botão de WhatsApp do site acompanha quem responde.
+    if (cfg().funcoes.atendimento === 'empresa') site('/api/robo/numero-do-site', { numero: cfg().numeroEmpresa }).then((r) => { if (r && r.mudou) log('[numeros] o botão de WhatsApp do site agora é o da empresa'); }).catch((e) => log('[numeros] botão do site:', e.message));
+  }
   if (n.id === 'pessoal' && n.contatos.size < MIN_CONTATOS) {
     // A agenda só vem inteira no primeiro pareamento: pede de novo, do zero.
     setTimeout(async () => {
@@ -256,9 +263,10 @@ function aoReceber(n, m) {
   if (m.key.fromMe && enviadasPeloRobo.has(m.key.id)) return;
   const ch = chaveConversa(n, jid);
   if (m.key.fromMe) { conversa(ch).humanoAte = Math.max(conversa(ch).humanoAte, Date.now() + SILENCIO_HUMANO_MS); gravar(); return; }
-  if (!ATENDER || cfg().funcoes.atendimento !== n.id) return;
+  if (!ATENDER || nums.quemAtende(config.DATA_DIR) !== n.id) return;
   if (n.id === 'pessoal' && n.contatos.size < MIN_CONTATOS) return; // agenda não carregada: não arrisca responder conhecidos
-  if ([jid, m.key.remoteJidAlt, m.key.senderPn, m.key.participantAlt].some((j) => j && n.contatos.has(j))) return; // contato salvo: é pessoal
+  // Contato salvo na agenda: quem responde é gente (na empresa dá para mudar isso no painel).
+  if (!(n.id === 'empresa' && cfg().responderSalvos) && [jid, m.key.remoteJidAlt, m.key.senderPn, m.key.participantAlt].some((j) => j && n.contatos.has(j))) return;
   const t = textoDa(m).trim();
   if (!t) return;
   const p = pendentes.get(ch) || { textos: [], nome: m.pushName || '' };
@@ -300,8 +308,15 @@ async function colocarNoGrupo(grupo, administrador) {
   log(`[numeros] "${m.subject}": ${passos.join(' e ') || 'já estava certo'}`);
   return { grupo: m.subject, administrador: Boolean(p.admin), passos };
 }
-async function passarFuncao(funcao) {
-  const grupos = { achadinhos: [[ACHADINHOS, true]], sacas: [[GRUPOS.delivery, false], [GRUPOS.nex, false]], equipe: [[EQUIPE, false]], atendimento: [] }[funcao];
+async function passarFuncao(funcao, para = 'servidor') {
+  if (funcao === 'atendimento') {
+    if (!numeros[para] || !numeros[para].conectado) throw new Error(`Conecte primeiro o ${para === 'empresa' ? 'número da empresa' : 'número do servidor'}.`);
+    const c = nums.salvar(config.DATA_DIR, { funcoes: { atendimento: para } });
+    if (para !== 'pessoal') await site('/api/robo/numero-do-site', { numero: para === 'empresa' ? c.numeroEmpresa : c.numeroServidor }).catch((e) => log('[numeros] botão do site:', e.message));
+    log(`[numeros] atendimento agora sai pelo ${nome(numeros[para])}`);
+    return { ok: true, grupos: [] };
+  }
+  const grupos = { achadinhos: [[ACHADINHOS, true]], sacas: [[GRUPOS.delivery, false], [GRUPOS.nex, false]], equipe: [[EQUIPE, false]] }[funcao];
   if (!grupos) throw new Error('Função desconhecida.');
   if (!numeros.servidor.conectado) throw new Error('Conecte primeiro o número do servidor.');
   const feitos = []; for (const [g, adm] of grupos) feitos.push(await colocarNoGrupo(g, adm));
@@ -338,7 +353,7 @@ async function verNumeros() {
   return r;
 }
 async function tirarPessoal() {
-  if (!nums.painel(config.DATA_DIR).podeTirarPessoal || !numeros.servidor.conectado) throw new Error('Antes, passe todas as funções para o número do servidor.');
+  if (!nums.painel(config.DATA_DIR).podeTirarPessoal) throw new Error('Antes, passe todas as funções para os outros números.');
   nums.salvar(config.DATA_DIR, { pessoalAtivo: false });
   if (numeros.pessoal.sock) { try { await numeros.pessoal.sock.logout(); } catch { /* já estava fora */ } }
   return { ok: true };
@@ -353,7 +368,7 @@ const ROTAS = {
     log(`[manual] mensagem enviada para "${qual}" pelo ${nome(n)}`);
     return { ok: true, grupo: qual, numero: n.id };
   },
-  '/numeros/passar': ({ funcao }) => passarFuncao(funcao),
+  '/numeros/passar': ({ funcao, para }) => passarFuncao(funcao, para),
   '/numeros/ver': () => verNumeros(),
   // Link de convite do grupo dos Achadinhos (só administrador consegue pegar).
   '/achadinhos/convite': async () => { const { n } = await paraGrupo('achadinhos', ACHADINHOS); return { link: `https://chat.whatsapp.com/${await n.sock.groupInviteCode(ACHADINHOS)}` }; },
@@ -422,12 +437,12 @@ async function cicloEquipe() {
   } finally { enviandoEquipe = false; }
 }
 
-// Liga cada número: o pessoal enquanto estiver em uso; o do servidor quando já tem sessão ou a tela do QR está aberta.
+// Liga cada número: o pessoal enquanto estiver em uso; os outros quando já têm sessão ou a tela do QR está aberta.
 function ligarNumeros() {
   const c = cfg();
   for (const n of Object.values(numeros)) {
     if (n.rodando) continue;
-    if (n.id === 'pessoal' ? !c.pessoalAtivo : !c.numeroServidor || !(temSessao(n) || nums.qrPedido(config.DATA_DIR))) continue;
+    if (n.id === 'pessoal' ? !c.pessoalAtivo : !nums.emUso(c, n.id) || (n.id === 'servidor' && !c.numeroServidor) || !(temSessao(n) || nums.qrPedido(config.DATA_DIR, Date.now(), n.id))) continue;
     iniciar(n).catch((e) => { n.rodando = false; log(`[${nome(n)}] não consegui iniciar:`, e.message); });
   }
 }

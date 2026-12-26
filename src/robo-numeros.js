@@ -1,20 +1,23 @@
 'use strict';
 // Quais números de WhatsApp o robô usa e o que cada um faz.
-//   servidor: o número do chip do S23 (é ele que deve ficar com tudo)
-//   pessoal:  o número do dono, que segura cada função até o do servidor assumir
+//   servidor: o número do chip do S23 (Achadinhos e avisos nos grupos)
+//   empresa:  o número da GoBox (respostas aos clientes); ao ler o QR, assume sozinho o atendimento
+//   pessoal:  o número do dono, que segura cada função até outro assumir
 // O robô (robo-whatsapp/robo.mjs) e o painel leem e gravam o mesmo arquivo na pasta de dados.
 const fs = require('node:fs');
 const path = require('node:path');
 
 const ARQ = 'robo-whatsapp-numeros.json';
-const NUMEROS = ['servidor', 'pessoal'];
+const NUMEROS = ['servidor', 'empresa', 'pessoal'];
 const FUNCOES = {
   achadinhos: 'Ofertas no grupo dos Achadinhos',
   sacas: 'Avisos das sacas (Delivery e Entregadores)',
   equipe: 'Resumo dos colaboradores',
   atendimento: 'Responder os clientes'
 };
-const PADRAO = { numeroServidor: '', pessoalAtivo: true, achadinhosSoServidor: false, aquecerAte: 0, recargaEm: 0, funcoes: { achadinhos: 'pessoal', sacas: 'pessoal', equipe: 'pessoal', atendimento: 'pessoal' } };
+// Quem pode fazer cada função: os grupos são do servidor; os clientes, da empresa.
+const OPCOES = { achadinhos: ['servidor', 'pessoal'], sacas: ['servidor', 'pessoal'], equipe: ['servidor', 'pessoal'], atendimento: ['empresa', 'servidor', 'pessoal'] };
+const PADRAO = { numeroServidor: '', numeroEmpresa: '', responderSalvos: false, pessoalAtivo: true, achadinhosSoServidor: false, aquecerAte: 0, recargaEm: 0, funcoes: { achadinhos: 'pessoal', sacas: 'pessoal', equipe: 'pessoal', atendimento: 'pessoal' } };
 // Número novo que já começa mandando muita propaganda é bloqueado mais fácil: na primeira semana ele
 // faz 1 de cada 3 postagens dos Achadinhos e o pessoal faz as outras. Se o pessoal já não é administrador
 // (só o do servidor pode postar), as ofertas saem três vezes mais espaçadas nessa semana.
@@ -23,7 +26,8 @@ const RECARGA_AVISO_MS = 75 * 86400_000; // a Claro cancela a linha 90 dias depo
 
 const PASTAS = {
   pessoal: { sessao: 'robo-whatsapp-sessao', status: 'robo-whatsapp-status.json', qr: 'robo-whatsapp-qr.txt', contatos: 'robo-whatsapp-contatos.json' },
-  servidor: { sessao: 'robo-whatsapp-servidor-sessao', status: 'robo-whatsapp-servidor-status.json', qr: 'robo-whatsapp-servidor-qr.txt', contatos: 'robo-whatsapp-servidor-contatos.json', pedido: 'robo-whatsapp-servidor-pedido' }
+  servidor: { sessao: 'robo-whatsapp-servidor-sessao', status: 'robo-whatsapp-servidor-status.json', qr: 'robo-whatsapp-servidor-qr.txt', contatos: 'robo-whatsapp-servidor-contatos.json', pedido: 'robo-whatsapp-servidor-pedido' },
+  empresa: { sessao: 'robo-whatsapp-empresa-sessao', status: 'robo-whatsapp-empresa-status.json', qr: 'robo-whatsapp-empresa-qr.txt', contatos: 'robo-whatsapp-empresa-contatos.json', pedido: 'robo-whatsapp-empresa-pedido' }
 };
 const lerJson = (dir, nome) => { try { return JSON.parse(fs.readFileSync(path.join(dir, nome), 'utf8')); } catch { return null; } };
 
@@ -32,6 +36,9 @@ const soDigitos = (x) => String(x || '').split(/[:@]/)[0].replace(/\D/g, '');
 const chave = (x) => { const d = soDigitos(x).replace(/^55(?=\d{10,11}$)/, ''); return d.length >= 10 ? d.slice(0, 2) + d.slice(-8) : ''; };
 const mesmoNumero = (a, b) => Boolean(chave(a)) && chave(a) === chave(b);
 const mostrar = (n) => { const d = soDigitos(n).replace(/^55(?=\d{10,11}$)/, ''); return d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : d.length === 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : ''; };
+
+// Número completo com o 9 da frente, para links (wa.me) e para mostrar.
+const completo = (n) => { const d = soDigitos(n).replace(/^55(?=\d{10,11}$)/, ''); return d.length === 10 && /[6-9]/.test(d[2]) ? `55${d.slice(0, 2)}9${d.slice(2)}` : d.length >= 10 ? `55${d}` : ''; };
 
 function ler(dir) { const s = lerJson(dir, ARQ) || {}; return { ...PADRAO, ...s, funcoes: { ...PADRAO.funcoes, ...(s.funcoes || {}) } }; }
 function gravar(dir, c) { const f = path.join(dir, ARQ); fs.writeFileSync(`${f}.tmp`, JSON.stringify(c), { mode: 0o600 }); fs.renameSync(`${f}.tmp`, f); return c; }
@@ -42,8 +49,10 @@ function salvar(dir, m = {}, agora = Date.now()) {
     if (d.length < 10 || d.length > 11) throw Object.assign(new Error('Número incompleto: use DDD e número.'), { status: 400 });
     c.numeroServidor = `55${d}`;
   }
+  if (m.numeroEmpresa !== undefined) c.numeroEmpresa = completo(m.numeroEmpresa);
+  if (typeof m.responderSalvos === 'boolean') c.responderSalvos = m.responderSalvos;
   for (const [f, n] of Object.entries(m.funcoes || {})) {
-    if (!FUNCOES[f] || !NUMEROS.includes(n)) continue;
+    if (!FUNCOES[f] || !OPCOES[f].includes(n)) continue;
     if (n === 'pessoal' && !c.pessoalAtivo) throw Object.assign(new Error('Seu número já saiu do robô.'), { status: 409 });
     if (f === 'achadinhos' && n === 'pessoal' && c.achadinhosSoServidor) throw Object.assign(new Error('Seu número não é mais administrador dos Achadinhos: só o do servidor pode postar.'), { status: 409 });
     if (f === 'achadinhos' && n === 'servidor' && c.funcoes[f] !== 'servidor' && !c.aquecerAte) c.aquecerAte = agora + AQUECER_MS;
@@ -73,27 +82,31 @@ const recargaVencendo = (c, agora = Date.now()) => c.recargaEm > 0 && agora - c.
 
 function status(dir, numero) { return lerJson(dir, PASTAS[numero].status) || {}; }
 const temSessao = (dir, n) => Boolean((lerJson(path.join(dir, PASTAS[n].sessao), 'creds.json') || {}).me);
+const emUso = (c, n) => (n === 'pessoal' ? c.pessoalAtivo : Object.values(c.funcoes).includes(n));
+// Quem responde os clientes agora: o escolhido no painel; se ele ainda não leu o QR, o pessoal segura.
+function quemAtende(dir) { const c = ler(dir); const n = c.funcoes.atendimento; return n !== 'pessoal' && !temSessao(dir, n) && c.pessoalAtivo ? 'pessoal' : n; }
 // Situação para o painel e o Deck: só cobra os números que fazem alguma coisa.
 function situacao(dir) {
-  const c = ler(dir); const emUso = NUMEROS.filter((n) => (n === 'pessoal' ? c.pessoalAtivo : Object.values(c.funcoes).includes('servidor')));
-  const st = emUso.map((n) => ({ ...status(dir, n), nome: n })); if (!st.length || !st.some((s) => s.em)) return null;
+  const c = ler(dir);
+  const st = NUMEROS.filter((n) => emUso(c, n)).map((n) => ({ ...status(dir, n), nome: n })); if (!st.length || !st.some((s) => s.em)) return null;
   // Sem sessão gravada, religar o robô não adianta: só lendo o QR.
   const falta = st.filter((s) => !s.conectado && (s.precisaQr || !temSessao(dir, s.nome))).map((s) => s.nome);
   return { conectado: st.every((s) => s.conectado), em: st[0].em || null, precisaQr: falta.length > 0, falta };
 }
 function painel(dir, agora = Date.now()) {
-  const c = ler(dir); const sv = status(dir, 'servidor'); const ps = status(dir, 'pessoal');
+  const c = ler(dir); const sv = status(dir, 'servidor'); const em = status(dir, 'empresa'); const ps = status(dir, 'pessoal');
   return {
     numeroServidor: mostrar(c.numeroServidor), servidor: { conectado: !!sv.conectado, erro: sv.erro || null, final: sv.final || null },
+    empresa: { usar: emUso(c, 'empresa'), conectado: !!em.conectado, numero: mostrar(c.numeroEmpresa), erro: em.erro || null, outro: em.outro || null, responderSalvos: c.responderSalvos },
     pessoal: { ativo: c.pessoalAtivo, conectado: c.pessoalAtivo && !!ps.conectado, final: ps.final || null },
-    funcoes: Object.entries(FUNCOES).map(([id, nome]) => ({ id, nome, numero: c.funcoes[id] })),
+    funcoes: Object.entries(FUNCOES).map(([id, nome]) => ({ id, nome, numero: c.funcoes[id], opcoes: OPCOES[id].filter((n) => (n !== 'pessoal' || c.pessoalAtivo) && !(id === 'achadinhos' && n === 'pessoal' && c.achadinhosSoServidor)) })), atende: quemAtende(dir),
     aquecendoAte: aquecendo(c, agora) ? c.aquecerAte : null, devagarAte: devagar(c, agora) ? c.aquecerAte : null, achadinhosSoServidor: c.achadinhosSoServidor,
     recargaAte: c.recargaEm ? c.recargaEm + 90 * 86400_000 : null,
-    podeTirarPessoal: c.pessoalAtivo && !!sv.conectado && Object.values(c.funcoes).every((n) => n === 'servidor') && !aquecendo(c, agora)
+    podeTirarPessoal: c.pessoalAtivo && Object.values(c.funcoes).every((n) => n !== 'pessoal' && (n === 'empresa' ? em : sv).conectado) && !aquecendo(c, agora)
   };
 }
-// O QR do número do servidor só é pedido enquanto a tela está aberta (não fica gerando à toa).
-function pedirQr(dir) { fs.writeFileSync(path.join(dir, PASTAS.servidor.pedido), String(Date.now())); }
-function qrPedido(dir, agora = Date.now()) { try { return agora - Number(fs.readFileSync(path.join(dir, PASTAS.servidor.pedido), 'utf8')) < 60_000; } catch { return false; } }
+// O QR do servidor e o da empresa só são pedidos enquanto a tela está aberta (não ficam gerando à toa).
+function pedirQr(dir, n = 'servidor') { fs.writeFileSync(path.join(dir, PASTAS[n].pedido), String(Date.now())); }
+function qrPedido(dir, agora = Date.now(), n = 'servidor') { try { return agora - Number(fs.readFileSync(path.join(dir, PASTAS[n].pedido), 'utf8')) < 60_000; } catch { return false; } }
 
-module.exports = { NUMEROS, FUNCOES, PASTAS, ler, salvar, ordem, aquecendo, ritmo, recargaVencendo, situacao, temSessao, status, painel, pedirQr, qrPedido, mesmoNumero, soDigitos, mostrar };
+module.exports = { NUMEROS, FUNCOES, OPCOES, completo, emUso, quemAtende, PASTAS, ler, salvar, ordem, aquecendo, ritmo, recargaVencendo, situacao, temSessao, status, painel, pedirQr, qrPedido, mesmoNumero, soDigitos, mostrar };

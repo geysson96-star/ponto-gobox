@@ -62,3 +62,14 @@ test('número sem sessão pede o QR, não só religar o robô (24/12)', () => {
   fs.mkdirSync(path.join(d, rn.PASTAS.servidor.sessao)); fs.writeFileSync(path.join(d, rn.PASTAS.servidor.sessao, 'creds.json'), '{"me":{"id":"1"}}');
   assert.equal(rn.situacao(d).precisaQr, false, 'com sessão, é só queda de conexão');
 });
+test('número da empresa: o pessoal responde os clientes até o QR da empresa ser lido; depois pode sair', () => {
+  const d = pasta(); const sessao = (n) => { fs.mkdirSync(path.join(d, rn.PASTAS[n].sessao)); fs.writeFileSync(path.join(d, rn.PASTAS[n].sessao, 'creds.json'), '{"me":{"id":"1"}}'); };
+  st(d, 'pessoal', { conectado: true }); st(d, 'servidor', { conectado: true }); sessao('servidor');
+  rn.salvar(d, { numeroServidor: '79990001111', funcoes: { achadinhos: 'servidor', sacas: 'servidor', equipe: 'servidor', atendimento: 'empresa' }, aquecer: false });
+  assert.equal(rn.quemAtende(d), 'pessoal'); assert.deepEqual(rn.situacao(d).falta, ['empresa']); assert.equal(rn.painel(d).podeTirarPessoal, false);
+  sessao('empresa'); st(d, 'empresa', { conectado: true }); rn.salvar(d, { numeroEmpresa: '557999990000:4@s.whatsapp.net' });
+  assert.equal(rn.quemAtende(d), 'empresa'); assert.equal(rn.painel(d).empresa.numero, '(79) 99999-0000'); assert.equal(rn.painel(d).podeTirarPessoal, true);
+  st(d, 'empresa', { conectado: false }); assert.equal(rn.quemAtende(d), 'empresa', 'queda rápida não devolve os clientes ao pessoal');
+  rn.salvar(d, { funcoes: { sacas: 'empresa' } }); assert.equal(rn.ler(d).funcoes.sacas, 'servidor', 'a empresa só responde clientes');
+});
+test('número completo com o 9 da frente', () => { assert.equal(rn.completo('557999990000@s.whatsapp.net'), '5579999990000'); assert.equal(rn.completo('(79) 99999-0000'), '5579999990000'); assert.equal(rn.completo('7934110000'), '557934110000'); assert.equal(rn.completo('123'), ''); });

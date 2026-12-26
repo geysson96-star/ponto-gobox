@@ -331,6 +331,13 @@ function createApp({ config, db }) {
     catch (e) { console.error('[robô]', e && e.message); res.status(e.status || 502).json({ erro: e.message }); }
   });
 
+  // O botão de WhatsApp do site acompanha o número que responde os clientes.
+  app.post('/api/robo/numero-do-site', extensaoLimiter, exigirChaveExtensao, (req, res) => {
+    const novo = roboNumeros.completo((req.body || {}).numero); if (!novo) return res.status(400).json({ erro: 'Número inválido.' });
+    const antes = site.ajustes(db).whatsapp; if (roboNumeros.mesmoNumero(antes.numero, novo)) return res.json({ ok: true, mudou: false });
+    site.salvar(db, { whatsapp: { ...antes, numero: novo } }); return res.json({ ok: true, mudou: true });
+  });
+
   // Robô do Direct do Instagram (webhook da Meta, pelo ngrok do S23).
   const instagram = require('./instagram').criar({ db, dataDir: config.DATA_DIR });
   app.locals.instagram = instagram;
@@ -652,7 +659,10 @@ function createApp({ config, db }) {
   admin.get('/whatsapp', requireAdmin, async (req, res) => {
     res.set('Cache-Control', 'no-store'); const fs = require('node:fs'); const dir = config.DATA_DIR;
     const d = roboNumeros.painel(dir);
-    if (req.query.qr === 'servidor' && d.numeroServidor && !d.servidor.conectado) roboNumeros.pedirQr(dir);
+    if (req.query.qr) {
+      if (d.numeroServidor && !d.servidor.conectado) roboNumeros.pedirQr(dir, 'servidor');
+      if (d.empresa.usar && !d.empresa.conectado) roboNumeros.pedirQr(dir, 'empresa');
+    }
     for (const n of roboNumeros.NUMEROS) {
       if (d[n].conectado || (n === 'pessoal' && !d.pessoal.ativo)) continue;
       try { const a = path.join(dir, roboNumeros.PASTAS[n].qr); if (Date.now() - fs.statSync(a).mtimeMs < 90_000) d[n].svg = await require('qrcode').toString(fs.readFileSync(a, 'utf8'), { type: 'svg', margin: 2 }); } catch { /* sem QR agora */ }
@@ -665,9 +675,12 @@ function createApp({ config, db }) {
     return d;
   };
   admin.post('/whatsapp', requireAdmin, async (req, res) => {
-    const { acao, funcao, numero } = req.body || {}; const dir = config.DATA_DIR;
+    const { acao, funcao, numero, para, valor } = req.body || {}; const dir = config.DATA_DIR;
     try {
-      if (acao === 'passar') await pedirRobo('/numeros/passar', { funcao: String(funcao || '') });
+      // A empresa pode ser escolhida antes de ler o QR: até lá, o número pessoal segura.
+      if (acao === 'passar' && funcao === 'atendimento' && para === 'empresa' && !roboNumeros.painel(dir).empresa.conectado) roboNumeros.salvar(dir, { funcoes: { atendimento: 'empresa' } });
+      else if (acao === 'passar') await pedirRobo('/numeros/passar', { funcao: String(funcao || ''), para: para === 'empresa' ? 'empresa' : 'servidor' });
+      else if (acao === 'responder-salvos') roboNumeros.salvar(dir, { responderSalvos: valor === true });
       else if (acao === 'voltar') roboNumeros.salvar(dir, { funcoes: { [String(funcao || '')]: 'pessoal' } });
       else if (acao === 'sem-dividir') roboNumeros.salvar(dir, { aquecer: false });
       else if (acao === 'recarreguei') roboNumeros.salvar(dir, { recarga: true });
