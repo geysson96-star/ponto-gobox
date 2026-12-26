@@ -71,7 +71,7 @@ function createApp({ config, db }) {
   const jsonPequeno = express.json({ limit: '4kb' });
   const jsonContabilidade = express.json({ limit: '64kb' }); // modelos e documentos de emissão das notas
   app.use((req, res, next) => (req.path.startsWith('/api/extensao/') || req.path === '/celular/api/sinal' ? next()
-    : /^\/admin\/api\/(contabilidade|entregadores|site|celulares|rastreio\/teste)\b/.test(req.path) ? jsonContabilidade(req, res, next) : jsonPequeno(req, res, next)));
+    : /^\/admin\/api\/(contabilidade|entregadores|site|celulares|rastreio\/(teste|rotas))\b|^\/equipe\/api\/rastreio\/rotas\b/.test(req.path) ? jsonContabilidade(req, res, next) : jsonPequeno(req, res, next)));
 
   const publicDir = path.join(config.ROOT, 'public');
   // Leitor de QR para quem não tem um no navegador (iPhone). Vem do próprio site.
@@ -110,12 +110,16 @@ function createApp({ config, db }) {
   app.get('/app/tela.html', (req, res, next) => { const ua = String(req.headers['user-agent'] || ''); if (/^GoBoxEntregador\/\d+$/.test(ua)) console.log(`[app] ${ua} baixou a tela ${String(req.query.v || '').replace(/\W/g, '').slice(0, 12)}`); const t = app.locals.rastreio.telaPorHash(String(req.query.v || '')); if (t) return res.set('Cache-Control', 'no-store').type('html').send(t); next(); });
 
   // Monitoramento: só com a sessão do painel; o mapa vem do OpenStreetMap (que exige saber de qual site veio o pedido).
-  app.use('/admin/monitoramento', (req, res, next) => {
-    if (!auth.isAuthenticated(db, req)) return req.method === 'GET' && /\.html?$|\/$/.test(req.path) ? res.redirect(302, '/admin/') : res.status(401).type('text').send('Entre no painel primeiro.');
+  // A equipe usa a mesma tela em /equipe/entregadores/, com o login dela e só o dia de hoje.
+  app.use(['/admin/monitoramento', '/equipe/entregadores'], (req, res, next) => {
+    const daEquipe = req.baseUrl === '/equipe/entregadores';
+    if (daEquipe) { if (!equipe.logado(db, req)) return req.method === 'GET' && /\.html?$|\/$/.test(req.path) ? res.redirect(302, '/equipe/') : res.status(401).type('text').send('Entre primeiro.'); }
+    else if (!auth.isAuthenticated(db, req)) return req.method === 'GET' && /\.html?$|\/$/.test(req.path) ? res.redirect(302, '/admin/') : res.status(401).type('text').send('Entre no painel primeiro.');
     res.setHeader('Content-Security-Policy', `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' wss://${String(req.headers.host || '').replace(/[^\w.:-]/g, '')}; frame-ancestors 'self'; form-action 'self'; base-uri 'self'; object-src 'none'`);
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     return next();
   });
+  app.use('/equipe/entregadores', express.static(path.join(config.ROOT, 'public', 'admin', 'monitoramento'), { maxAge: 0 }));
 
   // ---------------- Extensão do Edge ----------------
   // A extensão roda no navegador do administrador, lê as listas dos portais
@@ -901,6 +905,8 @@ function createApp({ config, db }) {
     for (const [id, m] of Object.entries(rst.cfg().rotaDe || {})) if (m === ml.MOTORISTA_TESTE) { try { rst.definirRota(id, ''); } catch { /* entregador já saiu */ } }
     const r = ml.apagarRotaTeste(db); rst.avisarTodos(); return r;
   }));
+  admin.post('/rastreio/rotas', requireAdmin, async (req, res) => { try { res.json(await rst.lancarRota(req.body || {}, 'Administrador')); } catch (e) { res.status(e.status || 500).json({ erro: e.status ? e.message : 'Não deu certo agora. Tente de novo.' }); } });
+  admin.delete('/rastreio/rotas/:id', requireAdmin, entregasRota((req) => rst.tirarParada(req.params.id)));
   admin.put('/rastreio/config', requireAdmin, entregasRota((req) => rst.salvarCfg(req.body || {})));
   admin.post('/rastreio/pessoas', requireAdmin, entregasRota((req) => rst.criarPessoa(req.body || {})));
   admin.put('/rastreio/pessoas/:id/rota', requireAdmin, entregasRota((req) => rst.definirRota(String(req.params.id), (req.body || {}).rota)));
@@ -1232,7 +1238,7 @@ function createApp({ config, db }) {
 
   app.use('/admin/api', admin);
   // Painel dos funcionários (login próprio da agência, sem dados financeiros).
-  app.use('/equipe/api', equipe.criarRotas({ db, config }));
+  app.use('/equipe/api', equipe.criarRotas({ db, config, rastreio: app.locals.rastreio }));
 
   // Arquivos estáticos (página pública e painel).
   // Modo manutenção: páginas públicas mostram um aviso (painel e APIs continuam).

@@ -2,14 +2,15 @@
 /* global L */
 // Mapa ao vivo dos entregadores. Os dados chegam por uma conexão só (WebSocket).
 (function () {
-  const $ = (s) => document.querySelector(s);
+  const EQUIPE = location.pathname.startsWith('/equipe/'); const RAIZ = EQUIPE ? '/equipe' : '/admin';
+  const $ = (s) => document.querySelector(s); if (EQUIPE) { document.body.classList.add('equipe'); $('h1').textContent = 'Entregadores'; }
   const el = (tag, at = {}, ...f) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(at)) { if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v === true) e.setAttribute(k, ''); else if (v !== false && v != null) e.setAttribute(k, v); } for (const x of f.flat()) if (x != null && x !== false) e.append(x); return e; };
   const hora = (ms) => (ms ? new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '');
   const ha = (ms) => { const m = Math.max(0, Math.round((Date.now() - ms) / 60000)); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : `há ${Math.floor(m / 60)} h ${m % 60} min`; };
   async function api(c, o = {}) {
     if (o.body) o = { ...o, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o.body) };
-    const r = await fetch(`/admin/api/rastreio${c}`, { cache: 'no-store', credentials: 'same-origin', ...o }); const d = await r.json().catch(() => ({}));
-    if (r.status === 401) { window.top.location.href = '/admin/#monitoramento'; window.top.location.reload(); }
+    const r = await fetch(`${RAIZ}/api/rastreio${c}`, { cache: 'no-store', credentials: 'same-origin', ...o }); const d = await r.json().catch(() => ({}));
+    if (r.status === 401 && EQUIPE) { window.top.location.href = '/equipe/'; window.top.location.reload(); } else if (r.status === 401) { window.top.location.href = '/admin/#monitoramento'; window.top.location.reload(); }
     if (!r.ok) throw new Error(d.erro || 'Não deu certo. Tente de novo.'); return d;
   }
 
@@ -41,14 +42,14 @@
   }
   function lista() {
     const box = $('#lista'); const l = itens();
-    if (!l.length) { box.replaceChildren(el('p', { class: 'mt-vazio' }, 'Ninguém com rota hoje. Quem pegar rota no Mercado Livre aparece aqui sozinho. Para ver o GPS, toque em “Aparelhos” e gere o código do celular.')); return; }
+    if (!l.length) { box.replaceChildren(el('p', { class: 'mt-vazio' }, 'Ninguém com rota hoje. Quem pegar rota no Mercado Livre aparece aqui sozinho. ' + (EQUIPE ? 'Para entregas da agência, toque em “Lançar rota”.' : 'Para ver o GPS, toque em “Aparelhos” e gere o código do celular.'))); return; }
     const com = l.filter((a) => a.quem);
     box.replaceChildren(...(com.length > 1 ? [el('button', { type: 'button', class: 'mt-pessoa todos', 'aria-pressed': String(sel === 'todos'), onclick: () => escolher('todos') }, el('strong', {}, 'Ver todos no mapa'), el('span', { class: 'mt-selo' }, String(com.length)))] : []), ...l.map((a) => {
       const [t, c] = situacao(a); const m = a.ml; const feito = m ? m.entregues + m.falhas : 0; const total = feito + (m ? m.pendentes : 0);
       const ponta = el('i', { class: 'mt-cor' }); ponta.style.background = corDe(a); const barra = el('i'); barra.style.width = `${total ? Math.round(100 * feito / total) : 0}%`;
       return el('button', { type: 'button', class: 'mt-pessoa', 'aria-pressed': String(sel === a.id), onclick: () => escolher(a.id) },
         el('span', { class: 'mt-pessoa-topo' }, el('strong', {}, sel === 'todos' && a.quem ? ponta : null, nome(a)), el('span', { class: `mt-selo ${c}` }, t)),
-        total ? el('span', { class: 'mt-linha' }, `${m.entregues} de ${total} entregues${m.falhas ? ` · ${m.falhas} não entregue(s)` : ''}`) : a.quem ? el('span', { class: 'mt-linha' }, 'Sem rota do Mercado Livre hoje') : null,
+        total ? el('span', { class: 'mt-linha' }, `${m.entregues} de ${total} entregues${m.falhas ? ` · ${m.falhas} não entregue(s)` : ''}`) : a.quem ? el('span', { class: 'mt-linha' }, 'Sem rota hoje') : null,
         total ? el('span', { class: 'mt-barra' }, barra) : null,
         el('span', { class: 'mt-linha' }, a.semApp ? 'Celular ainda não conectado' : [a.ponto ? `${Math.round((a.ponto.vel || 0) * 3.6)} km/h · ${ha(a.ponto.em)}` : null, a.paradoDesde && Date.now() - a.paradoDesde > 120000 ? `parado ${ha(a.paradoDesde)}` : null, a.bateria != null ? `bateria ${a.bateria}%` : null].filter(Boolean).join(' · ')));
     }));
@@ -95,7 +96,7 @@
     if (!sel) { const l = itens(); const r = l.filter((a) => a.rota || a.ponto); const alvo = r.length > 1 ? 'todos' : (r[0] || l.find((a) => a.quem) || l[0] || {}).id; if (alvo) return escolher(alvo); if (d.config.base && !enquadrado) { enquadrado = 'base'; mapa.setView([d.config.base.lat, d.config.base.lng], 15); } }
     lista(); desenharMotos(); base();
     if (deHoje()) { alertas(d.alertas, 'Nenhum alerta. Tudo certo por enquanto.'); const r = vistos().map((a) => [a, a.ml]); desenharRotas(r); }
-    acompanhar(); if ($('#d-aparelhos').open) aparelhos(); if ($('#d-pessoas').open && document.activeElement.tagName !== 'SELECT') listaPessoas();
+    acompanhar(); if ($('#d-aparelhos').open) aparelhos(); if ($('#d-pessoas').open && document.activeElement.tagName !== 'SELECT') listaPessoas(); if ($('#d-rota').open && !['SELECT', 'INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) telaRota();
   }
   const tracar = (a) => { let k = linhas.get(a.id); if (!k) { k = L.polyline([], { weight: 5, opacity: 0.85 }).addTo(mapa); linhas.set(a.id, k); } k.setStyle({ color: cor(a) }); k.setLatLngs((pontos.get(a.id) || []).map((p) => [p.lat, p.lng])); };
   async function carregarTrajeto() {
@@ -105,7 +106,7 @@
       for (const [a, t] of l) { pontos.set(a.id, t.pontos); tracar(a); }
       const r = l.map(([a, t]) => [a, t.ml]); desenharRotas(r); enquadrar(r);
       if (!deHoje()) alertas(l.flatMap(([a, t]) => t.alertas.map((x) => ({ ...x, nome: nome(a) }))).sort((x, y) => y.inicio - x.inicio), 'Nenhum alerta neste dia.');
-      if (l.length === 1) { const s = l[0][1].resumo; res.textContent = s.inicio ? `${s.km.toLocaleString('pt-BR')} km · das ${hora(s.inicio)} às ${hora(s.fim)} · ${s.paradas ? `${s.paradas} parada(s) de 3 min ou mais, ${s.paradoMin} min no total` : 'nenhuma parada longa'}` : l[0][0].semApp ? 'O GPS aparece quando o celular dele estiver com o app. Gere o código em “Aparelhos”.' : 'Sem trajeto registrado neste dia.'; }
+      if (l.length === 1) { const s = l[0][1].resumo; res.textContent = s.inicio ? `${s.km.toLocaleString('pt-BR')} km · das ${hora(s.inicio)} às ${hora(s.fim)} · ${s.paradas ? `${s.paradas} parada(s) de 3 min ou mais, ${s.paradoMin} min no total` : 'nenhuma parada longa'}` : l[0][0].semApp ? `O GPS aparece quando o celular dele estiver com o app GoBox Entregador.${EQUIPE ? '' : ' Gere o código em “Aparelhos”.'}` : 'Sem trajeto registrado neste dia.'; }
       acompanhar();
     } catch (e) { if (n === pedido) $('#ligacao').textContent = e.message; }
   }
@@ -115,7 +116,7 @@
   // ---------- ao vivo ----------
   let espera = 1000; let ws;
   function ligar() {
-    ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/admin/rastreio-ws`);
+    ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${RAIZ}/rastreio-ws`);
     ws.onopen = () => { espera = 1000; $('#ligacao').textContent = 'Ao vivo'; $('#ligacao').classList.add('ok'); if (sel) carregarTrajeto(); };
     ws.onmessage = (m) => {
       const o = JSON.parse(m.data);
@@ -156,6 +157,35 @@
   }
   $('#abrir-pessoas').addEventListener('click', () => { if (!d) return; $('#p-erro').textContent = ''; $('#p-rota').replaceChildren(...opcoes(null, 'Nenhuma, só o GPS')); listaPessoas(); $('#d-pessoas').showModal(); });
   $('#f-pessoa').addEventListener('submit', async (ev) => { ev.preventDefault(); $('#p-erro').textContent = ''; try { await api('/pessoas', { method: 'POST', body: { nome: $('#p-nome').value, rota: $('#p-rota').value || null } }); $('#p-nome').value = ''; $('#p-rota').value = ''; } catch (e) { $('#p-erro').textContent = e.message; } });
+
+  // ---------- lançar rota ----------
+  const origem = () => document.querySelector('[name="origem"]:checked').value;
+  function telaRota() {
+    const ag = origem() === 'agencia'; $('#r-ml').hidden = ag; $('#r-agencia').hidden = !ag; $('#r-lancar').textContent = ag ? 'Lançar rota' : 'Salvar'; const p = d.pessoas.find((x) => x.id === $('#r-pessoa').value); if (!p) return;
+    $('#r-rota').replaceChildren(...opcoes(p.rota, p.ml ? `A dele (${p.ml})` : 'Nenhuma, só o GPS'));
+    const a = itens().find((x) => x.quem && x.quem.id === p.id); const l = ((a && a.ml && a.ml.paradas) || []).filter((x) => x.avulsa);
+    $('#r-atuais').replaceChildren(...(l.length ? [el('h3', {}, `Já lançadas hoje (${l.length})`), el('ul', { class: 'mt-aparelhos' }, l.map((x) => el('li', { class: 'mt-atual' }, el('span', {}, x.nome ? el('strong', {}, x.nome) : null, x.nome ? el('br') : null, x.bairro || 'Sem endereço'), x.status === 'pendente' ? el('button', { type: 'button', class: 'mt-btn perigo', onclick: async () => { if (!confirm(`Tirar a parada de ${x.nome || x.bairro || 'sem nome'} da rota?`)) return; try { await api(`/rotas/${x.avulsa}`, { method: 'DELETE' }); } catch (e) { $('#r-erro').textContent = e.message; } } }, 'Tirar') : el('span', { class: 'mt-selo ok' }, x.status === 'entregue' ? 'Entregue' : 'Não entregue'))))] : []));
+  }
+  $('#abrir-rota').addEventListener('click', () => {
+    if (!d) return; $('#r-erro').textContent = ''; $('#r-status').textContent = d.pessoas.length ? '' : 'Nenhum entregador cadastrado. O administrador precisa adicionar primeiro.';
+    $('#r-pessoa').replaceChildren(...d.pessoas.map((p) => el('option', { value: p.id, selected: Boolean(sel && sel !== 'todos' && itens().some((a) => a.id === sel && a.quem && a.quem.id === p.id)) }, p.nome))); telaRota(); $('#d-rota').showModal();
+  });
+  $('#r-pessoa').addEventListener('change', telaRota); for (const r of document.querySelectorAll('[name="origem"]')) r.addEventListener('change', telaRota);
+  function somarParada() {
+    const rua = $('#r-rua').value.trim().replace(/[;|]/g, ' '); if (!rua) return false; const n = $('#r-nome').value.trim().replace(/[;|]/g, ' '); const b = $('#r-bairro').value.trim().replace(/[;|]/g, ' ');
+    const t = $('#r-texto'); t.value = `${t.value.trim() ? `${t.value.trim()}\n` : ''}${n ? `${n}; ` : ''}${rua}${b ? ` - ${b}` : ''}`; for (const x of ['#r-nome', '#r-rua', '#r-bairro']) $(x).value = ''; return true;
+  }
+  $('#r-mais').addEventListener('click', () => { $('#r-erro').textContent = somarParada() ? '' : 'Escreva a rua e o número.'; $('#r-nome').focus(); });
+  $('#f-rota').addEventListener('submit', async (ev) => {
+    ev.preventDefault(); const b = $('#r-lancar'); const pessoa = $('#r-pessoa').value; $('#r-erro').textContent = ''; $('#r-status').textContent = '';
+    try {
+      if (origem() === 'ml') { b.disabled = true; await api(`/pessoas/${pessoa}/rota`, { method: 'PUT', body: { rota: $('#r-rota').value || null } }); $('#r-status').textContent = 'Rota salva. O app do entregador já recebeu.'; return; }
+      somarParada(); const n = $('#r-texto').value.split('\n').filter((x) => x.trim()).length; if (!n) throw new Error('Informe pelo menos um endereço.');
+      b.disabled = true; $('#r-status').textContent = `Procurando ${n} endereço(s) no mapa. Leva uns ${Math.ceil(n * 1.3)} segundos.`;
+      const r = await api('/rotas', { method: 'POST', body: { pessoa, texto: $('#r-texto').value } });
+      $('#r-texto').value = r.naoAchados.join('\n'); $('#r-status').textContent = `${r.paradas} parada(s) lançada(s) para ${r.pessoa}.`; if (r.naoAchados.length) $('#r-erro').textContent = `Não achei ${r.naoAchados.length} no mapa. Elas ficaram na lista acima: corrija e lance de novo.`;
+    } catch (e) { $('#r-erro').textContent = e.message; $('#r-status').textContent = ''; } finally { b.disabled = false; }
+  });
 
   // ---------- ajustes ----------
   const F = $('#f-ajustes');

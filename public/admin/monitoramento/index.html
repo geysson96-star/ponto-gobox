@@ -8,15 +8,16 @@
 <link rel="icon" href="/assets/cubo.png">
 <link rel="stylesheet" href="/base.css">
 <link rel="stylesheet" href="leaflet/leaflet.css?v=194">
-<link rel="stylesheet" href="monitoramento.css?v=2">
+<link rel="stylesheet" href="monitoramento.css?v=3">
 <script src="leaflet/leaflet.js?v=194" defer></script>
-<script src="monitoramento.js?v=20261224p" defer></script>
+<script src="monitoramento.js?v=20261226a" defer></script>
 </head>
 <body>
 <header class="mt-topo">
   <div><h1>Monitoramento</h1><p id="ligacao" class="mt-lig" role="status">Conectando…</p></div>
   <div class="mt-acoes">
     <label class="mt-campo">Dia <input type="date" id="dia"></label>
+    <button type="button" class="mt-btn primario" id="abrir-rota">Lançar rota</button>
     <button type="button" class="mt-btn" id="abrir-pessoas">Entregadores</button>
     <button type="button" class="mt-btn" id="abrir-aparelhos">Aparelhos</button>
     <button type="button" class="mt-btn" id="abrir-ajustes">Ajustes</button>
@@ -46,6 +47,26 @@
     <label class="mt-campo">Rota que ele vai fazer <select id="p-rota"></select></label>
     <p class="mt-erro" id="p-erro" role="alert"></p>
     <div class="mt-fim"><button type="button" class="mt-btn" data-fechar>Fechar</button><button type="submit" class="mt-btn primario">Adicionar</button></div>
+  </form>
+</dialog>
+
+<dialog id="d-rota" class="mt-dialogo" aria-labelledby="tr">
+  <form id="f-rota">
+    <h2 id="tr">Lançar rota de hoje</h2>
+    <label class="mt-campo">Entregador <select id="r-pessoa" required></select></label>
+    <fieldset><legend>De onde é a rota?</legend>
+      <label><input type="radio" name="origem" value="ml" checked> Do Mercado Livre <small>As paradas vêm sozinhas do portal</small></label>
+      <label><input type="radio" name="origem" value="agencia"> Da agência <small>Você informa os endereços em Tobias Barreto</small></label>
+    </fieldset>
+    <label class="mt-campo" id="r-ml">Rota do Mercado Livre <select id="r-rota"></select></label>
+    <div id="r-agencia" class="mt-agencia" hidden>
+      <div class="mt-parada"><label class="mt-campo">Quem recebe <input id="r-nome" maxlength="60" autocomplete="off"></label><label class="mt-campo">Rua e número <input id="r-rua" maxlength="110" autocomplete="off" placeholder="Rua da Frente, 120"></label><label class="mt-campo">Bairro <input id="r-bairro" maxlength="60" autocomplete="off"></label><button type="button" class="mt-btn" id="r-mais">Adicionar parada</button></div>
+      <label class="mt-campo">Paradas, uma por linha <textarea id="r-texto" rows="5" maxlength="8000" placeholder="Maria Silva; Rua da Frente, 120 - Centro"></textarea></label>
+      <div id="r-atuais"></div>
+    </div>
+    <p class="mt-nota" id="r-status" role="status"></p>
+    <p class="mt-erro" id="r-erro" role="alert"></p>
+    <div class="mt-fim"><button type="button" class="mt-btn" data-fechar>Fechar</button><button type="submit" class="mt-btn primario" id="r-lancar">Lançar</button></div>
   </form>
 </dialog>
 

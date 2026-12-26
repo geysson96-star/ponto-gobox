@@ -568,9 +568,9 @@ async function geocodificar(rua, bairro, fetchFn) {
   const semNumero = rua.replace(/,?\s*\d+\s*$/, '').trim();
   return (await tentar({ street: rua })) || (semNumero !== rua && (await tentar({ street: semNumero }))) || (bairro && (await tentar({ q: `${semNumero}, ${bairro}` }))) || null;
 }
-async function criarRotaTeste(db, b = {}, { fetchFn = fetch, agora = Date.now(), pausaMs = 1100 } = {}) {
-  garantir(db);
-  const linhas = String(b.texto || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean).slice(0, 60);
+// Lista de endereços colados (um por linha) -> pontos no mapa.
+async function acharEnderecos(texto, { fetchFn = fetch, pausaMs = 1100 } = {}) {
+  const linhas = String(texto || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean).slice(0, 60);
   if (!linhas.length) throw Object.assign(new Error('Cole pelo menos um endereço (um por linha).'), { status: 400 });
   const achados = []; const naoAchados = [];
   for (const [i, linha] of linhas.entries()) {
@@ -583,6 +583,11 @@ async function criarRotaTeste(db, b = {}, { fetchFn = fetch, agora = Date.now(),
     if (Number.isFinite(e.lat) && Number.isFinite(e.lng)) achados.push(e); else naoAchados.push(e.linha);
   }
   if (!achados.length) throw Object.assign(new Error('Nenhum endereço foi encontrado no mapa. Confira os endereços ou use "latitude, longitude".'), { status: 400 });
+  return { achados, naoAchados };
+}
+async function criarRotaTeste(db, b = {}, { fetchFn = fetch, agora = Date.now(), pausaMs = 1100 } = {}) {
+  garantir(db);
+  const { achados, naoAchados } = await acharEnderecos(b.texto, { fetchFn, pausaMs });
   const routeId = `9${agora}`;
   const paradas = achados.map((e, i) => ({ id: `t${i + 1}`, seq: i + 1, lat: e.lat, lng: e.lng, bairro: e.bairro || '', nome: e.nome || '', unidades: [`${routeId}${String(i + 1).padStart(2, '0')}`] }));
   registrar(db, { dia: entregas.hoje(agora), rotas: [{ routeId, driverName: MOTORISTA_TESTE, status: 'active',
@@ -599,4 +604,4 @@ function apagarRotaTeste(db) {
   return { rotas: ids.length, entregadores: lista.length - fica.length };
 }
 
-module.exports = { MOTORISTA_TESTE, criarRotaTeste, apagarRotaTeste, linhaTeste, motoristas, paradas, limparParadas, limparNomes, retornoMotoristas, pagar, desfazerPagamento, pagoAte, sincronizarPessoas, paraMotorista, editarDia, informarInsucessos, informado, motoristaDoNome, totalMes, edicao, relatorioSemanal, textoRelatorio, garantir, registrar, resumo, conferencia, avisoDiario, configMl, salvarConfigMl, ajustar };
+module.exports = { acharEnderecos, MOTORISTA_TESTE, criarRotaTeste, apagarRotaTeste, linhaTeste, motoristas, paradas, limparParadas, limparNomes, retornoMotoristas, pagar, desfazerPagamento, pagoAte, sincronizarPessoas, paraMotorista, editarDia, informarInsucessos, informado, motoristaDoNome, totalMes, edicao, relatorioSemanal, textoRelatorio, garantir, registrar, resumo, conferencia, avisoDiario, configMl, salvarConfigMl, ajustar };

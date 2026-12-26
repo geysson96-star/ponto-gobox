@@ -144,7 +144,7 @@ function contaLogada(db, req) {
 const logado = (db, req) => Boolean(contaLogada(db, req));
 
 let hashFalso = null;
-function criarRotas({ db, config }) {
+function criarRotas({ db, config, rastreio }) {
   preparar(db);
   const r = express.Router();
   r.use(require('./auth').sameOrigin);
@@ -286,6 +286,18 @@ function criarRotas({ db, config }) {
       return res.json({ ok: true, situacao: SIT[a.situacao] || a.situacao });
     } catch (e) { return res.status(409).json({ erro: e.message }); }
   });
+
+  // Entregadores: mapa de hoje e lançamento de rotas. Pagamento, ajustes e aparelhos ficam só com o dono.
+  if (rastreio) {
+    const rr = (fn) => async (req, res) => { try { res.json(await fn(req)); } catch (e) { if (!e.status) console.error('[equipe rotas]', e.message); res.status(e.status || 500).json({ erro: e.status ? e.message : 'Não deu certo agora. Tente de novo.' }); } };
+    const nome = (req) => (contaLogada(db, req) || {}).nome || '';
+    r.get('/rastreio/resumo', exigir, rr(() => rastreio.resumoEquipe()));
+    r.get('/rastreio/trajeto', exigir, rr((req) => rastreio.trajeto(require('./entregas').hoje(), String(req.query.pessoa || ''))));
+    r.put('/rastreio/pessoas/:id/rota', exigir, rr((req) => { const x = rastreio.definirRota(String(req.params.id), (req.body || {}).rota); console.log(`[equipe] ${nome(req)} trocou a rota de um entregador`); return x; }));
+    let lancando = false;
+    r.post('/rastreio/rotas', exigir, rr(async (req) => { if (lancando) throw Object.assign(new Error('Outra rota está sendo lançada agora. Espere terminar.'), { status: 409 }); lancando = true; try { const x = await rastreio.lancarRota(req.body || {}, nome(req)); console.log(`[equipe] ${nome(req)} lançou uma rota com ${x.paradas} parada(s)`); return x; } finally { lancando = false; } }));
+    r.delete('/rastreio/rotas/:id', exigir, rr((req) => rastreio.tirarParada(req.params.id)));
+  }
 
   // Devolução por QR Code (tela /equipe/devolucao.html). O dono também entra com o login do painel.
   const dv = require('./devolucoes');

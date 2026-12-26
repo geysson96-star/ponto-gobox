@@ -32,7 +32,7 @@
   // No celular o teclado só abre quando a pessoa toca no campo.
   const toque = window.matchMedia('(pointer: coarse)').matches; const focar = (s) => { if (!toque) $(s).focus(); };
   // ---------- login ----------
-  function mostrarLogin() { $('#tela-equipe').hidden = true; $('#tela-login').hidden = false; focar('#usuario'); }
+  function mostrarLogin() { document.body.classList.remove('no-mapa'); $('#mapa-frame').removeAttribute('src'); $('#tela-equipe').hidden = true; $('#tela-login').hidden = false; focar('#usuario'); }
   function mostrarPainel() { $('#tela-login').hidden = true; $('#tela-equipe').hidden = false; trocarTela(location.hash.slice(1) || 'inicio'); atualizarBadge(); }
   $('#form-login').addEventListener('submit', async (ev) => {
     ev.preventDefault();
@@ -57,6 +57,9 @@
     if (t === 'inicio') { carregarInicio(); focar('#codigo-rapido'); timer = setInterval(() => { if (!document.hidden) carregarInicio(); }, 60_000); }
     if (t === 'localizar') { carregarLocalizar(); focar('#codigo-localizar'); timer = setInterval(() => { if (!document.hidden) carregarLocalizar(); }, 60_000); }
     if (t === 'agencia') carregarAgencia();
+    // O mapa só fica ligado enquanto a pessoa olha.
+    const mapa = $('#mapa-frame'); document.body.classList.toggle('no-mapa', t === 'entregadores');
+    if (t === 'entregadores') { if (!mapa.getAttribute('src')) mapa.setAttribute('src', '/equipe/entregadores/'); } else if (mapa.getAttribute('src')) { mapa.removeAttribute('src'); try { mapa.contentWindow.location.replace('about:blank'); } catch { /* já saiu */ } }
     if (t === 'sacas') { carregarSacas(); timer = setInterval(() => { if (!document.hidden) carregarSacas(); }, 30_000); }
   }
   for (const b of $$('[data-tela]')) b.addEventListener('click', () => trocarTela(b.dataset.tela));
@@ -248,7 +251,7 @@
     const h = new Date().getHours();
     $('#saudacao').textContent = `${h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'}${$('#quem').textContent ? `, ${$('#quem').textContent}` : ''}`;
     try {
-      const [p, s, l] = await Promise.all([api('/pacotes'), api('/sacas'), api('/localizar')]);
+      const [p, s, l, m] = await Promise.all([api('/pacotes'), api('/sacas'), api('/localizar'), api('/rastreio/resumo').catch(() => null)]);
       marcarBadge(s); marcarLocBadge(l);
       const pf = p.porFonte || {};
       const del = s.envios.reduce((t, e) => t + (e.delivery ? e.delivery.sacas : 0), 0);
@@ -261,6 +264,7 @@
         card('agencia', 'Pacotes na agência', num(p.total), [`Shopee ${num(pf.shopee)} · ML ${num(pf.ml)} · Correios ${num(pf.correios)}`]),
         card('localizar', 'Pacotes para localizar', l.faltam ? num(l.faltam) : 'Nenhum', [l.faltam ? l.grupos.filter((g) => g.faltam).map((g) => `${g.titulo} ${num(g.faltam)}`).join(' · ') : 'Tudo em dia'], l.faltam > 0),
         card('sacas', 'Sacas Delivery hoje', num(del), [`${num(nex)} sacas Next · ${chegaram} de ${s.envios.length} ${s.envios.length === 1 ? 'envio chegou' : 'envios chegaram'}`]),
+        ...(m ? [card('entregadores', 'Entregadores', m.emRota ? `${num(m.emRota)} em rota` : m.comRota ? `${num(m.comRota)} com rota` : 'Lançar rota', [m.comRota ? `${num(m.entregues)} entregues · ${num(m.pendentes)} faltam` : 'Mapa e rotas do dia', m.alertas ? `${num(m.alertas)} ${m.alertas === 1 ? 'alerta' : 'alertas'} agora` : ''].filter(Boolean), m.alertas > 0)] : []),
         el('a', { class: 'eq-card eq-so-celular', href: '/frete' }, el('span', { class: 'eq-card-tit' }, 'Cotar frete'), el('b', {}, 'Abrir')),
         card('sacas', 'Mensagens dos grupos', pend ? `${pend} para enviar` : 'Em dia', [s.envioLigado ? 'Toque para ver e enviar' : 'Envio desligado pelo administrador'], pend > 0));
     } catch (e) { $('#resumo').replaceChildren(el('p', { class: 'nota erro' }, e.message)); }

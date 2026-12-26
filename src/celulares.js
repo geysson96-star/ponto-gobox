@@ -10,7 +10,7 @@ const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 const erro = (m, status = 400) => Object.assign(new Error(m), { status });
 const txt = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
 const PACOTE = /^[a-zA-Z][\w]*(\.[a-zA-Z_][\w]*)+$/;
-const ORDENS = ['bloquear', 'reiniciar', 'tocar', 'soltar', 'travar', 'recado', 'devolver'];
+const ORDENS = ['bloquear', 'reiniciar', 'tocar', 'soltar', 'travar', 'recado', 'devolver', 'tirar-google'];
 
 // Sites que viram aplicativo: só abrem dentro destes endereços.
 const SITES = [
@@ -19,12 +19,12 @@ const SITES = [
   { id: 'correios', nome: 'Correios', url: 'https://correiosatende.correios.com.br/', hosts: ['correios.com.br'] }
 ];
 // Sugestão para um celular novo; o dono muda no painel.
-const APPS_PADRAO = ['com.shopee.servicepoint', 'com.mercadoenvios.logistics', 'com.mercadoenvios.crowdsourcing', 'app.ponto', 'com.android.camera', 'com.google.android.dialer', 'com.whatsapp'];
+const APPS_PADRAO = ['com.shopee.servicepoint', 'com.mercadoenvios.logistics', 'com.mercadoenvios.crowdsourcing', 'app.ponto', 'com.android.camera', 'com.google.android.dialer'];
 const DESLIGAR_PADRAO = ['com.google.android.youtube', 'com.netflix.mediaclient', 'com.zhiliaoapp.musically', 'com.snaptube.premium', 'com.google.android.videos', 'com.google.android.music', 'com.miui.videoplayer', 'com.miui.player', 'com.miui.fm',
   'com.mi.globalbrowser', 'com.android.thememanager', 'com.mi.android.globalminusscreen', 'com.xiaomi.midrop', 'com.duokan.phone.remotecontroller', 'com.miui.weather2', 'com.miui.compass', 'com.google.android.apps.tachyon', 'com.miui.miservice',
   'com.ubercab.driver', 'com.app99.driver', 'br.com.ifood.driver.app', 'br.com.hubfintech.hub_conta', 'br.gov.serpro.cnhe',
   // conta Google do dono: e-mail, arquivos, fotos e busca
-  'com.google.android.gm', 'com.google.android.apps.docs', 'com.google.android.apps.photos', 'com.google.android.googlequicksearchbox', 'com.google.ar.lens', 'com.waze'];
+  'com.google.android.gm', 'com.google.android.apps.docs', 'com.google.android.apps.photos', 'com.google.android.googlequicksearchbox', 'com.google.ar.lens', 'com.waze', 'com.whatsapp'];
 // Tudo que mostra dados da conta Google do dono: fica desligado em todo celular, sempre, mesmo sem estar na lista do painel.
 // (Play Store, Chrome e os serviços do Google não podem ser desligados sem quebrar o celular; com a trava ligada, ninguém consegue abrir.)
 const GOOGLE_PESSOAL = ['com.google.android.gm', 'com.google.android.gm.lite', 'com.google.android.apps.docs', 'com.google.android.apps.docs.editors.docs', 'com.google.android.apps.docs.editors.sheets', 'com.google.android.apps.docs.editors.slides',
@@ -57,6 +57,12 @@ function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br',
     const codigo = String(crypto.randomInt(0, 1e6)).padStart(6, '0');
     db.prepare('UPDATE celulares SET codigo_hash = ?, codigo_ate = ? WHERE id = ?').run(sha(codigo), agora() + minutos * 60_000, id);
     return codigo;
+  }
+
+  // 26/12/2026: o WhatsApp saiu de todos; o dono liga no painel só no celular que usa.
+  if (!cfg('sem-whatsapp')) {
+    for (const r of db.prepare('SELECT id, regras FROM celulares').all()) { const g = ler(r.regras, padrao()); db.prepare('UPDATE celulares SET regras = ? WHERE id = ?').run(JSON.stringify(limparRegras({ ...g, apps: g.apps.filter((p) => p !== 'com.whatsapp'), desligar: [...g.desligar, 'com.whatsapp'] })), r.id); }
+    gravarCfg('sem-whatsapp', '1');
   }
 
   // ---------- painel ----------

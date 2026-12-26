@@ -18,13 +18,13 @@ const auth = require('./auth');
 const entregas = require('./entregas');
 const rotasMl = require('./rotas-ml');
 
-const TERMO_VERSAO = 1;
+const TERMO_VERSAO = 2; // 2: a equipe da agência também vê o mapa (26/12/2026)
 const TERMO = [
   'Este aplicativo é da GoBox e registra a localização do aparelho enquanto você trabalha nas entregas.',
   'O que é registrado: localização, horário, velocidade e bateria do aparelho, e as paradas feitas.',
   'Para que serve: acompanhar as entregas, saber onde estão os pacotes e conferir o trajeto da rota.',
   'Quando: no celular da agência, dentro do horário de trabalho. No seu celular pessoal, só com o botão "Em serviço" ligado. Fora disso, nada é registrado.',
-  'Quem vê: somente a administração da GoBox. O trajeto é apagado automaticamente depois do prazo de guarda.',
+  'Quem vê: a administração da GoBox e a equipe da agência, que acompanha as entregas do dia. O trajeto é apagado automaticamente depois do prazo de guarda.',
   'Você pode pedir para ver os seus registros ou tirar dúvidas com a GoBox a qualquer momento.'
 ];
 const PADRAO = { paradoMin: 10, paradoEntregaMin: 30, desvioM: 500, semSinalMin: 5, inicio: '07:00', fim: '20:00', guardarDias: 30, avisar: true, base: null, rotaDe: {} };
@@ -68,6 +68,8 @@ function preparar(db) {
   db.exec('CREATE TABLE IF NOT EXISTS rastreio_baixas (chave TEXT PRIMARY KEY, dia TEXT NOT NULL, pessoa TEXT NOT NULL, status TEXT NOT NULL, em INTEGER NOT NULL)');
   // Qual tela cada celular recebeu e se ela avisou que abriu.
   db.exec('CREATE TABLE IF NOT EXISTS rastreio_telas (aparelho TEXT PRIMARY KEY, base TEXT NOT NULL, n INTEGER NOT NULL, em INTEGER NOT NULL, aberta INTEGER)');
+  // Rota lançada pela agência (endereços digitados). Fica fora das tabelas do Mercado Livre: não entra no pagamento dele.
+  db.exec('CREATE TABLE IF NOT EXISTS rastreio_avulsas (id INTEGER PRIMARY KEY, dia TEXT NOT NULL, pessoa TEXT NOT NULL, lat REAL NOT NULL, lng REAL NOT NULL, bairro TEXT, nome TEXT, por TEXT, em INTEGER NOT NULL)');
   db.exec('CREATE TABLE IF NOT EXISTS rastreio_config (id INTEGER PRIMARY KEY CHECK (id = 1), json TEXT NOT NULL)');
 }
 
@@ -179,8 +181,24 @@ function criar({ db, config = {}, avisar = require('./avisar').avisar, agora = D
   }
   function rotaMl(pessoaId, dia) {
     const p = pessoa(pessoaId); if (!p) return { paradas: [], entregues: 0, falhas: 0, pendentes: 0, lidoEm: null };
-    const mot = motoristaDe(p);
-    return mot ? comBaixas(rotasMl.paradas(db, dia, mot), dia) : { paradas: [], entregues: 0, falhas: 0, pendentes: 0, lidoEm: null };
+    const mot = motoristaDe(p); const ml = mot ? rotasMl.paradas(db, dia, mot) : { paradas: [], entregues: 0, falhas: 0, pendentes: 0, lidoEm: null };
+    const av = todos('SELECT * FROM rastreio_avulsas WHERE dia = ? AND pessoa = ? ORDER BY id', dia, p.id); const n = ml.paradas.reduce((m, x) => Math.max(m, x.seq || 0), 0);
+    av.forEach((x, k) => ml.paradas.push({ chave: `ag${x.id}:t1`, avulsa: x.id, seq: n + k + 1, lat: x.lat, lng: x.lng, bairro: x.bairro || '', nome: x.nome || '', status: 'pendente', pacotes: 1, faltam: 1 }));
+    if (av.length) { ml.pendentes += av.length; const em = new Date(av[av.length - 1].em).toISOString(); if (!ml.lidoEm || em > ml.lidoEm) ml.lidoEm = em; }
+    return comBaixas(ml, dia);
+  }
+
+  // ---------- rota lançada pela agência ----------
+  async function lancarRota(b = {}, por = '', opcoes = {}) {
+    const p = pessoas().find((x) => x.id === b.pessoa); if (!p) throw erro('Escolha o entregador.');
+    const dia = entregas.hoje(agora()); const { achados, naoAchados } = await rotasMl.acharEnderecos(b.texto, opcoes);
+    if (um('SELECT COUNT(*) n FROM rastreio_avulsas WHERE dia = ? AND pessoa = ?', dia, p.id).n + achados.length > 150) throw erro('Limite de 150 paradas por entregador no dia.');
+    for (const e of achados) fazer('INSERT INTO rastreio_avulsas (dia, pessoa, lat, lng, bairro, nome, por, em) VALUES (?,?,?,?,?,?,?,?)', dia, p.id, e.lat, e.lng, txt(e.rua ? [e.rua, e.bairro].filter(Boolean).join(' - ') : e.bairro, 90), txt(e.nome, 60), txt(por, 40), agora());
+    visitas.clear(); avisarTodos(); return { pessoa: p.nome, paradas: achados.length, naoAchados };
+  }
+  function tirarParada(id) {
+    const x = um('SELECT * FROM rastreio_avulsas WHERE id = ? AND dia = ?', Number(id) || 0, entregas.hoje(agora())); if (!x) throw erro('Essa parada não está mais na rota.', 404);
+    fazer('DELETE FROM rastreio_avulsas WHERE id = ?', x.id); fazer('DELETE FROM rastreio_baixas WHERE chave = ?', `ag${x.id}:t1`); visitas.clear(); avisarTodos(); return { ok: true };
   }
 
   // Junta a baixa dada no app. Quando o Mercado Livre já tem a situação, ela é a que vale.
@@ -310,8 +328,9 @@ function criar({ db, config = {}, avisar = require('./avisar').avisar, agora = D
     }
     if (t - limpoEm > 3600_000) {
       limpoEm = t; const corte = entregas.somarDias(entregas.hoje(t), -c.guardarDias);
-      for (const x of ['rastreio_pontos', 'rastreio_alertas', 'rastreio_rotas', 'rastreio_baixas']) fazer(`DELETE FROM ${x} WHERE dia < ?`, corte);
+      for (const x of ['rastreio_pontos', 'rastreio_alertas', 'rastreio_rotas', 'rastreio_baixas', 'rastreio_avulsas']) fazer(`DELETE FROM ${x} WHERE dia < ?`, corte);
       rotasMl.limparParadas(db, corte); rotasMl.limparNomes(db, entregas.hoje(t));
+      fazer('UPDATE rastreio_avulsas SET nome = NULL WHERE dia < ? AND nome IS NOT NULL', entregas.hoje(t));
     }
     if (mudou) painel();
   }
@@ -373,8 +392,8 @@ function criar({ db, config = {}, avisar = require('./avisar').avisar, agora = D
   function estadoPainel() {
     const dia = entregas.hoje(agora()); const c = cfg(); const gente = pessoas();
     // Quem está com rota hoje no Mercado Livre aparece mesmo sem o app (só as entregas, sem GPS).
-    const noApp = new Set(todos('SELECT * FROM rastreio_aparelhos WHERE token_hash IS NOT NULL').map(quem).filter(Boolean)); const cobertas = new Set(gente.filter((p) => noApp.has(p.id) || c.rotaDe[p.id]).map(motoristaDe));
-    const semApp = gente.filter((p) => !noApp.has(p.id)).map((p) => ({ p, mot: motoristaDe(p) })).filter(({ p, mot }) => mot && (c.rotaDe[p.id] || !cobertas.has(mot)))
+    const noApp = new Set(todos('SELECT * FROM rastreio_aparelhos WHERE token_hash IS NOT NULL').map(quem).filter(Boolean)); const comAvulsa = new Set(todos('SELECT DISTINCT pessoa FROM rastreio_avulsas WHERE dia = ?', dia).map((x) => x.pessoa)); const cobertas = new Set(gente.filter((p) => noApp.has(p.id) || c.rotaDe[p.id]).map(motoristaDe));
+    const semApp = gente.filter((p) => !noApp.has(p.id)).map((p) => ({ p, mot: motoristaDe(p) })).filter(({ p, mot }) => comAvulsa.has(p.id) || mot && (c.rotaDe[p.id] || !cobertas.has(mot)))
       .map(({ p }) => ({ id: `r:${p.id}`, semApp: true, quem: { id: p.id, nome: p.nome }, ml: rotaOrdenada(p.id, dia, null) })).filter((x) => x.ml.lidoEm);
     return { t: 'estado', agora: agora(), dia, config: c, semApp, motoristas: rotasMl.motoristas(db), pessoas: gente.map((p) => ({ id: p.id, nome: p.nome, rota: c.rotaDe[p.id] || null, ml: p.ml || null })), apk: vers.apk,
       aparelhos: todos('SELECT * FROM rastreio_aparelhos ORDER BY nome').map((a) => {
@@ -386,6 +405,9 @@ function criar({ db, config = {}, avisar = require('./avisar').avisar, agora = D
       }),
       alertas: todos('SELECT * FROM rastreio_alertas WHERE dia = ? ORDER BY inicio DESC LIMIT 60', dia).map((x) => ({ ...x, titulo: TITULO[x.tipo], nome: (pessoa(x.pessoa) || {}).nome || '' })) };
   }
+  // O que a equipe vê: mapa e rotas de hoje. Sem ajustes, versões nem códigos de aparelho.
+  function estadoEquipe() { const e = estadoPainel(); return { ...e, equipe: true, apk: null, config: { base: e.config.base }, aparelhos: e.aparelhos.map(({ versao, modo, ...a }) => ({ ...a, modo })) }; }
+  function resumoEquipe() { const e = estadoPainel(); const l = [...e.aparelhos.filter((a) => a.quem && a.ml), ...e.semApp].filter((a) => a.rota || a.ml.paradas.length); return { emRota: e.aparelhos.filter((a) => a.rota).length, comRota: l.length, entregues: l.reduce((t, a) => t + a.ml.entregues, 0), pendentes: l.reduce((t, a) => t + a.ml.pendentes, 0), alertas: e.alertas.filter((x) => !x.fim).length }; }
   function trajeto(dia, pessoaId) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dia || ''))) throw erro('Dia inválido.');
     const pts = todos('SELECT em, lat, lng, vel, prec, rota FROM rastreio_pontos WHERE dia = ? AND pessoa = ? ORDER BY em', dia, String(pessoaId));
@@ -407,7 +429,9 @@ function criar({ db, config = {}, avisar = require('./avisar').avisar, agora = D
   // ---------- conexões ----------
   const ligados = new Map(); const paineis = new Set(); let painelT = null;
   const enviar = (ws, o) => { if (ws && ws.readyState === 1 && ws.bufferedAmount < 2_000_000) ws.send(JSON.stringify(o)); };
-  function difundir(o) { for (const ws of paineis) enviar(ws, o); }
+  // A equipe pode sair ou perder o acesso com o mapa aberto: a cada envio o login é conferido de novo.
+  const daEquipe = (ws) => { if (!ws.equipe) return false; if (!require('./equipe').logado(db, ws.equipe)) { ws.close(4001, 'sessão encerrada'); paineis.delete(ws); return null; } return true; };
+  function difundir(o) { let eq = null; for (const ws of [...paineis]) { const e = daEquipe(ws); if (e === null) continue; if (e && o.t === 'estado') { eq = eq || estadoEquipe(); enviar(ws, eq); } else enviar(ws, o); } }
   function painel() { if (!paineis.size || painelT) return; painelT = setTimeout(() => { painelT = null; difundir(estadoPainel()); }, 700); if (painelT.unref) painelT.unref(); }
   function mandarEstado(id) { const ws = ligados.get(id); if (ws) enviar(ws, estadoApp(id)); }
   function avisarTodos() { for (const id of ligados.keys()) mandarEstado(id); painel(); }
@@ -430,16 +454,16 @@ function criar({ db, config = {}, avisar = require('./avisar').avisar, agora = D
       mandarEstado(a.id); painel();
     });
   }
-  function upgradePainel(req, socket, head) {
+  function upgradePainel(req, socket, head, equipe = false) {
     let o = null; try { o = new URL(String(req.headers.origin || '')).host; } catch { /* sem origem */ }
     if (o !== req.headers.host && o !== req.headers['x-forwarded-host']) return negar(socket, '403 Forbidden');
-    if (!auth.isAuthenticated(db, req)) return negar(socket, '401 Unauthorized');
-    if (paineis.size >= 10) return negar(socket, '429 Too Many Requests');
-    wss.handleUpgrade(req, socket, head, (ws) => { ws.vivo = true; paineis.add(ws); ws.on('pong', () => { ws.vivo = true; }); ws.on('close', () => paineis.delete(ws)); ws.on('error', () => {}); enviar(ws, estadoPainel()); });
+    if (equipe ? !require('./equipe').logado(db, req) : !auth.isAuthenticated(db, req)) return negar(socket, '401 Unauthorized');
+    if ([...paineis].filter((w) => Boolean(w.equipe) === equipe).length >= 10) return negar(socket, '429 Too Many Requests');
+    wss.handleUpgrade(req, socket, head, (ws) => { ws.vivo = true; if (equipe) ws.equipe = { headers: { cookie: req.headers.cookie } }; paineis.add(ws); ws.on('pong', () => { ws.vivo = true; }); ws.on('close', () => paineis.delete(ws)); ws.on('error', () => {}); enviar(ws, equipe ? estadoEquipe() : estadoPainel()); });
   }
   function upgrade(req, socket, head) {
     const c = String(req.url || '').split('?')[0];
-    if (c === '/api/rastreio/ws') upgradeApp(req, socket, head); else if (c === '/admin/rastreio-ws') upgradePainel(req, socket, head); else return false;
+    if (c === '/api/rastreio/ws') upgradeApp(req, socket, head); else if (c === '/admin/rastreio-ws') upgradePainel(req, socket, head); else if (c === '/equipe/rastreio-ws') upgradePainel(req, socket, head, true); else return false;
     return true;
   }
   const relogios = [setInterval(() => { try { vigiar(); repetirTelas(); } catch (e) { console.error('[rastreio] vigia', e.message); } }, 30_000),
@@ -447,6 +471,6 @@ function criar({ db, config = {}, avisar = require('./avisar').avisar, agora = D
   for (const r of relogios) r.unref();
   function parar() { relogios.forEach(clearInterval); clearTimeout(painelT); wss.clients.forEach((w) => w.terminate()); }
 
-  return { cfg, salvarCfg, criarPessoa, definirRota, criarAparelho, outroCodigo, excluirAparelho, parear, receber, vigiar, repetirTelas, telaPorHash, estadoApp, estadoPainel, trajeto, upgrade, avisarTodos, parar };
+  return { lancarRota, tirarParada, estadoEquipe, resumoEquipe, cfg, salvarCfg, criarPessoa, definirRota, criarAparelho, outroCodigo, excluirAparelho, parear, receber, vigiar, repetirTelas, telaPorHash, estadoApp, estadoPainel, trajeto, upgrade, avisarTodos, parar };
 }
 module.exports = { criar, ordenar, novasVisitas, anotarVisita, metros, distanciaDaRota, noHorario, TERMO_VERSAO };

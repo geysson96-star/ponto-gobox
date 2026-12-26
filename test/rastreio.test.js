@@ -34,7 +34,7 @@ test('rastreio: código vale uma vez e vence; sem aceite não grava posição', 
   const pontos = () => x.db.prepare('SELECT COUNT(*) n FROM rastreio_pontos').get().n;
   x.anda(...A); assert.equal(pontos(), 0);
   x.manda({ t: 'quem', pessoa: x.ana.id }); x.anda(...A); assert.equal(pontos(), 0, 'escolheu mas não aceitou');
-  x.manda({ t: 'aceite', termo: 1 }); x.anda(...A); assert.equal(pontos(), 1);
+  x.manda({ t: 'aceite', termo: 2 }); x.anda(...A); assert.equal(pontos(), 1);
   const pg = x.r.estadoApp(x.id).paginas; assert.match(pg.devolver, /^\/devolver\/[A-Za-z0-9_-]{16,64}$/, 'a devolução abre dentro do app'); assert.ok('semana' in pg);
   assert.equal(x.r.estadoApp(x.id).ml.total, 3); assert.equal(x.r.estadoApp(x.id).ml.paradas.length, 0, 'sem iniciar não vê as entregas');
   x.manda({ t: 'iniciar' }); assert.equal(x.r.estadoApp(x.id).ml.paradas.length, 3);
@@ -43,7 +43,7 @@ test('rastreio: código vale uma vez e vence; sem aceite não grava posição', 
 });
 
 test('rastreio: parado longe alerta, voltar a andar fecha; perto de entrega tem prazo maior', () => {
-  const x = montar(); x.manda({ t: 'quem', pessoa: x.ana.id }, { t: 'aceite', termo: 1 }, { t: 'iniciar' });
+  const x = montar(); x.manda({ t: 'quem', pessoa: x.ana.id }, { t: 'aceite', termo: 2 }, { t: 'iniciar' });
   for (let k = 0; k < 22; k += 1) x.anda(-11.1825, -38.0);
   assert.deepEqual(x.abertos(), ['parado']); assert.match(x.avisos[0], /Ana Souza: parado há muito tempo \| Parado há 10 min longe/); assert.equal(x.avisos.length, 1, 'não repete');
   x.anda(...B); assert.deepEqual(x.abertos(), []);
@@ -53,7 +53,7 @@ test('rastreio: parado longe alerta, voltar a andar fecha; perto de entrega tem 
 });
 
 test('rastreio: desvio precisa durar; um salto do GPS não alerta', () => {
-  const x = montar(); x.manda({ t: 'quem', pessoa: x.ana.id }, { t: 'aceite', termo: 1 }, { t: 'iniciar' });
+  const x = montar(); x.manda({ t: 'quem', pessoa: x.ana.id }, { t: 'aceite', termo: 2 }, { t: 'iniciar' });
   x.anda(...A); x.anda(-11.185, -37.98); x.anda(...B); assert.deepEqual(x.abertos(), []);
   for (let k = 0; k < 6; k += 1) x.anda(-11.185, -37.985 + k * 0.001);
   assert.deepEqual(x.abertos(), ['desvio']); assert.match(x.avisos.at(-1), /\d,\d km da rota/); assert.ok(!/-11\.|-38\./.test(x.avisos.join()), 'aviso sem coordenada');
@@ -62,7 +62,7 @@ test('rastreio: desvio precisa durar; um salto do GPS não alerta', () => {
 });
 
 test('rastreio: sem sinal, GPS desligado e encerrar com pendências', () => {
-  const x = montar(); x.manda({ t: 'quem', pessoa: x.ana.id }, { t: 'aceite', termo: 1 }, { t: 'iniciar' }); x.anda(...A);
+  const x = montar(); x.manda({ t: 'quem', pessoa: x.ana.id }, { t: 'aceite', termo: 2 }, { t: 'iniciar' }); x.anda(...A);
   x.manda({ t: 'gps', ligado: false }); assert.deepEqual(x.abertos(), ['gps']); x.manda({ t: 'gps', ligado: true }); assert.deepEqual(x.abertos(), []);
   x.rel.t += 6 * MIN; x.r.vigiar(); assert.deepEqual(x.abertos(), ['sem_sinal']); x.anda(...A); assert.deepEqual(x.abertos(), []);
   x.rota(1); x.manda({ t: 'encerrar' });
@@ -71,7 +71,7 @@ test('rastreio: sem sinal, GPS desligado e encerrar com pendências', () => {
 });
 
 test('rastreio: agência só no horário; no dia seguinte escolhe de novo quem usa', () => {
-  const x = montar(); x.manda({ t: 'quem', pessoa: x.ana.id }, { t: 'aceite', termo: 1 }, { t: 'iniciar' });
+  const x = montar(); x.manda({ t: 'quem', pessoa: x.ana.id }, { t: 'aceite', termo: 2 }, { t: 'iniciar' });
   x.rel.t = Date.parse('2026-12-22T20:01:00-03:00'); x.r.vigiar(); assert.equal(x.r.estadoApp(x.id).rota, null, 'encerra no fim do expediente');
   x.anda(...A); assert.equal(x.db.prepare('SELECT COUNT(*) n FROM rastreio_pontos').get().n, 0);
   x.rel.t = Date.parse('2026-12-23T08:00:00-03:00'); assert.equal(x.r.estadoApp(x.id).quem, null);
@@ -80,7 +80,7 @@ test('rastreio: agência só no horário; no dia seguinte escolhe de novo quem u
 
 test('rastreio: celular pessoal desligado não grava nada', () => {
   const x = montar({ modo: 'pessoal' }); const n = () => x.db.prepare('SELECT COUNT(*) n FROM rastreio_pontos').get().n;
-  x.manda({ t: 'aceite', termo: 1 }); x.anda(...A); assert.equal(n(), 0);
+  x.manda({ t: 'aceite', termo: 2 }); x.anda(...A); assert.equal(n(), 0);
   x.manda({ t: 'iniciar' }); assert.equal(x.r.estadoApp(x.id).rota, null, 'fora de serviço não inicia');
   x.manda({ t: 'servico', ligado: true }); x.anda(...A); assert.equal(n(), 1);
   x.manda({ t: 'iniciar' }); x.manda({ t: 'servico', ligado: false }); assert.match(x.avisos.at(-1), /saiu de serviço/); x.anda(...B); assert.equal(n(), 1);
@@ -88,7 +88,7 @@ test('rastreio: celular pessoal desligado não grava nada', () => {
 });
 
 test('rastreio: trajeto guardado sem internet chega na ordem, não duplica e some depois do prazo', () => {
-  const x = montar(); x.manda({ t: 'quem', pessoa: x.ana.id }, { t: 'aceite', termo: 1 }, { t: 'iniciar' });
+  const x = montar(); x.manda({ t: 'quem', pessoa: x.ana.id }, { t: 'aceite', termo: 2 }, { t: 'iniciar' });
   const lote = Array.from({ length: 21 }, (_, k) => ({ i: 100 + k, t: 'p', em: T0 + k * 20_000, lat: A[0] - k * 0.0005, lng: -38, v: 3, a: 6 })); x.rel.t = T0 + 30 * MIN;
   assert.equal(x.r.receber(x.id, lote).ate, 120); x.r.receber(x.id, lote);
   const t = x.r.trajeto(DIA, x.ana.id); assert.equal(t.pontos.length, 21); assert.ok(Math.abs(t.resumo.km - 1.1) <= 0.1, String(t.resumo.km));
@@ -120,7 +120,7 @@ test('rastreio: quem tem rota aparece sem app; pessoa nova pode fazer a rota de 
 
 test('rastreio: o nome de quem recebe chega ao app também para a tela antiga (campo bairro)', () => {
   const x = montar(); ml.registrar(x.db, { dia: DIA, rotas: [{ routeId: '10', driverId: '1', driverName: 'Ana Souza', status: 'active', unidades: [{ id: '1', status: 'pending' }], paradas: [{ id: 's0', seq: 1, lat: A[0], lng: A[1], bairro: 'Centro', nome: 'Maria', unidades: ['1'] }, { id: 's1', seq: 2, lat: B[0], lng: B[1], bairro: 'Bela Vista', unidades: ['1'] }] }] }, T0);
-  x.manda({ t: 'quem', pessoa: x.ana.id }, { t: 'aceite', termo: 1 }, { t: 'iniciar' });
+  x.manda({ t: 'quem', pessoa: x.ana.id }, { t: 'aceite', termo: 2 }, { t: 'iniciar' });
   assert.deepEqual(x.r.estadoApp(x.id).ml.paradas.map((p) => [p.bairro, p.nome, p.local]), [['Maria · Centro', 'Maria', 'Centro'], ['Bela Vista', '', '']]); x.fim();
 });
 
@@ -128,7 +128,7 @@ test('rastreio: ordem sempre da mais perto para a próxima mais perto, a partir 
   const x = montar(); const lista = [['longe', -11.2000], ['perto', -11.1815], ['meio', -11.1850], ['atras', -11.1700]];
   ml.registrar(x.db, { dia: DIA, rotas: [{ routeId: '10', driverId: '1', driverName: 'Ana Souza', status: 'active', unidades: lista.map((_, i) => ({ id: String(50 + i), status: 'pending' })), paradas: lista.map(([n, lat], i) => ({ id: String(70 + i), seq: i + 1, lat, lng: -38, bairro: 'Centro', nome: n, unidades: [String(50 + i)] })) }] }, T0);
   const ordem = () => x.r.estadoApp(x.id).ml.paradas.map((p) => p.nome); const painel = () => x.r.estadoPainel().aparelhos[0].ml.paradas.map((p) => p.nome);
-  x.manda({ t: 'quem', pessoa: x.ana.id }, { t: 'aceite', termo: 1 }); x.anda(-11.1800, -38.0); x.manda({ t: 'iniciar' });
+  x.manda({ t: 'quem', pessoa: x.ana.id }, { t: 'aceite', termo: 2 }); x.anda(-11.1800, -38.0); x.manda({ t: 'iniciar' });
   assert.deepEqual(ordem(), ['perto', 'meio', 'longe', 'atras']); assert.deepEqual(painel(), ordem());
   assert.deepEqual(x.r.estadoApp(x.id).ml.paradas.map((p) => p.seq), [1, 2, 3, 4]); assert.match(x.r.estadoApp(x.id).ml.paradas[0].local, /Centro · nº 2 no Mercado Livre/);
   const cod = (n) => x.r.estadoApp(x.id).ml.paradas.find((p) => p.nome === n).cod; const baixa = (n, s) => x.manda({ t: 'aceite', termo: 1_000_000_000 + cod(n) * 10 + s });
@@ -161,4 +161,28 @@ test('rastreio: app que já vem com a tela atual não baixa outra', () => {
   assert.equal(v.sha256, sha('GoBox-Entregador.apk', 64)); const e = () => x.r.estadoApp(x.id).versoes; assert.equal(e().apk.v, v.v); assert.notEqual(e().tela, sha('tela.html', 12));
   if (v.tela === sha('tela.html', 12)) { x.db.prepare('UPDATE rastreio_aparelhos SET versao = ? WHERE id = ?').run(v.v, x.id); assert.equal(e().tela, v.tela); x.rel.t += 60 * MIN; x.r.repetirTelas([x.id]); assert.equal(e().tela, v.tela); }
   x.fim();
+});
+
+test('rota da agência: endereços viram paradas no app, somam com as do ML e não entram no pagamento; a equipe vê sem ajustes', async () => {
+  const x = montar(); const fetchFn = async (u) => ({ ok: true, json: async () => (/Nada/.test(String(u)) ? [] : [{ lat: '-11.195', lon: '-38.0' }]) });
+  const r = await x.r.lancarRota({ pessoa: x.ana.id, texto: 'Maria Silva; Rua da Frente, 120 - Centro\nRua Nada, 1\n-11.2, -38.0 Povoado' }, 'Iago', { fetchFn, pausaMs: 0 });
+  assert.deepEqual([r.paradas, r.naoAchados], [2, ['Rua Nada, 1']]); await assert.rejects(x.r.lancarRota({ pessoa: 'zzz', texto: 'a' }), /entregador/);
+  x.manda({ t: 'quem', pessoa: x.ana.id }, { t: 'aceite', termo: 2 }, { t: 'iniciar' }); let e = x.r.estadoApp(x.id); assert.equal(e.ml.total, 5); assert.equal(e.ml.pendentes, 5);
+  const p = e.ml.paradas.find((q) => q.nome === 'Maria Silva'); assert.match(p.bairro, /Rua da Frente, 120/); x.manda({ t: 'aceite', termo: 1_000_000_000 + p.cod * 10 + 1 });
+  e = x.r.estadoApp(x.id); assert.deepEqual([e.ml.entregues, e.ml.pendentes], [1, 4]); assert.ok(!JSON.stringify(ml.resumo(x.db, null, T0)).includes('Maria')); assert.equal(ml.paradas(x.db, DIA, 'Ana Souza').paradas.length, 3);
+  const q = x.r.estadoEquipe(); assert.deepEqual(Object.keys(q.config), ['base']); assert.equal(q.apk, null); const a = q.aparelhos[0].ml.paradas.find((z) => z.avulsa && z.status === 'pendente');
+  x.r.tirarParada(a.avulsa); assert.equal(x.r.estadoApp(x.id).ml.total, 4); assert.throws(() => x.r.tirarParada(a.avulsa), /não está/); assert.equal(x.r.resumoEquipe().emRota, 1); x.fim();
+});
+test('mapa da equipe: só com login da equipe, e o login da equipe não abre o painel do dono', async () => {
+  const bcrypt = require('bcryptjs'); const { createApp } = require('../src/app'); const db = openDb(':memory:');
+  const config = { ROOT: path.resolve(__dirname, '..'), ADMIN_USER: 'adm', ADMIN_PASSWORD_HASH: bcrypt.hashSync('senha-teste-123', 4), SESSION_HOURS: 1, COOKIE_SECURE: false, TRUST_PROXY: false, PUBLIC_RATE_PER_MINUTE: 1000, MAX_UPLOAD_MB: 5 };
+  const app = createApp({ config, db }); const s = http.createServer(app); s.on('upgrade', (q, k, h) => { if (!app.locals.rastreio.upgrade(q, k, h)) k.destroy(); }); s.listen(0); await new Promise((r) => s.once('listening', r)); const b = `http://127.0.0.1:${s.address().port}`;
+  const ir = (m, c, ck = '', corpo) => fetch(b + c, { method: m, redirect: 'manual', headers: { Origin: b, Cookie: ck, 'Content-Type': 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined }); const ck = (r) => r.headers.get('set-cookie').split(';')[0];
+  const dono = ck(await ir('POST', '/admin/api/login', '', { usuario: 'adm', senha: 'senha-teste-123' })); assert.equal((await ir('POST', '/admin/api/equipe-acesso', dono, { nome: 'Iago', usuario: 'iagoteste', senha: 'teste456a' })).status, 200);
+  const eq = ck(await ir('POST', '/equipe/api/login', '', { usuario: 'iagoteste', senha: 'teste456a' }));
+  for (const c of ['/equipe/api/rastreio/resumo', '/equipe/entregadores/monitoramento.js']) { assert.equal((await ir('GET', c)).status, 401); assert.equal((await ir('GET', c, eq)).status, 200); }
+  assert.equal((await ir('GET', '/equipe/entregadores/')).status, 302); assert.equal((await ir('GET', '/admin/api/rastreio', eq)).status, 401); assert.equal((await ir('PUT', '/admin/api/rastreio/config', eq, { paradoMin: 5 })).status, 401); assert.equal((await ir('POST', '/equipe/api/rastreio/rotas', '', { pessoa: 'x', texto: 'y' })).status, 401);
+  const abre = (c, cookie) => new Promise((ok) => { const w = new WebSocket(b.replace('http', 'ws') + c, { headers: { Origin: b, Cookie: cookie } }); w.on('error', () => ok(null)); w.on('message', (m) => ok([w, JSON.parse(m)])); });
+  assert.equal(await abre('/admin/rastreio-ws', eq), null); assert.equal(await abre('/equipe/rastreio-ws', ''), null); const [w, e] = await abre('/equipe/rastreio-ws', eq); assert.equal(e.equipe, true);
+  const fechou = new Promise((r) => w.once('close', r)); await ir('POST', '/equipe/api/logout', eq); app.locals.rastreio.avisarTodos(); await fechou; app.locals.rastreio.parar(); s.close(); db.close();
 });

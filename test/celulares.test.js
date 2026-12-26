@@ -16,9 +16,9 @@ test('celulares: parear, regras, trava só com senha, ordem uma vez só, e nada 
   assert.match(r.d.regras.instalar[0].sha256, /^[0-9a-f]{64}$/);
   assert.equal((await ir('PUT', `/admin/api/celulares/${n.id}`, { regras: { travado: true } })).st, 400); // sem senha criada
   assert.equal((await ir('POST', '/admin/api/celulares/senha', { pin: '123456' })).st, 400); assert.equal((await ir('POST', '/admin/api/celulares/senha', { pin: '730418' })).st, 200);
-  assert.equal((await ir('PUT', `/admin/api/celulares/${n.id}`, { regras: { travado: true, desligar: ['com.netflix.mediaclient', 'com.whatsapp', 'x; rm'] } })).st, 200);
+  assert.equal((await ir('PUT', `/admin/api/celulares/${n.id}`, { regras: { travado: true, desligar: ['com.netflix.mediaclient', 'com.android.camera', 'x; rm'] } })).st, 200);
   await ir('POST', `/admin/api/celulares/${n.id}/ordem`, { tipo: 'tocar' }); assert.equal((await ir('POST', `/admin/api/celulares/${n.id}/ordem`, { tipo: 'apagar' })).st, 400);
-  r = await ir('POST', '/celular/api/sinal', { token }); const g = r.d.regras; assert.equal(g.travado, true); assert.ok(g.desligar.includes('com.netflix.mediaclient') && !g.desligar.includes('com.whatsapp'));
+  r = await ir('POST', '/celular/api/sinal', { token }); const g = r.d.regras; assert.equal(g.travado, true); assert.ok(g.desligar.includes('com.netflix.mediaclient') && !g.desligar.includes('com.android.camera'));
   for (const p of ['com.google.android.gm', 'com.google.android.apps.photos', 'com.google.android.apps.docs', 'com.google.android.contacts', 'com.google.android.calendar']) assert.ok(g.desligar.includes(p), p); // Google do dono: sempre desligado
   assert.equal(g.pin, crypto.createHash('sha256').update(`${g.sal}730418`).digest('hex')); assert.equal(r.d.ordem.tipo, 'tocar');
   r = await ir('POST', '/celular/api/sinal', { token, feito: r.d.ordem.id }); assert.equal(r.d.ordem, null);

@@ -109,6 +109,9 @@ td.eq-codigo { font-size: 14px; }
 
 /* Bipar */
 
+/* Mapa dos entregadores */
+body.no-mapa .eq-layout { height: 100dvh; min-height: 0; } body.no-mapa .eq-conteudo { flex: 1; min-height: 0; max-width: none; padding: 0; } .eq-mapa:not([hidden]) { height: 100%; } .eq-mapa iframe { display: block; width: 100%; height: 100%; border: 0; background: var(--branco); }
+
 /* Celular: jeito de aplicativo */
 .eq-nav em, .eq-so-celular { display: none; } .eq-nav i { font-style: normal; } .eq-bipar[hidden] { display: none !important; } .eq-so-celular { text-decoration: none; }
 @media (max-width: 720px) {
@@ -118,7 +121,8 @@ td.eq-codigo { font-size: 14px; }
   .eq-nav { position: fixed; top: auto; left: 0; right: 0; bottom: 0; z-index: 8; gap: 0; justify-content: space-around; align-items: flex-end; overflow: visible; padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); border: 0; border-top: 1px solid var(--borda-clara); }
   .eq-nav button { flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 3px; min-height: 54px; padding: 4px 2px; border-radius: 12px; }
   .eq-nav button span { font-size: 12.5px; } .eq-nav svg { width: 25px; height: 25px; }
-  .eq-nav i, .eq-frete { display: none !important; } .eq-nav em { display: inline; font-style: normal; }
+  .eq-nav i, .eq-frete, .eq-nav .eq-so-pc { display: none !important; } .eq-nav button span { max-width: 100%; }
+  body.no-mapa .eq-conteudo { padding: 0 0 calc(68px + env(safe-area-inset-bottom)); } .eq-nav em { display: inline; font-style: normal; }
   .eq-nav [aria-current="page"] { background: transparent; } .eq-nav button:hover { background: transparent; }
   .eq-badge { position: absolute; top: 0; left: calc(50% + 4px); min-width: 18px; height: 18px; line-height: 18px; font-size: 11px; padding: 0 5px; }
   .eq-nav .eq-bipar { color: var(--azul); } .eq-nav .eq-bipar svg { box-sizing: border-box; width: 60px; height: 60px; margin-top: -32px; padding: 15px; border-radius: 50%; background: var(--azul); color: #fff; border: 4px solid var(--branco); }
