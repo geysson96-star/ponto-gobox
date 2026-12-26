@@ -68,6 +68,7 @@ test('painel aceita, dá nota e exclui entregador', async () => {
 });
 
 test('ajustes do site: aviso, abas e manutenção', async () => {
+  await adm('/site', { method: 'PUT', body: JSON.stringify({ fechados: { feriados: false, linhas: [] } }) }); // perto de feriado a faixa aparece sozinha
   const pub0 = await (await fetch(`${base}/api/site`)).json();
   assert.equal(pub0.aviso, null);
   await adm('/site', { method: 'PUT', body: JSON.stringify({ aviso: { ativo: true, texto: 'Feriado amanhã' }, abas: { frete: false, entregador: false } }) });

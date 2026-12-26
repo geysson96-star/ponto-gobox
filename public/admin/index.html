@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="/assets/cubo.png">
 <link rel="stylesheet" href="/base.css">
-<link rel="stylesheet" href="/admin/admin.css?v=20261223b">
+<link rel="stylesheet" href="/admin/admin.css?v=20261226b">
 <link rel="stylesheet" href="/admin/aplicativos.css?v=1">
 </head>
 <body class="admin">
@@ -554,6 +554,7 @@
           <div class="fin-titulo-bloco"><h2>Site público</h2><a class="nota" href="/" target="_blank" rel="noopener">Abrir o site</a></div>
           <div class="site-linha"><label class="fin-chave"><input type="checkbox" name="aviso.ativo" aria-label="Ligar ou desligar"><span class="fin-chave-trilho" aria-hidden="true"></span></label><div><strong>Aviso no topo</strong><p class="nota">Faixa vermelha no alto das páginas.</p><input name="aviso.texto" maxlength="160" placeholder="Ex.: Feriado: segunda abrimos às 13h"></div></div>
           <div class="site-linha"><label class="fin-chave"><input type="checkbox" name="horario.ativo" aria-label="Ligar ou desligar"><span class="fin-chave-trilho" aria-hidden="true"></span></label><div><strong>Horário e endereço</strong><p class="nota">Abaixo da busca. Uma linha por horário.</p><textarea name="horario.linhas" rows="2" maxlength="250"></textarea><input name="horario.endereco" maxlength="120" placeholder="Endereço"><input name="horario.mapa" maxlength="300" placeholder="Link do Google Maps (opcional)"></div></div>
+          <div class="site-linha"><label class="fin-chave"><input type="checkbox" name="fechados.feriados" aria-label="Fechar nos feriados nacionais"><span class="fin-chave-trilho" aria-hidden="true"></span></label><div><strong>Dias fechados</strong><p class="nota">Ligado, a GoBox fecha nos feriados nacionais. Recesso e feriado da cidade ou do estado: escreva aqui, um por linha. O robô avisa quem perguntar e a faixa aparece no site 7 dias antes.</p><textarea name="fechados.linhas" rows="3" maxlength="2000" placeholder="31/12 a 03/01 Recesso de fim de ano"></textarea><ul id="site-fechados" class="site-fechados" aria-label="Próximos dias fechados"></ul></div></div>
           <div class="site-linha"><label class="fin-chave"><input type="checkbox" name="whatsapp.ativo" aria-label="Ligar ou desligar"><span class="fin-chave-trilho" aria-hidden="true"></span></label><div><strong>Botão do WhatsApp</strong><p class="nota">Botão flutuante no canto da tela.</p><input name="whatsapp.numero" inputmode="tel" maxlength="16" placeholder="DDD + número"><input name="whatsapp.mensagem" maxlength="120" placeholder="Mensagem inicial"></div></div>
           <div class="site-linha"><label class="fin-chave"><input type="checkbox" name="abas.frete" aria-label="Ligar ou desligar"><span class="fin-chave-trilho" aria-hidden="true"></span></label><div><strong>Aba “Cotar frete”</strong><p class="nota">Desligada, some do topo do site e o endereço volta para a consulta.</p></div></div>
           <div class="site-linha"><label class="fin-chave"><input type="checkbox" name="abas.entregador" aria-label="Ligar ou desligar"><span class="fin-chave-trilho" aria-hidden="true"></span></label><div><strong>Aba “Trabalhe com a gente”</strong><p class="nota">Desligue para pausar novos cadastros de entregadores.</p></div></div>
@@ -712,7 +713,7 @@
 <script src="/admin/relatorio-cliente.js?v=2" defer></script>
 <script src="/admin/entregas.js?v=20261223" defer></script>
 <script src="/admin/acessos.js?v=20261219b" defer></script>
-<script src="/admin/painel.js?v=20261226" defer></script>
+<script src="/admin/painel.js?v=20261226b" defer></script>
 <script src="/admin/fretes.js?v=20261219b" defer></script>
 </body>
 </html>

@@ -3,6 +3,7 @@
 // Fica na tabela "financeiro" (chave "site:ajustes"), salva no Firebase pela persistência.
 
 const eventos = require('./eventos');
+const fechados = require('./dias-fechados');
 
 const CHAVE = 'site:ajustes';
 const ABAS_MENU = ['inicio', 'pacotes', 'sacas', 'etiquetas', 'fretes', 'financeiro', 'acessos', 'ponto', 'folha', 'motoboys', 'monitoramento', 'notas'];
@@ -17,6 +18,7 @@ const PADRAO = {
     endereco: 'Av. José David dos Santos, 1455 · Tobias Barreto/SE',
     mapa: ''
   },
+  fechados: { feriados: true, dias: [] },
   whatsapp: { ativo: true, numero: '79999579897', mensagem: 'Olá, GoBox! Vim pelo site.' },
   abas: { frete: true, entregador: true },
   selos: true,
@@ -37,6 +39,7 @@ function ajustes(db) {
   return {
     aviso: { ...PADRAO.aviso, ...(s.aviso || {}) },
     horario: { ...PADRAO.horario, ...(s.horario || {}) },
+    fechados: { feriados: bool(s.fechados && s.fechados.feriados, true), dias: Array.isArray(s.fechados && s.fechados.dias) ? s.fechados.dias : [] },
     whatsapp: { ...PADRAO.whatsapp, ...(s.whatsapp || {}) },
     abas: { ...PADRAO.abas, ...(s.abas || {}) },
     selos: bool(s.selos, PADRAO.selos),
@@ -45,7 +48,7 @@ function ajustes(db) {
   };
 }
 
-function salvar(db, corpo) {
+function salvar(db, corpo, agora = Date.now()) {
   const a = ajustes(db);
   const c = corpo || {};
   if (c.aviso) a.aviso = { ativo: bool(c.aviso.ativo, a.aviso.ativo), texto: texto(c.aviso.texto ?? a.aviso.texto, 160) };
@@ -56,6 +59,12 @@ function salvar(db, corpo) {
       endereco: texto(c.horario.endereco ?? a.horario.endereco, 120),
       mapa: /^https:\/\/[^\s"'<>]+$/.test(String(c.horario.mapa ?? a.horario.mapa)) ? String(c.horario.mapa ?? a.horario.mapa).slice(0, 300) : ''
     };
+  }
+  // Dias fechados: o painel manda uma linha por dia ou período ("31/12 a 03/01 Recesso").
+  if (c.fechados) {
+    const lidos = Array.isArray(c.fechados.linhas) ? fechados.lerLista(c.fechados.linhas.map((l) => texto(l, 120)), agora) : null;
+    if (lidos && lidos.ruins.length) throw Object.assign(new Error(`Não entendi: “${lidos.ruins[0]}”. Escreva a data primeiro, como 31/12 a 03/01 Recesso.`), { status: 400 });
+    a.fechados = { feriados: bool(c.fechados.feriados, a.fechados.feriados), dias: lidos ? lidos.dias : a.fechados.dias };
   }
   if (c.whatsapp) {
     const n = String(c.whatsapp.numero ?? a.whatsapp.numero).replace(/\D/g, '').slice(0, 13);
@@ -73,13 +82,14 @@ function salvar(db, corpo) {
 }
 
 // O que a página pública precisa (sem nada do painel).
-function publico(db) {
+function publico(db, agora = Date.now()) {
   const a = ajustes(db);
+  const fecha = fechados.aviso(a.fechados, a.horario.linhas, agora); // uma semana antes de fechar, a faixa aparece sozinha
   const zap = a.whatsapp.ativo && a.whatsapp.numero.length >= 10
     ? { numero: a.whatsapp.numero.length <= 11 ? `55${a.whatsapp.numero}` : a.whatsapp.numero, mensagem: a.whatsapp.mensagem }
     : null;
   return {
-    aviso: a.aviso.ativo && a.aviso.texto ? a.aviso.texto : null,
+    aviso: [a.aviso.ativo && a.aviso.texto, fecha].filter(Boolean).join(' · ') || null,
     horario: a.horario.ativo ? { linhas: a.horario.linhas, endereco: a.horario.endereco, mapa: a.horario.mapa || null } : null,
     whatsapp: zap,
     abas: a.abas,
@@ -88,4 +98,10 @@ function publico(db) {
   };
 }
 
-module.exports = { ajustes, salvar, publico, ABAS_MENU };
+// Para o painel: as linhas como o dono escreve e o que vem por aí.
+function paraPainel(db, agora = Date.now()) {
+  const a = ajustes(db);
+  return { ...a, fechados: { ...a.fechados, linhas: a.fechados.dias.map(fechados.escrever), proximos: fechados.proximos(a.fechados, a.horario.linhas, { agora, dias: 120 }).slice(0, 4).map((p) => ({ texto: fechados.frase(p, agora), motivo: p.motivo })) } };
+}
+
+module.exports = { ajustes, salvar, publico, paraPainel, ABAS_MENU };

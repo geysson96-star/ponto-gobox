@@ -20,6 +20,6 @@ test('atendimento: acha o código, mostra só a situação pública e pede atend
   assert.equal(r.resposta, 'Vou chamar um atendente.');
   assert.match(sistema, /BR2612345678901/);
   const info = JSON.parse(sistema.slice(sistema.indexOf('INFORMAÇÕES:\n') + 13));
-  assert.deepEqual(Object.keys(info).sort(), ['agora', 'avisoDoSite', 'endereco', 'horario', 'links', 'mapa', 'nomeDoCliente', 'pacotes']); // só dados públicos
+  assert.deepEqual(Object.keys(info).sort(), ['agora', 'avisoDoSite', 'calendario', 'diasFechados', 'endereco', 'horario', 'links', 'mapa', 'nomeDoCliente', 'pacotes']); // só dados públicos
   delete process.env.GEMINI_API_KEY;
 });

@@ -915,8 +915,10 @@ function createApp({ config, db }) {
   });
 
   // ---------- Ajustes do site ----------
-  admin.get('/site', requireAdmin, (req, res) => res.json({ ajustes: site.ajustes(db) }));
-  admin.put('/site', requireAdmin, (req, res) => res.json({ ajustes: site.salvar(db, req.body || {}) }));
+  admin.get('/site', requireAdmin, (req, res) => res.json({ ajustes: site.paraPainel(db) }));
+  admin.put('/site', requireAdmin, (req, res) => {
+    try { site.salvar(db, req.body || {}); res.json({ ajustes: site.paraPainel(db) }); } catch (e) { res.status(e.status || 500).json({ erro: e.message }); }
+  });
 
   // ---------- Acesso dos funcionários ----------
   const equipeRota = (fn) => async (req, res) => {

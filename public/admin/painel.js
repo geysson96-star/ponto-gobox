@@ -233,12 +233,17 @@
     for (const g of $$('.grupo-menu')) g.hidden = !g.querySelector('.item-menu:not([hidden])');
   }
   function campo(nome) { return $(`#site-form [name="${nome}"]`); }
+  function mostrarFechados(a) {
+    campo('fechados.feriados').checked = a.fechados.feriados; campo('fechados.linhas').value = a.fechados.linhas.join('\n');
+    $('#site-fechados').replaceChildren(...a.fechados.proximos.map((p) => el('li', null, el('strong', null, p.motivo), ` ${p.texto}`)));
+  }
   async function carregarSite() {
     try {
       const { ajustes: a } = await api('/site');
       campo('aviso.ativo').checked = a.aviso.ativo; campo('aviso.texto').value = a.aviso.texto;
       campo('horario.ativo').checked = a.horario.ativo; campo('horario.linhas').value = a.horario.linhas.join('\n');
       campo('horario.endereco').value = a.horario.endereco; campo('horario.mapa').value = a.horario.mapa;
+      mostrarFechados(a);
       campo('whatsapp.ativo').checked = a.whatsapp.ativo; campo('whatsapp.numero').value = a.whatsapp.numero; campo('whatsapp.mensagem').value = a.whatsapp.mensagem;
       campo('abas.frete').checked = a.abas.frete; campo('abas.entregador').checked = a.abas.entregador;
       campo('selos').checked = a.selos; campo('manutencao').checked = a.manutencao;
@@ -252,6 +257,7 @@
     const corpo = {
       aviso: { ativo: campo('aviso.ativo').checked, texto: campo('aviso.texto').value },
       horario: { ativo: campo('horario.ativo').checked, linhas: campo('horario.linhas').value.split('\n'), endereco: campo('horario.endereco').value, mapa: campo('horario.mapa').value.trim() },
+      fechados: { feriados: campo('fechados.feriados').checked, linhas: campo('fechados.linhas').value.split('\n') },
       whatsapp: { ativo: campo('whatsapp.ativo').checked, numero: campo('whatsapp.numero').value, mensagem: campo('whatsapp.mensagem').value },
       abas: { frete: campo('abas.frete').checked, entregador: campo('abas.entregador').checked },
       selos: campo('selos').checked, manutencao: campo('manutencao').checked,
@@ -260,7 +266,7 @@
     if (corpo.manutencao && !confirm('Ligar o modo manutenção? Os clientes vão ver “Voltamos em instantes” até você desligar.')) return;
     try {
       const { ajustes: a } = await api('/site', { method: 'PUT', body: corpo });
-      aplicarMenu(a.menuOculto);
+      aplicarMenu(a.menuOculto); mostrarFechados(a);
       $('#site-msg').textContent = `Salvo às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.`;
     } catch (e) { $('#site-msg').textContent = e.message; }
   });

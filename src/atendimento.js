@@ -7,6 +7,7 @@
 // funcionários, entregadores ou outros pacotes.
 
 const site = require('./site');
+const fechados = require('./dias-fechados');
 
 const RE_CODIGO = /\b(?:BR[A-Z0-9]{8,20}|[A-Z]{2}\d{9}[A-Z]{2}|\d{10,16}|[A-Z0-9]{12,24})\b/g;
 const texto = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim().slice(0, max);
@@ -35,6 +36,7 @@ function situacaoPacote(db, codigo) {
 const INSTRUCOES = `Você é o atendente virtual da GoBox, agência de pacotes em Tobias Barreto/SE (ponto de coleta e retirada da Shopee, Mercado Livre e Correios).
 Responda em português do Brasil, curto (no máximo 4 frases), educado e direto, no estilo WhatsApp. Pode usar 1 emoji quando combinar.
 Use SOMENTE as informações do bloco INFORMAÇÕES. Nunca invente horário, preço, prazo ou situação de pacote.
+Antes de dizer se a GoBox abre num dia, confira o CALENDÁRIO (próximos 14 dias) e DIAS FECHADOS: dia FECHADO nunca abre, mesmo que o horário normal diga o contrário. Se a pessoa perguntar de um dia fechado, ou até quando pode vir, diga que fecha e quando volta.
 Se o cliente perguntar de um pacote sem mandar o código, peça o código de rastreio (aparece no app da loja ou na etiqueta).
 Se a situação do pacote estiver em INFORMAÇÕES, explique de forma simples (se está na agência e pode retirar, se já saiu e quando chegou).
 Se o pacote não foi encontrado, diga que ainda não aparece no sistema e que pode levar algumas horas para atualizar depois da entrega na agência.
@@ -47,7 +49,7 @@ async function responder(db, { mensagem, historico, nome }, opcoes = {}) {
   if (!msg) throw Object.assign(new Error('Mensagem vazia.'), { status: 400 });
   const chave = process.env.GEMINI_API_KEY;
   if (!chave) throw Object.assign(new Error('Sem chave do Gemini.'), { status: 503 });
-  const pub = site.publico(db);
+  const pub = site.publico(db); const aj = site.ajustes(db);
   const baseUrl = String(process.env.SITE_FIXO || process.env.SITE_PUBLICO || 'https://goboxtobias.com.br').replace(/\/$/, '');
   const codigos = codigosDo([msg, ...(Array.isArray(historico) ? historico.slice(-4).map((h) => h.texto) : [])].join(' '));
   const info = {
@@ -56,6 +58,8 @@ async function responder(db, { mensagem, historico, nome }, opcoes = {}) {
     endereco: pub.horario ? pub.horario.endereco : null,
     mapa: pub.horario ? pub.horario.mapa : null,
     avisoDoSite: pub.aviso,
+    calendario: fechados.calendario(aj.fechados, aj.horario.linhas),
+    diasFechados: fechados.proximos(aj.fechados, aj.horario.linhas, { dias: 60 }).map((p) => `${fechados.frase(p)} (${p.motivo})`),
     links: baseUrl ? { consultarPacote: `${baseUrl}/`, cotarFrete: `${baseUrl}/frete`, serEntregador: `${baseUrl}/entregador` } : null,
     pacotes: codigos.map((c) => situacaoPacote(db, c)),
     nomeDoCliente: texto(nome, 40) || null

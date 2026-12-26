@@ -333,6 +333,8 @@ p.fin-origem { margin: 0; }
 .site-linha .nota { margin: 0; }
 .site-linha input:not([type]), .site-linha input[inputmode], .site-linha textarea { width: 100%; max-width: 520px; min-height: 40px; padding: 8px 12px; border: 1px solid var(--borda); border-radius: 10px; font: inherit; font-size: 14px; color: var(--texto); resize: vertical; }
 .site-linha .fin-chave { margin-top: 2px; }
+.site-fechados { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13.5px; color: var(--texto-suave); }
+.site-fechados strong { color: var(--texto); font-weight: 600; }
 .site-menu { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 16px; padding: 16px 20px; }
 .site-menu-item { display: flex; align-items: center; gap: 10px; font-size: 14px; min-height: 36px; cursor: pointer; }
 .site-menu-item input { width: 18px; height: 18px; accent-color: var(--azul); }
