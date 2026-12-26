@@ -22,7 +22,9 @@ const SITES = [
 const APPS_PADRAO = ['com.shopee.servicepoint', 'com.mercadoenvios.logistics', 'com.mercadoenvios.crowdsourcing', 'app.ponto', 'com.android.camera', 'com.google.android.dialer', 'com.whatsapp'];
 const DESLIGAR_PADRAO = ['com.google.android.youtube', 'com.netflix.mediaclient', 'com.zhiliaoapp.musically', 'com.snaptube.premium', 'com.google.android.videos', 'com.google.android.music', 'com.miui.videoplayer', 'com.miui.player', 'com.miui.fm',
   'com.mi.globalbrowser', 'com.android.thememanager', 'com.mi.android.globalminusscreen', 'com.xiaomi.midrop', 'com.duokan.phone.remotecontroller', 'com.miui.weather2', 'com.miui.compass', 'com.google.android.apps.tachyon', 'com.miui.miservice',
-  'com.ubercab.driver', 'com.app99.driver', 'br.com.ifood.driver.app', 'br.com.hubfintech.hub_conta', 'br.gov.serpro.cnhe'];
+  'com.ubercab.driver', 'com.app99.driver', 'br.com.ifood.driver.app', 'br.com.hubfintech.hub_conta', 'br.gov.serpro.cnhe',
+  // conta Google do dono: e-mail, arquivos, fotos e busca
+  'com.google.android.gm', 'com.google.android.apps.docs', 'com.google.android.apps.photos', 'com.google.android.googlequicksearchbox', 'com.google.ar.lens'];
 const NOME_APP = { 'com.shopee.servicepoint': 'SPX Agência', 'com.mercadoenvios.logistics': 'Envios Logistics', 'com.mercadoenvios.crowdsourcing': 'Envios Extra', 'com.android.camera': 'Câmera', 'com.google.android.dialer': 'Telefone', 'com.whatsapp': 'WhatsApp' };
 
 function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br', agora = () => Date.now() }) {
