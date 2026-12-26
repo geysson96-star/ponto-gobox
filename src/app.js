@@ -588,6 +588,21 @@ function createApp({ config, db }) {
 
   const requireAdmin = auth.requireAdmin(db);
 
+  // Trocar a senha do administrador (Sistema › Acesso dos funcionários › Minha senha).
+  // Pede a senha atual; os outros aparelhos do administrador saem, este continua.
+  const senhaPainel = require('./senha-painel').criar({ config });
+  admin.post('/minha-senha', requireAdmin, loginLimiter, async (req, res) => {
+    const { atual, nova, repetida } = req.body || {};
+    try {
+      if (!await auth.checkCredentials(config, config.ADMIN_USER, atual)) { escudo.errou(req); return res.status(403).json({ erro: 'A senha atual está errada.' }); }
+      await senhaPainel.trocar(nova, repetida);
+      db.exec('DELETE FROM sessions');
+      auth.createSession(db, config, res);
+      console.log('[segurança] senha do administrador trocada pelo painel');
+      return res.json({ ok: true });
+    } catch (e) { return res.status(e.status || 500).json({ erro: e.status ? e.message : 'Não consegui trocar a senha agora.' }); }
+  });
+
   // ---------- Ponto (aba do painel) ----------
   // Entrega o acesso do Ponto GoBox só para quem já entrou no painel, para a aba
   // Ponto fazer o login no Firebase sozinha. Configurado no servidor (PONTO_EMAIL e PONTO_SENHA).

@@ -328,6 +328,21 @@
       f.reset(); f['eq-chave'].type = 'password'; $('#eq-ver').textContent = 'Mostrar';
     } catch (e) { msgEq(e.message, true); }
   });
+  // Senha do administrador.
+  const msgMs = (texto, erro) => { const m = $('#ms-msg'); m.textContent = texto; m.classList.toggle('erro', Boolean(erro)); };
+  const verMs = (mostrar) => { for (const n of ['ms-nova', 'ms-repetida']) $(`#ms-form [name="${n}"]`).type = mostrar ? 'text' : 'password'; $('#ms-ver').textContent = mostrar ? 'Ocultar' : 'Mostrar'; };
+  $('#ms-ver')?.addEventListener('click', () => verMs($('#ms-form [name="ms-nova"]').type === 'password'));
+  $('#ms-form')?.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const f = ev.target; const corpo = { atual: f['ms-atual'].value, nova: f['ms-nova'].value, repetida: f['ms-repetida'].value };
+    if (!corpo.atual) { msgMs('Digite a sua senha atual.', true); f['ms-atual'].focus(); return; }
+    if (corpo.nova.length < 8) { msgMs('A senha nova precisa ter pelo menos 8 caracteres.', true); f['ms-nova'].focus(); return; }
+    if (corpo.nova !== corpo.repetida) { msgMs('As duas senhas novas não são iguais.', true); f['ms-repetida'].focus(); return; }
+    const b = f.querySelector('[type=submit]'); b.disabled = true; msgMs('Trocando…');
+    try { await api('/minha-senha', { method: 'POST', body: corpo }); f.reset(); verMs(false); msgMs('Senha trocada. Este aparelho continua conectado; os outros vão pedir a senha nova.'); }
+    catch (e) { msgMs(e.message, true); }
+    b.disabled = false;
+  });
   window.goboxAcessoEquipe = { abrir: carregarEq, fechar() {} };
 
   window.addEventListener('gobox:painel', async () => {

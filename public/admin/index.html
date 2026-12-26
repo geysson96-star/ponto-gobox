@@ -609,6 +609,17 @@
         </div>
         <p id="eq-msg" class="nota eq-msg" role="status"></p>
       </form>
+
+      <form id="ms-form" class="tabela-bloco eq-novo" novalidate autocomplete="off">
+        <div class="fin-titulo-bloco"><h2>Minha senha de administrador</h2><span class="nota">Vale para este painel e para o notebook com GoBox OS</span></div>
+        <div class="eq-novo-campos">
+          <label>Senha atual<input name="ms-atual" type="password" maxlength="100" autocomplete="current-password"></label>
+          <label>Senha nova <span class="nota">mínimo 8</span><span class="eq-senha-caixa"><input name="ms-nova" type="password" maxlength="72" autocomplete="new-password"><button type="button" class="botao-texto" id="ms-ver">Mostrar</button></span></label>
+          <label>Repita a senha nova<input name="ms-repetida" type="password" maxlength="72" autocomplete="new-password"></label>
+          <button type="submit" class="botao-principal botao-medio">Trocar minha senha</button>
+        </div>
+        <p id="ms-msg" class="nota eq-msg" role="status"></p>
+      </form>
     </section>
 
     <!-- Aba Importações -->
@@ -701,7 +712,7 @@
 <script src="/admin/relatorio-cliente.js?v=2" defer></script>
 <script src="/admin/entregas.js?v=20261223" defer></script>
 <script src="/admin/acessos.js?v=20261219b" defer></script>
-<script src="/admin/painel.js?v=20261223" defer></script>
+<script src="/admin/painel.js?v=20261226" defer></script>
 <script src="/admin/fretes.js?v=20261219b" defer></script>
 </body>
 </html>
