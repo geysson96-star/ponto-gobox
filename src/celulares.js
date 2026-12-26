@@ -15,7 +15,8 @@ const ORDENS = ['bloquear', 'reiniciar', 'tocar', 'soltar', 'travar', 'recado', 
 // Sites que viram aplicativo: só abrem dentro destes endereços.
 const SITES = [
   { id: 'equipe', nome: 'GoBox Equipe', url: 'https://goboxtobias.com.br/equipe/', hosts: ['goboxtobias.com.br'] },
-  { id: 'ml', nome: 'Mercado Livre', url: 'https://places.mercadolivre.com.br/', hosts: ['mercadolivre.com.br', 'mercadolibre.com', 'mercadolivre.com', 'mlstatic.com'] },
+  // chrome: abre no Chrome preso a estes endereços, porque o login do ML usa a conta Google e o Google não aceita login dentro de aplicativo.
+  { id: 'ml', nome: 'Mercado Livre', chrome: true, cor: '#FFE600', url: 'https://places.mercadolivre.com.br/', hosts: ['mercadolivre.com.br', 'mercadolibre.com', 'mercadolivre.com', 'mlstatic.com'] },
   { id: 'correios', nome: 'Correios', url: 'https://correiosatende.correios.com.br/', hosts: ['correios.com.br'] }
 ];
 // Sugestão para um celular novo; o dono muda no painel.
@@ -64,6 +65,22 @@ function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br',
     for (const r of db.prepare('SELECT id, regras FROM celulares').all()) { const g = ler(r.regras, padrao()); db.prepare('UPDATE celulares SET regras = ? WHERE id = ?').run(JSON.stringify(limparRegras({ ...g, apps: g.apps.filter((p) => p !== 'com.whatsapp'), desligar: [...g.desligar, 'com.whatsapp'] })), r.id); }
     gravarCfg('sem-whatsapp', '1');
   }
+
+  // Pedidos do dono feitos por mensagem ("instala tal aplicativo"): cada um é aplicado uma vez só.
+  let pedidos = []; try { pedidos = JSON.parse(fs.readFileSync(path.join(__dirname, 'celulares-pedidos.json'), 'utf8')); } catch { /* sem pedidos */ }
+  function atender(lista) {
+    for (const p of lista) {
+      if (!p || !p.id || cfg(`pedido:${p.id}`)) continue; const por = (v) => (Array.isArray(v) ? v : []).filter((x) => PACOTE.test(x.pacote || x)); const mais = por(p.instalar); const menos = por(p.tirar);
+      for (const x of mais) if (x.nome) gravarCfg(`nome:${x.pacote}`, txt(x.nome, 40));
+      for (const r of db.prepare('SELECT id, nome, regras FROM celulares').all()) {
+        if (p.celular && r.nome.toLowerCase() !== String(p.celular).toLowerCase()) continue;
+        const g = ler(r.regras, padrao()); const novos = mais.map((x) => x.pacote); const sair = new Set(menos); const fica = (l) => (l || []).filter((x) => !novos.includes(x));
+        db.prepare('UPDATE celulares SET regras = ? WHERE id = ?').run(JSON.stringify(limparRegras({ ...g, apps: [...fica(g.apps).filter((x) => !sair.has(x)), ...novos], desligar: fica(g.desligar), apagar: [...fica(g.apagar), ...menos] })), r.id);
+      }
+      gravarCfg(`pedido:${p.id}`, new Date(agora()).toISOString());
+    }
+  }
+  atender(pedidos);
 
   // ---------- painel ----------
   function listar() {
@@ -148,11 +165,11 @@ function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br',
     return {
       regras: {
         nome: r.nome, travado: g.travado, pin: cfg('pin'), sal: cfg('sal'), desligar: g.desligar, apagar: g.apagar || [], mcu: cfg('mcu'), instalar,
-        apps: [...g.sites.map((s) => SITES.find((x) => x.id === s)).filter(Boolean), ...g.apps.map((p) => ({ pacote: p, nome: NOME_APP[p] || nomes.get(p) || (p === PONTO ? 'Ponto GoBox' : p) }))]
+        apps: [...g.sites.map((s) => SITES.find((x) => x.id === s)).filter(Boolean), ...g.apps.map((p) => ({ pacote: p, nome: NOME_APP[p] || nomes.get(p) || cfg(`nome:${p}`) || (p === PONTO ? 'Ponto GoBox' : p), ...(p !== PONTO ? { loja: true } : {}) }))]
       },
       ordem: o && o.id !== estado.feito ? o : null
     };
   }
-  return { qr, apagarSobras, listar, adicionar, salvar, senha, ordenar, codigo, excluir, parear, sinal };
+  return { atender, qr, apagarSobras, listar, adicionar, salvar, senha, ordenar, codigo, excluir, parear, sinal };
 }
 module.exports = { criar, SITES };
