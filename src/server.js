@@ -1,4 +1,7 @@
 'use strict';
+// Endereço antigo (Render): o site saiu de lá em dezembro de 2026. Se ainda estiver ligado, ele só leva
+// ao endereço novo — sem banco, sem painel, sem cadastro e sem gravar nada na cópia do Firebase.
+if (process.env.RENDER) { require('./site-antigo').ligar(process.env.PORT || 10000); return; }
 const fs = require('node:fs');
 const path = require('node:path');
 const util = require('node:util');
