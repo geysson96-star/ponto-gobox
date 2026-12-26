@@ -15,12 +15,14 @@ const ORDENS = ['bloquear', 'reiniciar', 'tocar', 'soltar', 'travar', 'recado', 
 // Sites que viram aplicativo: só abrem dentro destes endereços.
 const SITES = [
   { id: 'equipe', nome: 'GoBox Equipe', url: 'https://goboxtobias.com.br/equipe/', hosts: ['goboxtobias.com.br'] },
-  { id: 'ml', nome: 'Mercado Livre', url: 'https://places.mercadolivre.com.br/', hosts: ['mercadolivre.com.br', 'mercadolibre.com', 'mercadolivre.com', 'mercadopago.com.br', 'mlstatic.com'] }
+  { id: 'ml', nome: 'Mercado Livre', url: 'https://places.mercadolivre.com.br/', hosts: ['mercadolivre.com.br', 'mercadolibre.com', 'mercadolivre.com', 'mercadopago.com.br', 'mlstatic.com'] },
+  { id: 'correios', nome: 'Correios', url: 'https://correiosatende.correios.com.br/', hosts: ['correios.com.br'] }
 ];
 // Sugestão para um celular novo; o dono muda no painel.
 const APPS_PADRAO = ['com.shopee.servicepoint', 'com.mercadoenvios.logistics', 'com.mercadoenvios.crowdsourcing', 'app.ponto', 'com.android.camera', 'com.google.android.dialer', 'com.whatsapp'];
 const DESLIGAR_PADRAO = ['com.google.android.youtube', 'com.netflix.mediaclient', 'com.zhiliaoapp.musically', 'com.snaptube.premium', 'com.google.android.videos', 'com.google.android.music', 'com.miui.videoplayer', 'com.miui.player', 'com.miui.fm',
-  'com.mi.globalbrowser', 'com.android.thememanager', 'com.mi.android.globalminusscreen', 'com.xiaomi.midrop', 'com.duokan.phone.remotecontroller', 'com.miui.weather2', 'com.miui.compass', 'com.google.android.apps.tachyon', 'com.miui.miservice'];
+  'com.mi.globalbrowser', 'com.android.thememanager', 'com.mi.android.globalminusscreen', 'com.xiaomi.midrop', 'com.duokan.phone.remotecontroller', 'com.miui.weather2', 'com.miui.compass', 'com.google.android.apps.tachyon', 'com.miui.miservice',
+  'com.ubercab.driver', 'com.app99.driver', 'br.com.ifood.driver.app', 'br.com.hubfintech.hub_conta', 'br.gov.serpro.cnhe'];
 const NOME_APP = { 'com.shopee.servicepoint': 'SPX Agência', 'com.mercadoenvios.logistics': 'Envios Logistics', 'com.mercadoenvios.crowdsourcing': 'Envios Extra', 'com.android.camera': 'Câmera', 'com.google.android.dialer': 'Telefone', 'com.whatsapp': 'WhatsApp' };
 
 function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br', agora = () => Date.now() }) {
