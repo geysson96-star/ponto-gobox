@@ -25,6 +25,13 @@ const DESLIGAR_PADRAO = ['com.google.android.youtube', 'com.netflix.mediaclient'
   'com.ubercab.driver', 'com.app99.driver', 'br.com.ifood.driver.app', 'br.com.hubfintech.hub_conta', 'br.gov.serpro.cnhe',
   // conta Google do dono: e-mail, arquivos, fotos e busca
   'com.google.android.gm', 'com.google.android.apps.docs', 'com.google.android.apps.photos', 'com.google.android.googlequicksearchbox', 'com.google.ar.lens', 'com.waze'];
+// Tudo que mostra dados da conta Google do dono: fica desligado em todo celular, sempre, mesmo sem estar na lista do painel.
+// (Play Store, Chrome e os serviços do Google não podem ser desligados sem quebrar o celular; com a trava ligada, ninguém consegue abrir.)
+const GOOGLE_PESSOAL = ['com.google.android.gm', 'com.google.android.gm.lite', 'com.google.android.apps.docs', 'com.google.android.apps.docs.editors.docs', 'com.google.android.apps.docs.editors.sheets', 'com.google.android.apps.docs.editors.slides',
+  'com.google.android.apps.photos', 'com.google.android.apps.photosgo', 'com.google.android.googlequicksearchbox', 'com.google.android.apps.googleassistant', 'com.google.ar.lens', 'com.google.android.youtube', 'com.google.android.apps.youtube.music', 'com.google.android.youtube.music',
+  'com.google.android.contacts', 'com.google.android.syncadapters.contacts', 'com.google.android.calendar', 'com.google.android.syncadapters.calendar', 'com.google.android.keep', 'com.google.android.apps.maps', 'com.google.android.apps.tachyon', 'com.google.android.apps.meetings',
+  'com.google.android.apps.messaging', 'com.google.android.apps.walletnfcrel', 'com.google.android.apps.subscriptions.red', 'com.google.android.apps.nbu.files', 'com.google.android.videos', 'com.google.android.music', 'com.google.android.apps.chromecast.app', 'com.google.android.apps.adm', 'com.google.android.apps.magazines', 'com.google.android.apps.authenticator2'];
+const comGoogle = (g) => ({ ...g, desligar: [...new Set([...(g.desligar || []), ...GOOGLE_PESSOAL.filter((p) => !g.apps.includes(p) && !(g.apagar || []).includes(p))])] });
 const NOME_APP = { 'com.shopee.servicepoint': 'SPX Agência', 'com.mercadoenvios.logistics': 'Envios Logistics', 'com.mercadoenvios.crowdsourcing': 'Envios Extra', 'com.android.camera': 'Câmera', 'com.google.android.dialer': 'Telefone', 'com.whatsapp': 'WhatsApp' };
 
 function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br', agora = () => Date.now() }) {
@@ -59,7 +66,7 @@ function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br',
       temSenha: Boolean(cfg('pin')), sites: SITES.map(({ id, nome }) => ({ id, nome })), ponto: PONTO, versaoApp: pub ? pub.versao : null,
       celulares: db.prepare('SELECT * FROM celulares ORDER BY criado').all().map((r) => {
         const e = ler(r.estado, null); const o = ler(r.ordem, null);
-        return { id: r.id, nome: r.nome, ligado: Boolean(r.token_hash), visto: r.visto, emDia: Boolean(r.visto && agora() - Date.parse(r.visto) < 4 * 60_000), regras: ler(r.regras, padrao()), estado: e, ordem: o && (!e || e.feito !== o.id) ? o.tipo : null };
+        return { id: r.id, nome: r.nome, ligado: Boolean(r.token_hash), visto: r.visto, emDia: Boolean(r.visto && agora() - Date.parse(r.visto) < 4 * 60_000), regras: comGoogle(ler(r.regras, padrao())), estado: e, ordem: o && (!e || e.feito !== o.id) ? o.tipo : null };
       })
     };
   }
@@ -129,7 +136,7 @@ function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br',
     db.prepare('UPDATE celulares SET estado = ?, visto = ? WHERE id = ?').run(JSON.stringify(estado), new Date(agora()).toISOString(), r.id);
     if (/^\d{8}$/.test(String(b.mcu || ''))) gravarCfg('mcu', b.mcu); // código da agência nos Correios: um aprende, todos usam
     const o = ler(r.ordem, null); if (o && o.id === estado.feito) { db.prepare('UPDATE celulares SET ordem = NULL WHERE id = ?').run(r.id); }
-    const g = ler(r.regras, padrao()); const nomes = new Map(estado.instalados.map((x) => [x.pacote, x.nome]));
+    const g = comGoogle(ler(r.regras, padrao())); const nomes = new Map(estado.instalados.map((x) => [x.pacote, x.nome]));
     const instalar = []; const pub = apk(); if (pub) instalar.push({ pacote: 'com.gobox.celular', versao: pub.versao, url: `${site}/app/GoBox-Celular.apk?v=${pub.versao}`, sha256: pub.sha256 });
     if (g.apps.includes(PONTO) && ponto.versao) { let v = null; try { v = await ponto.versao(); } catch { v = null; } if (v) instalar.push({ pacote: PONTO, versao: v, url: ponto.url }); }
     return {

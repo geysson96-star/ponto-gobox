@@ -18,11 +18,13 @@ test('celulares: parear, regras, trava só com senha, ordem uma vez só, e nada 
   assert.equal((await ir('POST', '/admin/api/celulares/senha', { pin: '123456' })).st, 400); assert.equal((await ir('POST', '/admin/api/celulares/senha', { pin: '730418' })).st, 200);
   assert.equal((await ir('PUT', `/admin/api/celulares/${n.id}`, { regras: { travado: true, desligar: ['com.netflix.mediaclient', 'com.whatsapp', 'x; rm'] } })).st, 200);
   await ir('POST', `/admin/api/celulares/${n.id}/ordem`, { tipo: 'tocar' }); assert.equal((await ir('POST', `/admin/api/celulares/${n.id}/ordem`, { tipo: 'apagar' })).st, 400);
-  r = await ir('POST', '/celular/api/sinal', { token }); const g = r.d.regras; assert.equal(g.travado, true); assert.deepEqual(g.desligar, ['com.netflix.mediaclient']); assert.equal(g.pin, crypto.createHash('sha256').update(`${g.sal}730418`).digest('hex')); assert.equal(r.d.ordem.tipo, 'tocar');
+  r = await ir('POST', '/celular/api/sinal', { token }); const g = r.d.regras; assert.equal(g.travado, true); assert.ok(g.desligar.includes('com.netflix.mediaclient') && !g.desligar.includes('com.whatsapp'));
+  for (const p of ['com.google.android.gm', 'com.google.android.apps.photos', 'com.google.android.apps.docs', 'com.google.android.contacts', 'com.google.android.calendar']) assert.ok(g.desligar.includes(p), p); // Google do dono: sempre desligado
+  assert.equal(g.pin, crypto.createHash('sha256').update(`${g.sal}730418`).digest('hex')); assert.equal(r.d.ordem.tipo, 'tocar');
   r = await ir('POST', '/celular/api/sinal', { token, feito: r.d.ordem.id }); assert.equal(r.d.ordem, null);
   // QR de ativação, código dos Correios aprendido e limpeza em todos
   const q = await ir('POST', `/admin/api/celulares/${n.id}/qr`); assert.equal(q.st, 200); assert.match(q.d.svg, /^<svg/);
   assert.equal((await ir('POST', '/celular/api/sinal', { token, mcu: '00012345' })).d.regras.mcu, '00012345'); assert.equal((await ir('POST', '/celular/api/sinal', { token, mcu: 'x' })).d.regras.mcu, '00012345');
-  assert.equal((await ir('POST', '/admin/api/celulares/apagar-sobras')).st, 200); r = await ir('POST', '/celular/api/sinal', { token }); assert.deepEqual([r.d.regras.apagar, r.d.regras.desligar], [['com.netflix.mediaclient'], []]);
+  assert.equal((await ir('POST', '/admin/api/celulares/apagar-sobras')).st, 200); r = await ir('POST', '/celular/api/sinal', { token }); assert.deepEqual(r.d.regras.apagar, ['com.netflix.mediaclient']); assert.ok(r.d.regras.desligar.includes('com.google.android.gm'));
   assert.ok(!JSON.stringify((await ir('GET', '/admin/api/celulares')).d).includes(token)); assert.equal((await ir('POST', '/celular/api/sinal', { token: 'x' })).st, 410); s.close(); db.close();
 });
