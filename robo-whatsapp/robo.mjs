@@ -6,7 +6,7 @@
 //    (só dados públicos: horário, endereço, situação do pacote pelo código).
 //    Ouve áudio (vira texto no site). Fica quieto numa conversa quando alguém da GoBox responde
 //    à mão (60 min; a saudação automática do WhatsApp Business não conta) ou quando o cliente
-//    pede uma pessoa (12 h). Nunca responde em grupos. As regras ficam em src/robo-mensagens.js.
+//    pede uma pessoa (60 min). Nunca responde em grupos. As regras ficam em src/robo-mensagens.js.
 //
 // Usa até três números ao mesmo tempo (src/robo-numeros.js): o do chip do servidor, o da empresa e o pessoal do dono.
 // Cada função sai pelo número escolhido no painel; se ele cair ou não estiver no grupo, o outro assume.
@@ -36,7 +36,7 @@ const EQUIPE = process.env.ROBO_GRUPO_EQUIPE || 'GoBox_Colaboradores';
 const ACHADINHOS = '120363431704608762@g.us';
 const ATENDER = !['0', 'false', 'nao', 'não'].includes(String(process.env.ROBO_ATENDER || '1').toLowerCase());
 const SILENCIO_HUMANO_MS = 60 * 60_000;
-const SILENCIO_PEDIU_PESSOA_MS = 12 * 3600_000;
+const SILENCIO_PEDIU_PESSOA_MS = 60 * 60_000; // se ninguém da GoBox entrar na conversa, o robô volta a responder
 const JUNTAR_MS = Number(process.env.ROBO_JUNTAR_MS) || 7000; // espera o cliente terminar de digitar várias mensagens
 const JUNTAR_ATRASADA_MS = JUNTAR_MS * 3; // o que chegou com o robô fora do ar vem aos poucos; a resposta de alguém da GoBox pode vir junto
 const TENTAR_DE_NOVO_MS = [15_000, 45_000];
