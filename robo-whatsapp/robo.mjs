@@ -4,8 +4,9 @@
 //    certo — Delivery no "Delivery - GoBox", Next no "Gobox_Entregadores" — e confirma.
 // 2) Atendimento: responde mensagens de clientes no privado com o atendente do site
 //    (só dados públicos: horário, endereço, situação do pacote pelo código).
-//    Fica quieto numa conversa quando alguém da GoBox responde à mão (60 min) ou quando
-//    o cliente pede uma pessoa (12 h). Nunca responde em grupos.
+//    Ouve áudio (vira texto no site). Fica quieto numa conversa quando alguém da GoBox responde
+//    à mão (60 min; a saudação automática do WhatsApp Business não conta) ou quando o cliente
+//    pede uma pessoa (12 h). Nunca responde em grupos. As regras ficam em src/robo-mensagens.js.
 //
 // Usa até três números ao mesmo tempo (src/robo-numeros.js): o do chip do servidor, o da empresa e o pessoal do dono.
 // Cada função sai pelo número escolhido no painel; se ele cair ou não estiver no grupo, o outro assume.
@@ -15,13 +16,14 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import makeWASocket, { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, Browsers, ALL_WA_PATCH_NAMES } from 'baileys';
+import makeWASocket, { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, Browsers, ALL_WA_PATCH_NAMES, normalizeMessageContent, downloadMediaMessage } from 'baileys';
 import pino from 'pino';
 
 const require = createRequire(import.meta.url);
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const config = require('../src/config'); // carrega o .env do site
 const nums = require('../src/robo-numeros');
+const msgs = require('../src/robo-mensagens');
 const SITE = `http://127.0.0.1:${config.PORT}`;
 const CHAVE = process.env.EXTENSAO_CHAVE || '';
 const ESTADO_ARQ = path.join(config.DATA_DIR, 'robo-whatsapp.json');
@@ -35,7 +37,9 @@ const ACHADINHOS = '120363431704608762@g.us';
 const ATENDER = !['0', 'false', 'nao', 'não'].includes(String(process.env.ROBO_ATENDER || '1').toLowerCase());
 const SILENCIO_HUMANO_MS = 60 * 60_000;
 const SILENCIO_PEDIU_PESSOA_MS = 12 * 3600_000;
-const JUNTAR_MS = 7000; // espera o cliente terminar de digitar várias mensagens
+const JUNTAR_MS = Number(process.env.ROBO_JUNTAR_MS) || 7000; // espera o cliente terminar de digitar várias mensagens
+const JUNTAR_ATRASADA_MS = JUNTAR_MS * 3; // o que chegou com o robô fora do ar vem aos poucos; a resposta de alguém da GoBox pode vir junto
+const TENTAR_DE_NOVO_MS = [15_000, 45_000];
 
 const log = (...a) => console.log(new Date().toLocaleTimeString('pt-BR', { timeZone: 'America/Bahia' }), ...a);
 let estado = { conversas: {} };
@@ -152,32 +156,73 @@ const pendentes = new Map(); // número e jid -> { textos, timer, nome }
 // A conversa do número pessoal continua com a chave antiga (só o jid).
 const chaveConversa = (n, jid) => (n.id === 'pessoal' ? jid : `${n.id}:${jid}`);
 const enviadasPeloRobo = new Set(); // para não confundir a resposta do robô com alguém da GoBox digitando
-function textoDa(m) {
-  const x = m.message || {};
-  return x.conversation || (x.extendedTextMessage && x.extendedTextMessage.text) || (x.imageMessage && x.imageMessage.caption) || '';
+const vistas = new Set(); // a mesma mensagem pode chegar duas vezes depois de uma queda
+const entrou = new Map(); // conversa -> hora da última mensagem do cliente
+if (!Array.isArray(estado.automaticas)) estado.automaticas = [];
+const final = (jid) => `final ${String(jid).split('@')[0].slice(-4)}`;
+const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
+function calado(n, jid, motivo) { log(`[atendimento] ${nome(n)}, ${final(jid)}: não respondi (${motivo})`); }
+
+async function mandar(n, jid, texto) {
+  const env = await n.sock.sendMessage(jid, { text: texto });
+  if (env && env.key && env.key.id) { enviadasPeloRobo.add(env.key.id); if (enviadasPeloRobo.size > 500) enviadasPeloRobo.clear(); }
+}
+// Áudio do cliente: baixa, o site transforma em texto e nada fica guardado.
+async function ouvir(n, m) {
+  const x = normalizeMessageContent(m.message).audioMessage;
+  const som = await downloadMediaMessage({ ...m, message: { audioMessage: x } }, 'buffer', {}, { logger: pino({ level: 'silent' }), reuploadRequest: n.sock.updateMediaMessage });
+  const r = await fetch(`${SITE}/api/robo/ouvir`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Tipo-Audio': String(x.mimetype || 'audio/ogg').split(';')[0], Authorization: `Bearer ${CHAVE}` }, body: som, signal: AbortSignal.timeout(60_000) });
+  const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.erro || `site respondeu ${r.status}`);
+  return String(d.texto || '').trim();
+}
+async function pedirResposta(corpo) {
+  for (let i = 0; ; i += 1) {
+    try { return await site('/api/robo/responder', corpo); }
+    catch (e) { if (i >= TENTAR_DE_NOVO_MS.length) throw e; log('[atendimento] tentando de novo:', e.message); await espera(TENTAR_DE_NOVO_MS[i]); }
+  }
 }
 async function responder(n, jid) {
-  const ch = chaveConversa(n, jid); const sock = n.sock;
+  const ch = chaveConversa(n, jid);
   const p = pendentes.get(ch); pendentes.delete(ch);
-  if (!p || !p.textos.length) return;
+  if (!p || !p.itens.length) return;
   const c = conversa(ch);
-  const mensagem = p.textos.join('\n');
-  if (Date.now() < c.humanoAte) { c.historico.push({ de: 'cliente', texto: mensagem }); gravar(); return; }
+  if ((c.humanoEm || 0) >= p.em) return calado(n, jid, 'alguém da GoBox já respondeu');
   try {
-    await sock.sendPresenceUpdate('composing', jid);
-    const r = await site('/api/robo/responder', { mensagem, historico: c.historico.slice(-8), nome: p.nome });
-    const env = await sock.sendMessage(jid, { text: r.resposta });
-    if (env && env.key && env.key.id) { enviadasPeloRobo.add(env.key.id); if (enviadasPeloRobo.size > 500) enviadasPeloRobo.clear(); }
+    const textos = []; let semTexto = null;
+    for (const i of p.itens) {
+      if (i.tipo === 'audio') { try { i.texto = await ouvir(n, i.m); } catch (e) { log('[atendimento] áudio:', e.message); } }
+      if (i.texto) textos.push(i.texto); else semTexto = i.tipo;
+    }
+    const mensagem = textos.join('\n');
+    if (Date.now() < c.humanoAte) { if (mensagem) { c.historico.push({ de: 'cliente', texto: mensagem }); c.historico = c.historico.slice(-20); gravar(); } return calado(n, jid, c.pediuPessoa ? 'o cliente pediu uma pessoa' : 'alguém da GoBox está na conversa'); }
+    if (!mensagem) { // só foto ou áudio que não deu para entender: pede por escrito, uma vez a cada 6 horas
+      if (Date.now() - (c.pediuTexto || 0) < 6 * 3600_000) return calado(n, jid, `só ${semTexto}, já pedi por escrito`);
+      c.pediuTexto = Date.now(); gravar(); await mandar(n, jid, msgs.SEM_TEXTO[semTexto] || msgs.SEM_TEXTO.arquivo);
+      return log(`[atendimento] ${nome(n)}: pedi por escrito a ${p.nome || 'cliente'} (${semTexto})`);
+    }
+    const feitas = c.respostas || (c.respostas = []);
+    if (msgs.passouDoLimite(feitas)) { if (!c.avisouLimite || Date.now() - c.avisouLimite > 3600_000) { c.avisouLimite = Date.now(); avisarCelular('Conversa longa no WhatsApp', `${p.nome || final(jid)}: o robô parou depois de ${msgs.LIMITE.respostas} respostas seguidas. Dê uma olhada.`); } gravar(); return calado(n, jid, 'respostas demais em pouco tempo'); }
+    await n.sock.sendPresenceUpdate('composing', jid).catch(() => {});
+    let r;
+    try { r = await pedirResposta({ mensagem, historico: c.historico.slice(-8), nome: p.nome }); }
+    catch (e) {
+      log('[atendimento] erro:', e.message);
+      r = { resposta: 'Oi! Recebi a sua mensagem e já vou te responder. Um momento, por favor.' };
+      avisarCelular('Cliente sem resposta no WhatsApp', `${p.nome || final(jid)}: ${mensagem.slice(0, 200)}`);
+    }
+    if ((c.humanoEm || 0) >= p.em) return calado(n, jid, 'alguém da GoBox já respondeu'); // respondeu enquanto o robô pensava
+    await mandar(n, jid, r.resposta); feitas.push(Date.now());
     c.historico.push({ de: 'cliente', texto: mensagem }, { de: 'robo', texto: r.resposta });
     c.historico = c.historico.slice(-20);
+    c.pediuPessoa = !!r.humano;
     if (r.humano) {
       c.humanoAte = Date.now() + SILENCIO_PEDIU_PESSOA_MS;
       avisarCelular('Cliente quer falar com alguém', `${p.nome || jid.split('@')[0]}: ${mensagem.slice(0, 200)}`);
     }
     gravar();
-    log(`[atendimento] respondi ${p.nome || 'cliente'}${r.humano ? ' (pediu atendente)' : ''}`);
+    log(`[atendimento] ${nome(n)}: respondi ${p.nome || 'cliente'}${r.humano ? ' (pediu atendente)' : ''}`);
   } catch (e) { log('[atendimento] erro:', e.message); }
-  finally { sock.sendPresenceUpdate('paused', jid).catch(() => {}); }
+  finally { n.sock.sendPresenceUpdate('paused', jid).catch(() => {}); }
 }
 
 async function iniciar(n) {
@@ -216,7 +261,8 @@ async function iniciar(n) {
   sock.ev.on('contacts.upsert', (l) => guardarContatos(n, l));
   sock.ev.on('contacts.update', (l) => guardarContatos(n, l));
   sock.ev.on('messaging-history.set', ({ contacts: cs }) => guardarContatos(n, cs));
-  sock.ev.on('messages.upsert', ({ messages, type }) => { if (type === 'notify') for (const m of messages) aoReceber(n, m); });
+  // 'append' é o que chegou enquanto o robô estava fora do ar (e também o que ele mesmo mandou).
+  sock.ev.on('messages.upsert', ({ messages, type }) => { for (const m of messages) aoReceber(n, m, type !== 'notify'); });
 }
 
 async function aoConectar(n) {
@@ -257,21 +303,30 @@ async function aoConectar(n) {
   }, 6000);
 }
 
-function aoReceber(n, m) {
+async function aoReceber(n, m, atrasada = false) {
   const jid = m.key.remoteJid || '';
   if (!jid.endsWith('@s.whatsapp.net') && !jid.endsWith('@lid')) return; // só conversas privadas
+  if (atrasada) { if (m.key.fromMe) await espera(3000); if (Date.now() - msgs.horaDa(m) > msgs.ATRASADA_MAX_MS) return; }
   if (m.key.fromMe && enviadasPeloRobo.has(m.key.id)) return;
-  const ch = chaveConversa(n, jid);
-  if (m.key.fromMe) { conversa(ch).humanoAte = Math.max(conversa(ch).humanoAte, Date.now() + SILENCIO_HUMANO_MS); gravar(); return; }
+  const lida = msgs.ler(normalizeMessageContent(m.message));
+  if (!lida.tipo) return; // figurinha, reação, mensagem que ainda não abriu (o WhatsApp manda de novo)
+  if (vistas.has(m.key.id)) return;
+  vistas.add(m.key.id); if (vistas.size > 2000) vistas.clear();
+  const ch = chaveConversa(n, jid); const em = msgs.horaDa(m);
+  if (m.key.fromMe) {
+    if (!atrasada) await espera(2500); // a saudação automática pode chegar aqui antes da mensagem do cliente
+    if (n.id === 'empresa' && msgs.automatica(estado.automaticas, { texto: lida.texto, entrouEm: entrou.get(ch), em })) { gravar(); return log(`[atendimento] ${nome(n)}, ${final(jid)}: saudação automática do celular, continuo respondendo`); }
+    const c = conversa(ch); c.humanoEm = Math.max(c.humanoEm || 0, em); c.humanoAte = Math.max(c.humanoAte, em + SILENCIO_HUMANO_MS); gravar(); return;
+  }
+  entrou.set(ch, em); if (entrou.size > 2000) entrou.clear();
+  if (teste && n.id === 'servidor' && teste.de.some((d) => [jid, m.key.remoteJidAlt, m.key.senderPn].includes(d))) { teste.chegou(lida.texto); return; }
   if (!ATENDER || nums.quemAtende(config.DATA_DIR) !== n.id) return;
   if (n.id === 'pessoal' && n.contatos.size < MIN_CONTATOS) return; // agenda não carregada: não arrisca responder conhecidos
   // Contato salvo na agenda: quem responde é gente (na empresa dá para mudar isso no painel).
-  if (!(n.id === 'empresa' && cfg().responderSalvos) && [jid, m.key.remoteJidAlt, m.key.senderPn, m.key.participantAlt].some((j) => j && n.contatos.has(j))) return;
-  const t = textoDa(m).trim();
-  if (!t) return;
-  const p = pendentes.get(ch) || { textos: [], nome: m.pushName || '' };
-  p.textos.push(t); clearTimeout(p.timer);
-  p.timer = setTimeout(() => responder(n, jid), JUNTAR_MS);
+  if (!(n.id === 'empresa' && cfg().responderSalvos) && [jid, m.key.remoteJidAlt, m.key.senderPn, m.key.participantAlt].some((j) => j && n.contatos.has(j))) { if (n.id === 'empresa') calado(n, jid, 'contato salvo'); return; }
+  const p = pendentes.get(ch) || { itens: [], nome: m.pushName || '', em: 0 };
+  p.itens.push({ tipo: lida.tipo, texto: lida.texto, m: lida.tipo === 'audio' ? m : null }); p.em = Math.max(p.em, em); clearTimeout(p.timer);
+  p.timer = setTimeout(() => responder(n, jid), atrasada ? JUNTAR_ATRASADA_MS : JUNTAR_MS);
   pendentes.set(ch, p);
 }
 
@@ -359,6 +414,23 @@ async function tirarPessoal() {
   return { ok: true };
 }
 
+// Teste de verdade: o número do servidor pergunta ao que atende os clientes e espera a resposta.
+let teste = null;
+async function testarAtendimento({ texto }) {
+  const a = numeros[nums.quemAtende(config.DATA_DIR)]; const s = numeros.servidor;
+  if (a === s || !a.conectado || !s.conectado) throw new Error('O número que responde os clientes e o do servidor precisam estar conectados.');
+  if (teste) throw new Error('Já tem um teste em andamento.');
+  const u = meuId(a); const para = `${nums.soDigitos(u.id)}@s.whatsapp.net`; const antes = Date.now();
+  try {
+    const resposta = await new Promise((ok, erro) => {
+      const fim = setTimeout(() => erro(new Error('O robô não respondeu em 60 segundos.')), 60_000);
+      teste = { de: [para, u.lid && u.lid.replace(/:\d+@/, '@')].filter(Boolean), chegou: (r) => { clearTimeout(fim); ok(r); } };
+      s.sock.sendMessage(para, { text: String(texto || 'Teste do robô: qual o horário de vocês no sábado?').slice(0, 300) }).catch(erro);
+    });
+    return { ok: true, numero: a.id, resposta, segundos: Math.round((Date.now() - antes) / 1000) };
+  } finally { teste = null; }
+}
+
 // POST /enviar {"grupo":"delivery"|"nex"|"<nome do grupo>","texto":"..."} · /numeros/passar {"funcao"} · /numeros/tirar-pessoal
 const ROTAS = {
   '/enviar': async ({ grupo, texto }) => {
@@ -370,6 +442,7 @@ const ROTAS = {
   },
   '/numeros/passar': ({ funcao, para }) => passarFuncao(funcao, para),
   '/numeros/ver': () => verNumeros(),
+  '/atendimento/testar': (c) => testarAtendimento(c),
   // Link de convite do grupo dos Achadinhos (só administrador consegue pegar).
   '/achadinhos/convite': async () => { const { n } = await paraGrupo('achadinhos', ACHADINHOS); return { link: `https://chat.whatsapp.com/${await n.sock.groupInviteCode(ACHADINHOS)}` }; },
   '/numeros/deixar-administrador': () => pessoalDeixaAdministrador(),
@@ -457,4 +530,4 @@ setInterval(() => {
 setInterval(cicloSacas, 15_000);
 setInterval(cicloEquipe, 60_000);
 setInterval(cicloAchadinhos, 60_000);
-log(`Robô iniciado. Atendimento ${ATENDER ? 'LIGADO (só números fora da agenda)' : 'desligado'} · grupos: ${GRUPOS.delivery} / ${GRUPOS.nex}`);
+log(`Robô iniciado. Atendimento ${ATENDER ? `LIGADO pelo ${nums.quemAtende(config.DATA_DIR) === 'empresa' && cfg().responderSalvos ? 'número da empresa, para todo mundo' : nome(numeros[nums.quemAtende(config.DATA_DIR)]) + ', só para quem não está na agenda'}` : 'desligado'} · grupos: ${GRUPOS.delivery} / ${GRUPOS.nex}`);

@@ -281,21 +281,23 @@ async function falar({ texto: t, voz }, opcoes = {}) {
 // ---------- ouvido (Gemini) ----------
 // A tela grava a fala no próprio S23 e manda em WAV; volta só o texto. O áudio não fica guardado.
 async function transcrever(som, opcoes = {}) {
-  if (!Buffer.isBuffer(som) || som.length < 2000 || som.toString('latin1', 0, 4) !== 'RIFF') throw Object.assign(new Error('Não chegou som. Tente de novo.'), { status: 400 });
+  // O Deck manda WAV; o áudio de cliente vem do WhatsApp (ogg, às vezes m4a ou mp3).
+  const tipo = opcoes.cliente ? (['audio/ogg', 'audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/wav'].includes(opcoes.tipo) ? opcoes.tipo : 'audio/ogg') : 'audio/wav';
+  if (!Buffer.isBuffer(som) || som.length < (opcoes.cliente ? 400 : 2000) || (!opcoes.cliente && som.toString('latin1', 0, 4) !== 'RIFF')) throw Object.assign(new Error('Não chegou som. Tente de novo.'), { status: 400 });
   const chave = process.env.GEMINI_API_KEY; if (!chave) throw Object.assign(new Error('Sem chave do Gemini.'), { status: 503 });
   const base = process.env.GEMINI_URL || 'https://generativelanguage.googleapis.com';
   const modelos = [...new Set([process.env.GEMINI_MODELO, modeloQueFunciona, 'gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-lite-latest', 'gemini-flash-latest'].filter(Boolean))];
   const corpo = { contents: [{ role: 'user', parts: [
-    { text: 'Transcreva a fala deste áudio em português do Brasil, exatamente como foi dita, sem comentar nem responder. É uma pergunta ou ordem para o assistente de uma agência de pacotes. Palavras comuns: GoBox, Shopee, SPX, Mercado Livre, Correios, saca, retirada, devolução, faturamento, Dani, Yago, Edson. Se não houver fala clara, responda só: SEM FALA' },
-    { inlineData: { mimeType: 'audio/wav', data: som.toString('base64') } }] }], generationConfig: { temperature: 0, maxOutputTokens: 200 } };
+    { text: `Transcreva a fala deste áudio em português do Brasil, exatamente como foi dita, sem comentar nem responder. ${opcoes.cliente ? 'É um cliente falando com uma agência de pacotes. Escreva códigos de rastreio só com letras e números, sem espaço.' : 'É uma pergunta ou ordem para o assistente de uma agência de pacotes.'} Palavras comuns: GoBox, Shopee, SPX, Mercado Livre, Correios, saca, retirada, devolução, faturamento, Dani, Yago, Edson. Se não houver fala clara, responda só: SEM FALA` },
+    { inlineData: { mimeType: tipo, data: som.toString('base64') } }] }], generationConfig: { temperature: 0, maxOutputTokens: opcoes.cliente ? 600 : 200 } };
   let r; let d = {};
   for (const modelo of modelos) {
-    r = await (opcoes.fetch || fetch)(`${base}/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chave }, body: JSON.stringify(corpo), signal: AbortSignal.timeout(20_000) });
+    r = await (opcoes.fetch || fetch)(`${base}/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chave }, body: JSON.stringify(corpo), signal: AbortSignal.timeout(opcoes.cliente ? 45_000 : 20_000) });
     d = await r.json().catch(() => ({})); if (r.status !== 404) { if (r.ok) modeloQueFunciona = modelo; break; }
   }
   if (!r.ok) throw Object.assign(new Error(`O Gemini não ouviu agora (${r.status}). Tente de novo.`), { status: 502 });
   const t = ((d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || []).map((x) => x.text || '').join('').trim().replace(/^["“]|["”]$/g, '');
-  return { texto: /^\W*sem fala\W*$/i.test(t) ? '' : t.slice(0, 600) };
+  return { texto: /^\W*sem fala\W*$/i.test(t) ? '' : t.slice(0, opcoes.cliente ? 1400 : 600) };
 }
 function audio(id) { const a = audios.get(String(id)); return a ? a.buf : null; }
 

@@ -331,6 +331,12 @@ function createApp({ config, db }) {
     catch (e) { console.error('[robô]', e && e.message); res.status(e.status || 502).json({ erro: e.message }); }
   });
 
+  // Áudio de cliente vira texto (o áudio não fica guardado).
+  app.post('/api/robo/ouvir', extensaoLimiter, exigirChaveExtensao, express.raw({ type: 'application/octet-stream', limit: '8mb' }), async (req, res) => {
+    try { res.json(await require('./assistente').transcrever(req.body, { tipo: req.get('x-tipo-audio'), cliente: true })); }
+    catch (e) { res.status(e.status || 502).json({ erro: e.message }); }
+  });
+
   // O botão de WhatsApp do site acompanha o número que responde os clientes.
   app.post('/api/robo/numero-do-site', extensaoLimiter, exigirChaveExtensao, (req, res) => {
     const novo = roboNumeros.completo((req.body || {}).numero); if (!novo) return res.status(400).json({ erro: 'Número inválido.' });
