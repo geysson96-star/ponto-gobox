@@ -18,8 +18,8 @@ test('celulares: parear, regras, trava só com senha, ordem uma vez só, e nada 
   const { token } = (await ir('POST', '/celular/api/parear', { codigo: n.codigo, modelo: 'Redmi Note 8' })).d; assert.ok(token);
   assert.equal((await ir('POST', '/celular/api/parear', { codigo: n.codigo })).st, 403); // código vale uma vez
   const inst = Array.from({ length: 120 }, (_, i) => ({ pacote: `com.exemplo.app${i}`, nome: `App ${i}`, versao: '1' })); // passa do limite comum de 4 kB
-  let r = await ir('POST', '/celular/api/sinal', { token, bateria: 80, dono: true, instalados: inst }); assert.equal(r.st, 200); assert.equal(r.d.regras.travado, false); assert.ok(r.d.regras.apps.some((a) => a.pacote === 'com.shopee.servicepoint') && r.d.regras.apps.some((a) => a.hosts));
-  assert.match(r.d.regras.instalar[0].sha256, /^[0-9a-f]{64}$/);
+  let r = await ir('POST', '/celular/api/sinal', { token, bateria: 80, dono: true, instalados: inst }); assert.equal(r.st, 200); assert.equal(r.d.regras.travado, false); assert.equal(r.d.regras.enxuto, true); assert.ok(r.d.regras.apps.some((a) => a.pacote === 'com.shopee.servicepoint') && r.d.regras.apps.some((a) => a.hosts));
+  assert.match(r.d.regras.instalar[0].sha256, /^[0-9a-f]{64}$/); const ent = r.d.regras.instalar.find((x) => x.pacote === 'com.gobox.entregador'); assert.ok(ent.codigo > 0 && /^https:/.test(ent.url)); assert.ok(r.d.regras.instalar.some((x) => x.pacote === 'com.rotainteligente.app' && x.codigo > 0)); assert.ok(!r.d.regras.apps.find((a) => a.pacote === 'com.gobox.entregador').loja);
   assert.equal((await ir('PUT', `/admin/api/celulares/${n.id}`, { regras: { travado: true } })).st, 400); // sem senha criada
   assert.equal((await ir('POST', '/admin/api/celulares/senha', { pin: '123456' })).st, 400); assert.equal((await ir('POST', '/admin/api/celulares/senha', { pin: '730418' })).st, 200);
   assert.equal((await ir('PUT', `/admin/api/celulares/${n.id}`, { regras: { travado: true, desligar: ['com.netflix.mediaclient', 'com.android.camera', 'x; rm'] } })).st, 200);

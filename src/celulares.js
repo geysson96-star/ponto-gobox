@@ -20,7 +20,9 @@ const SITES = [
   { id: 'correios', nome: 'Correios', url: 'https://correiosatende.correios.com.br/', hosts: ['correios.com.br'] }
 ];
 // Sugestão para um celular novo; o dono muda no painel.
-const APPS_PADRAO = ['com.shopee.servicepoint', 'com.mercadoenvios.logistics', 'com.mercadoenvios.crowdsourcing', 'app.ponto', 'com.android.camera', 'com.google.android.dialer'];
+// Os aplicativos que o dono criou para a agência: instalam e atualizam sozinhos. (O GoBox Deck controla o servidor: fica de fora.)
+const NOSSOS = { 'com.gobox.entregador': 'GoBox Entregador', 'com.rotainteligente.app': 'Rota Inteligente' };
+const APPS_PADRAO = ['com.gobox.entregador', 'com.rotainteligente.app', 'com.shopee.servicepoint', 'com.mercadoenvios.logistics', 'com.mercadoenvios.crowdsourcing', 'app.ponto', 'com.android.camera', 'com.google.android.dialer'];
 const DESLIGAR_PADRAO = ['com.miui.android.fashiongallery', 'com.google.android.youtube', 'com.netflix.mediaclient', 'com.zhiliaoapp.musically', 'com.snaptube.premium', 'com.google.android.videos', 'com.google.android.music', 'com.miui.videoplayer', 'com.miui.player', 'com.miui.fm',
   'com.mi.globalbrowser', 'com.android.thememanager', 'com.mi.android.globalminusscreen', 'com.xiaomi.midrop', 'com.duokan.phone.remotecontroller', 'com.miui.weather2', 'com.miui.compass', 'com.google.android.apps.tachyon', 'com.miui.miservice',
   'com.ubercab.driver', 'com.app99.driver', 'br.com.ifood.driver.app', 'br.com.hubfintech.hub_conta', 'br.gov.serpro.cnhe',
@@ -33,7 +35,7 @@ const GOOGLE_PESSOAL = ['com.google.android.gm', 'com.google.android.gm.lite', '
   'com.google.android.contacts', 'com.google.android.syncadapters.contacts', 'com.google.android.calendar', 'com.google.android.syncadapters.calendar', 'com.google.android.keep', 'com.google.android.apps.maps', 'com.google.android.apps.tachyon', 'com.google.android.apps.meetings',
   'com.google.android.apps.messaging', 'com.google.android.apps.walletnfcrel', 'com.google.android.apps.subscriptions.red', 'com.google.android.apps.nbu.files', 'com.google.android.videos', 'com.google.android.music', 'com.google.android.apps.chromecast.app', 'com.google.android.apps.adm', 'com.google.android.apps.magazines', 'com.google.android.apps.authenticator2'];
 const comGoogle = (g) => ({ ...g, desligar: [...new Set([...(g.desligar || []), ...GOOGLE_PESSOAL.filter((p) => !g.apps.includes(p) && !(g.apagar || []).includes(p))])] });
-const NOME_APP = { 'com.shopee.servicepoint': 'SPX Agência', 'com.mercadoenvios.logistics': 'Envios Logistics', 'com.mercadoenvios.crowdsourcing': 'Envios Extra', 'com.android.camera': 'Câmera', 'com.google.android.dialer': 'Telefone', 'com.whatsapp': 'WhatsApp' };
+const NOME_APP = { ...NOSSOS, 'com.shopee.servicepoint': 'SPX Agência', 'com.mercadoenvios.logistics': 'Envios Logistics', 'com.mercadoenvios.crowdsourcing': 'Envios Extra', 'com.android.camera': 'Câmera', 'com.google.android.dialer': 'Telefone', 'com.whatsapp': 'WhatsApp' };
 
 function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br', agora = () => Date.now() }) {
   db.exec(`CREATE TABLE IF NOT EXISTS celulares (id TEXT PRIMARY KEY, nome TEXT NOT NULL, token_hash TEXT, codigo_hash TEXT, codigo_ate INTEGER, criado TEXT NOT NULL, regras TEXT NOT NULL, estado TEXT, visto TEXT, ordem TEXT);
@@ -47,11 +49,18 @@ function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br',
   function apk() { // versão publicada do próprio GoBox Celular
     try { return JSON.parse(fs.readFileSync(path.join(publicDir, 'app', 'celular.json'), 'utf8')); } catch { return null; }
   }
+  const lerPub = (...c) => { try { return JSON.parse(fs.readFileSync(path.join(publicDir, ...c), 'utf8')); } catch { return null; } };
+  function nossos(apps) {
+    const l = []; const e = lerPub('app', 'versao.json'); const t = lerPub('rota-inteligente', 'versao.json');
+    if (e && e.v && apps.includes('com.gobox.entregador')) l.push({ pacote: 'com.gobox.entregador', versao: String(e.v), codigo: e.v, url: `${site}/app/GoBox-Entregador.apk?v=${e.v}`, sha256: e.sha256 });
+    if (t && t.versao && /^https:\/\//.test(t.apk || '') && apps.includes('com.rotainteligente.app')) l.push({ pacote: 'com.rotainteligente.app', versao: String(t.nome || t.versao), codigo: t.versao, url: t.apk });
+    return l;
+  }
   function limparRegras(r = {}) {
     const lista = (v, n) => [...new Set((Array.isArray(v) ? v : []).map((x) => txt(x, 120)).filter((x) => PACOTE.test(x)))].slice(0, n);
     const apps = lista(r.apps, 40);
     const apagar = lista(r.apagar, 200).filter((p) => !apps.includes(p));
-    return { apagar, apps, sites: (Array.isArray(r.sites) ? r.sites : []).filter((x) => SITES.some((s) => s.id === x)), desligar: lista(r.desligar, 200).filter((p) => !apps.includes(p) && !apagar.includes(p)), travado: r.travado === true };
+    return { apagar, apps, sites: (Array.isArray(r.sites) ? r.sites : []).filter((x) => SITES.some((s) => s.id === x)), desligar: lista(r.desligar, 200).filter((p) => !apps.includes(p) && !apagar.includes(p)), travado: r.travado === true, enxuto: r.enxuto !== false };
   }
   const padrao = () => ({ apps: APPS_PADRAO.map((p) => (p === 'app.ponto' ? PONTO : p)), sites: SITES.map((s) => s.id), desligar: DESLIGAR_PADRAO, travado: false });
   function novoCodigo(id, minutos = 30) {
@@ -86,7 +95,7 @@ function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br',
   function listar() {
     const pub = apk();
     return {
-      temSenha: Boolean(cfg('pin')), sites: SITES.map(({ id, nome }) => ({ id, nome })), ponto: PONTO, versaoApp: pub ? pub.versao : null,
+      temSenha: Boolean(cfg('pin')), sites: SITES.map(({ id, nome }) => ({ id, nome })), ponto: PONTO, nossos: NOSSOS, versaoApp: pub ? pub.versao : null,
       celulares: db.prepare('SELECT * FROM celulares ORDER BY criado').all().map((r) => {
         const e = ler(r.estado, null); const o = ler(r.ordem, null);
         return { id: r.id, nome: r.nome, ligado: Boolean(r.token_hash), visto: r.visto, emDia: Boolean(r.visto && agora() - Date.parse(r.visto) < 4 * 60_000), regras: comGoogle(ler(r.regras, padrao())), estado: e, ordem: o && (!e || e.feito !== o.id) ? o.tipo : null };
@@ -162,10 +171,11 @@ function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br',
     const g = comGoogle(ler(r.regras, padrao())); const nomes = new Map(estado.instalados.map((x) => [x.pacote, x.nome]));
     const instalar = []; const pub = apk(); if (pub) instalar.push({ pacote: 'com.gobox.celular', versao: pub.versao, url: `${site}/app/GoBox-Celular.apk?v=${pub.versao}`, sha256: pub.sha256 });
     if (g.apps.includes(PONTO) && ponto.versao) { let v = null; try { v = await ponto.versao(); } catch { v = null; } if (v) instalar.push({ pacote: PONTO, versao: v, url: ponto.url }); }
+    instalar.push(...nossos(g.apps));
     return {
       regras: {
-        nome: r.nome, travado: g.travado, pin: cfg('pin'), sal: cfg('sal'), desligar: g.desligar, apagar: g.apagar || [], mcu: cfg('mcu'), instalar,
-        apps: [...g.sites.map((s) => SITES.find((x) => x.id === s)).filter(Boolean), ...g.apps.map((p) => ({ pacote: p, nome: NOME_APP[p] || nomes.get(p) || cfg(`nome:${p}`) || (p === PONTO ? 'Ponto GoBox' : p), ...(p !== PONTO ? { loja: true } : {}) }))]
+        nome: r.nome, travado: g.travado, enxuto: g.enxuto !== false, pin: cfg('pin'), sal: cfg('sal'), desligar: g.desligar, apagar: g.apagar || [], mcu: cfg('mcu'), instalar,
+        apps: [...g.sites.map((s) => SITES.find((x) => x.id === s)).filter(Boolean), ...g.apps.map((p) => ({ pacote: p, nome: NOME_APP[p] || nomes.get(p) || cfg(`nome:${p}`) || (p === PONTO ? 'Ponto GoBox' : p), ...(p !== PONTO && !NOSSOS[p] && !/^com\.(android\.camera|google\.android\.dialer)$/.test(p) ? { loja: true } : {}) }))]
       },
       ordem: o && o.id !== estado.feito ? o : null
     };

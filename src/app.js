@@ -292,7 +292,7 @@ function createApp({ config, db }) {
   const parearLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false, handler: (req, res) => res.status(429).json({ erro: 'Muitas tentativas. Aguarde 15 minutos.' }) });
   // Celulares da agência (app GoBox Celular, src/celulares.js).
   const aplicativosApp = require('./aplicativos');
-  const celulares = require('./celulares').criar({ db, publicDir, ponto: { versao: () => aplicativosApp.versaoPonto(), url: aplicativosApp.PONTO } });
+  const celulares = require('./celulares').criar({ db, publicDir, ponto: { versao: () => aplicativosApp.versaoPonto(), get url() { return aplicativosApp.enderecoPonto(); } } });
   // Até ter o código da agência nos Correios, tenta ler do navegador do servidor (que já está logado lá).
   const buscarMcu = async () => { if (celulares.temMcu()) return; try { const v = await require('./mcu-correios').lerDoServidor(); if (v) { celulares.guardarMcu(v); console.log('[celulares] código dos Correios lido do servidor'); } } catch { /* navegador fechado: tenta depois */ } };
   if (process.env.NODE_ENV !== 'test') { setTimeout(buscarMcu, 15_000).unref(); setInterval(buscarMcu, 5 * 60_000).unref(); }

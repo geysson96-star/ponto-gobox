@@ -6,6 +6,7 @@ const path = require('node:path');
 const zlib = require('node:zlib');
 
 const PONTO = 'https://geysson96-star.github.io/ponto-gobox/ponto-gobox.apk';
+const PONTO_2 = 'https://raw.githubusercontent.com/geysson96-star/ponto-gobox/apk/ponto-gobox.apk'; // cópia, se o primeiro endereço falhar
 const HORA = 3600_000;
 
 // Lê a versão de dentro do APK (texto "1.0.18" no AndroidManifest). Sem isso, a tela só não mostra a versão.
@@ -34,6 +35,7 @@ async function versaoPonto(buscar = fetch, agora = Date.now()) {
     const r = await buscar(PONTO, { signal: AbortSignal.timeout(6000) });
     if (r.ok) ponto = { em: agora, versao: versaoDoApk(Buffer.from(await r.arrayBuffer())) || ponto.versao }; else ponto.em = agora;
   } catch { ponto.em = agora; }
+  if (!ponto.versao) try { const r = await buscar(PONTO_2, { signal: AbortSignal.timeout(6000) }); if (r.ok) ponto = { em: agora, versao: versaoDoApk(Buffer.from(await r.arrayBuffer())), url: PONTO_2 }; } catch { /* tenta depois */ }
   return ponto.versao;
 }
 
@@ -53,4 +55,5 @@ async function lista({ base, publicDir, casa, buscar }) {
   return apps;
 }
 
-module.exports = { lista, versaoDoApk, versaoPonto, PONTO };
+const enderecoPonto = () => ponto.url || PONTO;
+module.exports = { enderecoPonto, lista, versaoDoApk, versaoPonto, PONTO };
