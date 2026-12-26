@@ -170,6 +170,7 @@ function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br',
       ordem: o && o.id !== estado.feito ? o : null
     };
   }
-  return { atender, qr, apagarSobras, listar, adicionar, salvar, senha, ordenar, codigo, excluir, parear, sinal };
+  const guardarMcu = (v) => { if (/^\d{8}$/.test(String(v || ''))) gravarCfg('mcu', v); }; const temMcu = () => Boolean(cfg('mcu'));
+  return { guardarMcu, temMcu, atender, qr, apagarSobras, listar, adicionar, salvar, senha, ordenar, codigo, excluir, parear, sinal };
 }
 module.exports = { criar, SITES };
