@@ -13,7 +13,7 @@ const PADRAO = {
   aviso: { ativo: false, texto: '' },
   horario: {
     ativo: true,
-    linhas: ['Seg a sex · 8h às 18h', 'Sáb · 8h às 12h'],
+    linhas: ['Seg a sex · 8h às 18h', 'Sáb · 8h às 16h'],
     endereco: 'Av. José David dos Santos, 1455 · Tobias Barreto/SE',
     mapa: ''
   },
