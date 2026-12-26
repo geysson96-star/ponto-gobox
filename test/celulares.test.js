@@ -20,5 +20,9 @@ test('celulares: parear, regras, trava só com senha, ordem uma vez só, e nada 
   await ir('POST', `/admin/api/celulares/${n.id}/ordem`, { tipo: 'tocar' }); assert.equal((await ir('POST', `/admin/api/celulares/${n.id}/ordem`, { tipo: 'apagar' })).st, 400);
   r = await ir('POST', '/celular/api/sinal', { token }); const g = r.d.regras; assert.equal(g.travado, true); assert.deepEqual(g.desligar, ['com.netflix.mediaclient']); assert.equal(g.pin, crypto.createHash('sha256').update(`${g.sal}730418`).digest('hex')); assert.equal(r.d.ordem.tipo, 'tocar');
   r = await ir('POST', '/celular/api/sinal', { token, feito: r.d.ordem.id }); assert.equal(r.d.ordem, null);
+  // QR de ativação, código dos Correios aprendido e limpeza em todos
+  const q = await ir('POST', `/admin/api/celulares/${n.id}/qr`); assert.equal(q.st, 200); assert.match(q.d.svg, /^<svg/);
+  assert.equal((await ir('POST', '/celular/api/sinal', { token, mcu: '00012345' })).d.regras.mcu, '00012345'); assert.equal((await ir('POST', '/celular/api/sinal', { token, mcu: 'x' })).d.regras.mcu, '00012345');
+  assert.equal((await ir('POST', '/admin/api/celulares/apagar-sobras')).st, 200); r = await ir('POST', '/celular/api/sinal', { token }); assert.deepEqual([r.d.regras.apagar, r.d.regras.desligar], [['com.netflix.mediaclient'], []]);
   assert.ok(!JSON.stringify((await ir('GET', '/admin/api/celulares')).d).includes(token)); assert.equal((await ir('POST', '/celular/api/sinal', { token: 'x' })).st, 410); s.close(); db.close();
 });

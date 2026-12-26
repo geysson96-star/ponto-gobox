@@ -29,8 +29,10 @@
   const TIPO = { retirada: 'Retirada', drop_off: 'Envio', delivery: 'Delivery', nex: 'NEx', envio: 'Envio' };
   const SITUACAO = { na_agencia: 'Na agência', retirado: 'Retirado pelo cliente', enviado: 'Enviado', saiu: 'Saiu da agência', outro: 'Outro' };
 
+  // No celular o teclado só abre quando a pessoa toca no campo.
+  const toque = window.matchMedia('(pointer: coarse)').matches; const focar = (s) => { if (!toque) $(s).focus(); };
   // ---------- login ----------
-  function mostrarLogin() { $('#tela-equipe').hidden = true; $('#tela-login').hidden = false; $('#usuario').focus(); }
+  function mostrarLogin() { $('#tela-equipe').hidden = true; $('#tela-login').hidden = false; focar('#usuario'); }
   function mostrarPainel() { $('#tela-login').hidden = true; $('#tela-equipe').hidden = false; trocarTela(location.hash.slice(1) || 'inicio'); atualizarBadge(); }
   $('#form-login').addEventListener('submit', async (ev) => {
     ev.preventDefault();
@@ -52,8 +54,8 @@
     for (const s of $$('.eq-tela')) s.hidden = s.id !== `tela-${t}`;
     if (location.hash.slice(1) !== t) history.replaceState(null, '', `#${t}`);
     clearInterval(timer);
-    if (t === 'inicio') { carregarInicio(); $('#codigo-rapido').focus(); timer = setInterval(() => { if (!document.hidden) carregarInicio(); }, 60_000); }
-    if (t === 'localizar') { carregarLocalizar(); $('#codigo-localizar').focus(); timer = setInterval(() => { if (!document.hidden) carregarLocalizar(); }, 60_000); }
+    if (t === 'inicio') { carregarInicio(); focar('#codigo-rapido'); timer = setInterval(() => { if (!document.hidden) carregarInicio(); }, 60_000); }
+    if (t === 'localizar') { carregarLocalizar(); focar('#codigo-localizar'); timer = setInterval(() => { if (!document.hidden) carregarLocalizar(); }, 60_000); }
     if (t === 'agencia') carregarAgencia();
     if (t === 'sacas') { carregarSacas(); timer = setInterval(() => { if (!document.hidden) carregarSacas(); }, 30_000); }
   }
@@ -83,7 +85,7 @@
       area.replaceChildren(...(itens.length ? itens.map(cartaoPacote)
         : [el('p', { class: 'eq-vazio' }, el('strong', {}, 'Não encontrado.'), ' Esse código não está no sistema. Confira o número ou veja se a empresa já sincronizou.')]));
     } catch (e) { area.replaceChildren(el('p', { class: 'nota erro' }, e.message)); }
-    $('#codigo-rapido').select();
+    if (toque) $('#codigo-rapido').blur(); else $('#codigo-rapido').select();
   });
 
   // ---------- localizar ----------
@@ -128,8 +130,16 @@
   }
   $('#form-localizar').addEventListener('submit', async (ev) => {
     ev.preventDefault(); const c = $('#codigo-localizar'); const v = c.value.trim(); if (!v) return;
-    c.value = ''; await achei(v, true); c.focus();
+    c.value = ''; await achei(v, true); if (toque) window.scrollTo({ top: 0 }); else c.focus();
   });
+
+  // ---------- bipar com a câmera (só dentro do app GoBox Celular) ----------
+  const app = window.GoBoxApp;
+  if (app && app.bipar) {
+    $('#bipar').hidden = false;
+    $('#bipar').addEventListener('click', () => app.bipar($('#tela-localizar').hidden ? 'Aponte para o código do pacote' : 'Bipe o pacote que você achou'));
+    window.gbxBipou = (codigo) => { const achar = !$('#tela-localizar').hidden; if (!achar && $('#tela-inicio').hidden) trocarTela('inicio'); $(achar ? '#codigo-localizar' : '#codigo-rapido').value = codigo; $(achar ? '#form-localizar' : '#form-rapido').requestSubmit(); window.scrollTo({ top: 0 }); };
+  }
 
   // ---------- na agência ----------
   let fonte = '';
@@ -251,6 +261,7 @@
         card('agencia', 'Pacotes na agência', num(p.total), [`Shopee ${num(pf.shopee)} · ML ${num(pf.ml)} · Correios ${num(pf.correios)}`]),
         card('localizar', 'Pacotes para localizar', l.faltam ? num(l.faltam) : 'Nenhum', [l.faltam ? l.grupos.filter((g) => g.faltam).map((g) => `${g.titulo} ${num(g.faltam)}`).join(' · ') : 'Tudo em dia'], l.faltam > 0),
         card('sacas', 'Sacas Delivery hoje', num(del), [`${num(nex)} sacas Next · ${chegaram} de ${s.envios.length} ${s.envios.length === 1 ? 'envio chegou' : 'envios chegaram'}`]),
+        el('a', { class: 'eq-card eq-so-celular', href: '/frete' }, el('span', { class: 'eq-card-tit' }, 'Cotar frete'), el('b', {}, 'Abrir')),
         card('sacas', 'Mensagens dos grupos', pend ? `${pend} para enviar` : 'Em dia', [s.envioLigado ? 'Toque para ver e enviar' : 'Envio desligado pelo administrador'], pend > 0));
     } catch (e) { $('#resumo').replaceChildren(el('p', { class: 'nota erro' }, e.message)); }
   }

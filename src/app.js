@@ -878,6 +878,8 @@ function createApp({ config, db }) {
   admin.get('/celulares', requireAdmin, celRota(() => celulares.listar()));
   admin.post('/celulares', requireAdmin, celRota((req) => celulares.adicionar(req.body || {})));
   admin.post('/celulares/senha', requireAdmin, celRota((req) => celulares.senha(req.body || {})));
+  admin.post('/celulares/apagar-sobras', requireAdmin, celRota(() => celulares.apagarSobras()));
+  admin.post('/celulares/:id/qr', requireAdmin, celRota((req) => celulares.qr(req.params.id)));
   admin.put('/celulares/:id', requireAdmin, celRota((req) => celulares.salvar(req.params.id, req.body || {})));
   admin.post('/celulares/:id/codigo', requireAdmin, celRota((req) => celulares.codigo(req.params.id)));
   admin.post('/celulares/:id/ordem', requireAdmin, celRota((req) => celulares.ordenar(req.params.id, req.body || {})));

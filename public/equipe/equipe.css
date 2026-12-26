@@ -109,14 +109,27 @@ td.eq-codigo { font-size: 14px; }
 
 /* Bipar */
 
-@media (max-width: 640px) {
-  .eq-topo { padding: 10px 14px; }
-  .eq-topo .marca-nome { display: none; }
-  .eq-nav { padding: 6px 10px; }
-  .eq-nav span { font-size: 13px; }
-  .eq-conteudo { box-sizing: border-box; padding: 20px 14px 50px; }
-  .eq-busca input { flex-basis: 100%; width: 100%; font-size: 18px; }
-  .eq-busca .botao-principal { width: 100%; }
-  .eq-envio-num { font-size: 28px; }
-  .eq-msg-acoes { margin-left: 0; width: 100%; }
+/* Celular: jeito de aplicativo */
+.eq-nav em, .eq-so-celular { display: none; } .eq-nav i { font-style: normal; } .eq-bipar[hidden] { display: none !important; } .eq-so-celular { text-decoration: none; }
+@media (max-width: 720px) {
+  body.admin { -webkit-tap-highlight-color: transparent; background: var(--superficie); }
+  .eq-layout button, .eq-nav { user-select: none; -webkit-user-select: none; } .eq-layout button:active, .eq-card:active { opacity: .7; }
+  .eq-topo { position: sticky; top: 0; z-index: 6; padding: 10px 16px; } .eq-topo .etiqueta-admin { display: none; } .eq-quem { font-size: 15px; }
+  .eq-nav { position: fixed; top: auto; left: 0; right: 0; bottom: 0; z-index: 8; gap: 0; justify-content: space-around; align-items: flex-end; overflow: visible; padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); border: 0; border-top: 1px solid var(--borda-clara); }
+  .eq-nav button { flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 3px; min-height: 54px; padding: 4px 2px; border-radius: 12px; }
+  .eq-nav button span { font-size: 12.5px; } .eq-nav svg { width: 25px; height: 25px; }
+  .eq-nav i, .eq-frete { display: none !important; } .eq-nav em { display: inline; font-style: normal; }
+  .eq-nav [aria-current="page"] { background: transparent; } .eq-nav button:hover { background: transparent; }
+  .eq-badge { position: absolute; top: 0; left: calc(50% + 4px); min-width: 18px; height: 18px; line-height: 18px; font-size: 11px; padding: 0 5px; }
+  .eq-nav .eq-bipar { color: var(--azul); } .eq-nav .eq-bipar svg { box-sizing: border-box; width: 60px; height: 60px; margin-top: -32px; padding: 15px; border-radius: 50%; background: var(--azul); color: #fff; border: 4px solid var(--branco); }
+  .eq-conteudo { box-sizing: border-box; padding: 18px 16px 120px; }
+  .eq-tela h1 { font-size: 24px; } .eq-titulo-linha { gap: 2px 12px; }
+  .eq-busca { flex-wrap: nowrap; gap: 8px; margin: 12px 0 18px; } .eq-busca input { flex: 1 1 0; min-height: 54px; padding: 8px 14px; font-size: 17px; } .eq-busca input::placeholder { font-size: 15px; letter-spacing: 0; } .eq-busca .botao-principal { min-height: 54px; padding: 0 18px; }
+  .eq-resumo { grid-template-columns: 1fr 1fr; gap: 10px; } .eq-card { padding: 15px 16px; min-height: 122px; } .eq-card b { font-size: 23px; line-height: 1.15; } .eq-so-celular { display: flex; } .eq-so-celular b { color: var(--azul); }
+  .eq-filtros { flex-wrap: nowrap; overflow-x: auto; margin: 12px -16px; padding: 0 16px; scrollbar-width: none; } .eq-filtros::-webkit-scrollbar { display: none; } .eq-filtro { flex: none; min-height: 44px; }
+  .eq-loc-grupo { padding: 14px 16px 6px; } .eq-loc-grupo li { gap: 10px; } .eq-loc-grupo li .botao-pequeno { min-height: 44px; }
+  .eq-tabela { min-width: 0; } .eq-tabela thead { display: none; } .eq-tabela tr { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 13px 16px; border-top: 1px solid var(--borda-clara); } .eq-tabela tbody tr:first-child { border-top: 0; } .eq-tabela td { border: 0; padding: 0; color: var(--texto-suave); }
+  .eq-tabela td.eq-codigo { font-size: 16px; font-weight: 600; color: var(--texto); overflow-wrap: anywhere; } .eq-tabela td:nth-child(2) { text-align: right; } .eq-tabela td:nth-child(3) { display: none; } .eq-tabela td:nth-child(5) { text-align: right; } .eq-tabela td[colspan] { grid-column: 1 / -1; }
+  .eq-paginas .nota { text-align: center; } .eq-paginas button { min-height: 46px; }
+  .eq-envio { padding: 16px; } .eq-envio-num { font-size: 28px; } .eq-msg-acoes { margin-left: 0; width: 100%; justify-content: space-between; } .eq-msg-acoes > button { min-height: 48px; }
 }
