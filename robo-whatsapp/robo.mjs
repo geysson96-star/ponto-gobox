@@ -416,7 +416,7 @@ async function tirarPessoal() {
 
 // Teste de verdade: o número do servidor pergunta ao que atende os clientes e espera a resposta.
 let teste = null;
-async function testarAtendimento({ texto }) {
+async function testarAtendimento({ texto, audio }) { // audio: nome de um .ogg na pasta de dados
   const a = numeros[nums.quemAtende(config.DATA_DIR)]; const s = numeros.servidor;
   if (a === s || !a.conectado || !s.conectado) throw new Error('O número que responde os clientes e o do servidor precisam estar conectados.');
   if (teste) throw new Error('Já tem um teste em andamento.');
@@ -425,7 +425,7 @@ async function testarAtendimento({ texto }) {
     const resposta = await new Promise((ok, erro) => {
       const fim = setTimeout(() => erro(new Error('O robô não respondeu em 60 segundos.')), 60_000);
       teste = { de: [para, u.lid && u.lid.replace(/:\d+@/, '@')].filter(Boolean), chegou: (r) => { clearTimeout(fim); ok(r); } };
-      s.sock.sendMessage(para, { text: String(texto || 'Teste do robô: qual o horário de vocês no sábado?').slice(0, 300) }).catch(erro);
+      s.sock.sendMessage(para, audio ? { audio: fs.readFileSync(naPasta(path.basename(audio))), mimetype: 'audio/ogg; codecs=opus', ptt: true } : { text: String(texto || 'Teste do robô: qual o horário de vocês no sábado?').slice(0, 300) }).catch(erro);
     });
     return { ok: true, numero: a.id, resposta, segundos: Math.round((Date.now() - antes) / 1000) };
   } finally { teste = null; }
