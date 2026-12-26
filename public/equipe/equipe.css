@@ -16,7 +16,7 @@
 .eq-titulo-linha { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .eq-tela > .nota { margin-bottom: 16px; }
 .eq-busca { display: flex; gap: 10px; flex-wrap: wrap; margin: 16px 0 22px; }
-.eq-busca input { flex: 1 1 280px; min-height: 56px; padding: 10px 18px; border: 1px solid var(--borda); border-radius: 14px; font: inherit; font-size: 20px; letter-spacing: .02em; color: var(--texto); background: var(--branco); }
+.eq-busca input { box-sizing: border-box; min-width: 0; max-width: 100%; flex: 1 1 280px; min-height: 56px; padding: 10px 18px; border: 1px solid var(--borda); border-radius: 14px; font: inherit; font-size: 20px; letter-spacing: .02em; color: var(--texto); background: var(--branco); }
 .eq-busca input:focus { outline: 2px solid var(--azul); outline-offset: 1px; }
 .eq-busca .botao-principal { min-height: 56px; padding: 0 26px; }
 
@@ -114,7 +114,9 @@ td.eq-codigo { font-size: 14px; }
   .eq-topo .marca-nome { display: none; }
   .eq-nav { padding: 6px 10px; }
   .eq-nav span { font-size: 13px; }
-  .eq-conteudo { padding: 20px 14px 50px; }
+  .eq-conteudo { box-sizing: border-box; padding: 20px 14px 50px; }
+  .eq-busca input { flex-basis: 100%; width: 100%; font-size: 18px; }
+  .eq-busca .botao-principal { width: 100%; }
   .eq-envio-num { font-size: 28px; }
   .eq-msg-acoes { margin-left: 0; width: 100%; }
 }
