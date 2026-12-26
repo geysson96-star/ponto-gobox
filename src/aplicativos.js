@@ -44,6 +44,8 @@ async function lista({ base, publicDir, casa, buscar }) {
       nota: 'Se já estiver instalado, instale por cima, sem apagar o antigo.' },
     { id: 'entregador', nome: 'GoBox Entregador', icone: '/assets/apps/entregador.webp', texto: 'Rota no mapa, devolução dos pacotes e a semana de cada entregador.', onde: 'Celular dos entregadores', versao: doArquivo(path.join(publicDir, 'app', 'GoBox-Entregador.apk')), baixar: '/app/GoBox-Entregador.apk', link: `${base}/app`,
       nota: 'Depois de instalar, digite o código que aparece em Monitoramento › Aparelhos.' },
+    { id: 'celular', nome: 'GoBox Celular', icone: '/assets/apps/celular.webp', texto: 'Vira a tela inicial dos celulares da agência, só com os aplicativos liberados.', onde: 'Celulares da agência', versao: doArquivo(path.join(publicDir, 'app', 'GoBox-Celular.apk')), baixar: '/app/GoBox-Celular.apk', link: `${base}/app/GoBox-Celular.apk`,
+      nota: 'Escolha os aplicativos e gere o código em Celulares da agência.' },
     { id: 'deck', nome: 'GoBox Deck', icone: '/assets/apps/deck.webp', texto: 'As teclas que controlam o servidor e o assistente por voz.', onde: 'Só no S23, o servidor', versao: doArquivo(path.join(casa, 'app', 'GoBox.apk')), abrir: '/admin/deck.html',
       nota: 'Já está instalado e se atualiza sozinho. Em outros aparelhos, abra pelo navegador.' }
   ];

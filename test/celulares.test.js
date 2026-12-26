@@ -1,0 +1,24 @@
+'use strict';
+const { test } = require('node:test'); const assert = require('node:assert/strict'); const path = require('node:path'); const crypto = require('node:crypto'); const bcrypt = require('bcryptjs');
+const { openDb } = require('../src/db'); const { createApp } = require('../src/app');
+test('celulares: parear, regras, trava só com senha, ordem uma vez só, e nada sem login', async () => {
+  const db = openDb(':memory:'); const config = { ROOT: path.resolve(__dirname, '..'), ADMIN_USER: 'adm', ADMIN_PASSWORD_HASH: bcrypt.hashSync('senha-teste-123', 4), SESSION_HOURS: 1, COOKIE_SECURE: false, TRUST_PROXY: false, PUBLIC_RATE_PER_MINUTE: 1000, MAX_UPLOAD_MB: 5 };
+  const s = createApp({ config, db }).listen(0); await new Promise((r) => s.once('listening', r)); const base = `http://127.0.0.1:${s.address().port}`; let ck = '';
+  const ir = async (m, p, b) => { const r = await fetch(base + p, { method: m, headers: { 'Content-Type': 'application/json', Origin: base, Cookie: ck }, body: b ? JSON.stringify(b) : undefined }); return { st: r.status, d: await r.json().catch(() => ({})), h: r.headers }; };
+  assert.equal((await ir('GET', '/admin/api/celulares')).st, 401); assert.equal((await ir('POST', '/admin/api/celulares', { nome: 'x' })).st, 401);
+  ck = (await ir('POST', '/admin/api/login', { usuario: 'adm', senha: 'senha-teste-123' })).h.get('set-cookie').split(';')[0];
+  const n = (await ir('POST', '/admin/api/celulares', { nome: 'Balcão 1' })).d; assert.match(n.codigo, /^\d{6}$/);
+  assert.equal((await ir('POST', '/celular/api/parear', { codigo: n.codigo === '111111' ? '222222' : '111111' })).st, 403);
+  const { token } = (await ir('POST', '/celular/api/parear', { codigo: n.codigo, modelo: 'Redmi Note 8' })).d; assert.ok(token);
+  assert.equal((await ir('POST', '/celular/api/parear', { codigo: n.codigo })).st, 403); // código vale uma vez
+  const inst = Array.from({ length: 120 }, (_, i) => ({ pacote: `com.exemplo.app${i}`, nome: `App ${i}`, versao: '1' })); // passa do limite comum de 4 kB
+  let r = await ir('POST', '/celular/api/sinal', { token, bateria: 80, dono: true, instalados: inst }); assert.equal(r.st, 200); assert.equal(r.d.regras.travado, false); assert.ok(r.d.regras.apps.some((a) => a.pacote === 'com.shopee.servicepoint') && r.d.regras.apps.some((a) => a.hosts));
+  assert.match(r.d.regras.instalar[0].sha256, /^[0-9a-f]{64}$/);
+  assert.equal((await ir('PUT', `/admin/api/celulares/${n.id}`, { regras: { travado: true } })).st, 400); // sem senha criada
+  assert.equal((await ir('POST', '/admin/api/celulares/senha', { pin: '123456' })).st, 400); assert.equal((await ir('POST', '/admin/api/celulares/senha', { pin: '730418' })).st, 200);
+  assert.equal((await ir('PUT', `/admin/api/celulares/${n.id}`, { regras: { travado: true, desligar: ['com.netflix.mediaclient', 'com.whatsapp', 'x; rm'] } })).st, 200);
+  await ir('POST', `/admin/api/celulares/${n.id}/ordem`, { tipo: 'tocar' }); assert.equal((await ir('POST', `/admin/api/celulares/${n.id}/ordem`, { tipo: 'apagar' })).st, 400);
+  r = await ir('POST', '/celular/api/sinal', { token }); const g = r.d.regras; assert.equal(g.travado, true); assert.deepEqual(g.desligar, ['com.netflix.mediaclient']); assert.equal(g.pin, crypto.createHash('sha256').update(`${g.sal}730418`).digest('hex')); assert.equal(r.d.ordem.tipo, 'tocar');
+  r = await ir('POST', '/celular/api/sinal', { token, feito: r.d.ordem.id }); assert.equal(r.d.ordem, null);
+  assert.ok(!JSON.stringify((await ir('GET', '/admin/api/celulares')).d).includes(token)); assert.equal((await ir('POST', '/celular/api/sinal', { token: 'x' })).st, 410); s.close(); db.close();
+});

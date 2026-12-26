@@ -1,0 +1,125 @@
+'use strict';
+// Celulares da agência (app GoBox Celular): cada aparelho avisa o painel de minuto em minuto e recebe as
+// regras: quais aplicativos aparecem, o que fica desligado, se está travado e ordens (bloquear, tocar…).
+// O app não manda localização, tela, som nem conteúdo de outros aplicativos.
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
+const erro = (m, status = 400) => Object.assign(new Error(m), { status });
+const txt = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
+const PACOTE = /^[a-zA-Z][\w]*(\.[a-zA-Z_][\w]*)+$/;
+const ORDENS = ['bloquear', 'reiniciar', 'tocar', 'soltar', 'travar', 'recado', 'devolver'];
+
+// Sites que viram aplicativo: só abrem dentro destes endereços.
+const SITES = [
+  { id: 'equipe', nome: 'GoBox Equipe', url: 'https://goboxtobias.com.br/equipe/', hosts: ['goboxtobias.com.br'] },
+  { id: 'ml', nome: 'Mercado Livre', url: 'https://places.mercadolivre.com.br/', hosts: ['mercadolivre.com.br', 'mercadolibre.com', 'mercadolivre.com', 'mercadopago.com.br', 'mlstatic.com'] }
+];
+// Sugestão para um celular novo; o dono muda no painel.
+const APPS_PADRAO = ['com.shopee.servicepoint', 'com.mercadoenvios.logistics', 'com.mercadoenvios.crowdsourcing', 'app.ponto', 'com.android.camera', 'com.google.android.dialer', 'com.whatsapp'];
+const DESLIGAR_PADRAO = ['com.google.android.youtube', 'com.netflix.mediaclient', 'com.zhiliaoapp.musically', 'com.snaptube.premium', 'com.google.android.videos', 'com.google.android.music', 'com.miui.videoplayer', 'com.miui.player', 'com.miui.fm',
+  'com.mi.globalbrowser', 'com.android.thememanager', 'com.mi.android.globalminusscreen', 'com.xiaomi.midrop', 'com.duokan.phone.remotecontroller', 'com.miui.weather2', 'com.miui.compass', 'com.google.android.apps.tachyon', 'com.miui.miservice'];
+const NOME_APP = { 'com.shopee.servicepoint': 'SPX Agência', 'com.mercadoenvios.logistics': 'Envios Logistics', 'com.mercadoenvios.crowdsourcing': 'Envios Extra', 'com.android.camera': 'Câmera', 'com.google.android.dialer': 'Telefone', 'com.whatsapp': 'WhatsApp' };
+
+function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br', agora = () => Date.now() }) {
+  db.exec(`CREATE TABLE IF NOT EXISTS celulares (id TEXT PRIMARY KEY, nome TEXT NOT NULL, token_hash TEXT, codigo_hash TEXT, codigo_ate INTEGER, criado TEXT NOT NULL, regras TEXT NOT NULL, estado TEXT, visto TEXT, ordem TEXT);
+    CREATE TABLE IF NOT EXISTS celulares_cfg (chave TEXT PRIMARY KEY, valor TEXT NOT NULL)`);
+  const cfg = (k) => { const r = db.prepare('SELECT valor FROM celulares_cfg WHERE chave = ?').get(k); return r ? r.valor : ''; };
+  const gravarCfg = (k, v) => db.prepare('INSERT INTO celulares_cfg (chave, valor) VALUES (?, ?) ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor').run(k, String(v));
+  const PONTO = ponto.pacote || 'br.com.gobox.ponto';
+  const linha = (id) => { const r = db.prepare('SELECT * FROM celulares WHERE id = ?').get(String(id || '')); if (!r) throw erro('Celular não encontrado.', 404); return r; };
+  const ler = (t, p) => { try { return JSON.parse(t) || p; } catch { return p; } };
+
+  function apk() { // versão publicada do próprio GoBox Celular
+    try { return JSON.parse(fs.readFileSync(path.join(publicDir, 'app', 'celular.json'), 'utf8')); } catch { return null; }
+  }
+  function limparRegras(r = {}) {
+    const lista = (v, n) => [...new Set((Array.isArray(v) ? v : []).map((x) => txt(x, 120)).filter((x) => PACOTE.test(x)))].slice(0, n);
+    const apps = lista(r.apps, 40);
+    return { apps, sites: (Array.isArray(r.sites) ? r.sites : []).filter((x) => SITES.some((s) => s.id === x)), desligar: lista(r.desligar, 200).filter((p) => !apps.includes(p)), travado: r.travado === true };
+  }
+  const padrao = () => ({ apps: APPS_PADRAO.map((p) => (p === 'app.ponto' ? PONTO : p)), sites: SITES.map((s) => s.id), desligar: DESLIGAR_PADRAO, travado: false });
+  function novoCodigo(id) {
+    const codigo = String(crypto.randomInt(0, 1e6)).padStart(6, '0');
+    db.prepare('UPDATE celulares SET codigo_hash = ?, codigo_ate = ? WHERE id = ?').run(sha(codigo), agora() + 30 * 60_000, id);
+    return codigo;
+  }
+
+  // ---------- painel ----------
+  function listar() {
+    const pub = apk();
+    return {
+      temSenha: Boolean(cfg('pin')), sites: SITES.map(({ id, nome }) => ({ id, nome })), ponto: PONTO, versaoApp: pub ? pub.versao : null,
+      celulares: db.prepare('SELECT * FROM celulares ORDER BY criado').all().map((r) => {
+        const e = ler(r.estado, null); const o = ler(r.ordem, null);
+        return { id: r.id, nome: r.nome, ligado: Boolean(r.token_hash), visto: r.visto, emDia: Boolean(r.visto && agora() - Date.parse(r.visto) < 4 * 60_000), regras: ler(r.regras, padrao()), estado: e, ordem: o && (!e || e.feito !== o.id) ? o.tipo : null };
+      })
+    };
+  }
+  function adicionar({ nome } = {}) {
+    const n = txt(nome, 40); if (!n) throw erro('Dê um nome ao celular, como "Balcão 1".');
+    if (db.prepare('SELECT COUNT(*) AS n FROM celulares').get().n >= 30) throw erro('Limite de 30 celulares.');
+    const id = crypto.randomBytes(5).toString('hex'); const copia = db.prepare('SELECT regras FROM celulares ORDER BY criado DESC LIMIT 1').get();
+    const regras = copia ? { ...ler(copia.regras, padrao()), travado: false } : padrao();
+    db.prepare('INSERT INTO celulares (id, nome, criado, regras) VALUES (?, ?, ?, ?)').run(id, n, new Date(agora()).toISOString(), JSON.stringify(limparRegras(regras)));
+    return { id, codigo: novoCodigo(id) };
+  }
+  function salvar(id, b = {}) {
+    const r = linha(id);
+    if (b.nome !== undefined) { const n = txt(b.nome, 40); if (!n) throw erro('O celular precisa de um nome.'); db.prepare('UPDATE celulares SET nome = ? WHERE id = ?').run(n, id); }
+    if (b.regras) {
+      const novas = limparRegras({ ...ler(r.regras, {}), ...b.regras });
+      if (novas.travado && !cfg('pin')) throw erro('Crie primeiro a senha do administrador: sem ela você não consegue destravar pelo próprio celular.');
+      if (novas.travado && !novas.apps.length && !novas.sites.length) throw erro('Libere pelo menos um aplicativo antes de travar.');
+      db.prepare('UPDATE celulares SET regras = ? WHERE id = ?').run(JSON.stringify(novas), id);
+    }
+    return listar();
+  }
+  function senha({ pin } = {}) {
+    const p = String(pin || ''); if (!/^\d{6,10}$/.test(p)) throw erro('A senha precisa ter de 6 a 10 números.');
+    if (/^(\d)\1+$/.test(p) || '01234567890'.includes(p) || '09876543210'.includes(p)) throw erro('Essa senha é fácil demais. Escolha outra.');
+    const sal = crypto.randomBytes(12).toString('hex'); gravarCfg('sal', sal); gravarCfg('pin', sha(sal + p)); return listar();
+  }
+  function ordenar(id, { tipo, texto } = {}) {
+    const r = linha(id); if (!ORDENS.includes(tipo)) throw erro('Ordem desconhecida.'); if (!r.token_hash) throw erro('Esse celular ainda não foi ligado ao painel.', 409);
+    const o = { id: crypto.randomBytes(6).toString('hex'), tipo }; if (tipo === 'recado') { o.texto = txt(texto, 200); if (!o.texto) throw erro('Escreva o recado.'); }
+    db.prepare('UPDATE celulares SET ordem = ? WHERE id = ?').run(JSON.stringify(o), id); return listar();
+  }
+  function codigo(id) { linha(id); return { id, codigo: novoCodigo(id) }; }
+  function excluir(id) { linha(id); db.prepare('DELETE FROM celulares WHERE id = ?').run(id); return listar(); }
+
+  // ---------- celular ----------
+  function parear({ codigo: c, modelo } = {}) {
+    if (!/^\d{6}$/.test(String(c || ''))) throw erro('O código tem 6 números.');
+    const r = db.prepare('SELECT * FROM celulares WHERE codigo_hash = ? AND codigo_ate > ?').get(sha(c), agora());
+    if (!r) throw erro('Código errado ou vencido. Gere outro no painel.', 403);
+    const token = crypto.randomBytes(32).toString('base64url');
+    db.prepare('UPDATE celulares SET token_hash = ?, codigo_hash = NULL, codigo_ate = NULL, ordem = NULL, estado = ? WHERE id = ?').run(sha(token), JSON.stringify({ modelo: txt(modelo, 40) }), r.id);
+    return { token };
+  }
+  async function sinal(b = {}) {
+    const r = b.token ? db.prepare('SELECT * FROM celulares WHERE token_hash = ?').get(sha(b.token)) : null;
+    if (!r) throw erro('Este celular saiu do painel.', 410);
+    const num = (v) => (Number.isFinite(Number(v)) ? Math.round(Number(v)) : null);
+    const estado = {
+      modelo: txt(b.modelo, 40), android: txt(b.android, 12), app: txt(b.app, 12), bateria: num(b.bateria), carregando: b.carregando === true, dono: b.dono === true, travado: b.travado === true, livreMb: num(b.livreMb), nota: txt(b.nota, 200), feito: txt(b.feito, 20),
+      instalados: (Array.isArray(b.instalados) ? b.instalados : []).slice(0, 300).filter((x) => x && PACOTE.test(x.pacote)).map((x) => ({ pacote: x.pacote, nome: txt(x.nome, 60) || x.pacote, versao: txt(x.versao, 30) || null, desligado: x.desligado === true }))
+    };
+    db.prepare('UPDATE celulares SET estado = ?, visto = ? WHERE id = ?').run(JSON.stringify(estado), new Date(agora()).toISOString(), r.id);
+    const o = ler(r.ordem, null); if (o && o.id === estado.feito) { db.prepare('UPDATE celulares SET ordem = NULL WHERE id = ?').run(r.id); }
+    const g = ler(r.regras, padrao()); const nomes = new Map(estado.instalados.map((x) => [x.pacote, x.nome]));
+    const instalar = []; const pub = apk(); if (pub) instalar.push({ pacote: 'com.gobox.celular', versao: pub.versao, url: `${site}/app/GoBox-Celular.apk?v=${pub.versao}`, sha256: pub.sha256 });
+    if (g.apps.includes(PONTO) && ponto.versao) { let v = null; try { v = await ponto.versao(); } catch { v = null; } if (v) instalar.push({ pacote: PONTO, versao: v, url: ponto.url }); }
+    return {
+      regras: {
+        nome: r.nome, travado: g.travado, pin: cfg('pin'), sal: cfg('sal'), desligar: g.desligar, instalar,
+        apps: [...g.sites.map((s) => SITES.find((x) => x.id === s)).filter(Boolean), ...g.apps.map((p) => ({ pacote: p, nome: NOME_APP[p] || nomes.get(p) || (p === PONTO ? 'Ponto GoBox' : p) }))]
+      },
+      ordem: o && o.id !== estado.feito ? o : null
+    };
+  }
+  return { listar, adicionar, salvar, senha, ordenar, codigo, excluir, parear, sinal };
+}
+module.exports = { criar, SITES };

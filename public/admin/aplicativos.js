@@ -3,6 +3,7 @@
 (function () {
   const $ = (s) => document.querySelector(s);
   const TELAS = [
+    ['Celulares da agência', 'O que aparece em cada celular, travar e mandar recado', '/admin/celulares.html'],
     ['Servidor', 'Bateria, avisos e botões para religar', '/admin/servidor.html'],
     ['Assistente', 'Perguntas por voz sobre a GoBox', '/admin/assistente.html'], ['WhatsApp do robô', 'Números ligados e quem faz o quê', '/admin/whatsapp.html'],
     ['Achadinhos', 'Ofertas do grupo e ritmo das postagens', '/admin/achadinhos.html'], ['Lojas Shopee', 'Vendas e anúncios das lojas', '/admin/lojas.html'],

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Celulares da agência · GoBox</title>
+<link rel="icon" href="/assets/cubo.png">
+<link rel="stylesheet" href="/base.css">
+<link rel="stylesheet" href="/admin/celulares.css?v=1">
+<script src="/admin/celulares.js?v=1" defer></script>
+</head>
+<body>
+<header class="topo"><a href="/admin/#aplicativos" class="voltar">Voltar ao painel</a><h1>Celulares da agência</h1><p id="resumo" role="status">Carregando…</p></header>
+<main id="tela" hidden>
+  <section class="bloco" id="senha-bloco">
+    <div><h2>Senha para destravar no celular</h2><p id="senha-texto"></p></div>
+    <form id="senha-form"><input id="pin" type="password" inputmode="numeric" maxlength="10" autocomplete="new-password" placeholder="6 a 10 números" aria-label="Senha nova"><button class="b forte">Salvar senha</button></form>
+  </section>
+  <div id="lista"></div>
+  <form id="novo" class="bloco"><div><h2>Adicionar um celular</h2><p>Os aplicativos do último celular são copiados para o novo.</p></div><div class="linha"><input id="novo-nome" maxlength="40" placeholder="Balcão 1" aria-label="Nome do celular"><button class="b forte">Adicionar</button></div></form>
+</main>
+<p id="msg" role="alert" hidden></p>
+</body>
+</html>

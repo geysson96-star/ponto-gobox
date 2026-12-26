@@ -70,8 +70,8 @@ function createApp({ config, db }) {
   }));
   const jsonPequeno = express.json({ limit: '4kb' });
   const jsonContabilidade = express.json({ limit: '64kb' }); // modelos e documentos de emissão das notas
-  app.use((req, res, next) => (req.path.startsWith('/api/extensao/') ? next()
-    : /^\/admin\/api\/(contabilidade|entregadores|site|rastreio\/teste)\b/.test(req.path) ? jsonContabilidade(req, res, next) : jsonPequeno(req, res, next)));
+  app.use((req, res, next) => (req.path.startsWith('/api/extensao/') || req.path === '/celular/api/sinal' ? next()
+    : /^\/admin\/api\/(contabilidade|entregadores|site|celulares|rastreio\/teste)\b/.test(req.path) ? jsonContabilidade(req, res, next) : jsonPequeno(req, res, next)));
 
   const publicDir = path.join(config.ROOT, 'public');
   // Leitor de QR para quem não tem um no navegador (iPhone). Vem do próprio site.
@@ -286,6 +286,12 @@ function createApp({ config, db }) {
   // Monitoramento dos entregadores (GPS do app GoBox Entregador).
   const rastreio = require('./rastreio').criar({ db, config }); app.locals.rastreio = rastreio;
   const parearLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false, handler: (req, res) => res.status(429).json({ erro: 'Muitas tentativas. Aguarde 15 minutos.' }) });
+  // Celulares da agência (app GoBox Celular, src/celulares.js).
+  const aplicativosApp = require('./aplicativos');
+  const celulares = require('./celulares').criar({ db, publicDir, ponto: { versao: () => aplicativosApp.versaoPonto(), url: aplicativosApp.PONTO } });
+  const celRota = (fn) => async (req, res) => { res.set('Cache-Control', 'no-store'); try { res.json(await fn(req)); } catch (e) { if (!e.status) console.error('[celulares]', e.message); res.status(e.status || 500).json({ erro: e.status ? e.message : 'Não deu certo agora. Tente de novo.' }); } };
+  app.post('/celular/api/parear', parearLimiter, celRota((req) => celulares.parear(req.body || {})));
+  app.post('/celular/api/sinal', rateLimit({ windowMs: 60_000, limit: 120, legacyHeaders: false }), express.json({ limit: '128kb' }), celRota((req) => celulares.sinal(req.body || {})));
   app.post('/api/rastreio/parear', parearLimiter, (req, res) => { res.set('Cache-Control', 'no-store'); try { res.json(rastreio.parear(req.body && req.body.codigo)); } catch (e) { res.status(e.status || 400).json({ erro: e.message }); } });
 
   // Robô do WhatsApp: pega o próximo aviso pronto para o grupo e depois confirma se saiu.
@@ -869,6 +875,13 @@ function createApp({ config, db }) {
   admin.put('/entregas/ml/ajuste', requireAdmin, entregasRota((req) => require('./rotas-ml').ajustar(db, req.body || {})));
   admin.get('/entregas/ml/conferencia', requireAdmin, entregasRota((req) => require('./rotas-ml').conferencia(db, String(req.query.dia || ''))));
   const rst = app.locals.rastreio;
+  admin.get('/celulares', requireAdmin, celRota(() => celulares.listar()));
+  admin.post('/celulares', requireAdmin, celRota((req) => celulares.adicionar(req.body || {})));
+  admin.post('/celulares/senha', requireAdmin, celRota((req) => celulares.senha(req.body || {})));
+  admin.put('/celulares/:id', requireAdmin, celRota((req) => celulares.salvar(req.params.id, req.body || {})));
+  admin.post('/celulares/:id/codigo', requireAdmin, celRota((req) => celulares.codigo(req.params.id)));
+  admin.post('/celulares/:id/ordem', requireAdmin, celRota((req) => celulares.ordenar(req.params.id, req.body || {})));
+  admin.delete('/celulares/:id', requireAdmin, celRota((req) => celulares.excluir(req.params.id)));
   admin.get('/rastreio', requireAdmin, entregasRota(() => rst.estadoPainel()));
   admin.get('/rastreio/trajeto', requireAdmin, entregasRota((req) => rst.trajeto(String(req.query.dia || ''), String(req.query.pessoa || ''))));
   // Rota de teste: endereços colados viram uma rota "TESTE AZUL" igual às do Mercado Livre.
