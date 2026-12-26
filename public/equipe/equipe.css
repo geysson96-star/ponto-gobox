@@ -30,6 +30,27 @@
 .eq-card.alerta { border-color: #F2B8B5; background: #FFF6F5; }
 .eq-card.alerta b { color: #B3261E; }
 
+/* Localizar */
+.eq-loc { display: grid; gap: 16px; }
+.eq-loc-grupo { background: var(--branco); border: 1px solid var(--borda-clara); border-top: 4px solid #EE4D2D; border-radius: 18px; padding: 16px 20px 8px; }
+.eq-loc-grupo.ml { border-top-color: #F2C200; }
+.eq-loc-grupo header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.eq-loc-grupo h2 { margin: 0; font-size: 18px; }
+.eq-loc-grupo > .nota { margin: 4px 0 8px; }
+.eq-loc-grupo > .eq-vazio { margin-bottom: 12px; }
+.eq-loc-grupo ul { list-style: none; margin: 0; padding: 0; }
+.eq-loc-grupo li { display: flex; align-items: center; gap: 14px; padding: 11px 0; border-top: 1px solid var(--borda-clara); }
+.eq-loc-dias { flex: none; width: 48px; text-align: center; }
+.eq-loc-dias b { display: block; font-size: 20px; line-height: 1.1; } .eq-loc-dias small { font-size: 11px; color: var(--texto-suave); }
+.eq-loc-dias.grave b { color: #B3261E; }
+.eq-loc-info { flex: 1; min-width: 0; display: grid; gap: 2px; } .eq-loc-info .eq-codigo { overflow-wrap: anywhere; } .eq-loc-info small { font-size: 13px; color: var(--texto-suave); }
+.eq-loc-info .eq-loc-quem { color: #146C3A; }
+.eq-loc-grupo li.achado .eq-codigo { color: var(--texto-suave); }
+.eq-loc-grupo summary { cursor: pointer; padding: 11px 0; border-top: 1px solid var(--borda-clara); font-size: 14px; font-weight: 600; color: var(--azul); }
+.eq-loc-msg { display: grid; gap: 2px; margin: -8px 0 16px; padding: 12px 16px; border-radius: 12px; background: var(--superficie); font-size: 15px; }
+.eq-loc-msg.ok { background: #E3F5EA; color: #146C3A; } .eq-loc-msg.erro { background: #FDE7E6; color: #B3261E; }
+#resultado-busca:not(:empty) { margin-bottom: 22px; }
+
 /* Resultados de busca */
 .eq-resultados { display: grid; gap: 12px; }
 .eq-pacote { background: var(--branco); border: 1px solid var(--borda-clara); border-left: 4px solid #C7C7CC; border-radius: 0 16px 16px 0; padding: 16px 18px; }

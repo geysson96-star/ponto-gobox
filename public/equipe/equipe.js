@@ -53,7 +53,7 @@
     if (location.hash.slice(1) !== t) history.replaceState(null, '', `#${t}`);
     clearInterval(timer);
     if (t === 'inicio') { carregarInicio(); $('#codigo-rapido').focus(); timer = setInterval(() => { if (!document.hidden) carregarInicio(); }, 60_000); }
-    if (t === 'buscar') $('#codigo').focus();
+    if (t === 'localizar') { carregarLocalizar(); $('#codigo-localizar').focus(); timer = setInterval(() => { if (!document.hidden) carregarLocalizar(); }, 60_000); }
     if (t === 'agencia') carregarAgencia();
     if (t === 'sacas') { carregarSacas(); timer = setInterval(() => { if (!document.hidden) carregarSacas(); }, 30_000); }
   }
@@ -72,18 +72,63 @@
         p.saiuEm ? el('div', {}, el('dt', {}, 'Saiu'), el('dd', {}, quando(p.saiuEm))) : null,
         p.status ? el('div', { class: 'eq-largo' }, el('dt', {}, 'Status no portal'), el('dd', {}, p.status)) : null));
   }
-  $('#form-buscar').addEventListener('submit', async (ev) => {
+  $('#form-rapido').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const area = $('#resultado-busca');
-    const codigo = $('#codigo').value.trim();
-    if (!codigo) { area.replaceChildren(el('p', { class: 'nota erro' }, 'Digite ou bipe um código.')); return; }
+    const codigo = $('#codigo-rapido').value.trim();
+    if (!codigo) { area.replaceChildren(); return; }
     area.replaceChildren(el('p', { class: 'nota' }, 'Procurando…'));
     try {
       const { itens } = await api(`/buscar?codigo=${encodeURIComponent(codigo)}`);
       area.replaceChildren(...(itens.length ? itens.map(cartaoPacote)
         : [el('p', { class: 'eq-vazio' }, el('strong', {}, 'Não encontrado.'), ' Esse código não está no sistema. Confira o número ou veja se a empresa já sincronizou.')]));
-      $('#codigo').select();
     } catch (e) { area.replaceChildren(el('p', { class: 'nota erro' }, e.message)); }
+    $('#codigo-rapido').select();
+  });
+
+  // ---------- localizar ----------
+  let locDados = null; let locGrupo = '';
+  function marcarLocBadge(d) { const b = $('#badge-localizar'); b.hidden = !d.faltam; b.textContent = String(d.faltam); }
+  async function carregarLocalizar() {
+    try { locDados = await api('/localizar'); desenharLocalizar(); }
+    catch (e) { if (!locDados) $('#loc-lista').replaceChildren(el('p', { class: 'nota erro' }, e.message)); }
+  }
+  async function achei(codigo, sim) {
+    const msg = $('#loc-msg');
+    try {
+      locDados = await api('/localizar/achei', { method: 'POST', body: { codigo, achei: sim } });
+      const p = locDados.pacote;
+      msg.replaceChildren(sim ? el('p', { class: 'eq-loc-msg ok' }, el('strong', {}, `Achado: ${p.codigo}`), el('span', {}, `${p.empresa} · ${p.titulo}. ${p.depois}`)) : el('p', { class: 'eq-loc-msg' }, el('strong', {}, `${p.codigo} voltou para a lista.`)));
+      desenharLocalizar();
+    } catch (e) { msg.replaceChildren(el('p', { class: 'eq-loc-msg erro' }, el('strong', {}, e.message))); }
+  }
+  function linhaLocalizar(i) {
+    const extra = [i.cliente, i.local ? `local ${i.local}` : null, i.chegouEm ? `chegou ${quando(i.chegouEm)}` : null].filter(Boolean).join(' · ');
+    return el('li', { class: i.achadoEm ? 'achado' : null },
+      el('span', { class: `eq-loc-dias${(i.dias ?? 0) >= 7 ? ' grave' : ''}` }, el('b', {}, i.dias ?? '—'), el('small', {}, i.dias === 1 ? 'dia' : 'dias')),
+      el('span', { class: 'eq-loc-info' }, el('strong', { class: 'eq-codigo' }, i.codigo), extra ? el('small', {}, extra) : null,
+        i.achadoEm ? el('small', { class: 'eq-loc-quem' }, `Achado${i.achadoPor ? ` por ${i.achadoPor}` : ''} ${quando(i.achadoEm)}`) : null),
+      el('button', { type: 'button', class: i.achadoEm ? 'botao-texto' : 'botao-secundario botao-pequeno', onclick: () => achei(i.codigo, !i.achadoEm) }, i.achadoEm ? 'Desfazer' : 'Achei'));
+  }
+  function desenharLocalizar() {
+    const d = locDados; marcarLocBadge(d);
+    const a = [d.atualizado.ml ? `ML ${quando(d.atualizado.ml)}` : null, d.atualizado.shopee ? `Shopee ${quando(d.atualizado.shopee)}` : null].filter(Boolean);
+    $('#loc-nota').textContent = a.length ? `Lido dos portais: ${a.join(' · ')}` : 'Ainda não lido dos portais.';
+    const filtro = (id, nome, n) => el('button', { type: 'button', class: 'eq-filtro', 'aria-pressed': String(locGrupo === id), onclick: () => { locGrupo = id; desenharLocalizar(); } }, nome, el('b', {}, num(n)));
+    $('#loc-filtros').replaceChildren(filtro('', 'Todos', d.faltam), ...d.grupos.filter((g) => g.itens.length || g.id !== 'ml-retirada').map((g) => filtro(g.id, `${g.titulo} · ${g.empresa === 'Shopee' ? 'Shopee' : 'ML'}`, g.faltam)));
+    const vis = d.grupos.filter((g) => (locGrupo ? g.id === locGrupo : g.itens.length));
+    $('#loc-lista').replaceChildren(...(vis.length ? vis.map((g) => {
+      const falta = g.itens.filter((i) => !i.achadoEm); const ok = g.itens.filter((i) => i.achadoEm);
+      return el('section', { class: `eq-loc-grupo ${g.fonte}` },
+        el('header', {}, el('h2', {}, `${g.empresa}: ${g.titulo.toLowerCase()}`), el('span', { class: 'eq-selo' }, falta.length ? `${num(falta.length)} para achar` : 'Tudo achado')),
+        el('p', { class: 'nota' }, g.fazer),
+        falta.length ? el('ul', {}, falta.map(linhaLocalizar)) : el('p', { class: 'eq-vazio' }, g.itens.length ? 'Todos já foram achados.' : 'Nenhum pacote aqui agora.'),
+        ok.length ? el('details', {}, el('summary', {}, `Já achados (${num(ok.length)})`), el('ul', {}, ok.map(linhaLocalizar))) : null);
+    }) : [el('p', { class: 'eq-vazio' }, el('strong', {}, 'Nada para localizar agora.'), ' Quando um pacote falhar na coleta, vencer ou precisar ser reportado, ele aparece aqui.')]));
+  }
+  $('#form-localizar').addEventListener('submit', async (ev) => {
+    ev.preventDefault(); const c = $('#codigo-localizar'); const v = c.value.trim(); if (!v) return;
+    c.value = ''; await achei(v, true); c.focus();
   });
 
   // ---------- na agência ----------
@@ -185,7 +230,7 @@
     return n;
   }
   function marcarBadge(d) { const n = pendencias(d); const b = $('#badge-sacas'); b.hidden = !n; b.textContent = String(n); }
-  async function atualizarBadge() { try { marcarBadge(await api('/sacas')); } catch { /* sem contador */ } }
+  async function atualizarBadge() { try { marcarBadge(await api('/sacas')); marcarLocBadge(await api('/localizar')); } catch { /* sem contador */ } }
   setInterval(() => { if (!document.hidden && !$('#tela-equipe').hidden) atualizarBadge(); }, 60_000);
 
   // ---------- início ----------
@@ -193,8 +238,8 @@
     const h = new Date().getHours();
     $('#saudacao').textContent = `${h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'}${$('#quem').textContent ? `, ${$('#quem').textContent}` : ''}`;
     try {
-      const [p, s] = await Promise.all([api('/pacotes'), api('/sacas')]);
-      marcarBadge(s);
+      const [p, s, l] = await Promise.all([api('/pacotes'), api('/sacas'), api('/localizar')]);
+      marcarBadge(s); marcarLocBadge(l);
       const pf = p.porFonte || {};
       const del = s.envios.reduce((t, e) => t + (e.delivery ? e.delivery.sacas : 0), 0);
       const nex = s.envios.reduce((t, e) => t + (e.next ? e.next.sacas : 0), 0);
@@ -204,20 +249,22 @@
         el('span', { class: 'eq-card-tit' }, titulo), el('b', {}, valor), ...linhas.map((l) => el('small', {}, l)));
       $('#resumo').replaceChildren(
         card('agencia', 'Pacotes na agência', num(p.total), [`Shopee ${num(pf.shopee)} · ML ${num(pf.ml)} · Correios ${num(pf.correios)}`]),
+        card('localizar', 'Pacotes para localizar', l.faltam ? num(l.faltam) : 'Nenhum', [l.faltam ? l.grupos.filter((g) => g.faltam).map((g) => `${g.titulo} ${num(g.faltam)}`).join(' · ') : 'Tudo em dia'], l.faltam > 0),
         card('sacas', 'Sacas Delivery hoje', num(del), [`${num(nex)} sacas Next · ${chegaram} de ${s.envios.length} ${s.envios.length === 1 ? 'envio chegou' : 'envios chegaram'}`]),
-        card('sacas', 'Mensagens dos grupos', pend ? `${pend} para enviar` : 'Em dia', [s.envioLigado ? 'Toque para ver e enviar' : 'Envio desligado pelo administrador'], pend > 0),
-        el('a', { class: 'eq-card', href: '/equipe/devolucao.html' }, el('span', { class: 'eq-card-tit' }, 'Devolução dos entregadores'), el('b', {}, 'Ler QR'), el('small', {}, 'Leia o QR da pessoa e os pacotes que voltaram')));
+        card('sacas', 'Mensagens dos grupos', pend ? `${pend} para enviar` : 'Em dia', [s.envioLigado ? 'Toque para ver e enviar' : 'Envio desligado pelo administrador'], pend > 0));
     } catch (e) { $('#resumo').replaceChildren(el('p', { class: 'nota erro' }, e.message)); }
   }
-  $('#form-rapido').addEventListener('submit', (ev) => {
-    ev.preventDefault();
-    const v = $('#codigo-rapido').value.trim();
-    if (!v) return;
-    $('#codigo').value = v; $('#codigo-rapido').value = '';
-    trocarTela('buscar');
-    $('#form-buscar').requestSubmit();
-  });
-
   // ---------- início ----------
+  // O aplicativo fica aberto o dia todo: quando sai versão nova do painel, recarrega sozinho,
+  // sem atrapalhar quem está digitando ou bipando.
+  let ultimoToque = Date.now();
+  for (const ev of ['keydown', 'pointerdown']) document.addEventListener(ev, () => { ultimoToque = Date.now(); }, true);
+  const versaoDe = (html) => (html.match(/equipe\.(?:js|css)\?v=[\w.]+/g) || []).join();
+  const minhaVersao = versaoDe(document.documentElement.outerHTML);
+  setInterval(async () => {
+    if (Date.now() - ultimoToque < 60_000) return;
+    try { const r = await fetch('/equipe/', { cache: 'no-store', credentials: 'same-origin' }); const v = r.ok ? versaoDe(await r.text()) : ''; if (v && v !== minhaVersao) location.reload(); } catch { /* sem internet */ }
+  }, 5 * 60_000);
+
   api('/me').then((d) => { if (d.autenticado) { $('#quem').textContent = d.nome || ''; mostrarPainel(); } else mostrarLogin(); }).catch(mostrarLogin);
 }());

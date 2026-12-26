@@ -8,7 +8,7 @@
 <link rel="icon" href="/assets/cubo.png">
 <link rel="stylesheet" href="/base.css">
 <link rel="stylesheet" href="/admin/admin.css?v=20261222a">
-<link rel="stylesheet" href="/equipe/equipe.css?v=3">
+<link rel="stylesheet" href="/equipe/equipe.css?v=4">
 </head>
 <body class="admin">
 
@@ -39,10 +39,9 @@
   </header>
   <nav class="eq-nav" aria-label="Funções da agência">
     <button type="button" data-tela="inicio" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Início</span></button>
-    <button type="button" data-tela="buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5"/></svg><span>Procurar</span></button>
+    <button type="button" data-tela="localizar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg><span>Localizar</span><b class="eq-badge" id="badge-localizar" hidden></b></button>
     <button type="button" data-tela="sacas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2"/></svg><span>Sacas de hoje</span><b class="eq-badge" id="badge-sacas" hidden></b></button>
     <button type="button" data-tela="agencia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10"/></svg><span>Na agência</span></button>
-    <a href="/equipe/devolucao.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 8h3v3H8zM13 8h3v3h-3zM8 13h3v3H8zM14 14h2v2"/></svg><span>Devolução</span></a>
     <a href="/frete" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16V7h11v9M14 10h4l3 3v3h-7M7 19.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg><span>Cotar frete</span></a>
   </nav>
 
@@ -53,17 +52,20 @@
         <input id="codigo-rapido" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Bipe ou digite o código do pacote" aria-label="Código do pacote">
         <button type="submit" class="botao-principal botao-medio">Procurar</button>
       </form>
+      <div id="resultado-busca" class="eq-resultados" aria-live="polite"></div>
       <div class="eq-resumo" id="resumo"></div>
     </section>
 
-    <section id="tela-buscar" class="eq-tela" hidden>
-      <h1>Procurar pacote</h1>
-      <p class="nota">Bipe ou digite o código (ou parte dele). Mostra a empresa, se está na agência e quando chegou.</p>
-      <form id="form-buscar" class="eq-busca">
-        <input id="codigo" name="codigo" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="BR2612345678901" aria-label="Código do pacote">
-        <button type="submit" class="botao-principal botao-medio">Procurar</button>
+    <section id="tela-localizar" class="eq-tela" hidden>
+      <div class="eq-titulo-linha"><h1>Pacotes para localizar</h1><span class="nota" id="loc-nota"></span></div>
+      <p class="nota">Ache na agência e bipe aqui. O que for achado sai da lista para todo mundo.</p>
+      <form id="form-localizar" class="eq-busca">
+        <input id="codigo-localizar" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Bipe o pacote que você achou" aria-label="Código do pacote achado">
+        <button type="submit" class="botao-principal botao-medio">Achei</button>
       </form>
-      <div id="resultado-busca" class="eq-resultados" aria-live="polite"></div>
+      <div id="loc-msg" aria-live="polite"></div>
+      <div class="eq-filtros" id="loc-filtros"></div>
+      <div id="loc-lista" class="eq-loc"></div>
     </section>
 
     <section id="tela-sacas" class="eq-tela" hidden>
@@ -86,6 +88,6 @@
   </main>
 </div>
 
-<script src="/equipe/equipe.js?v=3" defer></script>
+<script src="/equipe/equipe.js?v=4" defer></script>
 </body>
 </html>

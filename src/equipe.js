@@ -218,6 +218,14 @@ function criarRotas({ db, config }) {
     res.json({ itens, total, porFonte, pagina, paginas: Math.max(1, Math.ceil(total / tam)) });
   });
 
+  // Localizar: pacotes que a equipe precisa achar na agência (mesmas regras da aba Atenção do dono).
+  const localizar = require('./localizar');
+  r.get('/localizar', exigir, (req, res) => res.json(localizar.listar(db)));
+  r.post('/localizar/achei', exigir, (req, res) => {
+    const b = req.body || {}; const c = contaLogada(db, req);
+    try { return res.json(localizar.marcar(db, { texto: b.codigo, achei: b.achei !== false, por: c ? c.nome : '' })); } catch (e) { return res.status(e.status || 500).json({ erro: e.status ? e.message : 'Não consegui marcar agora. Tente de novo.' }); }
+  });
+
   // Sacas do Mercado Livre de hoje: Delivery em destaque (zonas para os entregadores), Next,
   // e a situação da mensagem de cada grupo, com botão para mandar de novo.
   const SIT = { pendente: 'na_fila', enviando: 'na_fila', enviado: 'enviada', falhou: 'falhou', teste: 'teste' };
