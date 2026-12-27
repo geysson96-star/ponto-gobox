@@ -44,6 +44,7 @@ function renderLogin(msg = "") {
   root.innerHTML = `<div class="login">
     <gobox-logo style="width:220px;margin:0 auto;display:block"></gobox-logo>
     <div class="k-card">
+      <img src="icone-ponto.png" alt="" width="84" height="84" style="display:block;margin:0 auto">
       <h2 class="k-title">Conectar este celular</h2>
       <p class="muted" style="margin:0">Entre com o acesso do celular criado pelo administrador no painel. Isso é feito só uma vez.</p>
       <form id="lg" style="display:grid;gap:12px">
@@ -66,7 +67,7 @@ function renderShell() {
   root.innerHTML = `
     <div class="k-top">
       <div style="display:flex;align-items:center;gap:10px;min-width:0">
-        <img class="k-logo" id="k-logo" src="cube.png" alt="GoBox" title="Segure 3 segundos para desconectar">
+        <img class="k-logo" id="k-logo" src="icone-ponto.png" alt="Ponto GoBox" title="Segure 3 segundos para desconectar">
         <div class="k-brand" id="k-brand">${esc(S.cfg.nome || "Ponto")}</div>
       </div>
       <span class="net" id="k-net" ${S.online ? "hidden" : ""}>Sem internet</span>
