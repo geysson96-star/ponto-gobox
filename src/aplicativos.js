@@ -42,13 +42,13 @@ async function versaoPonto(buscar = fetch, agora = Date.now()) {
 async function lista({ base, publicDir, casa, buscar }) {
   const qr = (t) => require('qrcode').toString(t, { type: 'svg', margin: 1 });
   const apps = [
-    { id: 'ponto', nome: 'Ponto GoBox', icone: '/assets/apps/ponto.webp', texto: 'Os funcionários batem o ponto com o código de 4 números.', onde: 'Celular da agência', versao: await versaoPonto(buscar), baixar: PONTO, link: PONTO,
+    { id: 'ponto', nome: 'Ponto GoBox', icone: '/assets/apps/ponto-2.webp', texto: 'Os funcionários batem o ponto com o código de 4 números.', onde: 'Celular da agência', versao: await versaoPonto(buscar), baixar: PONTO, link: PONTO,
       nota: 'Se já estiver instalado, instale por cima, sem apagar o antigo.' },
-    { id: 'entregador', nome: 'GoBox Entregador', icone: '/assets/apps/entregador.webp', texto: 'Rota no mapa, devolução dos pacotes e a semana de cada entregador.', onde: 'Celular dos entregadores', versao: doArquivo(path.join(publicDir, 'app', 'GoBox-Entregador.apk')), baixar: '/app/GoBox-Entregador.apk', link: `${base}/app`,
+    { id: 'entregador', nome: 'GoBox Entregador', icone: '/assets/apps/entregador-2.webp', texto: 'Rota no mapa, devolução dos pacotes e a semana de cada entregador.', onde: 'Celular dos entregadores', versao: doArquivo(path.join(publicDir, 'app', 'GoBox-Entregador.apk')), baixar: '/app/GoBox-Entregador.apk', link: `${base}/app`,
       nota: 'Depois de instalar, digite o código que aparece em Monitoramento › Aparelhos.' },
-    { id: 'celular', nome: 'GoBox Celular', icone: '/assets/apps/celular.webp', texto: 'Vira a tela inicial dos celulares da agência, só com os aplicativos liberados.', onde: 'Celulares da agência', versao: doArquivo(path.join(publicDir, 'app', 'GoBox-Celular.apk')), baixar: '/app/GoBox-Celular.apk', link: `${base}/app/GoBox-Celular.apk`,
+    { id: 'celular', nome: 'GoBox Celular', icone: '/assets/apps/celular-2.webp', texto: 'Vira a tela inicial dos celulares da agência, só com os aplicativos liberados.', onde: 'Celulares da agência', versao: doArquivo(path.join(publicDir, 'app', 'GoBox-Celular.apk')), baixar: '/app/GoBox-Celular.apk', link: `${base}/app/GoBox-Celular.apk`,
       nota: 'Escolha os aplicativos e gere o código em Celulares da agência.' },
-    { id: 'deck', nome: 'GoBox Deck', icone: '/assets/apps/deck.webp', texto: 'As teclas que controlam o servidor e o assistente por voz.', onde: 'Só no S23, o servidor', versao: doArquivo(path.join(casa, 'app', 'GoBox.apk')), abrir: '/admin/deck.html',
+    { id: 'deck', nome: 'GoBox Deck', icone: '/assets/apps/deck-2.webp', texto: 'As teclas que controlam o servidor e o assistente por voz.', onde: 'Só no S23, o servidor', versao: doArquivo(path.join(casa, 'app', 'GoBox.apk')), abrir: '/admin/deck.html',
       nota: 'Já está instalado e se atualiza sozinho. Em outros aparelhos, abra pelo navegador.' }
   ];
   for (const a of apps) if (a.link) a.qr = await qr(a.link);
