@@ -81,8 +81,10 @@ function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br',
     for (const p of lista) {
       if (!p || !p.id || cfg(`pedido:${p.id}`)) continue; const por = (v) => (Array.isArray(v) ? v : []).filter((x) => PACOTE.test(x.pacote || x)); const mais = por(p.instalar); const menos = por(p.tirar);
       for (const x of mais) if (x.nome) gravarCfg(`nome:${x.pacote}`, txt(x.nome, 40));
-      for (const r of db.prepare('SELECT id, nome, regras FROM celulares').all()) {
-        if (p.celular && r.nome.toLowerCase() !== String(p.celular).toLowerCase()) continue;
+      const todos = db.prepare('SELECT id, nome, regras FROM celulares').all(); const igual = (r, n) => r.nome.trim().toLowerCase() === String(n).trim().toLowerCase();
+      const alvo = [].concat(p.celular || []).find((n) => todos.some((r) => igual(r, n))); // lista = ordem de preferência
+      for (const r of todos) {
+        if (p.celular && (!alvo || !igual(r, alvo))) continue;
         const g = ler(r.regras, padrao()); const novos = mais.map((x) => x.pacote); const sair = new Set(menos); const fica = (l) => (l || []).filter((x) => !novos.includes(x));
         db.prepare('UPDATE celulares SET regras = ? WHERE id = ?').run(JSON.stringify(limparRegras({ ...g, apps: [...fica(g.apps).filter((x) => !sair.has(x)), ...novos], desligar: fica(g.desligar), apagar: [...fica(g.apagar), ...menos] })), r.id);
       }
