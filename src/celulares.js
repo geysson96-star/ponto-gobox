@@ -131,15 +131,6 @@ function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br',
     const o = { id: crypto.randomBytes(6).toString('hex'), tipo }; if (tipo === 'recado') { o.texto = txt(texto, 200); if (!o.texto) throw erro('Escreva o recado.'); }
     db.prepare('UPDATE celulares SET ordem = ? WHERE id = ?').run(JSON.stringify(o), id); return listar();
   }
-  // Celular recém-limpo: lê este QR na tela de boas-vindas e já nasce travado no painel, sem cabo.
-  async function qr(id) {
-    linha(id); const pub = apk(); if (!pub || !pub.assinatura) throw erro('O aplicativo ainda não foi publicado.', 503);
-    const P = 'android.app.extra.PROVISIONING_'; const dados = {
-      [`${P}DEVICE_ADMIN_COMPONENT_NAME`]: 'com.gobox.celular/com.gobox.celular.Dono', [`${P}DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION`]: `${site}/app/GoBox-Celular.apk`,
-      [`${P}DEVICE_ADMIN_SIGNATURE_CHECKSUM`]: pub.assinatura, [`${P}LEAVE_ALL_SYSTEM_APPS_ENABLED`]: true, [`${P}LOCALE`]: 'pt_BR', [`${P}TIME_ZONE`]: 'America/Maceio', [`${P}ADMIN_EXTRAS_BUNDLE`]: { codigo: novoCodigo(id, 120) }
-    };
-    return { id, svg: await require('qrcode').toString(JSON.stringify(dados), { type: 'svg', margin: 3, errorCorrectionLevel: 'L' }) };
-  }
   // O que estava "desligado" passa a ser apagado, em todos os celulares.
   function apagarSobras() {
     for (const r of db.prepare('SELECT id, regras FROM celulares').all()) { const g = ler(r.regras, padrao()); db.prepare('UPDATE celulares SET regras = ? WHERE id = ?').run(JSON.stringify(limparRegras({ ...g, apagar: [...(g.apagar || []), ...g.desligar], desligar: [] })), r.id); }
@@ -184,6 +175,6 @@ function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br',
     };
   }
   const guardarMcu = (v) => { if (/^\d{8}$/.test(String(v || ''))) gravarCfg('mcu', v); }; const temMcu = () => Boolean(cfg('mcu'));
-  return { guardarMcu, temMcu, atender, qr, apagarSobras, listar, adicionar, salvar, senha, ordenar, codigo, excluir, parear, sinal };
+  return { guardarMcu, temMcu, atender, apagarSobras, listar, adicionar, salvar, senha, ordenar, codigo, excluir, parear, sinal };
 }
 module.exports = { criar, SITES };

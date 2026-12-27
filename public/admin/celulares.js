@@ -1,7 +1,7 @@
 'use strict';
 // Celulares da agência: o que aparece em cada aparelho, a trava e as ordens.
 (function () {
-  const $ = (s) => document.querySelector(s); let dados = null; const codigos = {}; const qrs = {}; const rascunho = {}; const abertos = new Set();
+  const $ = (s) => document.querySelector(s); let dados = null; const codigos = {}; const rascunho = {}; const abertos = new Set();
   function el(tag, attrs, ...f) { const n = document.createElement(tag); for (const [k, v] of Object.entries(attrs || {})) { if (v == null || v === false) continue; if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else if (k === 'checked') n.checked = v; else n.setAttribute(k, v === true ? '' : v); } for (const x of f.flat()) if (x != null && x !== false) n.append(x instanceof Node ? x : String(x)); return n; }
   let t = null; function dizer(m) { const p = $('#msg'); p.textContent = m; p.hidden = false; clearTimeout(t); t = setTimeout(() => { p.hidden = true; }, 5000); }
   async function api(c, metodo = 'GET', corpo) {
@@ -13,10 +13,6 @@
   const ha = (iso) => { if (!iso) return 'nunca'; const m = Math.round((Date.now() - Date.parse(iso)) / 6e4); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.floor(m / 60)} h` : `há ${Math.floor(m / 1440)} d`; };
   const NOMES = { bloquear: 'bloquear a tela', reiniciar: 'reiniciar', tocar: 'tocar', soltar: 'destravar', travar: 'travar', recado: 'recado', devolver: 'devolver ao normal', 'tirar-google': 'tirar a conta Google' };
 
-  function passos(svg) {
-    const q = el('div', { class: 'qr' }); q.innerHTML = svg; // desenhado pelo nosso servidor
-    return el('div', { class: 'ativar' }, el('div', {}, el('strong', {}, 'Ativação: apaga tudo que está no celular'), el('ol', {}, ['Guarde antes fotos e conversas que ainda servem, e saia da conta Google e da conta Mi/Xiaomi (Configurações > Contas). Sem isso o celular pode pedir a senha antiga depois de limpo.', 'No celular, abra Configurações > Sobre o telefone > Redefinição de fábrica e apague tudo.', 'Quando ligar, na primeira tela (boas-vindas), toque 6 vezes no mesmo lugar.', 'Conecte o Wi-Fi e aponte a câmera para este código.', 'Siga aceitando até o fim e abra o GoBox Celular: ele se liga ao painel sozinho.', 'Entre na Play Store com a conta da agência, instale os aplicativos da Shopee e do Mercado Livre e faça os logins.', 'Por último, marque Travar aqui embaixo e salve.'].map((x) => el('li', {}, x))), el('p', {}, 'O código vale por 2 horas.')), q);
-  }
   function cartao(c) {
     const e = c.estado || {}; const r = rascunho[c.id] || c.regras; const mudou = Boolean(rascunho[c.id]);
     const editar = (f) => { const n = JSON.parse(JSON.stringify(r)); f(n); rascunho[c.id] = n; desenhar(); };
@@ -28,7 +24,7 @@
     const bloco = (id, nome, l) => { const d = el('details', { open: abertos.has(c.id + id) || (id === 'm') }, el('summary', {}, `${nome} (${l.length})`), el('ul', { class: 'apps' }, l.map(linha))); d.addEventListener('toggle', () => { if (d.open) abertos.add(c.id + id); else abertos.delete(c.id + id); }); return d; };
     const sel = !c.ligado ? ['Falta ligar', 'alerta'] : !c.emDia ? [`Sem sinal ${ha(c.visto)}`, 'alerta'] : e.travado ? ['Travado', 'ok'] : e.dono ? ['Ligado, sem trava', ''] : ['Modo teste', 'alerta'];
     const atraso = c.ligado && e.app && dados.versaoApp && e.app !== dados.versaoApp;
-    const versao = !c.ligado || !e.app ? null : !atraso ? el('p', { class: 'versao ok' }, `Atualizado: versão ${e.app}.`)
+    const versao = !c.ligado || !e.app ? null : atraso && !e.dono ? el('p', { class: 'versao' }, `Está na versão ${e.app}; a nova é a ${dados.versaoApp}. Em modo teste a atualização precisa ser instalada à mão ou pelo cabo.`) : !atraso ? el('p', { class: 'versao ok' }, `Atualizado: versão ${e.app}.`)
       : el('div', { class: 'versao atrasada' }, el('strong', {}, `Falta atualizar: está na ${e.app} e a nova é a ${dados.versaoApp}`), el('p', {}, 'Ele tenta sozinho a cada 10 minutos. Se for Xiaomi, Redmi ou POCO, faça isto uma vez no celular:'),
         el('ol', {}, ['Toque 5 vezes na logo da GoBox, digite a sua senha e abra Configurações do celular.', 'Em Sobre o telefone, toque 7 vezes em Versão da MIUI.', 'Volte e abra Configurações adicionais > Opções do desenvolvedor.', 'Vá até o fim. Se “Ativar otimização da MIUI” não aparecer, toque algumas vezes em “Redefinir para valores padrão”.', 'Desligue “Ativar otimização da MIUI”, confirme e reinicie o celular.'].map((x) => el('li', {}, x))));
     const rec = el('input', { maxlength: '200', placeholder: 'Recado para aparecer na tela', 'aria-label': 'Recado' });
@@ -36,8 +32,7 @@
       el('div', { class: 'cab' }, el('div', {}, el('h2', {}, c.nome), el('p', {}, c.ligado ? [e.modelo, e.android ? `Android ${e.android}` : null, e.bateria != null ? `bateria ${e.bateria}%${e.carregando ? ' carregando' : ''}` : null, e.livreMb != null ? `${Math.round(e.livreMb / 102.4) / 10} GB livres` : null, e.app ? `app ${e.app}` : null, `visto ${ha(c.visto)}`].filter(Boolean).join(' · ') : 'Instale o GoBox Celular e digite o código.')), el('span', { class: `selo ${sel[1]}` }, sel[0])),
       versao,
       codigos[c.id] ? el('div', { class: 'codigo' }, el('b', {}, codigos[c.id]), el('span', {}, 'Digite no app GoBox Celular. Vale por 30 minutos.')) : null,
-      c.ligado && !e.dono ? el('p', {}, 'Em modo teste ele só mostra a tela inicial. A trava, a limpeza de aplicativos e as atualizações sozinhas começam depois da ativação pelo QR Code.') : null,
-      !e.dono ? (qrs[c.id] ? qrs[c.id] : el('div', { class: 'linha' }, el('button', { type: 'button', class: 'b forte', onclick: tentar(async () => { const d = await api(`/${c.id}/qr`, 'POST'); qrs[c.id] = passos(d.svg); }) }, 'Ativar com QR Code'))) : null,
+      c.ligado && !e.dono ? el('div', { class: 'versao atrasada' }, el('strong', {}, 'Modo teste: este celular ainda não está travado'), el('p', {}, 'Ele mostra a tela da GoBox, mas o funcionário consegue sair. A trava, a limpeza, o fundo branco e as atualizações sozinhas só funcionam depois da ativação pelo cabo.')) : null,
       c.ordem ? el('p', {}, `Esperando o celular: ${NOMES[c.ordem] || c.ordem}.`) : null, e.nota ? el('p', {}, `Último aviso do celular: ${e.nota}`) : null,
       el('label', { class: 'trava' }, el('span', {}, 'Travar nos aplicativos liberados', el('small', {}, 'O funcionário não sai da tela da GoBox e não vê avisos de outros aplicativos.')), el('input', { type: 'checkbox', checked: r.travado, onchange: (ev) => editar((n) => { n.travado = ev.target.checked; }) })),
       el('label', { class: 'trava' }, el('span', {}, 'Deixar só o essencial', el('small', {}, 'O que não está em “Aparecem na tela” é apagado ou desligado, para o celular ficar mais rápido.')), el('input', { type: 'checkbox', checked: r.enxuto !== false, onchange: (ev) => editar((n) => { n.enxuto = ev.target.checked; }) })),
@@ -49,7 +44,7 @@
         c.ligado ? el('form', { class: 'linha', onsubmit: (ev) => { ev.preventDefault(); ordem('recado', { texto: rec.value })(); } }, rec, el('button', { class: 'b' }, 'Mandar recado')) : null,
         el('div', { class: 'linha' }, el('button', { type: 'button', class: 'b', onclick: tentar(async () => { const d = await api(`/${c.id}/codigo`, 'POST'); codigos[c.id] = d.codigo; }) }, 'Gerar código'),
           el('button', { type: 'button', class: 'b', onclick: tentar(async () => { const n = window.prompt('Novo nome do celular', c.nome); return n ? api(`/${c.id}`, 'PUT', { nome: n }) : null; }) }, 'Mudar nome'),
-          c.ligado && e.dono ? el('button', { type: 'button', class: 'b perigo', onclick: (ev) => { if (window.confirm('Devolver o celular ao normal? A trava sai, os apps desligados voltam e ele deixa de obedecer ao painel. Para travar de novo será preciso limpar o celular e ler o QR Code.')) ordem('devolver')(ev); } }, 'Devolver ao normal') : null,
+          c.ligado && e.dono ? el('button', { type: 'button', class: 'b perigo', onclick: (ev) => { if (window.confirm('Devolver o celular ao normal? A trava sai, os apps desligados voltam e ele deixa de obedecer ao painel. Para travar de novo será preciso ativar pelo cabo.')) ordem('devolver')(ev); } }, 'Devolver ao normal') : null,
           el('button', { type: 'button', class: 'b perigo', onclick: tentar(async () => (window.confirm(e.dono ? 'Atenção: use antes "Devolver ao normal". Se tirar agora, o celular continua com as regras atuais e só destrava com a senha. Tirar mesmo assim?' : 'Tirar este celular do painel?') ? api(`/${c.id}`, 'DELETE') : null)) }, 'Tirar do painel'))));
   }
   function desenhar() {
