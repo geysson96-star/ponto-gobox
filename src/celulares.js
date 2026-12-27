@@ -53,7 +53,7 @@ function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br',
   function nossos(apps) {
     const l = []; const e = lerPub('app', 'versao.json'); const t = lerPub('rota-inteligente', 'versao.json');
     if (e && e.v && apps.includes('com.gobox.entregador')) l.push({ pacote: 'com.gobox.entregador', versao: String(e.v), codigo: e.v, url: `${site}/app/GoBox-Entregador.apk?v=${e.v}`, sha256: e.sha256 });
-    if (t && t.versao && /^https:\/\//.test(t.apk || '') && apps.includes('com.rotainteligente.app')) l.push({ pacote: 'com.rotainteligente.app', versao: String(t.nome || t.versao), codigo: t.versao, url: t.apk });
+    if (t && t.versao && /^https:\/\//.test(t.apk || '') && apps.includes('com.rotainteligente.app')) l.push({ pacote: 'com.rotainteligente.app', versao: String(t.nome || t.versao), codigo: t.versao, url: t.apk, sha256: t.sha256 });
     return l;
   }
   function limparRegras(r = {}) {
