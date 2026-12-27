@@ -129,7 +129,7 @@
         el('p', { class: 'nota' }, g.fazer),
         falta.length ? el('ul', {}, falta.map(linhaLocalizar)) : el('p', { class: 'eq-vazio' }, g.itens.length ? 'Todos já foram achados.' : 'Nenhum pacote aqui agora.'),
         ok.length ? el('details', {}, el('summary', {}, `Já achados (${num(ok.length)})`), el('ul', {}, ok.map(linhaLocalizar))) : null);
-    }) : [el('p', { class: 'eq-vazio' }, el('strong', {}, 'Nada para localizar agora.'), ' Quando um pacote falhar na coleta, vencer ou precisar ser reportado, ele aparece aqui.')]));
+    }) : [el('p', { class: 'eq-vazio' }, el('strong', {}, 'Nenhum pacote precisa de atenção agora.'), ' Quando um pacote falhar na coleta, vencer ou precisar ser reportado, ele aparece aqui.')]));
   }
   $('#form-localizar').addEventListener('submit', async (ev) => {
     ev.preventDefault(); const c = $('#codigo-localizar'); const v = c.value.trim(); if (!v) return;
@@ -262,7 +262,7 @@
         el('span', { class: 'eq-card-tit' }, titulo), el('b', {}, valor), ...linhas.map((l) => el('small', {}, l)));
       $('#resumo').replaceChildren(
         card('agencia', 'Pacotes na agência', num(p.total), [`Shopee ${num(pf.shopee)} · ML ${num(pf.ml)} · Correios ${num(pf.correios)}`]),
-        card('localizar', 'Pacotes para localizar', l.faltam ? num(l.faltam) : 'Nenhum', [l.faltam ? l.grupos.filter((g) => g.faltam).map((g) => `${g.titulo} ${num(g.faltam)}`).join(' · ') : 'Tudo em dia'], l.faltam > 0),
+        card('localizar', 'Pacotes que precisam de atenção', l.faltam ? num(l.faltam) : 'Nenhum', [l.faltam ? l.grupos.filter((g) => g.faltam).map((g) => `${g.titulo} ${num(g.faltam)}`).join(' · ') : 'Tudo em dia'], l.faltam > 0),
         card('sacas', 'Sacas Delivery hoje', num(del), [`${num(nex)} sacas Next · ${chegaram} de ${s.envios.length} ${s.envios.length === 1 ? 'envio chegou' : 'envios chegaram'}`]),
         ...(m ? [card('entregadores', 'Entregadores', m.emRota ? `${num(m.emRota)} em rota` : m.comRota ? `${num(m.comRota)} com rota` : 'Lançar rota', [m.comRota ? `${num(m.entregues)} entregues · ${num(m.pendentes)} faltam` : 'Mapa e rotas do dia', m.alertas ? `${num(m.alertas)} ${m.alertas === 1 ? 'alerta' : 'alertas'} agora` : ''].filter(Boolean), m.alertas > 0)] : []),
         el('a', { class: 'eq-card eq-so-celular', href: '/frete' }, el('span', { class: 'eq-card-tit' }, 'Cotar frete'), el('b', {}, 'Abrir')),

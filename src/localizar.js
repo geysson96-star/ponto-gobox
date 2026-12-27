@@ -36,7 +36,7 @@ function marcar(db, { texto, achei = true, por = '' } = {}, agora = Date.now()) 
   const antes = listar(db, agora);
   let achado = null; let grupo = null;
   for (const g of antes.grupos) for (const i of g.itens) if (partes.has(i.codigo.toUpperCase())) { achado = i; grupo = g; }
-  if (!achado) throw erro('Esse pacote não está na lista para localizar.', 404);
+  if (!achado) throw erro('Esse pacote não está na lista de atenção.', 404);
   if (achei) db.prepare('INSERT INTO localizados (fonte, codigo, em, por) VALUES (?, ?, ?, ?) ON CONFLICT(fonte, codigo) DO UPDATE SET em = excluded.em, por = excluded.por').run(grupo.fonte, achado.codigo, new Date(agora).toISOString(), String(por || '').slice(0, 40));
   else db.prepare('DELETE FROM localizados WHERE fonte = ? AND codigo = ?').run(grupo.fonte, achado.codigo);
   return { ...listar(db, agora), pacote: { codigo: achado.codigo, empresa: grupo.empresa, titulo: grupo.titulo, depois: GRUPOS.find((g) => g.id === grupo.id).depois, local: achado.local } };
