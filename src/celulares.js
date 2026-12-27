@@ -35,7 +35,7 @@ const GOOGLE_PESSOAL = ['com.google.android.gm', 'com.google.android.gm.lite', '
   'com.google.android.contacts', 'com.google.android.syncadapters.contacts', 'com.google.android.calendar', 'com.google.android.syncadapters.calendar', 'com.google.android.keep', 'com.google.android.apps.maps', 'com.google.android.apps.tachyon', 'com.google.android.apps.meetings',
   'com.google.android.apps.messaging', 'com.google.android.apps.walletnfcrel', 'com.google.android.apps.subscriptions.red', 'com.google.android.apps.nbu.files', 'com.google.android.videos', 'com.google.android.music', 'com.google.android.apps.chromecast.app', 'com.google.android.apps.adm', 'com.google.android.apps.magazines', 'com.google.android.apps.authenticator2'];
 const comGoogle = (g) => ({ ...g, desligar: [...new Set([...(g.desligar || []), ...GOOGLE_PESSOAL.filter((p) => !g.apps.includes(p) && !(g.apagar || []).includes(p))])] });
-const NOME_APP = { ...NOSSOS, 'com.shopee.servicepoint': 'SPX Agência', 'com.mercadoenvios.logistics': 'Envios Logistics', 'com.mercadoenvios.crowdsourcing': 'Envios Extra', 'com.android.camera': 'Câmera', 'com.google.android.dialer': 'Telefone', 'com.whatsapp': 'WhatsApp' };
+const NOME_APP = { ...NOSSOS, 'com.shopee.servicepoint': 'SPX Agência', 'com.mercadoenvios.logistics': 'Envios Logistics', 'com.mercadoenvios.crowdsourcing': 'Envios Extra', 'com.android.camera': 'Câmera', 'com.google.android.dialer': 'Telefone', 'com.whatsapp': 'WhatsApp', 'com.instagram.android': 'Instagram' };
 
 function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br', agora = () => Date.now() }) {
   db.exec(`CREATE TABLE IF NOT EXISTS celulares (id TEXT PRIMARY KEY, nome TEXT NOT NULL, token_hash TEXT, codigo_hash TEXT, codigo_ate INTEGER, criado TEXT NOT NULL, regras TEXT NOT NULL, estado TEXT, visto TEXT, ordem TEXT);
@@ -79,7 +79,7 @@ function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br',
   let pedidos = []; try { pedidos = JSON.parse(fs.readFileSync(path.join(__dirname, 'celulares-pedidos.json'), 'utf8')); } catch { /* sem pedidos */ }
   function atender(lista) {
     for (const p of lista) {
-      if (!p || !p.id || cfg(`pedido:${p.id}`)) continue; const por = (v) => (Array.isArray(v) ? v : []).filter((x) => PACOTE.test(x.pacote || x)); const mais = por(p.instalar); const menos = por(p.tirar);
+      if (!p || !p.id || p.mostrar || cfg(`pedido:${p.id}`)) continue; const por = (v) => (Array.isArray(v) ? v : []).filter((x) => PACOTE.test(x.pacote || x)); const mais = por(p.instalar); const menos = por(p.tirar);
       for (const x of mais) if (x.nome) gravarCfg(`nome:${x.pacote}`, txt(x.nome, 40));
       const todos = db.prepare('SELECT id, nome, regras FROM celulares').all(); const igual = (r, n) => r.nome.trim().toLowerCase() === String(n).trim().toLowerCase();
       const alvo = [].concat(p.celular || []).find((n) => todos.some((r) => igual(r, n))); // lista = ordem de preferência
@@ -92,6 +92,18 @@ function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br',
     }
   }
   atender(pedidos);
+  // "mostrar": aplicativo que já está no celular e o dono conhece só pelo nome. Entra quando o celular manda a lista do que tem.
+  function mostrarPeloNome(r, instalados, lista = pedidos) {
+    const igual = (n, x) => String(n).trim().toLowerCase() === String(x).trim().toLowerCase(); let regras = r.regras;
+    for (const p of lista) {
+      if (!p || !p.id || !p.mostrar || cfg(`mostrar:${p.id}`)) continue;
+      const todos = db.prepare('SELECT nome FROM celulares').all(); const alvo = [].concat(p.celular || []).find((n) => todos.some((t) => igual(n, t.nome))); if (p.celular && (!alvo || !igual(alvo, r.nome))) continue;
+      const q = new RegExp(p.mostrar, 'i'); const achados = instalados.filter((x) => q.test(x.nome) || q.test(x.pacote)); if (!achados.length) continue;
+      const g = ler(regras, padrao()); const n = achados.map((x) => x.pacote); const fica = (l) => (l || []).filter((x) => !n.includes(x));
+      regras = JSON.stringify(limparRegras({ ...g, apps: [...fica(g.apps), ...n], desligar: fica(g.desligar), apagar: fica(g.apagar) })); db.prepare('UPDATE celulares SET regras = ? WHERE id = ?').run(regras, r.id); gravarCfg(`mostrar:${p.id}`, n.join(' '));
+    }
+    return regras;
+  }
 
   // ---------- painel ----------
   function listar() {
@@ -161,7 +173,7 @@ function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br',
     db.prepare('UPDATE celulares SET estado = ?, visto = ? WHERE id = ?').run(JSON.stringify(estado), new Date(agora()).toISOString(), r.id);
     if (/^\d{8}$/.test(String(b.mcu || ''))) gravarCfg('mcu', b.mcu); // código da agência nos Correios: um aprende, todos usam
     const o = ler(r.ordem, null); if (o && o.id === estado.feito) { db.prepare('UPDATE celulares SET ordem = NULL WHERE id = ?').run(r.id); }
-    const g = comGoogle(ler(r.regras, padrao())); const nomes = new Map(estado.instalados.map((x) => [x.pacote, x.nome]));
+    const g = comGoogle(ler(mostrarPeloNome(r, estado.instalados), padrao())); const nomes = new Map(estado.instalados.map((x) => [x.pacote, x.nome]));
     const instalar = []; const pub = apk();
     // O app só tenta cada versão uma vez por hora. Enquanto estiver atrasado, o número muda a cada 10 min e ele tenta de novo.
     const vez = pub && estado.app && estado.app !== pub.versao ? `${pub.versao}+${Math.floor(agora() / 600_000)}` : pub && pub.versao;
@@ -177,6 +189,6 @@ function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br',
     };
   }
   const guardarMcu = (v) => { if (/^\d{8}$/.test(String(v || ''))) gravarCfg('mcu', v); }; const temMcu = () => Boolean(cfg('mcu'));
-  return { guardarMcu, temMcu, atender, apagarSobras, listar, adicionar, salvar, senha, ordenar, codigo, excluir, parear, sinal };
+  return { guardarMcu, temMcu, atender, mostrarPeloNome, apagarSobras, listar, adicionar, salvar, senha, ordenar, codigo, excluir, parear, sinal };
 }
 module.exports = { criar, SITES };

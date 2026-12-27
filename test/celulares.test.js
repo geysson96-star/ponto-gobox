@@ -7,7 +7,9 @@ test('pedido por mensagem: instala só no celular certo, uma vez só, e tirar vi
   assert.ok(de('Azul').apps.includes('com.whatsapp') && !de('Azul').desligar.includes('com.whatsapp') && de('Azul').apagar.includes('com.android.camera')); assert.ok(!de('Verde').apps.includes('com.whatsapp'));
   const id = c.listar().celulares.find((x) => x.nome === 'Azul').id; c.salvar(id, { regras: { apps: ['com.android.camera'], apagar: [] } }); c.atender(p); assert.deepEqual(de('Azul').apps, ['com.android.camera']);
   const w = (id) => [{ id, celular: ['azul claro', 'azul'], instalar: [{ pacote: 'com.whatsapp' }] }]; c.atender(w('2')); assert.ok(de('Azul').apps.includes('com.whatsapp') && !de('Verde').apps.includes('com.whatsapp'));
-  c.adicionar({ nome: 'Azul Claro' }); c.salvar(id, { regras: { apps: [] } }); c.atender(w('3')); assert.ok(de('Azul Claro').apps.includes('com.whatsapp') && !de('Azul').apps.includes('com.whatsapp')); db.close();
+  c.adicionar({ nome: 'Azul Claro' }); c.salvar(id, { regras: { apps: [] } }); c.atender(w('3')); assert.ok(de('Azul Claro').apps.includes('com.whatsapp') && !de('Azul').apps.includes('com.whatsapp'));
+  const l = [{ id: 'e', celular: ['azul claro', 'azul'], mostrar: 'envo[yi]' }]; const linha = (n) => db.prepare('SELECT * FROM celulares WHERE nome = ?').get(n); const tem = [{ pacote: 'com.x.driver', nome: 'Envoy Entregas' }, { pacote: 'com.mercadoenvios.logistics', nome: 'Envios Logistics' }];
+  c.mostrarPeloNome(linha('Verde'), tem, l); c.mostrarPeloNome(linha('Azul Claro'), [], l); assert.ok(!de('Verde').apps.includes('com.x.driver')); c.mostrarPeloNome(linha('Azul Claro'), tem, l); assert.ok(de('Azul Claro').apps.includes('com.x.driver')); db.close();
 });
 test('celulares: parear, regras, trava só com senha, ordem uma vez só, e nada sem login', async () => {
   const db = openDb(':memory:'); const config = { ROOT: path.resolve(__dirname, '..'), ADMIN_USER: 'adm', ADMIN_PASSWORD_HASH: bcrypt.hashSync('senha-teste-123', 4), SESSION_HOURS: 1, COOKIE_SECURE: false, TRUST_PROXY: false, PUBLIC_RATE_PER_MINUTE: 1000, MAX_UPLOAD_MB: 5 };

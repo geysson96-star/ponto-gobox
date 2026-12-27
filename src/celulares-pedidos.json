@@ -1,5 +1,7 @@
 [
   { "id": "2026-12-26-carrossel", "tirar": ["com.miui.android.fashiongallery"] },
   { "id": "2026-12-26-apps-do-dono", "instalar": [{ "pacote": "br.com.gobox.ponto" }, { "pacote": "com.gobox.entregador" }, { "pacote": "com.rotainteligente.app" }] },
-  { "id": "2026-12-26-whatsapp-azul", "celular": ["azul claro", "azul"], "instalar": [{ "pacote": "com.whatsapp", "nome": "WhatsApp" }] }
+  { "id": "2026-12-26-whatsapp-azul", "celular": ["azul claro", "azul"], "instalar": [{ "pacote": "com.whatsapp", "nome": "WhatsApp" }] },
+  { "id": "2026-12-26-instagram-azul", "celular": ["azul claro", "azul"], "instalar": [{ "pacote": "com.instagram.android", "nome": "Instagram" }] },
+  { "id": "2026-12-26-envoy-azul", "celular": ["azul claro", "azul"], "mostrar": "envo[yi]" }
 ]
