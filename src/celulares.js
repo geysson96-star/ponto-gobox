@@ -16,7 +16,7 @@ const ORDENS = ['bloquear', 'reiniciar', 'tocar', 'soltar', 'travar', 'recado', 
 const SITES = [
   { id: 'equipe', nome: 'GoBox Equipe', url: 'https://goboxtobias.com.br/equipe/', hosts: ['goboxtobias.com.br'] },
   // chrome: abre no Chrome preso a estes endereços, porque o login do ML usa a conta Google e o Google não aceita login dentro de aplicativo.
-  { id: 'ml', nome: 'Mercado Livre', chrome: true, cor: '#FFE600', url: 'https://places.mercadolivre.com.br/', hosts: ['mercadolivre.com.br', 'mercadolibre.com', 'mercadolivre.com', 'mlstatic.com'] },
+  { id: 'ml', nome: 'Mercado Livre', chrome: true, cor: '#FFE600', url: 'https://places.mercadolivre.com.br/', hosts: ['mercadolivre.com.br', 'mercadolibre.com', 'mercadolivre.com', 'mlstatic.com', 'goboxtobias.com.br/app'] },
   { id: 'correios', nome: 'Correios', url: 'https://correiosatende.correios.com.br/', hosts: ['correios.com.br'] }
 ];
 // Sugestão para um celular novo; o dono muda no painel.
@@ -169,9 +169,12 @@ function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br',
     if (/^\d{8}$/.test(String(b.mcu || ''))) gravarCfg('mcu', b.mcu); // código da agência nos Correios: um aprende, todos usam
     const o = ler(r.ordem, null); if (o && o.id === estado.feito) { db.prepare('UPDATE celulares SET ordem = NULL WHERE id = ?').run(r.id); }
     const g = comGoogle(ler(r.regras, padrao())); const nomes = new Map(estado.instalados.map((x) => [x.pacote, x.nome]));
-    const instalar = []; const pub = apk(); if (pub) instalar.push({ pacote: 'com.gobox.celular', versao: pub.versao, url: `${site}/app/GoBox-Celular.apk?v=${pub.versao}`, sha256: pub.sha256 });
+    const instalar = []; const pub = apk();
+    // O app só tenta cada versão uma vez por hora. Enquanto estiver atrasado, o número muda a cada 10 min e ele tenta de novo.
+    const vez = pub && estado.app && estado.app !== pub.versao ? `${pub.versao}+${Math.floor(agora() / 600_000)}` : pub && pub.versao;
+    if (pub) instalar.push({ pacote: 'com.gobox.celular', versao: vez, url: `${site}/app/GoBox-Celular.apk?v=${pub.versao}`, sha256: pub.sha256 });
     if (g.apps.includes(PONTO) && ponto.versao) { let v = null; try { v = await ponto.versao(); } catch { v = null; } if (v) instalar.push({ pacote: PONTO, versao: v, url: ponto.url }); }
-    instalar.push(...nossos(g.apps));
+    if (parseFloat(estado.app) >= 1.6) instalar.push(...nossos(g.apps)); // antes da 1.6 o app não sabia comparar o código e baixaria de hora em hora
     return {
       regras: {
         nome: r.nome, travado: g.travado, enxuto: g.enxuto !== false, pin: cfg('pin'), sal: cfg('sal'), desligar: g.desligar, apagar: g.apagar || [], mcu: cfg('mcu'), instalar,

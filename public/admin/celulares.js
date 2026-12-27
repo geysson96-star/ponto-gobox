@@ -27,9 +27,14 @@
     const todos = [...inst.values()].filter((x) => !(x.falta && r.desligar.includes(x.pacote))).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')); const por = (g) => todos.filter((x) => grupo(x.pacote) === g);
     const bloco = (id, nome, l) => { const d = el('details', { open: abertos.has(c.id + id) || (id === 'm') }, el('summary', {}, `${nome} (${l.length})`), el('ul', { class: 'apps' }, l.map(linha))); d.addEventListener('toggle', () => { if (d.open) abertos.add(c.id + id); else abertos.delete(c.id + id); }); return d; };
     const sel = !c.ligado ? ['Falta ligar', 'alerta'] : !c.emDia ? [`Sem sinal ${ha(c.visto)}`, 'alerta'] : e.travado ? ['Travado', 'ok'] : e.dono ? ['Ligado, sem trava', ''] : ['Modo teste', 'alerta'];
+    const atraso = c.ligado && e.app && dados.versaoApp && e.app !== dados.versaoApp;
+    const versao = !c.ligado || !e.app ? null : !atraso ? el('p', { class: 'versao ok' }, `Atualizado: versão ${e.app}.`)
+      : el('div', { class: 'versao atrasada' }, el('strong', {}, `Falta atualizar: está na ${e.app} e a nova é a ${dados.versaoApp}`), el('p', {}, 'Ele tenta sozinho a cada 10 minutos. Se for Xiaomi, Redmi ou POCO, faça isto uma vez no celular:'),
+        el('ol', {}, ['Toque 5 vezes na logo da GoBox, digite a sua senha e abra Configurações do celular.', 'Em Sobre o telefone, toque 7 vezes em Versão da MIUI.', 'Volte e abra Configurações adicionais > Opções do desenvolvedor.', 'Vá até o fim. Se “Ativar otimização da MIUI” não aparecer, toque algumas vezes em “Redefinir para valores padrão”.', 'Desligue “Ativar otimização da MIUI”, confirme e reinicie o celular.'].map((x) => el('li', {}, x))));
     const rec = el('input', { maxlength: '200', placeholder: 'Recado para aparecer na tela', 'aria-label': 'Recado' });
     return el('section', { class: 'bloco' },
       el('div', { class: 'cab' }, el('div', {}, el('h2', {}, c.nome), el('p', {}, c.ligado ? [e.modelo, e.android ? `Android ${e.android}` : null, e.bateria != null ? `bateria ${e.bateria}%${e.carregando ? ' carregando' : ''}` : null, e.livreMb != null ? `${Math.round(e.livreMb / 102.4) / 10} GB livres` : null, e.app ? `app ${e.app}` : null, `visto ${ha(c.visto)}`].filter(Boolean).join(' · ') : 'Instale o GoBox Celular e digite o código.')), el('span', { class: `selo ${sel[1]}` }, sel[0])),
+      versao,
       codigos[c.id] ? el('div', { class: 'codigo' }, el('b', {}, codigos[c.id]), el('span', {}, 'Digite no app GoBox Celular. Vale por 30 minutos.')) : null,
       c.ligado && !e.dono ? el('p', {}, 'Em modo teste ele só mostra a tela inicial. A trava, a limpeza de aplicativos e as atualizações sozinhas começam depois da ativação pelo QR Code.') : null,
       !e.dono ? (qrs[c.id] ? qrs[c.id] : el('div', { class: 'linha' }, el('button', { type: 'button', class: 'b forte', onclick: tentar(async () => { const d = await api(`/${c.id}/qr`, 'POST'); qrs[c.id] = passos(d.svg); }) }, 'Ativar com QR Code'))) : null,
