@@ -108,3 +108,5 @@ body:has(.deck) { padding: 10px 10px 12px; }
 .pedir-texto { margin: 4px 0 0; font-size: 14px; }
 .pedir-resposta { margin: 6px 0 0; padding: 8px 10px; border-radius: 10px; background: #EEF1FA; color: var(--azul); font-size: 13px; }
 .pedir-vazio { font-size: 13px; color: var(--suave); }
+
+.deck-voltar { display: inline-grid; place-items: center; width: 40px; height: 40px; margin: -6px 4px -6px -8px; border-radius: 12px; color: #001866; } .deck-voltar + .deck-marca { margin-right: auto; } html.no-app .deck-voltar { display: none; }

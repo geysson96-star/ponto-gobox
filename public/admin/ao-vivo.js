@@ -12,7 +12,7 @@
   };
 
   async function abrir(lugar) {
-    pedido = lugar || pedido; vivo.hidden = false; document.body.classList.add('com-vivo'); fechando = false; msg('Abrindo…');
+    pedido = lugar || pedido; vivo.hidden = false; document.body.classList.add('com-vivo'); if (window.goboxCheio) window.goboxCheio(true); fechando = false; msg('Abrindo…');
     let d; try { d = await api('/admin/api/navegador'); } catch (e) { msg(e.message); return; }
     if (!d.liberado) { $('#vivo-senha').hidden = false; area.hidden = true; $('#vivo-base').hidden = true; msg(''); $('#vivo-pw').focus(); return; }
     $('#vivo-senha').hidden = true;
@@ -52,7 +52,7 @@
       if (d.t === 'dialogo') { $('#vivo-dialogo p').textContent = d.msg; $('#vivo-dialogo').hidden = false; }
     };
   }
-  function fechar() { fechando = true; depois = null; $('#vivo-senha').hidden = true; if (ws) ws.close(); ws = null; vivo.hidden = true; document.body.classList.remove('com-vivo'); pedido = null; $('#vivo-texto').value = ''; if (location.hash.startsWith('#ver=')) history.replaceState(null, '', location.pathname); document.dispatchEvent(new Event('gobox-atualizar')); }
+  function fechar() { fechando = true; depois = null; $('#vivo-senha').hidden = true; if (ws) ws.close(); ws = null; vivo.hidden = true; document.body.classList.remove('com-vivo'); if (window.goboxCheio) window.goboxCheio(false); pedido = null; $('#vivo-texto').value = ''; if (location.hash.startsWith('#ver=')) history.replaceState(null, '', location.pathname); document.dispatchEvent(new Event('gobox-atualizar')); }
 
   const aplicarZoom = () => { tela.style.width = `${zoom * 100}%`; };
   tela.addEventListener('click', (e) => {
@@ -84,5 +84,5 @@
   $('#abrir-navegador').addEventListener('click', () => abrir(null));
   window.goboxVer = abrir;
   // Outras partes da central que também pedem a senha (baixar cópia).
-  window.goboxConfirmarSenha = (f) => { depois = f; vivo.hidden = false; document.body.classList.add('com-vivo'); area.hidden = true; $('#vivo-base').hidden = true; $('#vivo-senha').hidden = false; msg(''); $('#vivo-pw').focus(); };
+  window.goboxConfirmarSenha = (f) => { depois = f; vivo.hidden = false; document.body.classList.add('com-vivo'); if (window.goboxCheio) window.goboxCheio(true); area.hidden = true; $('#vivo-base').hidden = true; $('#vivo-senha').hidden = false; msg(''); $('#vivo-pw').focus(); };
 }());

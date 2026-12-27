@@ -3,6 +3,7 @@
 // e a barra de luz embaixo, que vira espectro de áudio quando o GoBox fala.
 // Usado em /admin/assistente.html. Para uma função nova virar tecla: entra em TECLAS.
 (function () {
+  if (/GoBoxApp/.test(navigator.userAgent)) document.documentElement.classList.add('no-app'); // no S23 o Deck já é a tela inicial
   const $ = (s) => document.querySelector(s);
   const grade = $('#deck-teclas');
   if (!grade) return;
@@ -67,7 +68,7 @@
     { id: 'sacas', nome: 'Sacas', icone: 'sacola', cor: 'magenta', link: '/admin/#sacas', estado: (d) => (d.sacas ? (d.sacas.falhas ? ['erro', `${d.sacas.falhas} falha(s)`] : ['ok', `${d.sacas.envios} hoje`]) : ['alerta', 'sem dados']) },
     { id: 'ponto', nome: 'Ponto', icone: 'relogio', cor: 'ciano', link: '/admin/#ponto' },
     { id: 'notas', nome: 'Notas', icone: 'nota', cor: 'rosa', link: '/admin/#notas' },
-    { id: 'hoje', nome: 'Hoje', icone: 'sol', cor: 'ambar', link: '/admin/servidor.html' },
+    { id: 'hoje', nome: 'Servidor', icone: 'antena', cor: 'ambar', link: '/admin/servidor.html' },
     { id: 'consulta', nome: 'Consulta', icone: 'lupa', cor: 'teal', link: '/' },
     { id: 'painel', nome: 'Painel', icone: 'painel', cor: 'marinho', link: '/admin/' },
     { id: 'site', nome: 'Site', icone: 'globo', cor: 'marinho', link: '/', estado: (d) => deServico(d, 'gobox-site') },

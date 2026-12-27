@@ -1,5 +1,8 @@
 'use strict';
+// Aberto por engano dentro de um quadro (ex.: a sessão venceu numa tela embutida): volta para a janela inteira.
+if (window.top !== window.self) window.top.location.replace(location.pathname + location.hash);
 (function () {
+  if (window.top !== window.self) return;
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
@@ -75,8 +78,7 @@
     $('#tela-login').hidden = true;
     $('#tela-painel').hidden = false;
     // Volta para a aba que estava aberta (o endereço guarda a aba, ex.: /admin/#fretes).
-    const salva = location.hash.slice(1);
-    trocarAba(salva && ($(`#aba-${salva}`) || $(`button.item-menu[data-aba="${salva}"]`)) ? salva : 'inicio');
+    abaAtual = ''; trocarAba(location.hash.slice(1) || 'inicio', { voltando: true });
     window.dispatchEvent(new Event('gobox:painel'));
   }
 
@@ -102,34 +104,59 @@
   });
 
   // ---------- Abas ----------
-  // Abas que aparecem destacadas no menu como outra (Integrações reúne três telas).
-  const MENU_DE = { site: 'configuracoes', importacoes: 'configuracoes' };
+  // Abas que não estão no menu: aparecem destacadas em Configurações.
+  const MENU_DE = { site: 'ajustes', importacoes: 'ajustes', configuracoes: 'ajustes', acessos: 'ajustes', avisos: 'ajustes', manual: 'ajustes' };
   // Folha de pagamento e Notas fiscais são a mesma tela (contabilidade), abertas na parte certa.
   const PARTE_DE = { folha: 'cc', notas: 'nf' };
-  // Link para outra aba com o painel já aberto (ex.: /admin/#entregas).
-  window.addEventListener('hashchange', () => { const a = location.hash.slice(1); if (a && !$('#tela-painel').hidden) trocarAba(a); });
-  function trocarAba(aba) {
+  // Páginas próprias que abrem dentro do painel, com o menu à vista (public/admin/topo.js cuida do outro lado).
+  const QUADROS = { servidor: ['/admin/servidor.html', 'Servidor'], whatsapp: ['/admin/whatsapp.html', 'WhatsApp do robô'], achadinhos: ['/admin/achadinhos.html', 'Achadinhos'],
+    lojas: ['/admin/lojas.html', 'Lojas Shopee'], celulares: ['/admin/celulares.html', 'Celulares da agência'], avisos: ['/admin/avisos.html', 'Avisos no celular'], manual: ['/admin/manual', 'Manual do dono'] };
+  function abrirQuadro(aba, ancora) {
+    const caixa = $('#aba-quadro'); const f = caixa.querySelector('iframe');
+    if (f && f.dataset.aba === aba && !ancora) return;
+    // Quadro novo a cada troca: não cria passos no botão voltar do celular e para o que rodava no anterior.
+    caixa.replaceChildren(el('iframe', { class: 'ponto-frame', title: QUADROS[aba][1], 'data-aba': aba, src: QUADROS[aba][0] + (ancora ? `#${ancora}` : '') }));
+  }
+  // Uma parte da tela (ex.: #acesso-equipe/ms-form): rola até ela e destaca por um instante.
+  function irPara(id) {
+    let n = 0; const tentar = () => { const x = document.getElementById(id); if (!x || x.offsetParent === null) { if ((n += 1) < 10) setTimeout(tentar, 200); return; } if (x.tagName === 'DETAILS') x.open = true; x.scrollIntoView({ block: 'start' }); x.classList.add('achado'); setTimeout(() => x.classList.remove('achado'), 2200); };
+    setTimeout(tentar, 150);
+  }
+  // O voltar do celular, o do navegador e o do painel andam pelas abas abertas.
+  let abaAtual = ''; let passo = 0;
+  const aoAndar = () => {
+    if ($('#tela-painel').hidden) return; const alvo = location.hash.slice(1) || 'inicio'; const st = history.state;
+    if (st && Number.isInteger(st.gb)) passo = st.gb; else if (alvo !== abaAtual) { passo += 1; history.replaceState({ gb: passo }, ''); }
+    if (alvo !== abaAtual) trocarAba(alvo, { voltando: true });
+  };
+  window.addEventListener('popstate', aoAndar); window.addEventListener('hashchange', aoAndar);
+  $('#voltar-painel').addEventListener('click', () => { if (passo > 0) history.back(); else trocarAba('inicio', { voltando: true }); });
+  function trocarAba(alvo, { voltando = false } = {}) {
+    let [aba, ...resto] = String(alvo || '').split('/'); let ancora = resto.join('/').replace(/[^\w=.-]/g, '');
     if (aba === 'contabilidade') aba = 'folha';
-    const parte = PARTE_DE[aba];
-    const secao = parte ? 'contabilidade' : aba;
-    if (!$(`#aba-${secao}`)) { aba = 'inicio'; }
+    if (!Object.hasOwn(QUADROS, aba) && !Object.hasOwn(PARTE_DE, aba) && (aba === 'quadro' || !document.getElementById(`aba-${aba}`))) { aba = 'inicio'; ancora = ''; }
+    const quadro = Object.hasOwn(QUADROS, aba); const parte = PARTE_DE[aba]; const secao = quadro ? 'quadro' : parte ? 'contabilidade' : aba;
+    const inteiro = aba + (ancora ? `/${ancora}` : ''); const mudou = inteiro !== abaAtual; abaAtual = inteiro;
     const noMenu = MENU_DE[aba] || aba;
     for (const b of $$('.item-menu')) {
       if (b.dataset.aba === noMenu) b.setAttribute('aria-current', 'page');
       else b.removeAttribute('aria-current');
     }
+    for (const g of $$('.grupo-menu')) g.open = Boolean(g.querySelector('[aria-current]'));
     for (const b of $$('[data-ir]')) {
       if (b.dataset.ir === aba) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     }
-    for (const s of $$('.aba')) s.hidden = s.id !== `aba-${parte ? 'contabilidade' : aba}`;
-    if (location.hash.slice(1) !== aba) history.replaceState(null, '', `#${aba}`);
+    for (const s of $$('.aba')) s.hidden = s.id !== `aba-${secao}`;
+    if (voltando) { if (location.hash !== `#${inteiro}` || !history.state) history.replaceState({ gb: passo }, '', `#${inteiro}`); } else if (mudou) { passo += 1; history.pushState({ gb: passo }, '', `#${inteiro}`); }
+    $('#voltar-painel').hidden = aba === 'inicio'; document.body.classList.toggle('no-inicio', aba === 'inicio');
+    if (quadro) abrirQuadro(aba, ancora); else { $('#aba-quadro').replaceChildren(); if (ancora) irPara(ancora); }
     window.scrollTo(0, 0);
     if (aba === 'inicio') carregarFontes();
     if (aba === 'pacotes') { carregarPacotes(); if (window.goboxRelatorioPacotes) window.goboxRelatorioPacotes.abrir(); }
     if (aba === 'importacoes') carregarImportacoes();
     if (aba === 'configuracoes') carregarConfiguracoes();
     for (const [nome, mod] of [['financeiro', 'goboxFinanceiro'], ['sacas', 'goboxSacas'], ['atencao', 'goboxAtencao'], ['acessos', 'goboxAcessos'], ['fretes', 'goboxFretes'],
-      ['inicio', 'goboxInicio'], ['motoboys', 'goboxEntregadores'], ['entregas', 'goboxEntregas'], ['site', 'goboxSite'], ['acesso-equipe', 'goboxAcessoEquipe'], ['aplicativos', 'goboxAplicativos']]) {
+      ['inicio', 'goboxInicio'], ['motoboys', 'goboxEntregadores'], ['entregas', 'goboxEntregas'], ['site', 'goboxSite'], ['acesso-equipe', 'goboxAcessoEquipe'], ['aplicativos', 'goboxAplicativos'], ['ajustes', 'goboxAjustes'], ['senhas', 'goboxSenhas']]) {
       if (window[mod]) window[mod][aba === nome ? 'abrir' : 'fechar']();
     }
     // Ponto e Folha: carregam só quando abertas pela primeira vez (entram sozinhas, sem login).
@@ -145,14 +172,21 @@
   }
   window.goboxTrocarAba = trocarAba;
   for (const b of $$('[data-ir]')) b.addEventListener('click', () => trocarAba(b.dataset.ir));
-  for (const b of $$('button.item-menu')) b.addEventListener('click', () => { trocarAba(b.dataset.aba); fecharMenu(); });
+  for (const b of $$('button.item-menu[data-aba]')) b.addEventListener('click', () => { trocarAba(b.dataset.aba); fecharMenu(); });
+  // Um grupo aberto por vez. A bolinha mostra que há aviso dentro de um grupo fechado.
+  for (const g of $$('.grupo-menu')) {
+    g.querySelector('summary').addEventListener('click', () => { if (!g.open) for (const o of $$('.grupo-menu')) if (o !== g) o.open = false; });
+    const bolinha = g.querySelector('.ponto-grupo'); const ver = () => { bolinha.hidden = !g.querySelector('.contador:not([hidden])'); }; ver();
+    for (const c of g.querySelectorAll('.contador')) new MutationObserver(ver).observe(c, { attributes: true, attributeFilter: ['hidden'] });
+  }
   // Celular: o menu abre e fecha pelo botão ☰; a barra de baixo tem os atalhos mais usados.
-  function fecharMenu() { const l = $('.lateral'); if (l) { l.classList.remove('aberto'); const b = $('#abrir-menu'); if (b) b.setAttribute('aria-expanded', 'false'); } }
+  function fecharMenu() { const l = $('.lateral'); if (l) { l.classList.remove('aberto'); document.body.classList.remove('menu-aberto'); const b = $('#abrir-menu'); if (b) b.setAttribute('aria-expanded', 'false'); } }
   for (const b of $$('#abrir-menu, #barra-menu')) b.addEventListener('click', () => {
     const l = $('.lateral'); const aberto = l.classList.toggle('aberto');
     $('#abrir-menu').setAttribute('aria-expanded', String(aberto));
-    if (aberto) window.scrollTo(0, 0);
+    document.body.classList.toggle('menu-aberto', aberto);
   });
+  window.goboxFecharMenu = fecharMenu;
 
   // ---------- Fontes ----------
   async function carregarFontes() {

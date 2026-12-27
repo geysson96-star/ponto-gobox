@@ -7,8 +7,8 @@ test('lê a versão de dentro do APK e aguenta arquivo quebrado', () => {
 });
 test('lista os apps com link público e QR, mesmo sem internet para ver a versão do Ponto', async () => {
   const l = await ap.lista({ base: 'https://exemplo.com.br', publicDir, casa: '/nao-existe', buscar: async () => { throw new Error('sem rede'); } });
-  assert.deepEqual(l.map((a) => a.id), ['ponto', 'entregador', 'celular', 'deck']);
+  assert.deepEqual(l.map((a) => a.id), ['ponto', 'entregador', 'rota', 'celular', 'deck']);
   assert.equal(l[0].versao, null); assert.match(l[0].qr, /<svg/); assert.equal(l[1].link, 'https://exemplo.com.br/app'); assert.ok(l[1].versao);
-  assert.equal(l[3].versao, null); assert.equal(l[3].baixar, undefined, 'o Deck só funciona no S23');
+  assert.match(l[2].baixar, /^https:.*\.apk$/); assert.equal(l[4].versao, null); assert.equal(l[4].baixar, undefined, 'o Deck só funciona no S23');
   for (const a of l) assert.ok(fs.existsSync(path.join(publicDir, a.icone)), a.icone);
 });

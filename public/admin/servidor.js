@@ -2,9 +2,8 @@
 // Painel do celular-servidor: portais, serviços, bateria e endereço público.
 (function () {
   const $ = (s) => document.querySelector(s);
-  const NOMES = { 'gobox-site': 'Site', ngrok: 'Link da internet', dominio: 'Domínio próprio', tunel: 'Túnel antigo', navegador: 'Navegador dos portais', tela: 'Tela do navegador', monitor: 'Avisos', robo: 'Robô do WhatsApp', controle: 'Canal de manutenção', jellyfin: 'Filmes e músicas' };
+  const { NOMES, SIT, MOT } = window.goboxServidor;
   const CODIGOS = [['Ligar tudo depois de reiniciar o celular', 'termux-wake-lock; pm2 resurrect'], ['Religar tudo', 'pm2 restart all'], ['Ver o que está no ar', 'pm2 ls'], ['Religar só o link da internet', 'pm2 restart ngrok'], ['Religar o robô do WhatsApp', 'pm2 restart robo'], ['Ver o QR do WhatsApp', 'pm2 logs robo'], ['Buscar atualização', 'bash ~/atualizar.sh'], ['Trocar a senha do painel', 'cd ~/gobox-consulta && bash scripts/trocar-senha-painel.sh']];
-  const SIT = { atualizado: ['ok', 'Em dia'], desatualizado: ['alerta', 'Atrasado'], falhou: ['erro', 'Falhou'], sem_dados: ['alerta', 'Sem dados'] };
 
   function ha(iso) {
     if (!iso) return 'nunca';
@@ -26,30 +25,16 @@
     primeira = false;
   }
 
+  const abrirLink = (l) => { const a = document.createElement('a'); a.href = l; document.body.append(a); a.click(); a.remove(); }; // passa pelo painel quando está dentro dele
   function desenhar(d) {
     $('#login').hidden = true; $('#painel').hidden = false;
-    const problemas = [];
-
-    // Números do dia (toque num valor em reais para esconder/mostrar).
-    const n = d.negocio || {};
-    const brl = (v) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-    const hoje = $('#hoje'); hoje.innerHTML = '';
-    const caixa = (t, v, det, cls = '', link) => { const c = el(link ? 'a' : 'div', 'cartao ' + cls); if (link) { c.href = link; c.style.textDecoration = 'none'; c.style.color = 'inherit'; } c.append(el('div', 'titulo', esc(t)), el('div', 'valor', v), el('div', 'detalhe', det || '')); hoje.append(c); return c; };
-    caixa('Ganho hoje', brl(n.ganhoHoje), `${n.entraramHoje ?? 0} pacotes entraram · média ${brl(n.mediaDia)}/dia`, 'destaque dinheiro', '/admin/#financeiro');
-    caixa('No mês', brl(n.totalMes), n.liquidoMes != null && n.liquidoMes !== n.totalMes ? `Fica para a GoBox: ${brl(n.liquidoMes)}` : `${n.pacotesMes ?? 0} pacotes`, 'dinheiro', '/admin/#financeiro');
-    caixa('Na agência', String(n.naAgencia ?? '—'), 'pacotes agora', '', '/admin/#pacotes');
-    const r0 = n.rota || {};
-    caixa('Rota de hoje', r0.rotas ? `${r0.entregues}/${r0.entregues + r0.falhas + r0.pendentes}` : 'Sem rota', r0.rotas ? `entregues · ${r0.falhas} insucesso(s) · ${r0.pendentes} na rua` : 'nenhuma no Mercado Livre até agora', '', '/admin/#entregas');
-    if (localStorage.getItem('gobox-oculto') === '1') hoje.classList.add('oculto');
-    for (const c of hoje.querySelectorAll('.dinheiro .valor')) c.addEventListener('click', (ev) => { ev.preventDefault(); hoje.classList.toggle('oculto'); localStorage.setItem('gobox-oculto', hoje.classList.contains('oculto') ? '1' : '0'); });
+    const problemas = window.goboxServidor.problemas(d);
 
     const fontes = $('#fontes'); fontes.innerHTML = '';
-    const MOT = { login: 'Pede login', sem_internet: 'Sem internet no S23', sem_resposta: 'A aba travou', fechada: 'A aba fechou' };
     for (const f of d.fontes) {
       const motivo = (d.motivos || {})[f.id];
       let [cls, txt] = SIT[f.situacao] || ['alerta', f.situacao];
       if (motivo === 'login') { cls = 'erro'; txt = 'Pede login'; }
-      if (cls !== 'ok') problemas.push({ nome: `${f.nome}: ${motivo && MOT[motivo] ? MOT[motivo].toLowerCase() : txt.toLowerCase()}`, ver: f.id, botao: motivo === 'login' ? 'Fazer login' : 'Ver a aba' });
       const c = el('button', 'cartao ' + cls); c.type = 'button';
       c.append(el('span', 'titulo', esc(f.nome)), el('span', 'valor', `<span class="ponto"></span>${esc(txt)}`), el('span', 'detalhe', `Última leitura ${ha(f.ultima)}`));
       // Conferência: o que o portal tem na agência × o que o site mostra.
@@ -71,10 +56,9 @@
     const card = (t, v, det, cls = '') => { const c = el('div', 'cartao ' + cls); c.append(el('div', 'titulo', t), el('div', 'valor', v), el('div', 'detalhe', det || '')); cel.append(c); };
     if (d.bateria) {
       const b = d.bateria; const ruim = b.nivel < 25 && !b.carregando;
-      if (ruim) problemas.push({ nome: `Bateria em ${b.nivel}%: ligue o carregador` });
       card('Bateria', `${b.nivel}%`, `${b.carregando ? 'Na tomada' : 'Fora da tomada'}${b.temperatura != null ? ` · ${Math.round(b.temperatura)} °C` : ''}`, ruim ? 'erro' : '');
     } else card('Bateria', '—', 'Sem leitura agora');
-    if (d.whatsapp) { if (!d.whatsapp.conectado) problemas.push(d.whatsapp.precisaQr ? { nome: (d.whatsapp.falta || []).includes('servidor') ? 'Falta ler o QR do número do servidor (WhatsApp)' : (d.whatsapp.falta || []).includes('empresa') ? 'Falta ler o QR do número da empresa (WhatsApp)' : 'WhatsApp desconectado: precisa ler o QR', link: '/admin/whatsapp.html', botao: 'Conectar' } : { nome: 'WhatsApp desconectado', acao: 'religar-robo', botao: 'Religar o robô' }); card('WhatsApp', d.whatsapp.conectado ? 'Conectado' : 'Desligado', 'Robô e Achadinhos', d.whatsapp.conectado ? '' : 'erro'); }
+    if (d.whatsapp) { card('WhatsApp', d.whatsapp.conectado ? 'Conectado' : 'Desligado', 'Robô e Achadinhos', d.whatsapp.conectado ? '' : 'erro'); }
     if (d.achadinhos) card('Achadinhos', d.achadinhos.ativo ? `${d.achadinhos.hoje} hoje` : 'Pausado', `${d.achadinhos.fila} ofertas na fila`, d.achadinhos.falhou ? 'alerta' : '');
     if (d.midia) {
       const m = d.midia; const c = el(m.online && m.endereco ? 'a' : 'div', 'cartao ' + (m.online ? '' : 'alerta')); if (m.endereco && m.online) { c.href = m.endereco; c.target = '_blank'; c.rel = 'noopener'; c.style.textDecoration = 'none'; c.style.color = 'inherit'; }
@@ -85,7 +69,6 @@
     const lista = $('#servicos'); lista.innerHTML = '';
     if (!d.servicos.length) lista.append(el('div', 'linha', '<span>Sem informação dos serviços agora</span>'));
     for (const s of d.servicos) {
-      if (!s.online) problemas.push({ nome: `Parado: ${NOMES[s.nome] || s.nome}`, acao: 'religar-tudo', botao: 'Religar tudo' });
       const l = el('div', 'linha ' + (s.online ? 'ok' : 'erro'));
       l.append(el('span', '', `<span class="ponto"></span>${esc(NOMES[s.nome] || s.nome)}`), el('span', 'info', s.online ? 'No ar' : 'Parado'));
       lista.append(l);
@@ -102,14 +85,12 @@
 
     // Domínio próprio: quando vence, aviso de renovação e volta ao endereço anterior.
     const dm = d.dominio || {}; const tem = Boolean(dm.dominio); $('#dom-titulo').textContent = tem ? 'Domínio próprio' : 'Usar um domínio próprio';
-    if (tem && dm.voltou) problemas.push({ nome: `${dm.dominio} ${dm.voltou === 'vencido' ? 'venceu' : 'parou de abrir'}: o site está no endereço anterior`, link: 'https://registro.br/painel/', botao: 'Abrir o Registro.br' });
-    else if (tem && dm.dias != null && dm.dias <= 30) problemas.push({ nome: dm.dias < 0 ? `Domínio vencido desde ${dm.vence}` : dm.dias === 0 ? 'O domínio vence hoje' : `O domínio vence em ${dm.dias} ${dm.dias === 1 ? 'dia' : 'dias'} (${dm.vence})`, link: 'https://registro.br/painel/', botao: 'Renovar' });
     const dv = $('#dom-validade'); dv.hidden = !(tem && dm.vence); dv.textContent = dm.vence ? `${dm.dominio} ${dm.dias < 0 ? 'venceu' : 'vence'} em ${dm.vence}.${dm.dias > 60 ? ' Você recebe avisos a partir de 60 dias antes.' : ''}` : '';
 
     const pr = $('#problemas'); pr.innerHTML = ''; pr.hidden = !problemas.length;
     for (const x of problemas) {
       const l = el('div', 'problema', `<span>${esc(x.nome)}</span>`);
-      if (x.botao) { const b = el('button', 'botao pequeno', esc(x.botao)); b.type = 'button'; b.addEventListener('click', () => (x.link ? (location.href = x.link) : x.ver ? window.goboxVer(x.ver) : executar(x.acao, x.botao, b))); l.append(b); }
+      if (x.botao) { const b = el('button', 'botao pequeno', esc(x.botao)); b.type = 'button'; b.addEventListener('click', () => (x.link ? abrirLink(x.link) : x.ver ? window.goboxVer(x.ver) : executar(x.acao, x.botao, b))); l.append(b); }
       pr.append(l);
     }
 

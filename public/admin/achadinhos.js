@@ -20,7 +20,7 @@
       headers: corpoTexto ? { 'Content-Type': 'text/plain' } : { 'Content-Type': 'application/json' },
       body: corpoTexto ? opcoes.texto : (opcoes.body ? JSON.stringify(opcoes.body) : undefined)
     });
-    if (r.status === 401) { location.href = '/admin/assistente.html'; throw new Error('login'); }
+    if (r.status === 401) { location.href = '/admin/'; throw new Error('login'); }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.erro || 'Não deu certo agora.');
     return j;

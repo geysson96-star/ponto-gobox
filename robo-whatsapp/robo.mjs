@@ -239,7 +239,7 @@ async function iniciar(n) {
     if (qr) {
       gravarStatus(n, { precisaQr: true }); gravarQr(n, qr);
       // O QR muda a cada poucos segundos: um aviso a cada 6 horas basta. O do servidor só é gerado com a tela aberta.
-      if (n.id === 'pessoal' && Date.now() - n.avisouQr > 6 * 3600_000) { n.avisouQr = Date.now(); log('Precisa do QR: painel > Servidor > Conectar o WhatsApp'); avisarCelular('Robô do WhatsApp', 'Precisa conectar de novo. Abra o painel › Servidor › Conectar o WhatsApp e leia o QR.'); }
+      if (n.id === 'pessoal' && Date.now() - n.avisouQr > 6 * 3600_000) { n.avisouQr = Date.now(); log('Precisa do QR: painel > Robos e vendas > WhatsApp'); avisarCelular('Robô do WhatsApp', 'Precisa conectar de novo. Abra o painel › Robôs e vendas › WhatsApp e leia o QR.'); }
     }
     if (connection === 'open') aoConectar(n).catch((e) => log(`[${nome(n)}]`, e.message));
     if (connection === 'close') {
@@ -248,10 +248,11 @@ async function iniciar(n) {
       if (n.recusado) { fs.rmSync(SESSAO, { recursive: true, force: true }); gravarQr(n, null); gravarStatus(n, { final: null, ...n.recusado }); n.recusado = null; n.rodando = false; return; }
       gravarStatus(n);
       if (n.id === 'pessoal' && !cfg().pessoalAtivo) { fs.rmSync(SESSAO, { recursive: true, force: true }); gravarQr(n, null); n.rodando = false; log('O número pessoal saiu do robô.'); return; }
+      if (n.saindo) return; // saiu pelo painel: só volta quando pedirem o QR
       if (cod === DisconnectReason.loggedOut) {
         log(`O WhatsApp desconectou o ${nome(n)}. Apagando a sessão; vai pedir QR de novo.`);
         fs.rmSync(SESSAO, { recursive: true, force: true });
-        avisarCelular('Robô do WhatsApp desconectado', `O ${nome(n)} foi desconectado. Abra o painel › Servidor › Conectar o WhatsApp e leia o QR.`);
+        avisarCelular('Robô do WhatsApp desconectado', `O ${nome(n)} foi desconectado. Abra o painel › Robôs e vendas › WhatsApp e leia o QR.`);
       } else log(`Conexão do ${nome(n)} caiu (código`, cod, '). Reconectando…');
       // Sem sessão, o servidor e a empresa só voltam a pedir o QR quando a tela for aberta de novo.
       if (n.id !== 'pessoal' && !temSessao(n) && !nums.qrPedido(config.DATA_DIR, Date.now(), n.id)) { gravarQr(n, null); n.rodando = false; return; }
@@ -414,6 +415,19 @@ async function tirarPessoal() {
   return { ok: true };
 }
 
+// Desconectar pelo painel: sai do WhatsApp do celular, apaga a sessão e espera um QR novo (do mesmo número ou de outro).
+async function sairDoNumero({ numero, trocar }) {
+  const n = numeros[numero]; if (!n || n.id === 'pessoal') throw new Error('Número desconhecido.');
+  n.saindo = Boolean(n.sock && n.rodando);
+  if (n.sock) { try { await n.sock.logout(); } catch { try { n.sock.end(new Error('saiu pelo painel')); } catch { /* já estava fora */ } } }
+  await espera(1500); n.saindo = false; n.rodando = false; // o WhatsApp ainda grava a sessão ao sair: só apaga depois
+  fs.rmSync(naPasta(n.arq.sessao), { recursive: true, force: true }); fs.rmSync(naPasta(n.arq.contatos), { force: true });
+  n.conectado = false; n.contatos.clear(); gravarQr(n, null); gravarStatus(n, { final: null });
+  nums.esquecer(config.DATA_DIR, n.id, Boolean(trocar));
+  log(`[${nome(n)}] desconectado pelo painel${trocar ? ' para trocar de número' : ''}.`);
+  return { ok: true };
+}
+
 // Teste de verdade: o número do servidor pergunta ao que atende os clientes e espera a resposta.
 let teste = null;
 async function testarAtendimento({ texto, audio }) { // audio: nome de um .ogg na pasta de dados
@@ -446,7 +460,8 @@ const ROTAS = {
   // Link de convite do grupo dos Achadinhos (só administrador consegue pegar).
   '/achadinhos/convite': async () => { const { n } = await paraGrupo('achadinhos', ACHADINHOS); return { link: `https://chat.whatsapp.com/${await n.sock.groupInviteCode(ACHADINHOS)}` }; },
   '/numeros/deixar-administrador': () => pessoalDeixaAdministrador(),
-  '/numeros/tirar-pessoal': () => tirarPessoal()
+  '/numeros/tirar-pessoal': () => tirarPessoal(),
+  '/numeros/sair': (c) => sairDoNumero(c)
 };
 http.createServer((req, res) => {
   const responder = (st, obj) => { res.writeHead(st, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
@@ -455,7 +470,7 @@ http.createServer((req, res) => {
   req.on('data', (c) => { b += c; if (b.length > 5000) req.destroy(); });
   req.on('end', async () => {
     try {
-      if (!algumConectado()) return responder(503, { erro: 'WhatsApp desconectado' });
+      if (!algumConectado() && req.url !== '/numeros/sair') return responder(503, { erro: 'WhatsApp desconectado' });
       responder(200, await ROTAS[req.url](JSON.parse(b || '{}')));
     } catch (e) { responder(500, { erro: e.message }); }
   });

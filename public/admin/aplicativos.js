@@ -1,15 +1,7 @@
 'use strict';
-// Aba Aplicativos: apps para instalar (com versão, link e QR) e as telas que abrem no navegador.
+// Aba Aplicativos: apps para instalar, com versão, link e QR.
 (function () {
   const $ = (s) => document.querySelector(s);
-  const TELAS = [
-    ['Celulares da agência', 'O que aparece em cada celular, travar e mandar recado', '/admin/celulares.html'],
-    ['Servidor', 'Bateria, avisos e botões para religar', '/admin/servidor.html'],
-    ['Assistente', 'Perguntas por voz sobre a GoBox', '/admin/assistente.html'], ['WhatsApp do robô', 'Números ligados e quem faz o quê', '/admin/whatsapp.html'],
-    ['Achadinhos', 'Ofertas do grupo e ritmo das postagens', '/admin/achadinhos.html'], ['Lojas Shopee', 'Vendas e anúncios das lojas', '/admin/lojas.html'],
-    ['Filmes e músicas', 'O que está guardado no servidor', '/admin/api/midia/ir'], ['Painel da equipe', 'Onde os funcionários entram', '/equipe/'],
-    ['Consulta de pacotes', 'O site que os clientes usam', '/'], ['Cotação de frete', 'O cliente calcula o envio', '/frete']
-  ];
   function el(tag, props, ...filhos) { const e = document.createElement(tag); for (const [k, v] of Object.entries(props || {})) { if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v != null) e.setAttribute(k, v); } e.append(...filhos.filter((f) => f != null)); return e; }
   const doSvg = (t) => document.importNode(new DOMParser().parseFromString(t, 'image/svg+xml').documentElement, true);
   async function copiar(b, texto) {
@@ -29,12 +21,7 @@
       el('div', { class: 'app-topo' }, el('img', { src: a.icone, alt: '', width: '56', height: '56' }), el('div', {}, el('h3', {}, a.nome), el('span', {}, a.versao ? `${a.onde} · versão ${a.versao}` : a.onde))),
       el('p', {}, a.texto), botoes, qr, el('p', { class: 'nota' }, a.nota));
   }
-  function telas() {
-    const seta = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>';
-    $('#app-telas').replaceChildren(...TELAS.map(([n, t, l]) => { const s = doSvg(seta); s.setAttribute('aria-hidden', 'true'); return el('li', {}, el('a', { href: l }, el('span', {}, el('b', {}, n), el('small', {}, t)), s)); }));
-  }
   async function abrir() {
-    if (!$('#app-telas').children.length) telas();
     const g = $('#app-instalar'); if (!g.children.length) $('#app-msg').textContent = 'Carregando…';
     try {
       const r = await fetch('/admin/api/aplicativos', { credentials: 'same-origin', cache: 'no-store' }); if (!r.ok) throw new Error();

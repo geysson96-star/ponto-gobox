@@ -105,8 +105,10 @@ function painel(dir, agora = Date.now()) {
     podeTirarPessoal: c.pessoalAtivo && Object.values(c.funcoes).every((n) => n !== 'pessoal' && (n === 'empresa' ? em : sv).conectado) && !aquecendo(c, agora)
   };
 }
+// Saiu pelo painel: com `trocar`, esquece também qual era o número, para aceitar outro.
+function esquecer(dir, n, trocar = false) { const c = ler(dir); if (trocar && n === 'servidor') { c.numeroServidor = ''; c.recargaEm = 0; } if (trocar && n === 'empresa') c.numeroEmpresa = ''; return gravar(dir, c); }
 // O QR do servidor e o da empresa só são pedidos enquanto a tela está aberta (não ficam gerando à toa).
 function pedirQr(dir, n = 'servidor') { fs.writeFileSync(path.join(dir, PASTAS[n].pedido), String(Date.now())); }
 function qrPedido(dir, agora = Date.now(), n = 'servidor') { try { return agora - Number(fs.readFileSync(path.join(dir, PASTAS[n].pedido), 'utf8')) < 60_000; } catch { return false; } }
 
-module.exports = { NUMEROS, FUNCOES, OPCOES, completo, emUso, quemAtende, PASTAS, ler, salvar, ordem, aquecendo, ritmo, recargaVencendo, situacao, temSessao, status, painel, pedirQr, qrPedido, mesmoNumero, soDigitos, mostrar };
+module.exports = { esquecer, NUMEROS, FUNCOES, OPCOES, completo, emUso, quemAtende, PASTAS, ler, salvar, ordem, aquecendo, ritmo, recargaVencendo, situacao, temSessao, status, painel, pedirQr, qrPedido, mesmoNumero, soDigitos, mostrar };

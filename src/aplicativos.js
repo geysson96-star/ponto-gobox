@@ -41,11 +41,14 @@ async function versaoPonto(buscar = fetch, agora = Date.now()) {
 
 async function lista({ base, publicDir, casa, buscar }) {
   const qr = (t) => require('qrcode').toString(t, { type: 'svg', margin: 1 });
+  let rota = null; try { rota = JSON.parse(fs.readFileSync(path.join(publicDir, 'rota-inteligente', 'versao.json'), 'utf8')); } catch { /* ainda sem versão publicada */ }
   const apps = [
     { id: 'ponto', nome: 'Ponto GoBox', icone: '/assets/apps/ponto-2.webp', texto: 'Os funcionários batem o ponto com o código de 4 números.', onde: 'Celular da agência', versao: await versaoPonto(buscar), baixar: PONTO, link: PONTO,
       nota: 'Se já estiver instalado, instale por cima, sem apagar o antigo.' },
     { id: 'entregador', nome: 'GoBox Entregador', icone: '/assets/apps/entregador-2.webp', texto: 'Rota no mapa, devolução dos pacotes e a semana de cada entregador.', onde: 'Celular dos entregadores', versao: doArquivo(path.join(publicDir, 'app', 'GoBox-Entregador.apk')), baixar: '/app/GoBox-Entregador.apk', link: `${base}/app`,
-      nota: 'Depois de instalar, digite o código que aparece em Monitoramento › Aparelhos.' },
+      nota: 'Depois de instalar, digite o código que aparece em Mapa e rotas › Aparelhos.' },
+    ...(rota ? [{ id: 'rota', nome: 'GoBox Rota Inteligente', icone: '/assets/icone-rota.png', texto: 'Lê o manifesto ou os prints das entregas e organiza a melhor rota no mapa.', onde: 'Celular dos entregadores', versao: rota.nome, baixar: rota.apk, link: `${base}/rota-inteligente/`,
+      nota: 'As próximas versões avisam dentro do próprio aplicativo.' }] : []),
     { id: 'celular', nome: 'GoBox Celular', icone: '/assets/apps/celular-2.webp', texto: 'Vira a tela inicial dos celulares da agência, só com os aplicativos liberados.', onde: 'Celulares da agência', versao: doArquivo(path.join(publicDir, 'app', 'GoBox-Celular.apk')), baixar: '/app/GoBox-Celular.apk', link: `${base}/app/GoBox-Celular.apk`,
       nota: 'Escolha os aplicativos e gere o código em Celulares da agência.' },
     { id: 'deck', nome: 'GoBox Deck', icone: '/assets/apps/deck-2.webp', texto: 'As teclas que controlam o servidor e o assistente por voz.', onde: 'Só no S23, o servidor', versao: doArquivo(path.join(casa, 'app', 'GoBox.apk')), abrir: '/admin/deck.html',

@@ -1,0 +1,60 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { openDb } = require('../src/db');
+const senhas = require('../src/senhas');
+const pub = (f) => fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8');
+
+test('senhas: revisar, trocar, vencer e pedir troca, sem nunca aceitar uma senha', () => {
+  const db = openDb(':memory:'); const agora = Date.parse('2026-12-27T12:00:00Z'); const ver = (id, em = agora) => senhas.listar(db, { agora: em }).itens.find((i) => i.id === id);
+  assert.equal(ver('github').situacao, 'falta');
+  senhas.marcar(db, 'github', { acao: 'boa', duas: true, guarda: 'iphone', quem: 'só eu', senha: 'segredo123' }, agora);
+  assert.deepEqual([ver('github').situacao, ver('github').duas, ver('github').guarda, ver('github').quem], ['ok', true, 'iphone', 'só eu']);
+  assert.ok(!db.prepare("SELECT json FROM financeiro WHERE chave = 'senhas:checklist'").get().json.includes('segredo123'));
+  assert.equal(ver('github', agora + 200 * 86400_000).situacao, 'vencida');
+  senhas.pedirTroca(db, 'ponto', 'Apareceu num print.'); assert.equal(ver('ponto').situacao, 'trocar'); assert.equal(senhas.listar(db, { agora }).resumo.trocar, 1);
+  senhas.marcar(db, 'ponto', { acao: 'boa' }, agora); assert.equal(ver('ponto').situacao, 'trocar', 'só sai da lista trocando');
+  senhas.marcar(db, 'ponto', { acao: 'troquei' }, agora); assert.equal(ver('ponto').situacao, 'ok'); assert.equal(ver('ponto').motivo, '');
+  senhas.marcar(db, 'ponto', { guarda: 'banana' }, agora); assert.equal(ver('ponto').guarda, '');
+  assert.throws(() => senhas.marcar(db, 'nao-existe', { acao: 'boa' }), /Não achei/); assert.throws(() => senhas.marcar(db, '__proto__', { acao: 'boa' }), /Não achei/);
+});
+
+test('senhas: adicionar e tirar só as próprias; troca da senha do painel conta sozinha', () => {
+  const db = openDb(':memory:'); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-'));
+  assert.throws(() => senhas.adicionar(db, { nome: ' ' }), /Escreva o nome/); assert.throws(() => senhas.adicionar(db, { nome: 'x', link: 'javascript:alert(1)' }), /https/);
+  senhas.adicionar(db, { nome: 'Wi-Fi do galpão' }); const m = senhas.listar(db).itens.find((i) => i.minha); assert.equal(m.nome, 'Wi-Fi do galpão');
+  senhas.remover(db, m.id); assert.ok(!senhas.listar(db).itens.some((i) => i.minha)); assert.throws(() => senhas.remover(db, 'github'), /Só dá para tirar/);
+  fs.writeFileSync(path.join(dir, 'senha-painel.json'), JSON.stringify({ hash: 'x', em: '2026-12-26T10:00:00.000Z' }));
+  const p = senhas.listar(db, { dataDir: dir, agora: Date.parse('2026-12-27T12:00:00Z') }).itens.find((i) => i.id === 'painel'); assert.equal(p.situacao, 'ok'); assert.equal(p.trocadaEm, '2026-12-26T10:00:00.000Z');
+});
+
+test('menu: toda aba do menu e todo destino das Configurações existem', () => {
+  const html = pub('admin/index.html'); const js = pub('admin/admin.js'); const central = pub('admin/central.js');
+  const quadros = [...js.match(/const QUADROS = \{([\s\S]*?)\};/)[1].matchAll(/([a-z]+): \['(\/admin\/[^']+)'/g)]; assert.ok(quadros.length >= 7);
+  const abas = new Set([...html.matchAll(/id="aba-([a-z-]+)"/g)].map((m) => m[1]).concat(quadros.map((q) => q[1]), 'folha', 'notas'));
+  for (const [, a] of html.matchAll(/class="item-menu" data-aba="([a-z-]+)"/g)) assert.ok(abas.has(a), `menu: ${a}`);
+  const site = fs.readFileSync(path.join(__dirname, '..', 'src', 'site.js'), 'utf8').match(/const ABAS_MENU = \[([^\]]*)\]/)[1];
+  assert.deepEqual([...site.matchAll(/'([a-z-]+)'/g)].map((m) => m[1]).sort(), [...new Set([...html.matchAll(/class="item-menu" data-aba="([a-z-]+)"/g)].map((m) => m[1]))].filter((a) => a !== 'ajustes').sort(), 'o que dá para esconder do menu é o que existe nele');
+  const destinos = [...central.matchAll(/', '(#[^']+)', '/g)].map((m) => m[1]); assert.ok(destinos.length > 20);
+  for (const d of [...destinos, ...senhas.GRUPOS.flatMap(([, l]) => l.map((i) => i.link || '#inicio'))]) { if (!d.startsWith('#')) { assert.match(d, /^https:\/\//); continue; } assert.ok(abas.has(d.slice(1).split('/')[0]), d); }
+  // cada parte citada (#aba/parte) existe na página certa
+  const pagina = { servidor: 'admin/servidor.html', whatsapp: 'admin/whatsapp.html', celulares: 'admin/celulares.html' };
+  for (const d of destinos.concat(senhas.GRUPOS.flatMap(([, l]) => l.map((i) => i.link || '')))) { const [a, parte] = d.replace(/^#/, '').split('/'); if (!d.startsWith('#') || !parte || parte.startsWith('ver=')) continue; assert.ok((pagina[a] ? pub(pagina[a]) : html).includes(`id="${parte}"`), d); }
+});
+
+test('páginas do painel: todas têm caminho de volta', () => {
+  for (const f of ['servidor', 'whatsapp', 'achadinhos', 'lojas', 'celulares', 'avisos']) assert.ok(pub(`admin/${f}.html`).includes('/admin/topo.js'), f);
+  for (const f of ['admin/assistente.html', 'admin/relatorio.html', 'admin/relatorio-pacotes.html', 'app/index.html', 'rota-inteligente/index.html']) assert.ok(/data-voltar/.test(pub(f)) && pub(f).includes('/admin/voltar.js'), f);
+  assert.ok(fs.readFileSync(path.join(__dirname, '..', 'src', 'manual-dono.html'), 'utf8').includes('/admin/topo.js'));
+});
+
+test('whatsapp: desconectar mantém o número; trocar esquece qual era', () => {
+  const n = require('../src/robo-numeros'); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zap-'));
+  n.salvar(dir, { numeroServidor: '79990001111', numeroEmpresa: '79999990000' });
+  n.esquecer(dir, 'servidor'); assert.equal(n.ler(dir).numeroServidor, '5579990001111');
+  n.esquecer(dir, 'servidor', true); assert.equal(n.ler(dir).numeroServidor, ''); assert.equal(n.ler(dir).numeroEmpresa, '5579999990000');
+  n.esquecer(dir, 'empresa', true); assert.equal(n.ler(dir).numeroEmpresa, '');
+});

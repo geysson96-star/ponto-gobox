@@ -3,21 +3,30 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex, nofollow">
 <title>Manual do dono · GoBox</title>
-<link rel="icon" href="/assets/cubo.png"><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/admin/manual.css?v=1"><script src="/admin/manual.js?v=1" defer></script>
+<script src="/admin/topo.js?v=1"></script><link rel="icon" href="/assets/cubo.png"><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/admin/manual.css?v=4"><script src="/admin/manual.js?v=1" defer></script>
 </head>
 <body>
-<header><a href="/admin/servidor.html">Voltar</a><h1>Manual do dono</h1><button type="button" id="imprimir">Imprimir ou salvar em PDF</button></header>
+<header><h1>Manual do dono</h1><button type="button" id="imprimir">Imprimir ou salvar em PDF</button></header>
 <main>
 <p class="intro">Tudo aqui funciona sem o Claude. O site, o robô, os avisos e o Ponto rodam no seu S23 e em contas suas. Sem a assinatura, o que para é só criar coisa nova. Guarde este manual em PDF fora do celular-servidor.</p>
 
-<nav aria-label="Assuntos"><a href="#avisos">Chegou um aviso</a><a href="#parou">Tudo parou</a><a href="#ponto">Funcionários e ponto</a><a href="#devolucao">Devolução dos entregadores</a><a href="#pacotes">Pacote que não existe</a><a href="#copia">Cópia e troca de celular</a><a href="#filmes">Filmes e músicas</a><a href="#contas">Suas contas</a><a href="#tecnico">Para um programador</a></nav>
+<nav aria-label="Assuntos"><a href="#mudar">Mudar alguma coisa</a><a href="#avisos">Chegou um aviso</a><a href="#parou">Tudo parou</a><a href="#ponto">Funcionários e ponto</a><a href="#devolucao">Devolução dos entregadores</a><a href="#pacotes">Pacote que não existe</a><a href="#copia">Cópia e troca de celular</a><a href="#filmes">Filmes e músicas</a><a href="#contas">Suas contas</a><a href="#tecnico">Para um programador</a></nav>
+
+<section id="mudar"><h2>Quero mudar alguma coisa</h2>
+<p>Toque na lupa e escreva o que quer: “trocar whatsapp”, “apagar login”, “feriado”. Ou abra Sistema › Configurações, que tem a lista inteira.</p>
+<ul>
+<li><b>Trocar o WhatsApp do robô:</b> Robôs e vendas › WhatsApp › Trocar ou desconectar. Depois leia o código com o número novo.</li>
+<li><b>Criar, desligar ou apagar um login:</b> Equipe › Logins da equipe.</li>
+<li><b>Celular da agência novo, perdido ou trocado:</b> Equipe › Celulares da agência.</li>
+<li><b>Revisar as senhas:</b> Sistema › Senhas e acessos › Revisar uma por uma. Ali fica só a data da revisão, nunca a senha.</li>
+</ul></section>
 
 <section id="avisos"><h2>Chegou um aviso no celular</h2>
 <table>
 <tr><th>Aviso</th><th>O que fazer</th></tr>
 <tr><td>Login venceu (Shopee, Mercado Livre ou Correios)</td><td>Toque no aviso. Abre a tela do servidor: confirme a senha do painel, toque no campo, digite o login e entre. A leitura volta sozinha em alguns minutos.</td></tr>
 <tr><td>Sem leitura</td><td>Espere 10 minutos, ele tenta sozinho. Se continuar: Servidor › Resolver um problema › Recuperar os portais.</td></tr>
-<tr><td>WhatsApp desconectado</td><td>Servidor › Religar o robô. Se pedir QR, toque em Conectar e leia com o WhatsApp do número da GoBox (abra a tela em outro aparelho, como o computador).</td></tr>
+<tr><td>WhatsApp desconectado</td><td>Servidor › Resolver um problema › Religar o robô. Se pedir o código, abra Robôs e vendas › WhatsApp e leia com o WhatsApp do número da GoBox (abra a tela em outro aparelho, como o computador).</td></tr>
 <tr><td>S23 fora da tomada</td><td>Ele continua funcionando na bateria. Abaixo de 25% chega outro aviso: ligue o carregador.</td></tr>
 <tr><td>O S23 parou</td><td>Ele está desligado ou sem internet há mais de 25 minutos. Veja "Tudo parou".</td></tr>
 <tr><td>Celular quente</td><td>Tire da capa e do sol. Acima de 45 °C ele pode se desligar.</td></tr>
@@ -73,7 +82,7 @@
 </ol></section>
 
 <section id="contas"><h2>Suas contas</h2>
-<p>Guarde o login destas contas num lugar seguro. Perder uma delas é o que mais dá trabalho.</p>
+<p>A lista completa, para revisar uma por uma, fica em Sistema › Senhas e acessos. Guarde o login destas contas num lugar seguro. Perder uma delas é o que mais dá trabalho.</p>
 <table>
 <tr><th>Conta</th><th>Para que serve</th><th>Se parar</th></tr>
 <tr><td>GitHub (geysson96-star)</td><td>Guarda o código do site e publica o Ponto. Ative a verificação em duas etapas.</td><td>O site continua. Só não atualiza.</td></tr>

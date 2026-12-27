@@ -84,10 +84,18 @@
       const art = { Correios: 'dos', Shopee: 'da' };
       for (const e of d.notasParaEmitir) itens.push(['alerta', `Nota fiscal ${art[e] || 'do'} ${e} pronta para emitir`, 'Notas fiscais', 'notas']);
       if (d.persistencia === false) itens.push(['perigo', 'Cópia de segurança no Firebase desligada: os dados se perdem se o servidor reiniciar', 'Integrações', 'configuracoes']);
+      // O que precisa de atenção no servidor (portais, WhatsApp, bateria, serviços) aparece aqui também.
+      let srv = null; try { srv = await api('/servidor'); } catch { /* sem leitura agora */ }
+      if (srv) {
+        const doPortal = itens.filter((i) => i[3] === 'pacotes' || i[3] === 'configuracoes').length; if (doPortal) for (let k = itens.length - 1; k >= 0; k -= 1) if (itens[k][3] === 'pacotes' || (itens[k][3] === 'configuracoes' && /portal/.test(itens[k][1]))) itens.splice(k, 1);
+        itens.unshift(...window.goboxServidor.problemas(srv).map((p) => ['perigo', p.nome, p.botao || null, p.link ? (p.link === '/admin/whatsapp.html' ? 'whatsapp' : p.link) : p.ver ? `servidor/ver=${p.ver}` : 'servidor']));
+      }
+      if (d.senhas && d.senhas.trocar) itens.push(['alerta', `${d.senhas.trocar} ${d.senhas.trocar === 1 ? 'senha precisa' : 'senhas precisam'} ser trocada${d.senhas.trocar === 1 ? '' : 's'}`, 'Senhas e acessos', 'senhas']);
       if (!itens.length) itens.push(['ok', 'Tudo em dia por aqui.', null, null]);
       $('#vg-lista').replaceChildren(...itens.map(([tipo, texto, rotulo, aba]) => el('li', { class: `vg-item ${tipo}` },
         el('span', { class: 'vg-ponto', 'aria-hidden': 'true' }), el('span', null, texto),
-        rotulo ? el('button', { type: 'button', class: 'botao-texto', onclick: ir(aba) }, rotulo) : null)));
+        rotulo ? el('button', { type: 'button', class: 'botao-texto', onclick: /^https:/.test(aba) ? () => window.open(aba, '_blank', 'noopener') : ir(aba) }, rotulo) : null)));
+      contador('senhas', d.senhas ? d.senhas.trocar : 0);
       $('#vg-hora').textContent = `Atualizado às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
       contador('motoboys', d.entregadores.pendente);
       contador('sacas', falhasSacas(d.sacas));
@@ -224,10 +232,8 @@
   window.goboxEntregadores = { abrir: carregarEnt, fechar() {} };
 
   // ================= Site público e menu =================
-  const NOMES_MENU = {
-    inicio: 'Início', pacotes: 'Pacotes na agência', sacas: 'Chegada de sacas', fretes: 'Cotação de fretes',
-    financeiro: 'Faturamento', acessos: 'Uso do site', ponto: 'Ponto e horas', folha: 'Folha de pagamento', motoboys: 'Entregadores', entregas: 'Entregas da rota', monitoramento: 'Monitoramento', notas: 'Notas fiscais'
-  };
+  // Os nomes vêm do próprio menu. Configurações fica sempre à vista: é por ela que se mostra de novo o que foi escondido.
+  const NOMES_MENU = Object.fromEntries($$('.item-menu[data-aba]').filter((b) => b.dataset.aba !== 'ajustes').map((b) => [b.dataset.aba, (b.querySelector('span') || b).textContent.trim()]));
   function aplicarMenu(ocultos) {
     for (const b of $$('.item-menu')) b.hidden = (ocultos || []).includes(b.dataset.aba);
     for (const g of $$('.grupo-menu')) g.hidden = !g.querySelector('.item-menu:not([hidden])');
@@ -295,10 +301,10 @@
       return el('tr', { class: c.ativo ? null : 'eq-desligado' },
         el('td', {}, el('strong', {}, c.nome)),
         el('td', {}, el('code', {}, c.usuario)),
-        el('td', {}, dataCurta(c.criadoEm)),
-        el('td', {}, dataCurta(c.ultimoAcesso), c.aparelhos ? el('small', { class: 'nota' }, ` · ${c.aparelhos} ${c.aparelhos === 1 ? 'aparelho' : 'aparelhos'}`) : null),
-        el('td', {}, num(c.entradas)),
-        el('td', {}, el('label', { class: 'fin-chave' }, chave, el('span', { class: 'fin-chave-trilho', 'aria-hidden': 'true' }))),
+        el('td', { 'data-t': 'Criado em' }, dataCurta(c.criadoEm)),
+        el('td', { 'data-t': 'Último acesso' }, dataCurta(c.ultimoAcesso), c.aparelhos ? el('small', { class: 'nota' }, ` · ${c.aparelhos} ${c.aparelhos === 1 ? 'aparelho' : 'aparelhos'}`) : null),
+        el('td', { 'data-t': 'Entradas' }, num(c.entradas)),
+        el('td', { 'data-t': 'Ligado' }, el('label', { class: 'fin-chave' }, chave, el('span', { class: 'fin-chave-trilho', 'aria-hidden': 'true' }))),
         el('td', { class: 'eq-acoes' },
           el('button', { type: 'button', class: 'botao-secundario botao-pequeno', onclick: async () => {
             const nova = window.prompt(`Nova senha para "${c.usuario}" (mínimo 6 caracteres). Quem estiver usando esse acesso vai sair.`);
@@ -353,6 +359,6 @@
 
   window.addEventListener('gobox:painel', async () => {
     try { const { ajustes: a } = await api('/site'); aplicarMenu(a.menuOculto); } catch { /* menu completo */ }
-    try { const d = await api('/visao-geral'); contador('motoboys', d.entregadores.pendente); contador('sacas', falhasSacas(d.sacas)); window.__goboxUltimaFalhaSacas = d.sacas.ultimaFalha; } catch { /* sem contadores */ }
+    try { const d = await api('/visao-geral'); contador('motoboys', d.entregadores.pendente); contador('sacas', falhasSacas(d.sacas)); contador('senhas', d.senhas ? d.senhas.trocar : 0); window.__goboxUltimaFalhaSacas = d.sacas.ultimaFalha; } catch { /* sem contadores */ }
   });
 }());

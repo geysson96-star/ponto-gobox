@@ -9,7 +9,7 @@
   const estado = (el, ok, sim, nao) => { el.textContent = ok ? sim : nao; el.className = 'zap-estado ' + (ok ? 'ok' : 'erro'); };
   async function api(corpo) {
     const r = await fetch('/admin/api/whatsapp' + (corpo ? '' : '?qr=1'), { method: corpo ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined });
-    if (r.status === 401) { location.href = '/admin/servidor.html'; throw new Error('Entre no painel de novo.'); }
+    if (r.status === 401) { location.href = '/admin/'; throw new Error('Entre no painel de novo.'); }
     const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.erro || 'Não deu certo agora.');
     return d;
   }
@@ -32,6 +32,7 @@
     if (!em.conectado && em.erro === 'outro-numero') $('#em-espera').textContent = `O código foi lido pelo WhatsApp de final ${em.outro}, que é o seu ou o do servidor. Desfiz. Leia com o celular da empresa.`;
     $('#em-salvos').hidden = !em.conectado; $('#em-salvos-campo').checked = !!em.responderSalvos;
 
+    $('#sv-sair').hidden = !sv.conectado; $('#em-sair').hidden = !em.conectado;
     const lista = $('#fn-lista'); lista.replaceChildren();
     const ligado = { servidor: sv.conectado, empresa: em.conectado, pessoal: ps.conectado };
     for (const f of d.funcoes) {
@@ -79,5 +80,10 @@
   document.querySelector('[data-acao=recarreguei]').addEventListener('click', () => fazer({ acao: 'recarreguei' }, 'Anotado.'));
   $('#em-salvos-campo').addEventListener('change', (e) => fazer({ acao: 'responder-salvos', valor: e.target.checked }, e.target.checked ? 'Agora responde quem está salvo também.' : 'Só responde quem não está salvo.'));
   $('#ps-tirar').addEventListener('click', () => { if (confirm('Tirar seu número do robô? Você continua nos grupos; só o robô deixa de usar o seu WhatsApp.')) fazer({ acao: 'tirar-pessoal' }, 'Seu número saiu do robô.'); });
+  for (const b of document.querySelectorAll('[data-sair]')) b.addEventListener('click', () => {
+    const empresa = b.dataset.sair === 'empresa'; const trocar = b.dataset.modo === 'trocar'; const qual = empresa ? 'da empresa' : 'do servidor';
+    if (!confirm(trocar ? `Tirar o número ${qual} do robô e conectar outro? O WhatsApp continua normal no celular.` : `Desconectar o número ${qual}? O WhatsApp continua normal no celular; só o robô sai dele.`)) return;
+    b.closest('details').open = false; fazer({ acao: 'sair', numero: b.dataset.sair, valor: b.dataset.modo }, trocar && !empresa ? 'Desconectado. Digite o número novo.' : 'Desconectado. O código para ler aparece em alguns segundos.');
+  });
   ver();
 }());

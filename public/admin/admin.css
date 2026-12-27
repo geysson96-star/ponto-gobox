@@ -90,7 +90,7 @@ body.admin { background: var(--superficie); }
 .campo { display: flex; flex-direction: column; gap: 4px; }
 .campo label { font-size: 12px; font-weight: 600; color: var(--texto-2); }
 .campo input, .campo select { height: 42px; padding: 0 12px; font-size: 15px; }
-.rolagem { overflow-x: auto; }
+.rolagem { position: relative; overflow-x: auto; }
 table { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 14px; }
 th { text-align: left; padding: 12px 20px; font-size: 13px; font-weight: 600; color: var(--texto-suave); }
 td { padding: 13px 20px; border-top: 1px solid #F0F0F2; color: var(--texto-2); vertical-align: top; }
@@ -387,7 +387,7 @@ p.fin-origem { margin: 0; }
 .eq-lista .eq-acoes button + button { margin-left: 6px; }
 .eq-lista .eq-desligado td { color: #AEAEB2; }
 .eq-vazio-linha td { color: var(--texto-suave); padding: 18px 10px; }
-.eq-novo-campos { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; padding: 16px 20px 6px; }
+.eq-novo-campos { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; padding: 16px 20px 20px; }
 .eq-novo-campos label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; flex: 1 1 180px; }
 .eq-novo-campos label .nota { font-weight: 400; font-size: 12px; }
 .eq-novo-campos input { width: 100%; min-height: 42px; padding: 8px 12px; border: 1px solid var(--borda); border-radius: 10px; font: inherit; font-size: 15px; font-weight: 400; color: var(--texto); }
@@ -396,6 +396,7 @@ p.fin-origem { margin: 0; }
 .eq-senha-caixa input { padding-right: 84px; }
 .eq-msg { padding: 4px 20px 16px; min-height: 1.4em; }
 .eq-msg.erro { color: var(--erro-texto); }
+p.eq-msg:empty { display: none; }
 /* Entregas da rota */
 .etg-nav { display: flex; align-items: center; gap: 10px; }
 .etg-corpo { padding: 16px 20px 20px; }
@@ -517,14 +518,13 @@ a.item-menu { display: flex; align-items: center; gap: 12px; text-decoration: no
 .fin-valores-ocultos .dia-dica b, .fin-valores-ocultos .dia-dica span { filter: blur(5px); }
 @media (max-width: 600px) { .dia-chip { height: 34px; padding: 0 11px; font-size: 13px; } .dia-metricas { grid-template-columns: 1fr 1fr; } .dia-metrica b { font-size: 20px; } }
 
-.etg-ml-chaves { display: flex; gap: 18px; flex-wrap: wrap; margin: 6px 0; }
 .etg-chave { display: flex; align-items: center; gap: 6px; font-weight: 600; }
 .etg-chave input { width: 18px; height: 18px; }
 .etg-alerta { color: #B42318; font-weight: 700; }
 
 /* Mercado Livre · motoristas */
-.etg-ml-chaves { display: flex; flex-wrap: wrap; gap: 12px 22px; margin: 4px 0 12px; }
-.etg-ml-cartoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.etg-ml-chaves { display: flex; flex-wrap: wrap; gap: 12px 22px; padding: 14px 20px 4px; }
+.etg-ml-cartoes { padding: 0 20px; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
 .etg-ml-cartao { border: 1px solid var(--borda); border-radius: 16px; padding: 14px; background: var(--branco); box-shadow: 0 2px 10px rgba(16,24,40,.05); display: grid; gap: 10px; }
 .etg-ml-cartao header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .etg-ml-cartao header strong { display: block; font-size: 16px; color: var(--azul, #001866); }
@@ -538,7 +538,7 @@ a.item-menu { display: flex; align-items: center; gap: 12px; text-decoration: no
 .etg-ml-dia { display: grid; gap: 2px; justify-items: center; padding: 6px 2px; border: 1px solid var(--borda); border-radius: 10px; background: #fff; cursor: pointer; font: inherit; }
 .etg-ml-dia small { font-size: 11px; color: var(--suave, #667085); } .etg-ml-dia b { font-size: 17px; } .etg-ml-dia .nota { font-size: 10px; }
 .etg-ml-dia.editado { border-color: #F2A900; background: #FFFAEB; } .etg-ml-dia.futuro { opacity: .35; cursor: default; }
-.etg-ml-total { display: flex; justify-content: space-between; align-items: center; margin: 12px 0; padding: 12px 16px; border-radius: 14px; background: #001866; color: #fff; }
+.etg-ml-total { display: flex; justify-content: space-between; align-items: center; margin: 12px 20px; padding: 12px 16px; border-radius: 14px; background: #001866; color: #fff; }
 .etg-ml-total strong { font-size: 22px; }
 .etg-ml-conf-linha { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--borda); }
 /* Lucro real do Mercado Livre dentro do cartão */
@@ -656,7 +656,9 @@ a.item-menu { display: flex; align-items: center; gap: 12px; text-decoration: no
 .at-seta.aberta { transform: rotate(90deg); }
 .at-places .at-painel { padding-top: 0; }
 
-.etg-ret { display: grid; gap: 10px; margin-bottom: 16px; }
+.etg-ret { display: grid; gap: 10px; margin: 0 20px 16px; }
+.etg-ret:empty { display: none; }
+.etg-ret-ajuda { padding: 12px 20px 0; margin: 0 0 12px; }
 .etg-ret-dia { border: 1px solid var(--borda); border-radius: 12px; padding: 10px 12px; }
 .etg-ret-dia.falta { border-color: #f9bebe; background: #fff6f6; }
 .etg-ret-dia header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
@@ -684,7 +686,7 @@ a.item-menu { display: flex; align-items: center; gap: 12px; text-decoration: no
 @media (max-width: 480px) { .eq-hora { flex-wrap: wrap; max-width: 100%; } .eq-hora input, .eq-hora select { max-width: 100%; min-width: 0; } }
 .etg-qr { margin: 0 0 12px; }
 
-.etg-auto { border: 1px solid var(--borda, #dfe3ec); border-radius: 14px; padding: 14px; margin: 8px 0 14px; display: grid; gap: 10px; justify-items: start; }
+.etg-auto { border: 1px solid var(--borda, #dfe3ec); border-radius: 14px; padding: 16px; margin: 8px 20px 16px; display: grid; gap: 10px; justify-items: start; }
 .etg-auto h3 { margin: 0; } .etg-auto .nota { margin: 0; } .etg-auto-linha { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .etg-auto-linha code { overflow-wrap: anywhere; font-size: 13px; }
 .etg-auto-modo { display: grid; gap: 6px; font-size: 14px; } .etg-auto-modo select { min-height: 44px; max-width: 100%; } .etg-auto details { width: 100%; } .etg-auto ol { margin: 8px 0 0; padding-left: 18px; font-size: 13px; overflow-wrap: anywhere; }
 

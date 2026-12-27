@@ -7,8 +7,13 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="/assets/cubo.png">
 <link rel="stylesheet" href="/base.css">
-<link rel="stylesheet" href="/admin/admin.css?v=20261226b">
-<link rel="stylesheet" href="/admin/aplicativos.css?v=1">
+<link rel="stylesheet" href="/admin/admin.css?v=20261227a">
+<link rel="stylesheet" href="/admin/aplicativos.css?v=2">
+<link rel="stylesheet" href="/admin/central.css?v=1">
+<link rel="manifest" href="/admin/painel.webmanifest">
+<link rel="apple-touch-icon" href="/assets/cubo.png">
+<meta name="apple-mobile-web-app-title" content="GoBox">
+<meta name="theme-color" content="#FFFFFF">
 </head>
 <body class="admin">
 
@@ -33,46 +38,53 @@
 <div id="tela-painel" class="layout" hidden>
   <nav class="lateral" aria-label="Menu do painel">
     <div class="marca">
-      <img src="/assets/cubo.webp" alt="" class="marca-cubo">
-      <img src="/assets/wordmark.webp" alt="" class="marca-nome">
-      <span class="etiqueta-admin">Admin</span>
-      <button type="button" id="abrir-menu" class="botao-menu" aria-expanded="false" aria-controls="menu-principal">☰ Menu</button>
+      <button type="button" id="voltar-painel" class="botao-voltar" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Voltar</span></button>
+      <a href="#inicio" class="marca-link" aria-label="GoBox, ir para o início"><img src="/assets/cubo.webp" alt="" class="marca-cubo"><img src="/assets/wordmark.webp" alt="" class="marca-nome"></a>
+      <button type="button" class="botao-lupa" data-buscar aria-label="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
+      <button type="button" id="abrir-menu" class="botao-menu" aria-expanded="false" aria-controls="menu-principal">Menu</button>
     </div>
     <div class="menu" id="menu-principal">
-      <div class="grupo-menu">
-        <button type="button" class="item-menu" data-aba="inicio"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Início</span></button>
-        <a class="item-menu" href="/admin/assistente.html" target="_blank" rel="noopener"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Assistente</span></a>
-      </div>
-      <div class="grupo-menu" role="group" aria-labelledby="gm-agencia">
-        <span class="titulo-grupo" id="gm-agencia">Agência</span>
-        <button type="button" class="item-menu" data-aba="pacotes"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10"/></svg><span>Pacotes na agência</span></button>
-        <button type="button" class="item-menu" data-aba="atencao"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 8l2.500-4h11L20 8M12 11v3.500M12 17v.4"/></svg><span>Atenção</span><span class="contador" id="contador-atencao" hidden></span></button>
-        <button type="button" class="item-menu" data-aba="sacas"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2"/></svg><span>Chegada de sacas</span><span class="contador" id="contador-sacas" hidden></span></button>
-        <button type="button" class="item-menu" data-aba="fretes"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16V7h11v9M14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/></svg><span>Cotação de fretes</span></button>
-      </div>
-      <div class="grupo-menu" role="group" aria-labelledby="gm-resultados">
-        <span class="titulo-grupo" id="gm-resultados">Resultados</span>
-        <button type="button" class="item-menu" data-aba="financeiro"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg><span>Faturamento</span></button>
-        <button type="button" class="item-menu" data-aba="acessos"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Uso do site</span></button>
-      </div>
-      <div class="grupo-menu" role="group" aria-labelledby="gm-equipe">
-        <span class="titulo-grupo" id="gm-equipe">Equipe</span>
-        <button type="button" class="item-menu" data-aba="ponto"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Ponto e horas</span></button>
-        <button type="button" class="item-menu" data-aba="folha"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6"/></svg><span>Folha de pagamento</span></button>
-        <button type="button" class="item-menu" data-aba="motoboys"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a5 5 0 0 1 3.5 6"/></svg><span>Entregadores</span><span class="contador" id="contador-motoboys" hidden></span></button>
-        <button type="button" class="item-menu" data-aba="entregas"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7"/><path d="M8 14l2.5 2.5L16 11"/></svg><span>Entregas da rota</span></button>
-        <button type="button" class="item-menu" data-aba="monitoramento"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.500C19 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg><span>Monitoramento</span></button>
-      </div>
-      <div class="grupo-menu" role="group" aria-labelledby="gm-fiscal">
-        <span class="titulo-grupo" id="gm-fiscal">Fiscal</span>
-        <button type="button" class="item-menu" data-aba="notas"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3"/></svg><span>Notas fiscais</span></button>
-      </div>
-      <div class="grupo-menu" role="group" aria-labelledby="gm-sistema">
-        <span class="titulo-grupo" id="gm-sistema">Sistema</span>
-        <button type="button" class="item-menu" data-aba="aplicativos"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><path d="M16.75 13.5v6.5M13.5 16.75H20"/></svg><span>Aplicativos</span></button>
-        <button type="button" class="item-menu" data-aba="acesso-equipe"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Acesso dos funcionários</span></button>
-        <button type="button" class="item-menu" data-aba="configuracoes"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Integrações e site</span></button>
-      </div>
+      <button type="button" class="item-menu busca-menu" data-buscar><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Buscar</span></button>
+      <button type="button" class="item-menu" data-aba="inicio"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Início</span></button>
+      <details class="grupo-menu" data-grupo="agencia"><summary><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10"/></svg><span>Agência</span><i class="ponto-grupo" hidden></i><svg class="seta-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg></summary>
+        <div>
+          <button type="button" class="item-menu" data-aba="atencao"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 8l2.500-4h11L20 8M12 11v3.500M12 17v.4"/></svg><span>Atenção</span><span class="contador" id="contador-atencao" hidden></span></button>
+          <button type="button" class="item-menu" data-aba="pacotes"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10"/></svg><span>Pacotes na agência</span></button>
+          <button type="button" class="item-menu" data-aba="sacas"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2"/></svg><span>Chegada de sacas</span><span class="contador" id="contador-sacas" hidden></span></button>
+        </div></details>
+      <details class="grupo-menu" data-grupo="entregas"><summary><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16V7h11v9M14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/></svg><span>Entregas</span><i class="ponto-grupo" hidden></i><svg class="seta-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg></summary>
+        <div>
+          <button type="button" class="item-menu" data-aba="entregas"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7"/><path d="M8 14l2.5 2.5L16 11"/></svg><span>Entregas da rota</span></button>
+          <button type="button" class="item-menu" data-aba="monitoramento"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.500C19 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg><span>Mapa e rotas</span></button>
+          <button type="button" class="item-menu" data-aba="motoboys"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a5 5 0 0 1 3.5 6"/></svg><span>Entregadores</span><span class="contador" id="contador-motoboys" hidden></span></button>
+        </div></details>
+      <details class="grupo-menu" data-grupo="dinheiro"><summary><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg><span>Dinheiro</span><i class="ponto-grupo" hidden></i><svg class="seta-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg></summary>
+        <div>
+          <button type="button" class="item-menu" data-aba="financeiro"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg><span>Faturamento</span></button>
+          <button type="button" class="item-menu" data-aba="folha"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6"/></svg><span>Folha de pagamento</span></button>
+          <button type="button" class="item-menu" data-aba="notas"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3"/></svg><span>Notas fiscais</span></button>
+          <button type="button" class="item-menu" data-aba="fretes"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16V7h11v9M14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/></svg><span>Cotação de fretes</span></button>
+        </div></details>
+      <details class="grupo-menu" data-grupo="equipe"><summary><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a5 5 0 0 1 3.5 6"/></svg><span>Equipe</span><i class="ponto-grupo" hidden></i><svg class="seta-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg></summary>
+        <div>
+          <button type="button" class="item-menu" data-aba="ponto"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Ponto e horas</span></button>
+          <button type="button" class="item-menu" data-aba="acesso-equipe"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Logins da equipe</span></button>
+          <button type="button" class="item-menu" data-aba="celulares"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.500" width="10" height="19" rx="2.500"/><path d="M11 18.500h2"/></svg><span>Celulares da agência</span></button>
+          <button type="button" class="item-menu" data-aba="aplicativos"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><path d="M16.75 13.5v6.5M13.500 16.75H20"/></svg><span>Aplicativos</span></button>
+        </div></details>
+      <details class="grupo-menu" data-grupo="robos"><summary><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.300-4A8 8 0 1 1 8 18.800z"/><path d="M9 9.500c0 3 2.500 5.500 5.500 5.500"/></svg><span>Robôs e vendas</span><i class="ponto-grupo" hidden></i><svg class="seta-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg></summary>
+        <div>
+          <button type="button" class="item-menu" data-aba="whatsapp"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.300-4A8 8 0 1 1 8 18.800z"/><path d="M9 9.500c0 3 2.500 5.500 5.500 5.500"/></svg><span>WhatsApp</span></button>
+          <button type="button" class="item-menu" data-aba="achadinhos"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3h7a2 2 0 0 1 2 2v7l-9 9-9-9z"/><circle cx="16.500" cy="7.500" r="1.500"/></svg><span>Achadinhos</span></button>
+          <button type="button" class="item-menu" data-aba="lojas"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9l2-5h12l2 5M4 9v11h16V9M4 9h16M9 20v-6h6v6"/></svg><span>Lojas Shopee</span></button>
+          <a class="item-menu" href="/admin/assistente.html"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Assistente e Deck</span></a>
+        </div></details>
+      <details class="grupo-menu" data-grupo="sistema"><summary><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.500h.01M7 16.500h.01"/></svg><span>Sistema</span><i class="ponto-grupo" hidden></i><svg class="seta-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg></summary>
+        <div>
+          <button type="button" class="item-menu" data-aba="servidor"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.500h.01M7 16.500h.01"/></svg><span>Servidor</span></button>
+          <button type="button" class="item-menu" data-aba="senhas"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/></svg><span>Senhas e acessos</span><span class="contador" id="contador-senhas" hidden></span></button>
+          <button type="button" class="item-menu" data-aba="ajustes"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Configurações</span></button>
+        </div></details>
     </div>
     <div class="rodape-menu">
       <div><strong>Administrador</strong><span>Sessão protegida</span></div>
@@ -95,7 +107,7 @@
         <div>
           <p class="sobretitulo" id="vg-data"></p>
           <h1>Visão geral</h1>
-          <p class="descricao">O que importa hoje numa tela só. Toque num cartão para abrir a aba.</p>
+          <p class="descricao">O que importa hoje e o que precisa de você.</p>
         </div>
         <div class="acoes"><button type="button" id="vg-atualizar" class="botao-secundario">Atualizar</button></div>
       </div>
@@ -544,9 +556,9 @@
     <section id="aba-site" class="aba" hidden>
       <div class="cabecalho">
         <div>
-          <h1>Integrações e ajustes</h1>
+          <h1>Integrações e site</h1>
           <p class="descricao">Ligue e desligue partes do site e do painel. Muda na hora, sem publicar nada.</p>
-          <div class="segmentos" role="tablist" aria-label="Integrações e ajustes"><button type="button" class="segmento" data-ir="configuracoes">Extensão e portais</button><button type="button" class="segmento" data-ir="site" aria-current="page">Site público</button><button type="button" class="segmento" data-ir="importacoes">Histórico de importações</button></div>
+          <div class="segmentos" role="tablist" aria-label="Integrações e site"><button type="button" class="segmento" data-ir="configuracoes">Extensão e portais</button><button type="button" class="segmento" data-ir="site" aria-current="page">Site público</button><button type="button" class="segmento" data-ir="importacoes">Histórico de importações</button></div>
         </div>
       </div>
       <form id="site-form" class="site-ajustes" novalidate>
@@ -554,7 +566,7 @@
           <div class="fin-titulo-bloco"><h2>Site público</h2><a class="nota" href="/" target="_blank" rel="noopener">Abrir o site</a></div>
           <div class="site-linha"><label class="fin-chave"><input type="checkbox" name="aviso.ativo" aria-label="Ligar ou desligar"><span class="fin-chave-trilho" aria-hidden="true"></span></label><div><strong>Aviso no topo</strong><p class="nota">Faixa vermelha no alto das páginas.</p><input name="aviso.texto" maxlength="160" placeholder="Ex.: Feriado: segunda abrimos às 13h"></div></div>
           <div class="site-linha"><label class="fin-chave"><input type="checkbox" name="horario.ativo" aria-label="Ligar ou desligar"><span class="fin-chave-trilho" aria-hidden="true"></span></label><div><strong>Horário e endereço</strong><p class="nota">Abaixo da busca. Uma linha por horário.</p><textarea name="horario.linhas" rows="2" maxlength="250"></textarea><input name="horario.endereco" maxlength="120" placeholder="Endereço"><input name="horario.mapa" maxlength="300" placeholder="Link do Google Maps (opcional)"></div></div>
-          <div class="site-linha"><label class="fin-chave"><input type="checkbox" name="fechados.feriados" aria-label="Fechar nos feriados nacionais"><span class="fin-chave-trilho" aria-hidden="true"></span></label><div><strong>Dias fechados</strong><p class="nota">Ligado, a GoBox fecha nos feriados nacionais. Recesso e feriado da cidade ou do estado: escreva aqui, um por linha. O robô avisa quem perguntar e a faixa aparece no site 7 dias antes.</p><textarea name="fechados.linhas" rows="3" maxlength="2000" placeholder="31/12 a 03/01 Recesso de fim de ano"></textarea><ul id="site-fechados" class="site-fechados" aria-label="Próximos dias fechados"></ul></div></div>
+          <div class="site-linha" id="dias-fechados"><label class="fin-chave"><input type="checkbox" name="fechados.feriados" aria-label="Fechar nos feriados nacionais"><span class="fin-chave-trilho" aria-hidden="true"></span></label><div><strong>Dias fechados</strong><p class="nota">Ligado, a GoBox fecha nos feriados nacionais. Recesso e feriado da cidade ou do estado: escreva aqui, um por linha. O robô avisa quem perguntar e a faixa aparece no site 7 dias antes.</p><textarea name="fechados.linhas" rows="3" maxlength="2000" placeholder="31/12 a 03/01 Recesso de fim de ano"></textarea><ul id="site-fechados" class="site-fechados" aria-label="Próximos dias fechados"></ul></div></div>
           <div class="site-linha"><label class="fin-chave"><input type="checkbox" name="whatsapp.ativo" aria-label="Ligar ou desligar"><span class="fin-chave-trilho" aria-hidden="true"></span></label><div><strong>Botão do WhatsApp</strong><p class="nota">Botão flutuante no canto da tela.</p><input name="whatsapp.numero" inputmode="tel" maxlength="16" placeholder="DDD + número"><input name="whatsapp.mensagem" maxlength="120" placeholder="Mensagem inicial"></div></div>
           <div class="site-linha"><label class="fin-chave"><input type="checkbox" name="abas.frete" aria-label="Ligar ou desligar"><span class="fin-chave-trilho" aria-hidden="true"></span></label><div><strong>Aba “Cotar frete”</strong><p class="nota">Desligada, some do topo do site e o endereço volta para a consulta.</p></div></div>
           <div class="site-linha"><label class="fin-chave"><input type="checkbox" name="abas.entregador" aria-label="Ligar ou desligar"><span class="fin-chave-trilho" aria-hidden="true"></span></label><div><strong>Aba “Trabalhe com a gente”</strong><p class="nota">Desligue para pausar novos cadastros de entregadores.</p></div></div>
@@ -570,22 +582,47 @@
     </section>
 
     <!-- Aba Acesso dos funcionários -->
+    <!-- Páginas próprias (WhatsApp, Achadinhos, Lojas, Celulares, Servidor, Avisos, Manual) abertas dentro do painel -->
+    <section id="aba-quadro" class="aba aba-quadro" hidden></section>
+
+    <!-- Configurações: tudo o que dá para mudar, num lugar só -->
+    <section id="aba-ajustes" class="aba" hidden>
+      <div class="cabecalho"><div><h1>Configurações</h1><p class="descricao">Tudo o que dá para mudar na GoBox. Escreva o que quer fazer ou escolha abaixo.</p></div></div>
+      <input id="aj-busca" class="cx-busca" type="search" placeholder="Ex.: trocar o WhatsApp, criar login, feriado" aria-label="O que você quer mudar?" autocomplete="off">
+      <div id="aj-lista" class="cx-grade"></div>
+    </section>
+
+    <!-- Senhas e acessos: o que tem senha, onde troca e quando foi revisado. A senha nunca é guardada aqui. -->
+    <section id="aba-senhas" class="aba" hidden>
+      <div class="cabecalho">
+        <div><h1>Senhas e acessos</h1><p class="descricao">Tudo que precisa de senha na GoBox. Aqui fica só a data da revisão: nunca escreva a senha nesta tela.</p></div>
+        <div class="acoes"><button type="button" id="sn-comecar" class="botao-principal botao-medio">Revisar uma por uma</button></div>
+      </div>
+      <p id="sn-msg" class="aviso-geral" role="status" hidden></p>
+      <div id="sn-resumo" class="sn-resumo"></div>
+      <div id="sn-lista" class="sn-lista"></div>
+      <form id="sn-nova" class="tabela-bloco sn-nova" autocomplete="off">
+        <div class="fin-titulo-bloco"><h2>Faltou alguma?</h2><span class="nota">Só o nome da conta, sem a senha</span></div>
+        <div><input name="nome" maxlength="60" placeholder="Ex.: Wi-Fi do galpão" aria-label="Nome da conta"><input name="link" maxlength="300" inputmode="url" placeholder="Link para trocar (opcional)" aria-label="Link para trocar"><button class="botao-secundario">Adicionar</button></div>
+      </form>
+    </section>
+    <dialog id="sn-revisao" class="dialogo sn-dialogo" aria-labelledby="sn-r-nome"></dialog>
+
     <section id="aba-aplicativos" class="aba" hidden>
       <div class="cabecalho">
         <div>
           <h1>Aplicativos</h1>
-          <p class="descricao">Tudo da GoBox num lugar só: o que se instala no celular e o que abre direto no navegador.</p>
+          <p class="descricao">Os aplicativos da GoBox, com a versão de agora, o link e o QR para instalar.</p>
         </div>
       </div>
       <p id="app-msg" class="nota" role="status"></p>
-      <div class="app-bloco"><h2>Para instalar no celular Android</h2><div id="app-instalar" class="app-grade"></div></div>
-      <div class="app-bloco"><h2>Abrem direto, sem instalar</h2><ul id="app-telas" class="app-telas"></ul></div>
+      <div id="app-instalar" class="app-grade"></div>
     </section>
 
     <section id="aba-acesso-equipe" class="aba" hidden>
       <div class="cabecalho">
         <div>
-          <h1>Acesso dos funcionários</h1>
+          <h1>Logins da equipe</h1>
           <p class="descricao">Logins para o painel da equipe. Lá eles procuram pacotes, veem o que está na agência, as sacas de hoje. Não aparece faturamento, folha, notas fiscais, entregadores nem integrações.</p>
         </div>
         <div class="acoes"><a href="/equipe/" class="botao-secundario botao-link" target="_blank" rel="noopener">Abrir o painel da equipe</a></div>
@@ -627,9 +664,9 @@
     <section id="aba-importacoes" class="aba" hidden>
       <div class="cabecalho">
         <div>
-          <h1>Integrações e ajustes</h1>
+          <h1>Integrações e site</h1>
           <p class="descricao">Histórico das últimas 100 importações. As que aguardam confirmação ainda não mudaram a consulta.</p>
-          <div class="segmentos" role="tablist" aria-label="Integrações e ajustes"><button type="button" class="segmento" data-ir="configuracoes">Extensão e portais</button><button type="button" class="segmento" data-ir="site">Site público</button><button type="button" class="segmento" data-ir="importacoes" aria-current="page">Histórico de importações</button></div>
+          <div class="segmentos" role="tablist" aria-label="Integrações e site"><button type="button" class="segmento" data-ir="configuracoes">Extensão e portais</button><button type="button" class="segmento" data-ir="site">Site público</button><button type="button" class="segmento" data-ir="importacoes" aria-current="page">Histórico de importações</button></div>
         </div>
         <div class="acoes">
           <div class="campo">
@@ -668,15 +705,21 @@
     <section id="aba-configuracoes" class="aba" hidden>
       <div class="cabecalho">
         <div>
-          <h1>Integrações e ajustes</h1>
+          <h1>Integrações e site</h1>
           <p class="descricao">Extensão GoBox (roda no S23) e regras de leitura de cada empresa. Senhas e chaves ficam só no servidor.</p>
-          <div class="segmentos" role="tablist" aria-label="Integrações e ajustes"><button type="button" class="segmento" data-ir="configuracoes" aria-current="page">Extensão e portais</button><button type="button" class="segmento" data-ir="site">Site público</button><button type="button" class="segmento" data-ir="importacoes">Histórico de importações</button></div>
+          <div class="segmentos" role="tablist" aria-label="Integrações e site"><button type="button" class="segmento" data-ir="configuracoes" aria-current="page">Extensão e portais</button><button type="button" class="segmento" data-ir="site">Site público</button><button type="button" class="segmento" data-ir="importacoes">Histórico de importações</button></div>
         </div>
       </div>
       <div id="lista-configuracoes" class="lista-configuracoes"></div>
     </section>
   </main>
 </div>
+
+<!-- Busca do painel -->
+<dialog id="busca" class="busca" aria-label="Buscar">
+  <div class="busca-topo"><input id="busca-campo" class="cx-busca" type="search" placeholder="O que você quer fazer?" aria-label="O que você quer fazer?" autocomplete="off"><button type="button" id="busca-fechar" class="botao-texto">Fechar</button></div>
+  <ul id="busca-lista" class="cx-lista"></ul>
+</dialog>
 
 <!-- Diálogo de importação -->
 <dialog id="dialogo-importacao" class="dialogo" aria-labelledby="titulo-importacao">
@@ -703,9 +746,11 @@
   </form>
 </dialog>
 
-<script src="/voltar-deck.js?v=1" defer></script>
-<script src="/admin/admin.js?v=20261224a" defer></script>
-<script src="/admin/aplicativos.js?v=2" defer></script>
+<script src="/voltar-deck.js?v=2" defer></script>
+<script src="/admin/problemas.js?v=1" defer></script>
+<script src="/admin/central.js?v=1" defer></script>
+<script src="/admin/senhas.js?v=1" defer></script>
+<script src="/admin/aplicativos.js?v=3" defer></script>
 <script src="/admin/financeiro.js?v=20261221m" defer></script>
 <script src="/admin/sacas.js?v=20261223" defer></script>
 <script src="/admin/atencao.js?v=13" defer></script>
@@ -713,7 +758,8 @@
 <script src="/admin/relatorio-cliente.js?v=2" defer></script>
 <script src="/admin/entregas.js?v=20261223" defer></script>
 <script src="/admin/acessos.js?v=20261219b" defer></script>
-<script src="/admin/painel.js?v=20261226b" defer></script>
+<script src="/admin/painel.js?v=20261227a" defer></script>
 <script src="/admin/fretes.js?v=20261219b" defer></script>
+<script src="/admin/admin.js?v=20261227a" defer></script>
 </body>
 </html>

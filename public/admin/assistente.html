@@ -11,11 +11,12 @@
 <link rel="apple-touch-icon" href="/assets/cubo.png">
 <link rel="stylesheet" href="/admin/servidor.css?v=3">
 <link rel="stylesheet" href="/admin/assistente.css?v=7">
-<link rel="stylesheet" href="/admin/deck.css?v=11">
+<link rel="stylesheet" href="/admin/deck.css?v=12">
 <script src="/admin/ouvido.js?v=2" defer></script>
-<script src="/admin/deck.js?v=16" defer></script>
+<script src="/admin/deck.js?v=17" defer></script>
 <script src="/admin/assistente.js?v=21" defer></script>
 <script src="/admin/pedir.js?v=2" defer></script>
+<script src="/admin/voltar.js?v=1" defer></script>
 </head>
 <body>
 <p id="estado" class="sr-only" aria-live="polite"></p>
@@ -31,7 +32,7 @@
 <main id="chat" hidden>
   <p id="aviso" class="as-aviso" hidden></p>
   <section class="deck" aria-label="GoBox Deck">
-    <div class="deck-cabeca"><span class="deck-marca">Go<b>Box</b> Deck</span><span class="deck-botoes"><button type="button" id="deck-editar" class="deck-editar" aria-pressed="false">Editar</button><button type="button" id="abrir-memoria" class="deck-editar deck-menu" aria-label="Menu: memória, voz e ajustes">☰</button></span></div>
+    <div class="deck-cabeca"><a class="deck-voltar" href="/admin/" data-voltar aria-label="Voltar ao painel"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><span class="deck-marca">Go<b>Box</b> Deck</span><span class="deck-botoes"><button type="button" id="deck-editar" class="deck-editar" aria-pressed="false">Editar</button><button type="button" id="abrir-memoria" class="deck-editar deck-menu" aria-label="Menu: memória, voz e ajustes">☰</button></span></div>
     <p id="deck-resumo" class="deck-resumo">Carregando…</p>
     <p id="deck-dica" class="deck-dica" hidden>Toque para esconder ou mostrar · segure e arraste para mudar a ordem.</p>
     <div class="deck-grade" id="deck-teclas"></div>

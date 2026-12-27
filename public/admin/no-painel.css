@@ -1,0 +1,7 @@
+/* Página aberta dentro do painel: some a moldura própria e fica com o fundo do painel. */
+html.no-painel, html.no-painel body { background: transparent; }
+html.no-painel body > header { background: transparent; border-bottom: 0; }
+html.no-painel a:not([class]) { color: #001866; }
+html.no-painel { --cartao: #FFFFFF; }
+html.no-painel .ach-status > * { background: #FFFFFF; }
+@media (min-width: 720px) { html.no-painel body > header > h1:only-child { max-width: 720px; margin-inline: auto; width: 100%; } }

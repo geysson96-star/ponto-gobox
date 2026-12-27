@@ -9,3 +9,6 @@ ol, ul { margin: 0; padding-left: 22px; } li { margin: 8px 0; } table { width: 1
 code { background: #F1F3F9; border-radius: 6px; padding: 1px 6px; font-size: 14px; overflow-wrap: anywhere; }
 @media print { body { background: #fff; font-size: 11pt; } header a, header button, nav { display: none; } section { border: 0; padding: 0; break-inside: auto; } h2 { break-after: avoid; } tr, li { break-inside: avoid; } }
 .qr svg { display: block; width: min(100%, 320px); height: auto; margin: 16px auto; }
+
+table { table-layout: fixed; } td, th { overflow-wrap: anywhere; }
+html.no-painel header { padding-top: 16px; }

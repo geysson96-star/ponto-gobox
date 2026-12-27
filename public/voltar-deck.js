@@ -1,7 +1,7 @@
 'use strict';
 // Dentro do app GoBox (Android), toda tela ganha um botão fixo para voltar ao Deck.
 (function () {
-  if (!/GoBoxApp/.test(navigator.userAgent) || /\/admin\/assistente\.html/.test(location.pathname)) return;
+  if (window.top !== window.self || !/GoBoxApp/.test(navigator.userAgent) || /\/admin\/assistente\.html/.test(location.pathname)) return;
   const a = document.createElement('a');
   a.href = '/admin/assistente.html';
   a.setAttribute('aria-label', 'Voltar ao GoBox Deck');

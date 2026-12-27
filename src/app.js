@@ -643,6 +643,7 @@ function createApp({ config, db }) {
       entregadores: ent.contagem,
       faturamento: fin,
       notasParaEmitir: notas,
+      senhas: (() => { try { return { trocar: require('./senhas').listar(db, { dataDir: config.DATA_DIR }).resumo.trocar }; } catch { return null; } })(),
       persistencia: req.app.locals.persistenciaAtiva === undefined ? null : req.app.locals.persistenciaAtiva
     });
   });
@@ -683,7 +684,7 @@ function createApp({ config, db }) {
   admin.get('/conferencia', requireAdmin, (req, res) => res.json(require('./conferencia').situacao(db)));
 
   // Manual do dono (só logado) e QR para reconectar o WhatsApp do robô.
-  app.get('/admin/manual', (req, res) => { res.set('Cache-Control', 'no-store'); if (!auth.isAuthenticated(db, req)) return res.redirect('/admin/servidor.html'); return res.sendFile(path.join(__dirname, 'manual-dono.html')); });
+  app.get('/admin/manual', (req, res) => { res.set('Cache-Control', 'no-store'); if (!auth.isAuthenticated(db, req)) return res.redirect('/admin/#manual'); return res.sendFile(path.join(__dirname, 'manual-dono.html')); });
   // Aba Aplicativos: os apps da GoBox com versão, link e QR.
   admin.get('/aplicativos', requireAdmin, async (req, res) => {
     const base = (require('./servidor').enderecoPublico() || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
@@ -720,6 +721,7 @@ function createApp({ config, db }) {
       else if (acao === 'recarreguei') roboNumeros.salvar(dir, { recarga: true });
       else if (acao === 'numero') roboNumeros.salvar(dir, { numeroServidor: numero });
       else if (acao === 'tirar-pessoal') await pedirRobo('/numeros/tirar-pessoal', {});
+      else if (acao === 'sair' && ['servidor', 'empresa'].includes(numero)) await pedirRobo('/numeros/sair', { numero, trocar: valor === 'trocar' });
       else return res.status(400).json({ erro: 'Pedido desconhecido.' });
       return res.json(roboNumeros.painel(dir));
     } catch (e) { return res.status(e.status || 500).json({ erro: e.message }); }
@@ -947,6 +949,13 @@ function createApp({ config, db }) {
   const equipeRota = (fn) => async (req, res) => {
     try { equipe.preparar(db); res.json(await fn(req)); } catch (e) { res.status(e.status || 400).json({ erro: e.message }); }
   };
+  // Checklist de senhas e acessos (só datas e anotações; nenhuma senha passa por aqui).
+  const senhas = require('./senhas'); const listaSenhas = () => senhas.listar(db, { dataDir: config.DATA_DIR });
+  const senhaRota = (f) => (req, res) => { try { res.set('Cache-Control', 'no-store'); f(req); res.json(listaSenhas()); } catch (e) { res.status(e.status || 500).json({ erro: e.message }); } };
+  admin.get('/senhas', requireAdmin, senhaRota(() => {}));
+  admin.post('/senhas', requireAdmin, senhaRota((req) => senhas.adicionar(db, req.body || {})));
+  admin.put('/senhas/:id', requireAdmin, senhaRota((req) => senhas.marcar(db, String(req.params.id), req.body || {})));
+  admin.delete('/senhas/:id', requireAdmin, senhaRota((req) => senhas.remover(db, String(req.params.id))));
   admin.get('/equipe-acesso', requireAdmin, equipeRota(() => equipe.situacao(db)));
   admin.post('/equipe-acesso', requireAdmin, equipeRota((req) => equipe.criarConta(db, config, req.body || {})));
   admin.put('/equipe-acesso/:id', requireAdmin, equipeRota((req) => equipe.editarConta(db, config, String(req.params.id), req.body || {})));

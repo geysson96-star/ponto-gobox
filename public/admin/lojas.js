@@ -5,7 +5,7 @@
   let lojaAtual = null; let anuncios = []; let marcados = new Set();
   async function api(caminho, opcoes = {}) {
     const r = await fetch('/admin/api' + caminho, { method: opcoes.method || 'GET', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: opcoes.body ? JSON.stringify(opcoes.body) : undefined });
-    if (r.status === 401) { location.href = '/admin/assistente.html'; throw new Error('login'); }
+    if (r.status === 401) { location.href = '/admin/'; throw new Error('login'); }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.erro || 'Não deu certo agora.');
     return j;
