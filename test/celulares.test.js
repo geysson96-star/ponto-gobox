@@ -37,5 +37,7 @@ test('celulares: parear, regras, trava só com senha, ordem uma vez só, e nada 
   assert.equal((await ir('POST', `/admin/api/celulares/${n.id}/qr`)).st, 404); // ativação por QR foi retirada
   assert.equal((await ir('POST', '/celular/api/sinal', { token, mcu: '00012345' })).d.regras.mcu, '00012345'); assert.equal((await ir('POST', '/celular/api/sinal', { token, mcu: 'x' })).d.regras.mcu, '00012345');
   assert.equal((await ir('POST', '/admin/api/celulares/apagar-sobras')).st, 200); r = await ir('POST', '/celular/api/sinal', { token }); assert.deepEqual(r.d.regras.apagar, ['com.netflix.mediaclient']); assert.ok(r.d.regras.desligar.includes('com.google.android.gm'));
+  const esc = { id: 'abc123', apps: ['com.instagram.android', 'com.google.android.gm'], sites: ['equipe', 'inventado'] }; r = await ir('POST', '/celular/api/sinal', { token, guarda: true, escolha: esc }); assert.equal(r.d.escolhida, 'abc123');
+  assert.deepEqual(r.d.regras.apps.map((a) => a.pacote || a.id), ['equipe', 'com.instagram.android']); assert.ok(r.d.regras.sites.length === 3 && r.d.regras.pessoais.includes('com.google.android.gm')); // escolhido no celular; o Google do dono não entra
   assert.ok(!JSON.stringify((await ir('GET', '/admin/api/celulares')).d).includes(token)); assert.equal((await ir('POST', '/celular/api/sinal', { token: 'x' })).st, 410); s.close(); db.close();
 });

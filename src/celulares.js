@@ -167,12 +167,21 @@ function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br',
     if (!r) throw erro('Este celular saiu do painel.', 410);
     const num = (v) => (Number.isFinite(Number(v)) ? Math.round(Number(v)) : null);
     const estado = {
-      modelo: txt(b.modelo, 40), android: txt(b.android, 12), app: txt(b.app, 12), bateria: num(b.bateria), carregando: b.carregando === true, dono: b.dono === true, travado: b.travado === true, livreMb: num(b.livreMb), nota: txt(b.nota, 200), feito: txt(b.feito, 20),
+      modelo: txt(b.modelo, 40), android: txt(b.android, 12), app: txt(b.app, 12), bateria: num(b.bateria), carregando: b.carregando === true, dono: b.dono === true, guarda: b.guarda === true, travado: b.travado === true, livreMb: num(b.livreMb), nota: txt(b.nota, 200), feito: txt(b.feito, 20),
       instalados: (Array.isArray(b.instalados) ? b.instalados : []).slice(0, 300).filter((x) => x && PACOTE.test(x.pacote)).map((x) => ({ pacote: x.pacote, nome: txt(x.nome, 60) || x.pacote, versao: txt(x.versao, 30) || null, desligado: x.desligado === true }))
     };
     db.prepare('UPDATE celulares SET estado = ?, visto = ? WHERE id = ?').run(JSON.stringify(estado), new Date(agora()).toISOString(), r.id);
     if (/^\d{8}$/.test(String(b.mcu || ''))) gravarCfg('mcu', b.mcu); // código da agência nos Correios: um aprende, todos usam
     const o = ler(r.ordem, null); if (o && o.id === estado.feito) { db.prepare('UPDATE celulares SET ordem = NULL WHERE id = ?').run(r.id); }
+    // O dono escolheu no próprio celular (com a senha) o que aparece. Nada da conta Google dele entra por aqui.
+    let escolhida; if (b.escolha && /^[a-z0-9]{4,20}$/.test(String(b.escolha.id || '')) && Array.isArray(b.escolha.apps) && Array.isArray(b.escolha.sites)) {
+      escolhida = b.escolha.id;
+      if (cfg(`escolha:${r.id}`) !== escolhida) {
+        const n = limparRegras({ ...ler(r.regras, padrao()), apps: b.escolha.apps.filter((p) => !GOOGLE_PESSOAL.includes(p)), sites: b.escolha.sites });
+        if (n.apps.length || n.sites.length) { r.regras = JSON.stringify(n); db.prepare('UPDATE celulares SET regras = ? WHERE id = ?').run(r.regras, r.id); }
+        gravarCfg(`escolha:${r.id}`, escolhida);
+      }
+    }
     const g = comGoogle(ler(mostrarPeloNome(r, estado.instalados), padrao())); const nomes = new Map(estado.instalados.map((x) => [x.pacote, x.nome]));
     const instalar = []; const pub = apk();
     // O app só tenta cada versão uma vez por hora. Enquanto estiver atrasado, o número muda a cada 10 min e ele tenta de novo.
@@ -182,10 +191,10 @@ function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br',
     if (parseFloat(estado.app) >= 1.6) instalar.push(...nossos(g.apps)); // antes da 1.6 o app não sabia comparar o código e baixaria de hora em hora
     return {
       regras: {
-        nome: r.nome, travado: g.travado, enxuto: g.enxuto !== false, pin: cfg('pin'), sal: cfg('sal'), desligar: g.desligar, apagar: g.apagar || [], mcu: cfg('mcu'), instalar,
+        nome: r.nome, travado: g.travado, enxuto: g.enxuto !== false, pin: cfg('pin'), sal: cfg('sal'), desligar: g.desligar, sites: SITES.map(({ id, nome }) => ({ id, nome })), pessoais: GOOGLE_PESSOAL, apagar: g.apagar || [], mcu: cfg('mcu'), instalar,
         apps: [...g.sites.map((s) => SITES.find((x) => x.id === s)).filter(Boolean), ...g.apps.map((p) => ({ pacote: p, nome: NOME_APP[p] || nomes.get(p) || cfg(`nome:${p}`) || (p === PONTO ? 'Ponto GoBox' : p), ...(p !== PONTO && !NOSSOS[p] && !/^com\.(android\.camera|google\.android\.dialer)$/.test(p) ? { loja: true } : {}) }))]
       },
-      ordem: o && o.id !== estado.feito ? o : null
+      ordem: o && o.id !== estado.feito ? o : null, ...(escolhida ? { escolhida } : {})
     };
   }
   const guardarMcu = (v) => { if (/^\d{8}$/.test(String(v || ''))) gravarCfg('mcu', v); }; const temMcu = () => Boolean(cfg('mcu'));
