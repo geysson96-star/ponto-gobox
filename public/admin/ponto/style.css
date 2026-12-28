@@ -301,7 +301,8 @@ table.esc td.r,table.esc th.r{padding:0 8px}
   table.tc>tbody>tr>td.num[data-t]::before{content:attr(data-t);display:block;font-size:12px;font-weight:500;color:var(--muted);line-height:1.35}
   table.tc .who .nm{font-size:16px}
   #agora-table .who{grid-column:1}#agora-table td[data-t="Situação"]{grid-column:2;grid-row:1;justify-self:end;text-align:right}
-  #agora-table .pill{white-space:normal}
+  #agora-table table.tc>tbody>tr{grid-template-columns:minmax(0,1fr) max-content}
+  #agora-table .pill{font-size:12.5px;max-width:52vw}#agora-table .pill.alerta{white-space:normal}
   #agora-table td[data-t="Marcações de hoje"]{grid-column:1/-1}
   #rep-out>table>tbody>tr.sum{grid-template-columns:repeat(3,1fr)}
   #rep-out>table>tbody>tr.sum>td:first-child,#rep-out>table>tbody>tr.sum>td[data-t="Pendências"]{grid-column:1/-1}
@@ -319,3 +320,5 @@ table.esc td.r,table.esc th.r{padding:0 8px}
   .overlay{padding:8px}.dialog{max-height:calc(100% - 16px);padding:16px}.dialog .foot{bottom:-16px;margin:0 -16px -16px;padding:12px 16px}.dialog .foot .btn{flex:1 1 auto;min-height:46px}
   .dialog h2{font-size:21px}.dialog input,.dialog select{font-size:16px!important}
 }
+.tabs{overflow-y:hidden;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+.dialog>*,.cfg-bloco{min-width:0}@media (max-width:700px){.cfg-bloco{padding:12px 10px}.cfg-bloco .field input{width:100%;min-width:0}.cfg-bloco .esc-hora .field:last-child{grid-column:1/-1}}
