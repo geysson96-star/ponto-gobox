@@ -26,6 +26,12 @@ const SEM_TEXTO = {
   foto: 'Oi! Recebi a sua foto, mas ainda não consigo ler imagem. Pode me escrever o que você precisa? Se for sobre um pacote, mande o código de rastreio.',
   arquivo: 'Oi! Recebi, mas ainda não consigo abrir esse tipo de mensagem. Pode me escrever o que você precisa? Se for sobre um pacote, mande o código de rastreio.'
 };
+// Nos robôs criados no painel não há pacote nem rastreio.
+const SEM_TEXTO_OUTRO = {
+  audio: 'Oi! Não consegui ouvir o seu áudio. Pode me escrever o que você precisa?',
+  foto: 'Oi! Recebi a sua foto, mas ainda não consigo ler imagem. Pode me escrever o que você precisa?',
+  arquivo: 'Oi! Recebi, mas ainda não consigo abrir esse tipo de mensagem. Pode me escrever o que você precisa?'
+};
 const horaDa = (m, agora = Date.now()) => { const t = m && m.messageTimestamp; const s = Number(t && typeof t === 'object' && 'low' in t ? t.low : t); return s > 0 ? s * 1000 : agora; };
 
 // Saiu do celular da GoBox: foi gente ou a saudação automática do WhatsApp Business?
@@ -44,4 +50,4 @@ function passouDoLimite(respostas, agora = Date.now()) {
   return respostas.length >= LIMITE.respostas;
 }
 
-module.exports = { ler, automatica, passouDoLimite, horaDa, SEM_TEXTO, LIMITE, AUTOMATICA_MS, ATRASADA_MAX_MS };
+module.exports = { ler, automatica, passouDoLimite, horaDa, SEM_TEXTO, SEM_TEXTO_OUTRO, LIMITE, AUTOMATICA_MS, ATRASADA_MAX_MS };

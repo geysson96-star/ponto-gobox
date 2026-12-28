@@ -21,7 +21,7 @@ Um celular Samsung Galaxy S23 com Termux fica ligado 24 horas e é o servidor. T
 |---|---|---|
 | `gobox-site` | Site e painel da GoBox (goboxtobias.com.br), porta 3000 | `src/server.js`, `src/app.js` |
 | `servidor-site` | SERVIDOR_GEYSSON (servidor-geysson.goboxtobias.com.br), porta 3010 | `src/servidor-site.js` |
-| `robo` | WhatsApp: clientes, avisos e grupo Achadinhos | `robo-whatsapp/robo.mjs` |
+| `robo` | WhatsApp: clientes, avisos, grupo Achadinhos e os robôs que o dono treina (`src/robos.js`, dados em `data/robos.json`) | `robo-whatsapp/robo.mjs` |
 | `navegador` e `tela` | Navegador com os portais abertos (Shopee, Mercado Livre, Correios) | `extensao-edge/` lê os portais |
 | `monitor` | Avisos no celular do dono (aplicativo ntfy) | `scripts/monitor-s23.js` |
 | `dominio` | Liga o domínio ao celular (túnel da Cloudflare) | `~/.cloudflared/gobox.yml` |

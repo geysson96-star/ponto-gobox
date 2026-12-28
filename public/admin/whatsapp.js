@@ -8,7 +8,7 @@
   const data = (t) => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'America/Bahia' });
   const estado = (el, ok, sim, nao) => { el.textContent = ok ? sim : nao; el.className = 'zap-estado ' + (ok ? 'ok' : 'erro'); };
   async function api(corpo) {
-    const r = await fetch('/admin/api/whatsapp' + (corpo ? '' : '?qr=1'), { method: corpo ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined });
+    const r = await fetch('/admin/api/whatsapp' + (corpo ? '' : `?qr=1${window.goboxRobos.aberto() ? `&robo=${window.goboxRobos.aberto()}` : ''}`), { method: corpo ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined });
     if (r.status === 401) { location.href = '/admin/'; throw new Error('Entre no painel de novo.'); }
     const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.erro || 'Não deu certo agora.');
     return d;
@@ -16,7 +16,7 @@
   function qr(el, svg) { el.hidden = !svg; el.replaceChildren(...(svg ? [document.importNode(new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement, true)] : [])); }
   function mostrar(d) {
     const sv = d.servidor; const ps = d.pessoal;
-    ['#servidor', '#empresa', '#funcoes', '#pessoal'].forEach((s) => { $(s).hidden = false; });
+    ['#servidor', '#empresa', '#funcoes', '#robos'].forEach((s) => { $(s).hidden = false; });
     const em = d.empresa; const NOME = { servidor: 'Número do servidor', empresa: 'Número da empresa', pessoal: 'Número pessoal' };
     estado($('#sv-estado'), sv.conectado, 'Conectado', d.numeroServidor ? 'Falta conectar' : 'Falta o número');
     $('#sv-num').textContent = d.numeroServidor; $('#sv-form').hidden = !!d.numeroServidor;
@@ -29,7 +29,7 @@
     $('#em-num').textContent = em.numero || ''; $('#em-num').hidden = !em.numero;
     $('#em-passos').hidden = !em.usar || em.conectado; qr($('#em-qr'), em.svg);
     $('#em-espera').textContent = em.svg ? 'Esperando a leitura. O código muda sozinho.' : 'Gerando o código. Leva uns 20 segundos…';
-    if (!em.conectado && em.erro === 'outro-numero') $('#em-espera').textContent = `O código foi lido pelo WhatsApp de final ${em.outro}, que é o seu ou o do servidor. Desfiz. Leia com o celular da empresa.`;
+    if (!em.conectado && em.erro === 'outro-numero') $('#em-espera').textContent = `O código foi lido pelo WhatsApp de final ${em.outro}, que é o do servidor. Desfiz. Leia com o celular da empresa.`;
     $('#em-salvos').hidden = !em.conectado; $('#em-salvos-campo').checked = !!em.responderSalvos;
 
     $('#sv-sair').hidden = !sv.conectado; $('#em-sair').hidden = !em.conectado;
@@ -39,7 +39,7 @@
       const l = document.createElement('div'); l.className = 'zap-fn';
       const t = document.createElement('div'); const b = document.createElement('b'); b.textContent = f.nome; b.id = `fn-${f.id}`; const s = document.createElement('small');
       const espera = f.numero !== 'pessoal' && !ligado[f.numero];
-      s.textContent = espera ? (ps.ativo ? 'Falta conectar. Até lá, sai pelo seu' : 'Falta conectar') : 'Funcionando';
+      s.textContent = espera ? 'Falta conectar' : 'Funcionando';
       s.className = espera ? '' : 'sv'; t.append(b, s); l.append(t);
       const sel = document.createElement('select'); sel.setAttribute('aria-labelledby', b.id);
       for (const o of f.opcoes) { const op = document.createElement('option'); op.value = o; op.textContent = NOME[o]; op.selected = o === f.numero; sel.append(op); }
@@ -47,10 +47,8 @@
       sel.addEventListener('change', () => fazer(sel.value === 'pessoal' ? { acao: 'voltar', funcao: f.id } : { acao: 'passar', funcao: f.id, para: sel.value }, `Pronto: ${f.nome} no ${NOME[sel.value].toLowerCase()}.`));
       l.append(sel); lista.append(l);
     }
-    estado($('#ps-estado'), ps.conectado, 'Conectado', ps.ativo ? 'Desconectado' : 'Fora do robô');
-    $('#ps-nota').textContent = !ps.ativo ? 'Seu número não é mais usado pelo robô.' : d.podeTirarPessoal ? 'Tudo já sai pelos outros números. Você pode tirar o seu.' : 'Segura o que ainda não passou e fica de reserva dos grupos. Dá para tirar quando nada mais depender dele.';
-    qr($('#ps-qr'), ps.svg); $('#ps-tirar').hidden = !d.podeTirarPessoal; $('#ps-sair').hidden = !ps.conectado; $('#ps-voltar').hidden = ps.ativo; $('#em-usar').hidden = em.usar;
-    if (!mostrar.foi) { mostrar.foi = true; const alvo = /^#[a-z]+$/.test(location.hash) && $(location.hash); if (alvo) { const x = alvo.querySelector('details.zap-sair:not([hidden])'); if (x) x.open = true; alvo.scrollIntoView(); } }
+    $('#em-usar').hidden = em.usar; if (d.robos) window.goboxRobos.mostrar(d.robos);
+    if (!mostrar.foi) { mostrar.foi = true; const alvo = /^#[a-z][a-z0-9-]+$/.test(location.hash) && $(location.hash); if (alvo) { const x = alvo.querySelector('details.zap-sair:not([hidden])'); if (x) x.open = true; alvo.scrollIntoView(); } }
   }
   async function fazer(corpo, feito) {
     if (ocupado) return; ocupado = true; dizer('Fazendo…');
@@ -71,13 +69,12 @@
   $('#sv-form').addEventListener('submit', (e) => { e.preventDefault(); fazer({ acao: 'numero', numero: $('#sv-campo').value }, 'Número salvo.'); });
   document.querySelector('[data-acao=recarreguei]').addEventListener('click', () => fazer({ acao: 'recarreguei' }, 'Anotado.'));
   $('#em-salvos-campo').addEventListener('change', (e) => fazer({ acao: 'responder-salvos', valor: e.target.checked }, e.target.checked ? 'Agora responde quem está salvo também.' : 'Só responde quem não está salvo.'));
-  $('#ps-voltar').addEventListener('click', () => fazer({ acao: 'usar-pessoal' }, 'O código para ler aparece em alguns segundos.'));
   $('#em-usar').addEventListener('click', () => { if (confirm('O número da empresa passa a responder os clientes assim que você ler o código. Continuar?')) fazer({ acao: 'passar', funcao: 'atendimento', para: 'empresa' }, 'O código para ler aparece em alguns segundos.'); });
-  $('#ps-tirar').addEventListener('click', () => { if (confirm('Tirar seu número do robô? Você continua nos grupos; só o robô deixa de usar o seu WhatsApp.')) fazer({ acao: 'tirar-pessoal' }, 'Seu número saiu do robô.'); });
   for (const b of document.querySelectorAll('[data-sair]')) b.addEventListener('click', () => {
-    const empresa = b.dataset.sair !== 'servidor'; const trocar = b.dataset.modo === 'trocar'; const qual = { empresa: 'da empresa', servidor: 'do servidor', pessoal: 'que é o seu' }[b.dataset.sair];
+    const empresa = b.dataset.sair !== 'servidor'; const trocar = b.dataset.modo === 'trocar'; const qual = { empresa: 'da empresa', servidor: 'do servidor' }[b.dataset.sair];
     if (!confirm(trocar ? `Tirar o número ${qual} do robô e conectar outro? O WhatsApp continua normal no celular.` : `Desconectar o número ${qual}? O WhatsApp continua normal no celular; só o robô sai dele.`)) return;
     b.closest('details').open = false; fazer({ acao: 'sair', numero: b.dataset.sair, valor: b.dataset.modo }, trocar && !empresa ? 'Desconectado. Digite o número novo.' : 'Desconectado. O código para ler aparece em alguns segundos.');
   });
+  window.goboxZap = { ver: () => { antes = ''; return ver(); }, dizer };
   ver();
 }());

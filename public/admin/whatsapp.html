@@ -2,12 +2,12 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex, nofollow">
-<title>WhatsApp da empresa · GoBox</title>
+<title>WhatsApp · GoBox</title>
 <script src="/admin/topo.js?v=resp2"></script>
-<link rel="icon" href="/assets/cubo.png"><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/admin/manual.css?v=3"><link rel="stylesheet" href="/admin/whatsapp.css?v=20261228rv"><script src="/admin/whatsapp.js?v=20261228mn" defer></script>
+<link rel="icon" href="/assets/cubo.png"><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/admin/manual.css?v=3"><link rel="stylesheet" href="/admin/whatsapp.css?v=20261228rb"><script src="/admin/robos.js?v=1" defer></script><script src="/admin/whatsapp.js?v=20261228rb" defer></script>
 </head>
 <body>
-<header><h1>WhatsApp da empresa</h1></header>
+<header><h1>WhatsApp</h1></header>
 <main class="colunas">
   <p id="msg" class="zap-msg" role="status" aria-live="polite">Carregando…</p>
   <section id="empresa" hidden>
@@ -19,8 +19,9 @@
       <ol><li>Deixe esta tela aberta em outro aparelho.</li><li>No <b>celular da empresa</b>, abra o WhatsApp › três pontinhos (ou Configurações, no iPhone) › <b>Aparelhos conectados</b> › <b>Conectar aparelho</b>.</li><li>Aponte a câmera para o código.</li></ol>
       <div id="em-qr" class="qr" role="img" aria-label="QR Code para conectar o número da empresa"></div><p class="nota" id="em-espera"></p>
     </div>
+    <button type="button" class="zap-bt em-treinar" id="em-treinar">Treinar o robô</button>
     <label class="zap-salvos" id="em-salvos" hidden><input type="checkbox" id="em-salvos-campo"><span>Responder também quem está salvo na agenda do celular da empresa</span></label>
-    <details class="zap-sair" id="em-sair" hidden><summary>Trocar ou desconectar</summary><p class="nota">Até ler o QR de novo, o robô para de responder os clientes, a não ser que o seu número ainda esteja nele.</p><div class="zap-linha"><button type="button" class="zap-bt" data-sair="empresa" data-modo="mesmo">Desconectar e ler o QR de novo</button><button type="button" class="zap-bt" data-sair="empresa" data-modo="trocar">Trocar por outro número</button></div></details>
+    <details class="zap-sair" id="em-sair" hidden><summary>Trocar ou desconectar</summary><p class="nota">Até ler o QR de novo, o robô para de responder os clientes.</p><div class="zap-linha"><button type="button" class="zap-bt" data-sair="empresa" data-modo="mesmo">Desconectar e ler o QR de novo</button><button type="button" class="zap-bt" data-sair="empresa" data-modo="trocar">Trocar por outro número</button></div></details>
   </section>
   <section id="servidor" hidden>
     <div class="zap-topo"><h2>Número do servidor</h2><span class="zap-estado" id="sv-estado"></span></div>
@@ -32,16 +33,40 @@
       <div id="sv-qr" class="qr" role="img" aria-label="QR Code para conectar o número do servidor"></div><p class="nota" id="sv-espera"></p>
     </div>
     <div id="sv-chip" class="zap-linha zap-chip" hidden><span id="sv-recarga"></span><button type="button" class="zap-bt" data-acao="recarreguei">Recarreguei hoje</button></div>
-    <details class="zap-sair" id="sv-sair" hidden><summary>Trocar ou desconectar</summary><p class="nota">Enquanto não houver outro conectado, as ofertas e os avisos dos grupos param ou saem pelo seu número.</p><div class="zap-linha"><button type="button" class="zap-bt" data-sair="servidor" data-modo="mesmo">Desconectar e ler o QR de novo</button><button type="button" class="zap-bt" data-sair="servidor" data-modo="trocar">Trocar por outro número</button></div></details>
+    <details class="zap-sair" id="sv-sair" hidden><summary>Trocar ou desconectar</summary><p class="nota">Enquanto não houver outro conectado, as ofertas e os avisos dos grupos param.</p><div class="zap-linha"><button type="button" class="zap-bt" data-sair="servidor" data-modo="mesmo">Desconectar e ler o QR de novo</button><button type="button" class="zap-bt" data-sair="servidor" data-modo="trocar">Trocar por outro número</button></div></details>
   </section>
   <section id="funcoes" hidden><h2>Funções de cada número</h2><div id="fn-lista"></div><p class="nota">As ofertas dos Achadinhos ficam separadas, em <a href="/admin/achadinhos.html#numero">Meu servidor › Achadinhos</a>.</p></section>
-  <section id="pessoal" hidden>
-    <div class="zap-topo"><h2>Número pessoal</h2><span class="zap-estado" id="ps-estado"></span></div>
-    <p class="nota" id="ps-nota"></p>
-    <div id="ps-qr" class="qr" role="img" aria-label="QR Code para conectar o seu número"></div>
-    <details class="zap-sair" id="ps-sair" hidden><summary>Trocar ou desconectar</summary><p class="nota">O número novo precisa estar nos mesmos grupos. Até ler o QR, só os outros números mandam mensagem.</p><div class="zap-linha"><button type="button" class="zap-bt" data-sair="pessoal" data-modo="mesmo">Desconectar e ler o QR de novo</button><button type="button" class="zap-bt" data-sair="pessoal" data-modo="trocar">Trocar por outro número</button></div></details>
-    <button type="button" class="zap-bt" id="ps-voltar" hidden>Usar meu número no robô</button>
-    <button type="button" class="zap-bt perigo" id="ps-tirar" hidden>Tirar meu número do robô</button>
+  <section id="robos" hidden>
+    <h2>Outros números</h2>
+    <p class="nota">Ligue outro WhatsApp e treine um robô só para ele. Ele responde quem chamar no privado: nunca escreve primeiro e não fala em grupos.</p>
+    <div id="rb-lista"></div>
+    <form id="rb-novo" class="rb-novo" hidden><label for="rb-nome">Nome do robô ou da loja</label><div class="zap-linha"><input id="rb-nome" type="text" maxlength="40" autocomplete="off" required placeholder="Ex.: Loja de colchas"><button class="botao-principal">Criar e treinar</button></div></form>
+    <button type="button" class="zap-bt" id="rb-mais">+ Adicionar número</button>
   </section>
+</main>
+<main id="treino" class="treino" hidden>
+  <div class="tr-topo"><button type="button" class="zap-bt" id="tr-voltar">‹ Voltar</button><h2 id="tr-titulo" tabindex="-1"></h2></div>
+  <p class="nota" id="tr-nota"></p>
+  <div class="tr-colunas">
+    <form id="tr-form" class="tr-form">
+      <label class="tr-so-robo">Nome<input name="nome" type="text" maxlength="40" autocomplete="off"></label>
+      <label class="tr-so-robo">Quem ele é e o que faz<textarea name="quem" rows="3" maxlength="600" placeholder="Ex.: Atendente da loja, que vende colchas e jogos de cama. Tira dúvidas e ajuda a escolher."></textarea></label>
+      <label for="tr-sabe" class="tr-rotulo">O que ele sabe</label>
+      <textarea id="tr-sabe" name="sabe" rows="10" maxlength="12000" placeholder="Escreva como se explicasse para um funcionário novo: produtos, preços, prazos, regras. Dá para colar um texto pronto."></textarea>
+      <div class="tr-temas" id="tr-temas" aria-label="Adicionar um assunto"></div>
+      <label>Jeito de falar<textarea name="jeito" rows="2" maxlength="500" placeholder="Ex.: Simpático e direto. Chama o cliente pelo nome."></textarea></label>
+      <label>O que nunca fazer, e quando chamar você<textarea name="nunca" rows="3" maxlength="1000" placeholder="Ex.: Nunca dar desconto. Pedido acima de 10 peças, chamar uma pessoa."></textarea></label>
+      <label class="zap-salvos tr-so-robo"><input type="checkbox" name="gobox"><span>Também responde sobre a GoBox: pacotes, horário e endereço</span></label>
+      <fieldset class="tr-perguntas"><legend>Respostas prontas</legend><p class="nota" id="tr-vazio">Nenhuma ainda. As correções que você fizer no teste entram aqui.</p><ul id="tr-lista"></ul>
+        <div class="tr-nova"><input id="tr-p" type="text" maxlength="300" autocomplete="off" placeholder="Quando perguntarem…" aria-label="Pergunta do cliente"><textarea id="tr-r" rows="2" maxlength="1000" placeholder="Responder…" aria-label="Resposta certa"></textarea><button type="button" class="zap-bt" id="tr-mais">Adicionar</button></div></fieldset>
+      <div class="tr-salvar"><button class="botao-principal">Salvar</button><button type="button" class="zap-bt tr-ir-teste" id="tr-ir-teste">Testar</button><span id="tr-msg" role="status" aria-live="polite"></span></div>
+    </form>
+    <section class="tr-teste" id="tr-teste" aria-label="Conversa de teste">
+      <div class="zap-topo"><h2>Testar</h2><button type="button" class="tr-limpar" id="tr-limpar" hidden>Recomeçar</button></div>
+      <p class="nota">Escreva como se fosse o cliente. Ninguém recebe nada, e ele já usa o que está escrito no treino.</p>
+      <div class="tr-conversa" id="tr-conversa" aria-live="polite"></div>
+      <form id="tr-enviar" class="zap-linha"><input id="tr-texto" type="text" maxlength="1000" autocomplete="off" placeholder="Mensagem do cliente" aria-label="Mensagem do cliente"><button class="botao-principal">Enviar</button></form>
+    </section>
+  </div>
 </main>
 </body></html>

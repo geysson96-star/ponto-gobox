@@ -15,6 +15,7 @@
     ]],
     ['WhatsApp da empresa', [
       ['Conectar, trocar ou desconectar um WhatsApp', 'Número do servidor e o da empresa', '#whatsapp', 'qr sair deslogar logar numero celular robo telefone chip'],
+      ['Adicionar outro número e treinar um robô', 'Uma loja, um serviço, o que você quiser', '#whatsapp/robos', 'robos ensinar atendente ia resposta pronta criar'],
       ['Quem responde os clientes', 'Escolher o número de cada função', '#whatsapp/funcoes', 'atendimento robo resposta automatica'],
       ['Avisos das sacas', 'Mensagens nos grupos dos entregadores', '#sacas', 'grupo delivery mercado livre'],
       ['Resumo diário dos colaboradores', 'Horário e o que entra na mensagem', '#sacas', 'grupo equipe mensagem 8h']

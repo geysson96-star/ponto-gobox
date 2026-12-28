@@ -81,7 +81,7 @@ function criar({ config, pontoAcesso = null, instagram = null, portais = null, f
       ['Empresa', 'WhatsApp', z ? [
         linha('zap-empresa', 'Número da empresa', 'Responde os clientes', fone('empresa', z.empresa.conectado, z.empresa.usar), z.empresa.numero, [{ t: z.empresa.conectado ? 'Trocar ou sair' : 'Conectar', ir: '#whatsapp/empresa' }]),
         linha('zap-servidor', 'Número do servidor', 'Avisos das sacas e resumo dos colaboradores', fone('servidor', z.servidor.conectado), z.numeroServidor, [{ t: z.servidor.conectado ? 'Trocar ou sair' : 'Conectar', ir: '#whatsapp/servidor' }]),
-        linha('zap-pessoal', 'Número pessoal', 'Reserva dos grupos', fone('pessoal', z.pessoal.conectado, z.pessoal.ativo), z.pessoal.final ? `final ${z.pessoal.final}` : '', [{ t: z.pessoal.ativo ? 'Trocar ou sair' : 'Usar de novo', ir: '#whatsapp/pessoal' }]),
+        ...(z.robos || []).map((r) => linha(`zap-${r.id}`, r.nome, 'Robô treinado por você', r.conectado ? (r.ativo ? ['ok', 'Respondendo'] : ['', 'Pausado']) : ['falta', 'Desconectado'], r.numero, [{ t: r.conectado ? 'Trocar ou sair' : 'Conectar', ir: `#whatsapp/${r.id}` }])),
         linha('zap-funcoes', 'Funções de cada número', 'Qual número manda cada mensagem', ['', ''], '', [{ t: 'Escolher', ir: '#whatsapp/funcoes' }]),
         linha('zap-site', 'Botão de WhatsApp do site', 'O número que o cliente chama', ['', ''], '', [{ t: 'Trocar o número', ir: '#site' }])
       ] : []],

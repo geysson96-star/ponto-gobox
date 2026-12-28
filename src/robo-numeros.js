@@ -29,6 +29,8 @@ const PASTAS = {
   servidor: { sessao: 'robo-whatsapp-servidor-sessao', status: 'robo-whatsapp-servidor-status.json', qr: 'robo-whatsapp-servidor-qr.txt', contatos: 'robo-whatsapp-servidor-contatos.json', pedido: 'robo-whatsapp-servidor-pedido' },
   empresa: { sessao: 'robo-whatsapp-empresa-sessao', status: 'robo-whatsapp-empresa-status.json', qr: 'robo-whatsapp-empresa-qr.txt', contatos: 'robo-whatsapp-empresa-contatos.json', pedido: 'robo-whatsapp-empresa-pedido' }
 };
+const robos = require('./robos');
+const arquivos = (n) => PASTAS[n] || robos.pastas(n); // os três da casa e os robôs criados no painel
 const lerJson = (dir, nome) => { try { return JSON.parse(fs.readFileSync(path.join(dir, nome), 'utf8')); } catch { return null; } };
 
 const soDigitos = (x) => String(x || '').split(/[:@]/)[0].replace(/\D/g, '');
@@ -80,8 +82,8 @@ function ordem(c, funcao, { vez = 0, agora = Date.now() } = {}) {
 }
 const recargaVencendo = (c, agora = Date.now()) => c.recargaEm > 0 && agora - c.recargaEm > RECARGA_AVISO_MS;
 
-function status(dir, numero) { return lerJson(dir, PASTAS[numero].status) || {}; }
-const temSessao = (dir, n) => Boolean((lerJson(path.join(dir, PASTAS[n].sessao), 'creds.json') || {}).me);
+function status(dir, numero) { return lerJson(dir, arquivos(numero).status) || {}; }
+const temSessao = (dir, n) => Boolean((lerJson(path.join(dir, arquivos(n).sessao), 'creds.json') || {}).me);
 const emUso = (c, n) => (n === 'pessoal' ? c.pessoalAtivo : Object.values(c.funcoes).includes(n));
 // Quem responde os clientes agora: o escolhido no painel; se ele ainda não leu o QR, o pessoal segura.
 function quemAtende(dir) { const c = ler(dir); const n = c.funcoes.atendimento; return n !== 'pessoal' && !temSessao(dir, n) && c.pessoalAtivo ? 'pessoal' : n; }
@@ -107,10 +109,14 @@ function painel(dir, agora = Date.now()) {
     podeTirarPessoal: c.pessoalAtivo && Object.values(c.funcoes).every((n) => n !== 'pessoal' && (n === 'empresa' ? em : sv).conectado) && !aquecendo(c, agora)
   };
 }
+// Os números extras, para a tela: conexão, número e se já dá para ligar.
+function extras(dir) {
+  return robos.ler(dir).lista.map((r) => { const s = status(dir, r.id); return { id: r.id, nome: r.nome, ativo: r.ativo, todos: r.todos, treinado: robos.treinado(r.treino), respostas: r.treino.perguntas.length, numero: mostrar(r.numero), conectado: !!s.conectado, temSessao: temSessao(dir, r.id), erro: s.erro || null, outro: s.outro || null }; });
+}
 // Saiu pelo painel: com `trocar`, esquece também qual era o número, para aceitar outro.
-function esquecer(dir, n, trocar = false) { const c = ler(dir); if (trocar && n === 'servidor') { c.numeroServidor = ''; c.recargaEm = 0; } if (trocar && n === 'empresa') c.numeroEmpresa = ''; return gravar(dir, c); }
+function esquecer(dir, n, trocar = false) { if (robos.idValido(n)) { if (trocar && robos.um(dir, n)) robos.salvar(dir, n, { numero: '' }); return ler(dir); } const c = ler(dir); if (trocar && n === 'servidor') { c.numeroServidor = ''; c.recargaEm = 0; } if (trocar && n === 'empresa') c.numeroEmpresa = ''; return gravar(dir, c); }
 // O QR do servidor e o da empresa só são pedidos enquanto a tela está aberta (não ficam gerando à toa).
-function pedirQr(dir, n = 'servidor') { fs.writeFileSync(path.join(dir, PASTAS[n].pedido), String(Date.now())); }
-function qrPedido(dir, agora = Date.now(), n = 'servidor') { try { return agora - Number(fs.readFileSync(path.join(dir, PASTAS[n].pedido), 'utf8')) < 60_000; } catch { return false; } }
+function pedirQr(dir, n = 'servidor') { fs.writeFileSync(path.join(dir, arquivos(n).pedido), String(Date.now())); }
+function qrPedido(dir, agora = Date.now(), n = 'servidor') { try { return agora - Number(fs.readFileSync(path.join(dir, arquivos(n).pedido), 'utf8')) < 60_000; } catch { return false; } }
 
-module.exports = { esquecer, NUMEROS, FUNCOES, OPCOES, completo, emUso, quemAtende, PASTAS, ler, salvar, ordem, aquecendo, ritmo, recargaVencendo, situacao, temSessao, status, painel, pedirQr, qrPedido, mesmoNumero, soDigitos, mostrar };
+module.exports = { esquecer, extras, arquivos, NUMEROS, FUNCOES, OPCOES, completo, emUso, quemAtende, PASTAS, ler, salvar, ordem, aquecendo, ritmo, recargaVencendo, situacao, temSessao, status, painel, pedirQr, qrPedido, mesmoNumero, soDigitos, mostrar };

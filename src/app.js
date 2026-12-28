@@ -321,7 +321,7 @@ function createApp({ config, db }) {
   });
 
   // Achadinhos do Dia: o robô pergunta se é hora de postar uma oferta no grupo e depois confirma.
-  const roboNumeros = require('./robo-numeros');
+  const roboNumeros = require('./robo-numeros'); const robos = require('./robos');
   const achadinhos = require('./achadinhos');
   const achRobo = process.env.NODE_ENV === 'test' ? null : achadinhos.iniciar({ db, dataDir: config.DATA_DIR });
   const avisoEquipe = require('./aviso-equipe');
@@ -345,7 +345,8 @@ function createApp({ config, db }) {
   });
   // Robô do WhatsApp (roda no mesmo celular): resposta automática ao cliente, só com dados públicos.
   app.post('/api/robo/responder', extensaoLimiter, exigirChaveExtensao, async (req, res) => {
-    try { res.json(await require('./atendimento').responder(db, req.body || {})); }
+    const b = req.body || {}; const robo = b.robo ? robos.um(config.DATA_DIR, String(b.robo)) : null; if (b.robo && !robo) return res.status(404).json({ erro: 'Esse robô não existe mais.' });
+    try { res.json(await require('./atendimento').responder(db, { ...b, robo }, { dataDir: config.DATA_DIR })); }
     catch (e) { console.error('[robô]', e && e.message); res.status(e.status || 502).json({ erro: e.message }); }
   });
 
@@ -724,8 +725,9 @@ function createApp({ config, db }) {
     try { res.set('Cache-Control', 'no-store').json(await require('./aplicativos').lista({ base, publicDir })); } catch (e) { res.status(500).json({ erro: e.message }); }
   });
   // Números do WhatsApp do robô: o do servidor e o pessoal, QR de cada um e quem faz o quê.
+  async function desenharQr(n) { const fs = require('node:fs'); try { const a = path.join(config.DATA_DIR, roboNumeros.arquivos(n).qr); return Date.now() - fs.statSync(a).mtimeMs < 90_000 ? await require('qrcode').toString(fs.readFileSync(a, 'utf8'), { type: 'svg', margin: 2 }) : undefined; } catch { return undefined; } }
   admin.get('/whatsapp', requireAdmin, async (req, res) => {
-    res.set('Cache-Control', 'no-store'); const fs = require('node:fs'); const dir = config.DATA_DIR;
+    res.set('Cache-Control', 'no-store'); const dir = config.DATA_DIR;
     const d = roboNumeros.painel(dir);
     if (req.query.qr) {
       if (d.numeroServidor && !d.servidor.conectado) roboNumeros.pedirQr(dir, 'servidor');
@@ -733,8 +735,10 @@ function createApp({ config, db }) {
     }
     for (const n of roboNumeros.NUMEROS) {
       if (d[n].conectado || (n === 'pessoal' && !d.pessoal.ativo)) continue;
-      try { const a = path.join(dir, roboNumeros.PASTAS[n].qr); if (Date.now() - fs.statSync(a).mtimeMs < 90_000) d[n].svg = await require('qrcode').toString(fs.readFileSync(a, 'utf8'), { type: 'svg', margin: 2 }); } catch { /* sem QR agora */ }
+      d[n].svg = await desenharQr(n);
     }
+    // O QR de um número extra só é gerado enquanto a tela dele está aberta (?robo=id).
+    d.robos = roboNumeros.extras(dir); const aberto = d.robos.find((r) => r.id === req.query.robo && !r.conectado); if (aberto) { roboNumeros.pedirQr(dir, aberto.id); aberto.svg = await desenharQr(aberto.id); }
     res.json(d);
   });
   const pedirRobo = async (caminho, corpo) => {
@@ -761,6 +765,21 @@ function createApp({ config, db }) {
     } catch (e) { return res.status(e.status || 500).json({ erro: e.message }); }
   });
 
+  // Robôs que o dono cria e treina (src/robos.js). "gobox" é o do número da empresa.
+  const jsonRobo = express.json({ limit: '96kb' });
+  const roboRota = (f) => async (req, res) => { res.set('Cache-Control', 'no-store'); try { res.json(await f(req.params.id, req.body || {})); } catch (e) { res.status(e.status || 500).json({ erro: e.message }); } };
+  admin.get('/robos/:id', requireAdmin, roboRota((id) => { const r = robos.um(config.DATA_DIR, id); if (!r) throw Object.assign(new Error('Esse robô não existe mais.'), { status: 404 }); return { id: r.id, nome: r.nome, treino: r.treino }; }));
+  admin.post('/robos', requireAdmin, jsonRobo, roboRota((_, b) => ({ id: robos.criar(config.DATA_DIR, b).id })));
+  admin.put('/robos/:id', requireAdmin, jsonRobo, roboRota((id, b) => { const r = robos.salvar(config.DATA_DIR, id, { nome: b.nome, treino: b.treino, todos: b.todos, ativo: b.ativo }); return { ok: true, ativo: r.ativo, treino: r.treino }; }));
+  admin.post('/robos/:id/sair', requireAdmin, jsonRobo, roboRota(async (id, b) => { if (!robos.um(config.DATA_DIR, id) || id === 'gobox') throw Object.assign(new Error('Esse robô não existe mais.'), { status: 404 }); await pedirRobo('/numeros/sair', { numero: id, trocar: b.trocar === true }); return { ok: true }; }));
+  admin.delete('/robos/:id', requireAdmin, roboRota(async (id) => { if (!robos.idValido(id)) throw Object.assign(new Error('Robô desconhecido.'), { status: 404 }); await pedirRobo('/robos/apagar', { id }); return { ok: true }; }));
+  // Conversa de teste: usa o treino que está na tela, mesmo sem salvar. Ninguém recebe mensagem.
+  admin.post('/robos/:id/testar', requireAdmin, jsonRobo, roboRota(async (id, b) => {
+    const r = robos.um(config.DATA_DIR, id); if (!r) throw Object.assign(new Error('Esse robô não existe mais.'), { status: 404 });
+    const d = await require('./atendimento').responder(db, { mensagem: b.mensagem, historico: b.historico, robo: id === 'gobox' ? null : { nome: String(b.nome || r.nome).slice(0, 40), treino: robos.treinoLimpo(b.treino || r.treino) } }, { treino: b.treino || r.treino }).catch((e) => { throw /^Gemini/.test(e.message) ? Object.assign(new Error('O Gemini está ocupado agora. Tente de novo em um minuto.'), { status: 502 }) : e; });
+    return { resposta: d.resposta, humano: d.humano };
+  }));
+
   // Central do servidor: botões prontos, registros e navegador ao vivo.
   const servidorAcoes = require('./servidor-acoes'); const aoVivo = require('./navegador-ao-vivo');
   app.locals.navegadorAoVivo = aoVivo.criar({ db });
@@ -785,7 +804,7 @@ function createApp({ config, db }) {
     const marca = notebook.marcaDe(config); const nbs = so(() => notebook.listar(db, config).notebooks.filter((n) => n.autorizado && !n.igual && !n.pendente), []); const cel = so(() => celulares.listar(), { celulares: [] });
     const falta = [...(nbs.length ? ['notebook'] : []), ...(cel.marca !== marca ? ['celulares da agência'] : []), ...(contas.pontoAutomatico() || !config.PONTO_EMAIL ? [] : ['Ponto'])];
     const servidor = lados.doServidor(req); const area = !lados.separado() ? null : servidor ? 'Meu servidor' : 'Empresa';
-    return { unificar: servidor ? [] : falta, grupos: contas.listar({ whatsapp: so(() => roboNumeros.painel(config.DATA_DIR), null), lojas: so(() => app.locals.lojasShopee.lojas(), []), equipe: so(() => equipe.situacao(db), null), openApi: so(() => require('./achadinhos').infoShopee(db), null) }).filter((g) => !area || g.area === area) };
+    return { unificar: servidor ? [] : falta, grupos: contas.listar({ whatsapp: so(() => ({ ...roboNumeros.painel(config.DATA_DIR), robos: roboNumeros.extras(config.DATA_DIR) }), null), lojas: so(() => app.locals.lojasShopee.lojas(), []), equipe: so(() => equipe.situacao(db), null), openApi: so(() => require('./achadinhos').infoShopee(db), null) }).filter((g) => !area || g.area === area) };
   };
   const contaRota = (fn) => async (req, res) => { res.set('Cache-Control', 'no-store'); try { const x = await fn(req.body || {}); return res.json({ ...listaContas(req), ...(x || {}) }); } catch (e) { if (!e.status) console.error('[contas]', e.message); return res.status(e.status || 500).json({ erro: e.status ? e.message : 'Não deu certo agora. Nada mudou.' }); } };
   admin.get('/contas', requireAdmin, (req, res) => { res.set('Cache-Control', 'no-store'); res.json(listaContas(req)); });
