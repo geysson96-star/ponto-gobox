@@ -1,7 +1,15 @@
-/* Página aberta dentro do painel: some a moldura própria e fica com o fundo do painel. */
+/* Página aberta dentro do painel: some a moldura própria, fica com o fundo do painel e com o mesmo título e a mesma margem das outras telas. */
 html.no-painel, html.no-painel body { background: transparent; }
 html.no-painel body > header { background: transparent; border-bottom: 0; }
 html.no-painel a:not([class]) { color: #001866; }
 html.no-painel { --cartao: #FFFFFF; }
 html.no-painel .ach-status > * { background: #FFFFFF; }
-@media (min-width: 720px) { html.no-painel body > header > h1:only-child { max-width: 720px; margin-inline: auto; width: 100%; } }
+html.no-painel body h1 { margin: 0 0 6px; font-size: 34px; font-weight: 700; line-height: 1.25; letter-spacing: -.03em; color: #1D1D1F; }
+html.no-painel body > header p { margin: 0; font-size: 15px; color: #6E6E73; }
+@media (min-width: 640px) {
+  html.no-painel body { max-width: 1000px; margin: 0; padding: 0 2px 40px; }
+  html.no-painel body > header { max-width: none; margin: 0 0 20px; padding: 0; }
+  html.no-painel body > main { max-width: none; margin: 0; padding: 0 0 40px; }
+  html.no-painel body > main.wrap { max-width: 1180px; }
+}
+@media (max-width: 639px) { html.no-painel body h1 { font-size: 28px; } }

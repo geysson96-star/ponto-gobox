@@ -10,9 +10,9 @@
 .ach-box b { display: block; font-size: 24px; color: var(--azul); font-variant-numeric: tabular-nums; }
 .ach-box span { font-size: 13px; color: var(--suave); }
 .ach-fontes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 12px; }
-.ach-fonte { display: grid; gap: 10px; align-content: start; padding: 14px; border: 1px solid var(--borda); border-radius: 16px; }
+.ach-fonte { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 10px; align-content: start; padding: 14px; border: 1px solid var(--borda); border-radius: 16px; }
 .ach-fonte h3 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 8px; }
-.ach-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.ach-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .ach-dot.shopee { background: #EE4D2D; } .ach-dot.ml { background: #FFE600; box-shadow: inset 0 0 0 1px #c9b300; } .ach-dot.outras { background: #8a8f98; }
 .ach-fonte textarea, .ach-fonte input[type=file] { font: inherit; padding: 10px; border: 1px solid var(--borda); border-radius: 12px; width: 100%; box-sizing: border-box; }
 .ach-fila, .ach-ultimos { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 8px; }
@@ -33,3 +33,5 @@
 #ach-cupons-buscar { margin: 10px 0; }
 .ach-meu { margin-top: 12px; }
 .ach-meu summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; color: #001866; }
+
+.ach-fonte .lj-form { grid-template-columns: minmax(0, 1fr); } .ach-fonte .lj-form input { width: 100%; min-width: 0; box-sizing: border-box; }

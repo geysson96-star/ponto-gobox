@@ -181,6 +181,7 @@
   async function carregarEnt() {
     try {
       ent = await api('/entregadores');
+      fetch('/api/site').then((r) => r.json()).then((x) => { $('#ent-desligado').hidden = !x.abas || x.abas.entregador !== false; }).catch(() => {});
       aviso('#ent-aviso', '');
       const sel = $('#ent-servico'); const atual = sel.value;
       sel.replaceChildren(el('option', { value: '' }, 'Todos'), ...ent.config.servicos.map((s) => el('option', { value: s.id }, s.nome)));

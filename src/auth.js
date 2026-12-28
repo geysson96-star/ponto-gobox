@@ -30,9 +30,14 @@ function getDummyHash() {
   return dummyHash;
 }
 
+// "dono" é o usuário padrão do administrador, igual ao do notebook da agência. O usuário antigo continua valendo.
+const PADRAO = 'dono';
+const nomeLimpo = (u) => String(u || '').trim().toLowerCase();
+const ehAdministrador = (config, u) => { const n = nomeLimpo(u); const a = safeEqual(n, nomeLimpo(config.ADMIN_USER)); const b = safeEqual(n, PADRAO); return a || b; };
+
 async function checkCredentials(config, user, password) {
   if (!config.ADMIN_USER || !config.ADMIN_PASSWORD_HASH) return false;
-  const userOk = safeEqual(user || '', config.ADMIN_USER);
+  const userOk = ehAdministrador(config, user);
   const hash = userOk ? config.ADMIN_PASSWORD_HASH : getDummyHash();
   let passOk = false;
   try {
@@ -107,5 +112,5 @@ function sameOrigin(req, res, next) {
 }
 
 module.exports = {
-  checkCredentials, createSession, destroySession, isAuthenticated, requireAdmin, sameOrigin, COOKIE
+  checkCredentials, ehAdministrador, PADRAO, createSession, destroySession, isAuthenticated, requireAdmin, sameOrigin, COOKIE
 };

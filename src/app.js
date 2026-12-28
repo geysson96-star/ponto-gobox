@@ -1114,10 +1114,10 @@ function createApp({ config, db }) {
     try { res.json(require('./achadinhos').adicionarCupom(db, req.body || {})); } catch (e) { res.status(e.status || 500).json({ erro: e.status ? e.message : 'Não deu certo agora.' }); }
   });
   admin.post('/achadinhos/ml/buscar', requireAdmin, async (req, res) => {
-    try { res.json(await require('./achadinhos').buscarMercadoLivre(db)); } catch (e) { res.status(502).json({ erro: e.message }); }
+    try { res.json(await require('./achadinhos').buscarMercadoLivre(db)); } catch (e) { res.status(502).json({ erro: require('./achadinhos').claro(e) }); }
   });
   admin.post('/achadinhos/shopee/buscar', requireAdmin, async (req, res) => {
-    try { res.json(await require('./achadinhos').buscarShopee(db)); } catch (e) { res.status(502).json({ erro: e.message }); }
+    try { res.json(await require('./achadinhos').buscarShopee(db)); } catch (e) { res.status(502).json({ erro: require('./achadinhos').claro(e) }); }
   });
   admin.post('/achadinhos/postar-agora', requireAdmin, (req, res) => {
     require('./achadinhos').salvarConfig(db, {});
@@ -1281,6 +1281,13 @@ function createApp({ config, db }) {
     const p = site.publico(db);
     if (p.manutencao) return res.sendFile(path.join(publicDir, 'manutencao.html'));
     if ((req.path.startsWith('/frete') && !p.abas.frete) || (req.path.startsWith('/entregador') && !p.abas.entregador)) return res.redirect(302, '/');
+    // Página desligada no painel: o atalho dela some do topo já no servidor, para ninguém tocar num link que não abre.
+    if (!p.abas.frete || !p.abas.entregador) {
+      const arq = { '/': 'index.html', '/frete': 'frete.html', '/entregador': 'entregador.html' }[req.path] || req.path.slice(1);
+      let h = require('node:fs').readFileSync(path.join(publicDir, arq), 'utf8');
+      for (const x of ['frete', 'entregador']) if (!p.abas[x]) h = h.replace(new RegExp(`<a href="/${x}"[^>]*>[\\s\\S]*?</a>\\s*`, 'g'), '');
+      return res.set('Cache-Control', 'no-cache').type('html').send(h);
+    }
     return next();
   });
   // Cache: imagens por 30 dias; estilos e scripts revalidados (ETag) para atualizar na hora.
@@ -1297,7 +1304,10 @@ function createApp({ config, db }) {
     }
   }));
 
-  app.use((req, res) => res.status(404).type('text').send('Página não encontrada.'));
+  app.use((req, res) => {
+    if (req.method === 'GET' && !/\/api\//.test(req.path) && !path.extname(req.path) && /text\/html/.test(req.get('accept') || '')) return res.status(404).set('Cache-Control', 'no-store').sendFile(path.join(publicDir, 'nao-encontrada.html'));
+    return res.status(404).type('text').send('Página não encontrada.');
+  });
 
   // Erros: detalhe só no log do servidor, nunca na resposta.
   // eslint-disable-next-line no-unused-vars

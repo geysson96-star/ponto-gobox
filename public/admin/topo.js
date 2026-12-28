@@ -12,7 +12,7 @@
     return;
   }
   document.documentElement.classList.add('no-painel');
-  const folha = document.createElement('link'); folha.rel = 'stylesheet'; folha.href = '/admin/no-painel.css?v=1'; document.head.append(folha);
+  const folha = document.createElement('link'); folha.rel = 'stylesheet'; folha.href = '/admin/no-painel.css?v=2'; document.head.append(folha);
   // "Tela cheia" para o que precisa de espaço (navegador do servidor ao vivo).
   window.goboxCheio = (sim) => { try { window.frameElement.classList.toggle('cheio', Boolean(sim)); pai.document.body.classList.toggle('quadro-cheio', Boolean(sim)); } catch { /* fora do painel */ } };
   document.addEventListener('click', (e) => {

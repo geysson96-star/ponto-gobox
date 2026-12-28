@@ -309,6 +309,8 @@ async function buscarShopee(db, { paginas = 2, fetchFn = fetch } = {}) {
   return r;
 }
 
+// Falha técnica do navegador do S23 vira uma frase que dá para entender.
+const claro = (e) => { const m = String((e && e.message) || ''); return /connectOverCDP|browserType|ECONNREFUSED|ECONNRESET|Timeout \d+|has been closed|page\.|locator\./i.test(m) ? 'O navegador do S23 não respondeu agora. Ele tenta de novo sozinho.' : m.split('\n')[0]; };
 // Mercado Livre pela Central de afiliados (navegador do S23 logado na conta de afiliado).
 async function buscarMercadoLivre(db, opcoes = {}) {
   garantir(db);
@@ -319,7 +321,7 @@ async function buscarMercadoLivre(db, opcoes = {}) {
     gravar(db, 'mlBusca', { em: new Date().toISOString(), vistas: r0.vistas, ...r });
     return r;
   } catch (e) {
-    gravar(db, 'mlBusca', { em: new Date().toISOString(), erro: e.message });
+    gravar(db, 'mlBusca', { em: new Date().toISOString(), erro: claro(e) });
     throw e;
   }
 }
@@ -361,7 +363,7 @@ async function buscarAmazonOfertas(db, opcoes = {}) {
     gravar(db, 'amazonBusca', { em: new Date().toISOString(), vistas: r0.vistas, ...r });
     return r;
   } catch (e) {
-    gravar(db, 'amazonBusca', { em: new Date().toISOString(), erro: e.message });
+    gravar(db, 'amazonBusca', { em: new Date().toISOString(), erro: claro(e) });
     throw e;
   }
 }
@@ -379,7 +381,7 @@ async function buscarShopeePeloPortal(db, opcoes = {}, agora = Date.now()) {
     return r;
   } catch (e) {
     if (e.desconectada) gravar(db, 'shopeePausa', { ate: agora + (pausa ? 3 : 1) * PAUSA_SHOPEE });
-    gravar(db, 'shopeePortalBusca', { em: new Date().toISOString(), erro: e.message });
+    gravar(db, 'shopeePortalBusca', { em: new Date().toISOString(), erro: claro(e) });
     throw e;
   }
 }
@@ -417,4 +419,4 @@ function iniciar({ db, dataDir, intervaloShopeeMin = 180, intervaloMlMin = 90 } 
   return { buscarShopeeAgora: busca, buscarMlAgora: buscaMl };
 }
 
-module.exports = { buscarCupons, adicionarCupom, buscarAmazonOfertas, linkDeAfiliado, buscarShopeePeloPortal, buscarMercadoLivre, garantir, config, salvarConfig, lerPlanilha, adicionar, escolher, texto, proximo, resultado, resumo, remover, configurarShopee, infoShopee, buscarShopee, iniciar, _set: (d) => { pastaDados = d; } };
+module.exports = { claro, buscarCupons, adicionarCupom, buscarAmazonOfertas, linkDeAfiliado, buscarShopeePeloPortal, buscarMercadoLivre, garantir, config, salvarConfig, lerPlanilha, adicionar, escolher, texto, proximo, resultado, resumo, remover, configurarShopee, infoShopee, buscarShopee, iniciar, _set: (d) => { pastaDados = d; } };

@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="/base.css">
 <link rel="stylesheet" href="/admin/admin.css?v=20261228nb">
 <link rel="stylesheet" href="/admin/aplicativos.css?v=2">
-<link rel="stylesheet" href="/admin/central.css?v=1">
+<link rel="stylesheet" href="/admin/central.css?v=20261228rv">
 <link rel="manifest" href="/admin/painel.webmanifest">
 <link rel="apple-touch-icon" href="/assets/cubo.png">
 <meta name="apple-mobile-web-app-title" content="GoBox">
@@ -513,6 +513,7 @@
         <div>
           <h1>Entregadores</h1>
           <p class="descricao">Cadastros feitos na página <a href="/entregador" target="_blank" rel="noopener">Seja entregador</a>. Aceite, recuse, dê uma nota e chame no WhatsApp. Os valores aparecem só aqui, nunca na página pública.</p>
+          <p id="ent-desligado" class="descricao" hidden>A página está desligada: quem abre o endereço cai na consulta de pacotes. <a href="#site">Ligar em Site público</a></p>
         </div>
         <div class="acoes">
           <div class="campo"><label for="ent-servico">Serviço</label><select id="ent-servico"><option value="">Todos</option></select></div>
@@ -588,7 +589,7 @@
     <!-- Configurações: tudo o que dá para mudar, num lugar só -->
     <section id="aba-ajustes" class="aba" hidden>
       <div class="cabecalho"><div><h1>Configurações</h1><p class="descricao">Tudo o que dá para mudar na GoBox. Escreva o que quer fazer ou escolha abaixo.</p></div></div>
-      <input id="aj-busca" class="cx-busca" type="search" placeholder="Ex.: trocar o WhatsApp, criar login, feriado" aria-label="O que você quer mudar?" autocomplete="off">
+      <input id="aj-busca" class="cx-busca" type="search" placeholder="Ex.: trocar o WhatsApp" aria-label="O que você quer mudar?" autocomplete="off">
       <div id="aj-lista" class="cx-grade"></div>
     </section>
 
@@ -660,7 +661,7 @@
       </form>
 
       <form id="nb-form" class="tabela-bloco eq-novo" novalidate autocomplete="off">
-        <div class="fin-titulo-bloco"><h2>Notebook da agência</h2><span class="nota">Usa o mesmo usuário e a mesma senha deste painel</span></div>
+        <div class="fin-titulo-bloco"><h2>Notebook da agência</h2><span class="nota">Usuário “dono” e a mesma senha deste painel</span></div>
         <p id="nb-estado" class="nota eq-msg"></p>
         <div id="nb-novos"></div>
         <div class="eq-novo-campos" id="nb-campos" hidden>
@@ -769,7 +770,7 @@
 <script src="/admin/relatorio-cliente.js?v=2" defer></script>
 <script src="/admin/entregas.js?v=20261223" defer></script>
 <script src="/admin/acessos.js?v=20261219b" defer></script>
-<script src="/admin/painel.js?v=20261228un" defer></script>
+<script src="/admin/painel.js?v=20261228rv" defer></script>
 <script src="/admin/fretes.js?v=20261219b" defer></script>
 <script src="/admin/admin.js?v=20261227a" defer></script>
 </body>

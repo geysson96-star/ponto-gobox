@@ -92,3 +92,5 @@ body.quadro-cheio { overflow: hidden; }
   .eq-lista td[data-t]::before { content: attr(data-t) ": "; color: var(--texto-suave); font-size: 13px; }
 }
 @media (prefers-reduced-motion: reduce) { .seta-menu, .sn-barra i { transition: none; } .achado { animation: none; } }
+
+#contabilidade-frame { border-radius: 0; background: transparent; }

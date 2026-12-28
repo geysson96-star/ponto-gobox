@@ -25,7 +25,7 @@
       $('#lj-lista').innerHTML = '<div class="lj-vazio">Procurando a loja logada no navegador do S23…</div>';
       try { lojas = (await api('/lojas/central/verificar', { method: 'POST' })).lojas; } catch { /* nenhuma logada */ }
     }
-    if (!lojas.length) { $('#lj-lista').innerHTML = '<div class="lj-vazio">Nenhuma loja ainda. Toque em “+ Adicionar loja” e entre pelo VNC com login por SMS.</div>'; return; }
+    if (!lojas.length) { $('#lj-lista').innerHTML = '<div class="lj-vazio">Nenhuma loja ainda. Toque em “+ Adicionar loja” e entre com o telefone da loja e o código do SMS.</div>'; return; }
     $('#lj-lista').replaceChildren(...lojas.map((l) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'lj-card';
       const ic = document.createElement('span'); ic.className = 'lj-ic'; ic.textContent = (l.nome || 'S').trim()[0].toUpperCase();
@@ -72,7 +72,7 @@
   $('#lj-adicionar').addEventListener('click', async () => {
     try {
       await api('/lojas/central/adicionar', { method: 'POST' });
-      aviso('Abri a janela de login da Shopee no navegador do S23. Entre pelo VNC — a loja aparece aqui sozinha.');
+      aviso('Abri a janela de login da Shopee no navegador do S23. Entre por “Ver o navegador do servidor”. Depois a loja aparece aqui sozinha.');
       await listar();
       $('#lj-entrar').scrollIntoView({ behavior: 'smooth' });
     } catch (e) { aviso(e.message); }

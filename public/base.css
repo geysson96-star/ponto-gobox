@@ -73,7 +73,8 @@ input::placeholder { color: var(--texto-suave); }
 
 /* Três abas no topo: no celular ficam compactas */
 @media (max-width: 560px) {
-  .abas-site a { padding: 0 8px; gap: 6px; font-size: 13px; }
+  .abas-site { padding-left: 10px; padding-right: 10px; } .abas-site-in { gap: 0; }
+  .abas-site a { flex: 1 1 auto; padding: 0 8px; gap: 6px; font-size: clamp(11.5px, 3.3vw, 13px); }
   .abas-site a svg { display: none; }
 }
 
