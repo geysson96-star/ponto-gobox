@@ -351,7 +351,7 @@
     if (corpo.nova.length < 8) { msgMs('A senha nova precisa ter pelo menos 8 caracteres.', true); f['ms-nova'].focus(); return; }
     if (corpo.nova !== corpo.repetida) { msgMs('As duas senhas novas não são iguais.', true); f['ms-repetida'].focus(); return; }
     const b = f.querySelector('[type=submit]'); b.disabled = true; msgMs('Trocando…');
-    try { await api('/minha-senha', { method: 'POST', body: corpo }); f.reset(); verMs(false); msgMs('Senha trocada. Este aparelho continua conectado; os outros vão pedir a senha nova.'); }
+    try { await api('/minha-senha', { method: 'POST', body: corpo }); f.reset(); verMs(false); msgMs('Senha trocada, aqui e no notebook. Este aparelho continua conectado; os outros vão pedir a senha nova.'); carregarNb(); }
     catch (e) { msgMs(e.message, true); }
     b.disabled = false;
   });
@@ -361,21 +361,18 @@
   const haNb = (iso) => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 5 ? 'ligado agora' : m < 60 ? `visto há ${m} min` : `visto em ${new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`; };
   function desenharNb({ notebooks: todos }) {
     const notebooks = todos.filter((n) => n.autorizado); const novos = todos.filter((n) => !n.autorizado);
-    $('#nb-campos').hidden = !notebooks.length; const sel = $('#nb-form [name="nb-qual"]'); const antes = sel.value;
-    sel.replaceChildren(...notebooks.map((n) => { const o = document.createElement('option'); o.value = n.id; o.textContent = `${n.nome} (${n.codigo})`; return o; })); if (notebooks.some((n) => n.id === antes)) sel.value = antes;
+    $('#nb-campos').hidden = !notebooks.some((n) => !n.igual && !n.pendente);
     $('#nb-novos').replaceChildren(...novos.map((n) => { const d = document.createElement('div'); d.className = 'nb-novo'; const t = document.createElement('p'); t.textContent = `O notebook ${n.nome} (${n.codigo}) quer se ligar ao painel, ${haNb(n.visto)}. Autorize só se for o da agência.`;
       const b = document.createElement('button'); b.type = 'button'; b.className = 'botao-principal botao-medio'; b.textContent = 'Autorizar'; b.addEventListener('click', async () => { b.disabled = true; try { desenharNb(await api(`/notebooks/${n.id}/autorizar`, { method: 'POST' })); msgNb('Autorizado. Em cerca de 1 minuto o GoBox Equipe dele abre sem pedir login.'); } catch (e) { b.disabled = false; msgNb(e.message, true); } });
       d.append(t, b); return d; }));
     $('#nb-estado').textContent = !todos.length ? 'O notebook ainda não apareceu. Ele entra aqui sozinho, uns 15 minutos depois de ligar com internet.'
-      : notebooks.map((n) => `${n.nome} (${n.codigo}), versão ${n.versao}: ${haNb(n.visto)}. ${n.pendente ? 'Senha nova esperando o notebook, leva uns 2 minutos com ele ligado.' : n.falhou ? 'A última troca não entrou; tente de novo.' : n.trocadaEm ? `Senha trocada em ${new Date(n.trocadaEm).toLocaleString('pt-BR')}.` : 'A senha do dono ainda não foi trocada por aqui.'}`).join(' ');
+      : notebooks.map((n) => `${n.nome} (${n.codigo}), versão ${n.versao}: ${haNb(n.visto)}. ${n.pendente ? 'Recebendo a sua senha do painel, leva uns 2 minutos com ele ligado.' : n.igual ? 'Já usa a mesma senha deste painel.' : n.falhou ? 'A senha não entrou. Use uma de 8 ou mais letras sem acento, números e símbolos comuns.' : 'Ainda usa uma senha diferente. Digite a sua senha do painel para igualar.'}`).join(' ');
     clearTimeout(relogioNb); if (!$('#nb-form').closest('.aba').hidden) relogioNb = setTimeout(carregarNb, 20000);
   }
   async function carregarNb() { try { desenharNb(await api('/notebooks')); } catch (e) { msgNb(e.message, true); } }
-  const verNb = (mostrar) => { for (const n of ['nb-nova', 'nb-repetida']) $(`#nb-form [name="${n}"]`).type = mostrar ? 'text' : 'password'; $('#nb-ver').textContent = mostrar ? 'Ocultar' : 'Mostrar'; };
-  $('#nb-ver')?.addEventListener('click', () => verNb($('#nb-form [name="nb-nova"]').type === 'password'));
   $('#nb-form')?.addEventListener('submit', async (ev) => {
     ev.preventDefault(); const f = ev.target; const b = f.querySelector('[type=submit]'); b.disabled = true; msgNb('Enviando…');
-    try { desenharNb(await api(`/notebooks/${f['nb-qual'].value}/senha`, { method: 'POST', body: { nova: f['nb-nova'].value, repetida: f['nb-repetida'].value } })); f['nb-nova'].value = ''; f['nb-repetida'].value = ''; verNb(false); msgNb('Enviada. Anote a senha: ela não aparece mais aqui.'); }
+    try { desenharNb(await api('/notebooks/igualar', { method: 'POST', body: { senha: f['nb-senha'].value } })); f['nb-senha'].value = ''; msgNb('Pronto. Com o notebook ligado, em uns 2 minutos ele aceita a mesma senha.'); }
     catch (e) { msgNb(e.message, true); }
     b.disabled = false;
   });

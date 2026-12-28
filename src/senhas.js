@@ -22,9 +22,9 @@ const GRUPOS = [
     { id: 'claude', nome: 'Claude', para: 'Daqui dá para mexer no site e no S23.', link: 'https://claude.ai/settings', critica: true }
   ]],
   ['Sistemas da GoBox', [
-    { id: 'painel', nome: 'Este painel (administrador)', para: 'Faturamento, folha, robôs e servidor.', link: '#acesso-equipe/ms-form', passos: 'Digite a atual e a nova duas vezes. Os outros aparelhos saem na hora.', critica: true },
-    { id: 'equipe', nome: 'Logins da equipe', para: 'O painel que os funcionários usam.', link: '#acesso-equipe', passos: 'Apague quem saiu e troque a senha de quem dividiu com outra pessoa.' },
-    { id: 'ponto', nome: 'Administrador do Ponto', para: 'Horas e escala dos funcionários.', link: '#ponto', passos: 'O S23 também usa essa senha. Peça ao Claude para trocar junto, para o Ponto não parar.' },
+    { id: 'painel', nome: 'Painel e notebook da agência', para: 'Uma senha só para os dois. Abre faturamento, folha, robôs e servidor.', link: '#acesso-equipe/ms-form', passos: 'Digite a atual e a nova duas vezes. Os outros aparelhos saem na hora e o notebook muda junto.', critica: true },
+    { id: 'equipe', nome: 'Logins da equipe', para: 'Os funcionários digitam só para entrar no notebook. O GoBox Equipe abre sozinho.', link: '#acesso-equipe', passos: 'Apague quem saiu e troque a senha de quem dividiu com outra pessoa.' },
+    { id: 'ponto', nome: 'Administrador do Ponto', para: 'Horas e escala dos funcionários.', link: '#ponto', passos: 'No painel e nos celulares ele entra sozinho. O S23 também usa essa senha. Peça ao Claude para trocar junto, para o Ponto não parar.' },
     { id: 'ponto-codigos', nome: 'Códigos de 4 números do ponto', para: 'Cada funcionário bate o ponto com o seu.', link: '#ponto', passos: 'Desative quem saiu. Troque o código de quem contou para outra pessoa.' },
     { id: 'celulares', nome: 'Senha que destrava os celulares da agência', para: 'Tira o celular da tela da GoBox.', link: '#celulares/senha-bloco', passos: 'Só você deve saber. Troque se um funcionário viu você digitando.' },
     { id: 'aparelhos', nome: 'Celulares dos entregadores', para: 'Quem recebe rota e manda a localização.', link: '#monitoramento', passos: 'Em Aparelhos, remova quem não entrega mais.' },

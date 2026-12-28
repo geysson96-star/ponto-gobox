@@ -151,7 +151,7 @@ function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br',
     return listar();
   }
   function codigo(id) { linha(id); return { id, codigo: novoCodigo(id) }; }
-  function doToken(token) { const r = token ? db.prepare('SELECT id FROM celulares WHERE token_hash = ?').get(sha(token)) : null; if (!r) throw erro('Celular não reconhecido.', 410); return r.id; }
+  function doToken(token, tudo) { const r = token ? db.prepare('SELECT id, nome FROM celulares WHERE token_hash = ?').get(sha(token)) : null; if (!r) throw erro('Celular não reconhecido.', 410); return tudo ? r : r.id; }
   function excluir(id) { linha(id); require('./equipe').sairCelular(db, id); db.prepare('DELETE FROM celulares WHERE id = ?').run(id); return listar(); }
 
   // ---------- celular ----------

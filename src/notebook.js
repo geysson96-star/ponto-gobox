@@ -19,7 +19,7 @@ function sinal(db, b = {}, quem = '', confiavel = true) {
   if (confiavel) n.autorizado = true;
   n.nome = String(b.nome || 'Notebook').replace(/[^\p{L}\p{N} ._-]/gu, '').slice(0, 40) || 'Notebook'; n.versao = String(b.versao || '').replace(/[^\w.-]/g, '').slice(0, 12); if (quem) n.quem = String(quem).slice(0, 40); n.visto = agora();
   if (n.autorizado === false) { gravar(db, l); return { aguardando: true, ordem: null }; }
-  if (n.pendente && b.feito === n.pendente.id) { if (b.ok === true) { n.trocadaEm = agora(); n.falhou = false; } else n.falhou = true; delete n.pendente; console.log(`[notebook] senha do dono ${n.falhou ? 'não entrou' : 'trocada'}: ${id.slice(0, 6)}`); }
+  if (n.pendente && b.feito === n.pendente.id) { if (b.ok === true) { n.trocadaEm = agora(); n.falhou = false; n.marca = n.pendente.marca || ''; } else n.falhou = true; delete n.pendente; console.log(`[notebook] senha do dono ${n.falhou ? 'não entrou' : 'trocada'}: ${id.slice(0, 6)}`); }
   gravar(db, l); return { ordem: n.pendente ? { id: n.pendente.id, caixa: n.pendente.caixa } : null };
 }
 /** Sinal sem ninguém logado no site: vale a assinatura da chave do notebook. Só depois de autorizado no painel ele recebe
@@ -32,11 +32,19 @@ function sinalAssinado(db, config, { pub, dados, ass } = {}) {
   return r;
 }
 function autorizar(db, id) { const l = ler(db); const n = l.find((x) => x.id === id); if (!n) throw erro('Notebook não encontrado.', 404); n.autorizado = true; gravar(db, l); return listar(db); }
-function trocar(db, id, { nova, repetida } = {}) {
+/** A senha do notebook é sempre a do painel. Chamado quando o administrador entra ou troca a senha (só aí ela passa por aqui):
+ *  fecha a senha com a chave de cada notebook que ainda não está igual. `marca` identifica a senha sem dizer qual é. */
+const marcaDe = (config) => crypto.createHash('sha256').update(`nb:${config.ADMIN_PASSWORD_HASH || ''}`).digest('hex').slice(0, 16);
+function igualar(db, config, senha) {
+  const marca = marcaDe(config); let n = 0;
+  for (const x of ler(db)) { if (x.autorizado === false || x.marca === marca || (x.pendente && x.pendente.marca === marca)) continue; try { trocar(db, x.id, { nova: senha, repetida: senha }, marca); n += 1; } catch { const l = ler(db); const y = l.find((z) => z.id === x.id); if (y) { y.falhou = true; gravar(db, l); } } }
+  return n;
+}
+function trocar(db, id, { nova, repetida } = {}, marca = '') {
   const s = String(nova || ''); if (s.length < 8) throw erro('A senha nova precisa ter pelo menos 8 caracteres.'); if (s.length > 72 || /[^\x20-\x7e]/.test(s)) throw erro('Use só letras sem acento, números e símbolos comuns.'); if (s !== String(repetida || '')) throw erro('As duas senhas novas não são iguais.');
   const l = ler(db); const n = l.find((x) => x.id === id); if (!n) throw erro('Notebook não encontrado.', 404); if (n.autorizado === false) throw erro('Autorize este notebook primeiro.', 409); const oid = crypto.randomBytes(8).toString('hex');
-  n.pendente = { id: oid, em: agora(), caixa: crypto.publicEncrypt({ key: n.pub, padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, Buffer.from(JSON.stringify({ id: oid, s }))).toString('base64') }; n.falhou = false; gravar(db, l); return listar(db);
+  n.pendente = { id: oid, em: agora(), marca, caixa: crypto.publicEncrypt({ key: n.pub, padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, Buffer.from(JSON.stringify({ id: oid, s }))).toString('base64') }; n.falhou = false; gravar(db, l); return listar(db);
 }
 function excluir(db, id) { require('./equipe').sairCelular(db, `nb:${id}`); gravar(db, ler(db).filter((x) => x.id !== id)); return listar(db); }
-const listar = (db) => ({ notebooks: ler(db).map((n) => ({ id: n.id, codigo: n.id.slice(0, 6).toUpperCase(), nome: n.nome, versao: n.versao, quem: n.quem || '', autorizado: n.autorizado !== false, visto: n.visto, desde: n.desde, pendente: Boolean(n.pendente), falhou: Boolean(n.falhou), trocadaEm: n.trocadaEm || null })) });
-module.exports = { sinal, sinalAssinado, autorizar, trocar, excluir, listar };
+const listar = (db, config = {}) => ({ notebooks: ler(db).map((n) => ({ id: n.id, codigo: n.id.slice(0, 6).toUpperCase(), nome: n.nome, versao: n.versao, quem: n.quem || '', autorizado: n.autorizado !== false, visto: n.visto, desde: n.desde, igual: Boolean(n.marca) && n.marca === marcaDe(config), pendente: Boolean(n.pendente), falhou: Boolean(n.falhou), trocadaEm: n.trocadaEm || null })) });
+module.exports = { igualar, sinal, sinalAssinado, autorizar, trocar, excluir, listar };

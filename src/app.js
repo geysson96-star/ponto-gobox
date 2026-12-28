@@ -298,6 +298,7 @@ function createApp({ config, db }) {
   if (process.env.NODE_ENV !== 'test') { setTimeout(buscarMcu, 15_000).unref(); setInterval(buscarMcu, 5 * 60_000).unref(); }
   const celRota = (fn) => async (req, res) => { res.set('Cache-Control', 'no-store'); try { res.json(await fn(req)); } catch (e) { if (!e.status) console.error('[celulares]', e.message); res.status(e.status || 500).json({ erro: e.status ? e.message : 'Não deu certo agora. Tente de novo.' }); } };
   app.post('/celular/api/parear', parearLimiter, celRota((req) => celulares.parear(req.body || {})));
+  app.post('/celular/api/ponto', rateLimit({ windowMs: 60_000, limit: 20, legacyHeaders: false }), celRota((req) => { const c = celulares.doToken((req.body || {}).token, true); return pontoAcesso.acessoCelular(c.id, c.nome); }));
   app.post('/celular/api/equipe', rateLimit({ windowMs: 60_000, limit: 60, legacyHeaders: false }), celRota((req) => equipe.sessaoDoCelular(db, config, celulares.doToken((req.body || {}).token), (req.body || {}).atual)));
   app.post('/celular/api/sinal', rateLimit({ windowMs: 60_000, limit: 120, legacyHeaders: false }), express.json({ limit: '128kb' }), celRota((req) => celulares.sinal(req.body || {})));
   app.post('/api/rastreio/parear', parearLimiter, (req, res) => { res.set('Cache-Control', 'no-store'); try { res.json(rastreio.parear(req.body && req.body.codigo)); } catch (e) { res.status(e.status || 400).json({ erro: e.message }); } });
@@ -590,6 +591,7 @@ function createApp({ config, db }) {
     if (!ok) { escudo.errou(req); return res.status(401).json({ erro: 'Usuário ou senha incorretos.' }); }
     auth.createSession(db, config, res);
     escudo.entrou(req, res);
+    try { require('./notebook').igualar(db, config, senha); } catch (e) { console.error('[notebook]', e.message); }
     return res.json({ ok: true });
   });
 
@@ -610,6 +612,7 @@ function createApp({ config, db }) {
     try {
       if (!await auth.checkCredentials(config, config.ADMIN_USER, atual)) { escudo.errou(req); return res.status(403).json({ erro: 'A senha atual está errada.' }); }
       await senhaPainel.trocar(nova, repetida);
+      try { require('./notebook').igualar(db, config, nova); } catch (e) { console.error('[notebook]', e.message); }
       db.exec('DELETE FROM sessions');
       auth.createSession(db, config, res);
       console.log('[segurança] senha do administrador trocada pelo painel');
@@ -622,10 +625,14 @@ function createApp({ config, db }) {
   const notebook = require('./notebook');
   admin.post('/notebook', requireAdmin, nbRota((req) => notebook.sinal(db, req.body || {}, 'Administrador')));
   app.post('/notebook/api/sinal', rateLimit({ windowMs: 60_000, limit: 30, legacyHeaders: false }), nbRota((req) => notebook.sinalAssinado(db, config, req.body || {})));
-  admin.post('/notebooks/:id/autorizar', requireAdmin, nbRota((req) => notebook.autorizar(db, req.params.id)));
-  admin.get('/notebooks', requireAdmin, nbRota(() => notebook.listar(db)));
-  admin.post('/notebooks/:id/senha', requireAdmin, nbRota((req) => notebook.trocar(db, req.params.id, req.body || {})));
-  admin.delete('/notebooks/:id', requireAdmin, nbRota((req) => notebook.excluir(db, req.params.id)));
+  admin.post('/notebooks/:id/autorizar', requireAdmin, nbRota((req) => { notebook.autorizar(db, req.params.id); return notebook.listar(db, config); }));
+  admin.get('/notebooks', requireAdmin, nbRota(() => notebook.listar(db, config)));
+  // Notebook com a mesma senha do painel: confirma a senha atual e iguala os que faltam.
+  admin.post('/notebooks/igualar', requireAdmin, loginLimiter, async (req, res) => {
+    const senha = (req.body || {}).senha; if (!await auth.checkCredentials(config, config.ADMIN_USER, senha)) { escudo.errou(req); return res.status(403).json({ erro: 'Essa não é a senha atual do painel.' }); }
+    notebook.igualar(db, config, senha); return res.json(notebook.listar(db, config));
+  });
+  admin.delete('/notebooks/:id', requireAdmin, nbRota((req) => { notebook.excluir(db, req.params.id); return notebook.listar(db, config); }));
 
   // ---------- Ponto (aba do painel) ----------
   // Entrega o acesso do Ponto GoBox só para quem já entrou no painel, para a aba
@@ -902,7 +909,7 @@ function createApp({ config, db }) {
   admin.put('/celulares/:id', requireAdmin, celRota((req) => celulares.salvar(req.params.id, req.body || {})));
   admin.post('/celulares/:id/codigo', requireAdmin, celRota((req) => celulares.codigo(req.params.id)));
   admin.post('/celulares/:id/ordem', requireAdmin, celRota((req) => celulares.ordenar(req.params.id, req.body || {})));
-  admin.delete('/celulares/:id', requireAdmin, celRota((req) => celulares.excluir(req.params.id)));
+  admin.delete('/celulares/:id', requireAdmin, celRota((req) => { const r = celulares.excluir(req.params.id); pontoAcesso.sairCelular(req.params.id).catch(() => {}); return r; }));
   admin.get('/rastreio', requireAdmin, entregasRota(() => rst.estadoPainel()));
   admin.get('/rastreio/trajeto', requireAdmin, entregasRota((req) => rst.trajeto(String(req.query.dia || ''), String(req.query.pessoa || ''))));
   // Rota de teste: endereços colados viram uma rota "TESTE AZUL" igual às do Mercado Livre.
