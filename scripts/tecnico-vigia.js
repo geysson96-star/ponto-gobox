@@ -63,7 +63,7 @@ async function avisar(titulo, texto, ok) { try { await require(path.join(raiz, '
 (async () => {
   const antes = await programas(); comServidor = Boolean(antes && antes['servidor-site'] && antes['servidor-site'].online); diz(`aplicando ${commit.slice(0, 7)}`);
   const aplicou = await aplicar(commit); let r = aplicou ? await conferir(antes) : { ok: false, porque: 'a atualização não entrou no servidor' };
-  if (r.ok) { r.texto = 'O site voltou bem.'; await avisar('Mudança publicada', 'O Técnico publicou a mudança e o servidor voltou bem.', true); }
+  if (r.ok) { r.texto = 'O site voltou bem.'; await avisar('Mudança publicada', `${/^manual/.test(id) ? 'A mudança entrou' : 'O Técnico publicou a mudança'} e o servidor voltou bem.`, true); }
   else {
     diz(`ruim: ${r.porque}`); const v = await desfazer(); const voltou = Boolean(v) && await aplicar(v) && (await conferir(null)).ok;
     r.texto = voltou ? `Depois da mudança, ${r.porque}. Voltei para a versão anterior e está tudo no ar.` : `Depois da mudança, ${r.porque}, e não consegui voltar sozinho. Abra Servidor › Resolver um problema.`; await avisar(voltou ? 'Mudança desfeita' : 'Servidor precisa de você', r.texto, false);

@@ -111,7 +111,7 @@ if (window.top !== window.self) window.top.location.replace(location.pathname + 
   // Páginas próprias que abrem dentro do painel, com o menu à vista (public/admin/topo.js cuida do outro lado).
   const QUADROS = { contas: ['/admin/contas.html', 'Contas conectadas'], whatsapp: ['/admin/whatsapp.html', 'WhatsApp da empresa'], celulares: ['/admin/celulares.html', 'Celulares da agência'] };
   // Estas ficam no site do servidor: /servidor leva para lá, já na tela certa.
-  const DO_SERVIDOR = ['servidor', 'tecnico', 'achadinhos', 'lojas', 'avisos', 'manual', 'assistente'];
+  const DO_SERVIDOR = ['servidor', 'tecnico', 'cameras', 'achadinhos', 'lojas', 'avisos', 'manual', 'assistente'];
   function abrirQuadro(aba, ancora) {
     const caixa = $('#aba-quadro'); const f = caixa.querySelector('iframe');
     if (f && f.dataset.aba === aba && !ancora) return;

@@ -6,10 +6,10 @@
 const fs = require('node:fs'); const path = require('node:path'); const crypto = require('node:crypto');
 
 // O que é do servidor: nem quem tem a senha do painel da GoBox usa por lá.
-const API_SERVIDOR = /^\/(servidor|tecnico|navegador|seguranca|dominio|avisos|lojas|midia|pedidos|assistente|achadinhos|conferencia)(\/|$)/;
+const API_SERVIDOR = /^\/(servidor|tecnico|cameras|navegador|seguranca|dominio|avisos|lojas|midia|pedidos|assistente|achadinhos|conferencia)(\/|$)/;
 // Dos dois lados, cada um vê a sua parte.
 const API_DOS_DOIS = /^\/(contas|senhas|whatsapp)(\/|$)/;
-const TELAS_SERVIDOR = ['servidor', 'tecnico', 'achadinhos', 'lojas', 'avisos', 'assistente', 'manual'];
+const TELAS_SERVIDOR = ['servidor', 'tecnico', 'cameras', 'achadinhos', 'lojas', 'avisos', 'assistente', 'manual'];
 
 let chave = null; let arquivo = null;
 function iniciar(dataDir) { arquivo = dataDir ? path.join(dataDir, 'servidor-chave') : null; chave = null; }

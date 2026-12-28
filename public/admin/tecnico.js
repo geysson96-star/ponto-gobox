@@ -64,5 +64,14 @@
   });
   $('#ligar').addEventListener('click', () => comSenha({ titulo: 'Ligar o Técnico', texto: 'Confirme a senha deste site.', botao: 'Ligar' }, (senha) => api('/ligar', { ligar: true, senha })));
   $('#desligar').addEventListener('click', async () => { try { desenhar(await api('/ligar', { ligar: false })); dizer('Técnico desligado.'); } catch (e) { dizer(e.message); } });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) carregar(); }); carregar();
+  // ---------- outra IA ----------
+  // O texto é buscado antes do toque: o iPhone só deixa copiar no mesmo instante do toque.
+  let paraIa = ''; const buscarIa = () => api('/outra-ia').then((d) => { paraIa = d.texto; }).catch(() => {});
+  $('#copiar-ia').addEventListener('click', async () => {
+    if (!paraIa) await buscarIa(); if (!paraIa) { dizer('Não consegui montar o texto agora. Tente de novo.'); return; }
+    try { await navigator.clipboard.writeText(paraIa); dizer('Copiado. Abra a IA, cole e escreva embaixo o que você precisa.'); } catch { const x = $('#texto-ia'); x.value = paraIa; x.hidden = false; x.focus(); x.select(); dizer('Selecione tudo no quadro e copie.'); }
+    buscarIa();
+  });
+  buscarIa();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { carregar(); buscarIa(); } }); carregar();
 })();

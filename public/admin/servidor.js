@@ -124,7 +124,7 @@
     b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(c); b.textContent = 'Copiado'; } catch { b.textContent = 'Segure para copiar'; } setTimeout(() => { b.textContent = 'Copiar'; }, 1800); });
     li.append(b); $('#codigos').append(li);
   }
-  for (const n of ['gobox-site', 'servidor-site', 'robo', 'navegador', 'monitor', 'ngrok', 'dominio', 'jellyfin', 'controle']) $('#reg-servico').append(new Option(NOMES[n] || n, n));
+  for (const n of ['gobox-site', 'servidor-site', 'robo', 'navegador', 'monitor', 'ngrok', 'dominio', 'jellyfin', 'vigia-van', 'controle']) $('#reg-servico').append(new Option(NOMES[n] || n, n));
   async function registros() {
     const t = $('#reg-texto'); t.textContent = 'Lendo…';
     try { const r = await fetch(`/admin/api/servidor/registros/${$('#reg-servico').value}`, { credentials: 'same-origin' }); const d = await r.json(); t.textContent = r.ok ? [...(d.error.length ? ['— Erros —', ...d.error, ''] : []), '— Atividade —', ...d.out].join('\n') : d.erro; t.scrollTop = t.scrollHeight; } catch { t.textContent = 'Não consegui ler agora.'; }

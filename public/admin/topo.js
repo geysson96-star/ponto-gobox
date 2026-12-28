@@ -3,7 +3,7 @@
 // - Aberta sozinha: vai para dentro do painel, na aba certa, com o menu à vista. "?sozinha=1" abre só ela.
 // - Dentro do painel: os links para outras telas trocam a aba em vez de abrir um painel dentro do outro.
 (function () {
-  const ABAS = { '/admin/servidor.html': 'servidor', '/admin/contas.html': 'contas', '/admin/tecnico.html': 'tecnico', '/admin/whatsapp.html': 'whatsapp', '/admin/achadinhos.html': 'achadinhos', '/admin/lojas.html': 'lojas', '/admin/assistente.html': 'assistente',
+  const ABAS = { '/admin/servidor.html': 'servidor', '/admin/contas.html': 'contas', '/admin/tecnico.html': 'tecnico', '/admin/cameras.html': 'cameras', '/admin/whatsapp.html': 'whatsapp', '/admin/achadinhos.html': 'achadinhos', '/admin/lojas.html': 'lojas', '/admin/assistente.html': 'assistente',
     '/admin/celulares.html': 'celulares', '/admin/avisos.html': 'avisos', '/admin/manual': 'manual', '/admin/ponto/': 'ponto', '/admin/contabilidade/': 'folha' };
   // No site do servidor (src/servidor-site.js) o painel fica na raiz; no da GoBox, em /admin/.
   const RAIZ = window.GOBOX_SERVIDOR ? '/' : '/admin/';

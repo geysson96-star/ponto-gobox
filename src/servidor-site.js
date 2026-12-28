@@ -42,13 +42,15 @@ function criarAcesso({ config, db }) {
   return { confere, confereSenha, trocar, abrir, fechar, sessao, propria: () => Boolean(guardada()), fecharTodas: () => db.exec('DELETE FROM sessoes') };
 }
 
-function criarSite({ config, db, porta = config.PORT, acoes = require('./servidor-acoes'), situacaoLocal = () => require('./servidor').situacao(), casa, tecnicoPronto = null, avisarFn }) {
+function criarSite({ config, db, porta = config.PORT, acoes = require('./servidor-acoes'), situacaoLocal = () => require('./servidor').situacao(), casa, tecnicoPronto = null, avisarFn, camerasPasta }) {
   lados.iniciar(config.DATA_DIR);
   const acesso = criarAcesso({ config, db }); const escudo = require('./escudo').criar({ db, config, onde: 'SERVIDOR_GEYSSON', ...(avisarFn ? { avisarFn } : {}) });
   db.exec('CREATE TABLE IF NOT EXISTS opcoes (chave TEXT PRIMARY KEY, json TEXT NOT NULL)');
   const opcao = { ler: (k) => { const r = db.prepare('SELECT json FROM opcoes WHERE chave = ?').get(k); return r ? JSON.parse(r.json) : null; }, gravar: (k, v) => db.prepare('INSERT INTO opcoes (chave, json) VALUES (?, ?) ON CONFLICT(chave) DO UPDATE SET json = excluded.json').run(k, JSON.stringify(v)) };
   const teclas = require('./teclas').criar({ ler: () => opcao.ler('teclas'), gravar: (v) => opcao.gravar('teclas', v) });
   const widgets = require('./widgets-app').criar({ dataDir: config.DATA_DIR, ...(casa ? { casa } : {}) });
+
+  const cameras = require('./cameras').criar({ ...(camerasPasta ? { pasta: camerasPasta } : {}), servicos: async () => (await situacaoLocal()).servicos || [] });
 
   const app = express(); app.disable('x-powered-by'); app.set('trust proxy', 'loopback');
   app.use((req, res, next) => (req.headers['cf-connecting-ip'] && !req.secure && /^(GET|HEAD)$/.test(req.method) ? res.redirect(301, `https://${req.headers.host}${/^\/(?![/\\])/.test(req.originalUrl) ? req.originalUrl : '/'}`) : next()));
@@ -84,8 +86,8 @@ function criarSite({ config, db, porta = config.PORT, acoes = require('./servido
   // ---------- área logada ----------
   const api = express.Router(); const json = express.json({ limit: '16kb' });
   api.use(auth.sameOrigin); api.use((req, res, next) => { res.set('Cache-Control', 'no-store'); req.sessao = acesso.sessao(req); next(); });
-  const limite = (n, min, m) => rateLimit({ windowMs: min * 60_000, limit: n, standardHeaders: 'draft-7', legacyHeaders: false, handler: (req, res) => res.status(429).json({ erro: m }) });
-  const devagar = limite(10, 15, 'Muitas tentativas de senha. Aguarde 15 minutos.');
+  const limite = (n, min, m, soErros = false) => rateLimit({ windowMs: min * 60_000, limit: n, skipSuccessfulRequests: soErros, standardHeaders: 'draft-7', legacyHeaders: false, handler: (req, res) => res.status(429).json({ erro: m }) });
+  const devagar = limite(10, 15, 'Muitas tentativas de senha. Aguarde 15 minutos.', true);
   const rota = (fn) => async (req, res) => { try { const x = await fn(req, res); if (!res.headersSent) res.json(x === undefined ? { ok: true } : x); } catch (e) { if (!e.status) console.error('[servidor-site]', e.message); if (!res.headersSent) res.status(e.status || 500).json({ erro: e.status ? e.message : 'Não deu certo agora.' }); } };
   api.post('/login', devagar, json, rota(async (req, res) => {
     const { usuario, senha } = req.body || {}; if (!escudo.podeTentar(req)) throw erro('O site está recebendo muitas tentativas de senha. Entre por um aparelho que você já usou, ou espere 15 minutos.', 429);
@@ -122,6 +124,8 @@ function criarSite({ config, db, porta = config.PORT, acoes = require('./servido
   const geminiInicial = process.env.GEMINI_API_KEY || ''; const relerChaves = () => { process.env.GEMINI_API_KEY = geminiInicial; require('./contas').criar({ config: { DATA_DIR: config.DATA_DIR } }); };
   let tec = tecnicoPronto; const tecnico = () => { tec = tec || require('./tecnico').criar({ db, dataDir: config.DATA_DIR, registros: acoes.registros, acoes: acoes.lista, acao: acoes.executar, situacao: async () => { const s = await situacao(''); const { teclas: _t, enderecoPublico: _e, acoes: _a, ...resto } = s; return resto; } }); return tec; };
   api.get('/tecnico', rota(() => tecnico().painel()));
+  // Texto para colar em qualquer outra IA: guia, situação de agora e últimos erros, sem senhas.
+  api.get('/tecnico/outra-ia', rota(async (req) => ({ texto: await require('./outra-ia').texto({ situacao: () => situacao(req.sessao), registros: acoes.registros, servicos: acoes.SERVICOS || [] }) })));
   api.post('/tecnico/ligar', json, (req, res, next) => ((req.body || {}).ligar ? devagar(req, res, next) : next()), rota(async (req) => { const sim = Boolean((req.body || {}).ligar); if (sim) await comSenha(req); console.log(`[segurança] Técnico ${sim ? 'ligado' : 'desligado'}`); return tecnico().ligar(sim); }));
   api.post('/tecnico/pedir', limite(40, 60, 'Muitos pedidos seguidos. Espere um pouco.'), json, rota(async (req) => { relerChaves(); return { id: (await tecnico().pedir(req.body || {})).id }; }));
   api.post('/tecnico/parar', rota(() => tecnico().parar()));
@@ -136,12 +140,19 @@ function criarSite({ config, db, porta = config.PORT, acoes = require('./servido
       nota: v ? 'No celular novo: aponte a câmera para o QR, entre, baixe e instale. Depois segure o dedo na tela inicial, toque em Widgets e escolha GoBox.' : 'O arquivo ainda não está no S23. Ele chega na próxima atualização.' }]; }));
   api.get('/aplicativos/widgets.apk', (req, res) => { const a = widgets.arquivo(); if (!a) return res.status(404).json({ erro: 'O aplicativo ainda não está no S23.' }); res.type('application/vnd.android.package-archive'); return res.download(a, `GoBox-Widgets-${widgets.versao() || 'atual'}.apk`); });
 
+  // Câmeras: o que o vigia viu e a troca do Telegram dos avisos (pede a senha: muda quem recebe as fotos).
+  api.get('/cameras', rota(() => cameras.situacao()));
+  api.get('/cameras/foto/:nome', (req, res) => { try { res.set('Cache-Control', 'private, max-age=3600').type('jpeg').sendFile(cameras.foto(req.params.nome), { dotfiles: 'allow' }); } catch (e) { res.status(e.status || 500).json({ erro: e.message }); } });
+  api.post('/cameras/ordem', json, rota((req) => { cameras.ordem(String((req.body || {}).ordem || '')); }));
+  api.post('/cameras/telegram', devagar, json, rota(async (req) => { await comSenha(req); console.log('[câmeras] troca do Telegram pedida pelo site'); return cameras.trocar(req.body || {}); }));
+  api.delete('/cameras/telegram', rota(() => { cameras.cancelar(); }));
+
   // O resto mora no site da GoBox. Nada fora destas duas listas passa.
   api.use((req, res) => (lados.API_SERVIDOR.test(req.path) || lados.API_DOS_DOIS.test(req.path) ? repassar(req, res) : res.status(404).json({ erro: 'Isso fica no painel da GoBox.' })));
   app.use('/admin/api', api);
 
   // ---------- telas ----------
-  const pub = path.join(config.ROOT, 'public'); const TELA = /^\/admin\/(servidor|tecnico|achadinhos|lojas|avisos|assistente|contas|ao-vivo|problemas|aplicativos|senhas|central|admin|manual|no-painel|voltar|ouvido|pedir)\.(html|css|js)$/;
+  const pub = path.join(config.ROOT, 'public'); const TELA = /^\/admin\/(servidor|tecnico|cameras|achadinhos|lojas|avisos|assistente|contas|ao-vivo|problemas|aplicativos|senhas|central|admin|manual|no-painel|voltar|ouvido|pedir)\.(html|css|js)$/;
   const arquivos = express.static(pub, { index: false, setHeaders: (res, a) => res.setHeader('Cache-Control', /[\\/](assets|fonts)[\\/]/.test(a) ? 'public, max-age=2592000' : res.req.query.v ? 'public, max-age=600' : 'no-cache') });
   app.get('/saude', (req, res) => res.set('Cache-Control', 'no-store').json({ ok: true, site: 'servidor' }));
   app.get('/robots.txt', (req, res) => res.type('text').send('User-agent: *\nDisallow: /\n'));

@@ -28,7 +28,7 @@ const rodar = (cmd, args, { cwd, env, ms = 60_000 } = {}) => new Promise((ok) =>
 
 // ---------- o que ela pode ler e mudar ----------
 const ESCONDIDO = [/(^|\/)\.(?!github)/, /(^|\/)node_modules(\/|$)/, /(^|\/)data(\/|$)/, /\.(sqlite|apk|png|jpe?g|webp|woff2?|ico|pdf|zip|wasm)$/i];
-const PROTEGIDO = [/^scripts\//, /^\.github\//, /(^|\/)package(-lock)?\.json$/, /^src\/(tecnico|auth|escudo|lados|servidor-site|servidor-acoes|backup-diario|persistencia[^/]*|senhas|contas|config|server)\.js$/, /^public\/admin\/tecnico\./, /^public\/servidor\//, /^test\/(tecnico|servidor-site)\.test\.js$/, /^extensao-edge\//];
+const PROTEGIDO = [/^scripts\//, /^\.github\//, /(^|\/)package(-lock)?\.json$/, /^src\/(tecnico|auth|escudo|lados|servidor-site|cameras|servidor-acoes|backup-diario|persistencia[^/]*|senhas|contas|config|server)\.js$/, /^public\/admin\/tecnico\./, /^public\/servidor\//, /^test\/(tecnico|servidor-site)\.test\.js$/, /^extensao-edge\//];
 const MUDAVEL = [/^src\//, /^public\//, /^test\//, /^docs\//, /^robo-whatsapp\/[^/]+\.mjs$/];
 function caminho(copia, nome, escrever = false) {
   const n = path.posix.normalize(String(nome || '').replace(/\\/g, '/').replace(/^\.?\//, ''));
@@ -103,7 +103,9 @@ function criar({ db, dataDir, raiz = RAIZ, gemini = null, situacao = null, regis
   }
   const nomesQueFalharam = (t) => [...new Set(t.split('\n').filter((l) => /^\s*not ok \d+ - /.test(l)).map((l) => l.replace(/^\s*not ok \d+ - /, '').trim()).filter((n) => !/\.test\.js$/.test(n)))];
   async function suite() {
-    const r = await rodar(process.execPath, ['--test', '--test-reporter=tap'], { cwd: copia, env: ambiente(), ms: testesMs }); const t = r.saida;
+    // Com a lista dos arquivos: sem ela, o Node do S23 (24.24) repassa a cerca vazia e nenhum teste abre.
+    const pasta = path.join(copia, 'test'); const lista = fs.existsSync(pasta) ? fs.readdirSync(pasta).filter((f) => f.endsWith('.test.js')).sort().map((f) => path.join('test', f)) : [];
+    const r = await rodar(process.execPath, ['--test', '--test-reporter=tap', ...lista], { cwd: copia, env: ambiente(), ms: testesMs }); const t = r.saida;
     const total = Number((t.match(/^# tests (\d+)/m) || [])[1]) || 0; return { r, t, total, falhas: nomesQueFalharam(t) };
   }
   async function testar(j) {

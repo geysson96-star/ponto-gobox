@@ -4,5 +4,5 @@
 cd "$HOME/gobox-consulta" || exit 0
 pm2 describe servidor-site >/dev/null 2>&1 || exit 0
 git diff --quiet "$1" HEAD -- package-lock.json public/admin/topo.js \
-  src/servidor-site.js src/lados.js src/teclas.js src/widgets-app.js src/aplicativos.js src/tecnico.js src/servidor.js src/servidor-acoes.js src/abas-portais.js \
+  src/servidor-site.js src/lados.js src/teclas.js src/widgets-app.js src/cameras.js src/outra-ia.js src/aplicativos.js src/tecnico.js src/servidor.js src/servidor-acoes.js src/abas-portais.js \
   src/escudo.js src/auth.js src/senha-painel.js src/contas.js src/proxy-jellyfin.js src/avisar.js src/dominio.js src/config.js || pm2 restart servidor-site >/dev/null

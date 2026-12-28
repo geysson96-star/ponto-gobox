@@ -7,7 +7,7 @@
 .sv .item-menu[aria-current="page"] { background: #fff; color: #001866; }
 .sv .menu-rotulo { color: rgba(255, 255, 255, .62); }
 .sv .rodape-menu { border-top-color: rgba(255, 255, 255, .18); display: flex; justify-content: space-between; gap: 8px; }
-.sv .rodape-menu .botao-texto { color: #fff; }
+.sv .rodape-menu .botao-texto { color: #fff; white-space: nowrap; font-size: 13.5px; }
 .sv .botao-voltar, .sv .botao-menu { color: #fff; background: rgba(255, 255, 255, .12); border-color: transparent; }
 .sv .lateral :focus-visible { outline-color: #fff; }
 .sv-selo { border-radius: 18px; display: block; margin-bottom: 4px; }

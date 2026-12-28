@@ -2,7 +2,7 @@
 // O que precisa de atenção no servidor: a mesma lista no Início do painel e na tela Servidor.
 (function () {
   const NOMES = { 'gobox-site': 'Site da GoBox', 'servidor-site': 'SERVIDOR_GEYSSON', ngrok: 'Link da internet', dominio: 'Domínio próprio', tunel: 'Túnel antigo', navegador: 'Navegador dos portais', tela: 'Tela do navegador', monitor: 'Avisos', robo: 'Robô do WhatsApp',
-    controle: 'Canal de manutenção', jellyfin: 'Filmes e músicas', instagram: 'Instagram', 'vigia-van': 'Aviso de van na porta' };
+    controle: 'Canal de manutenção', jellyfin: 'Filmes e músicas', instagram: 'Instagram', 'vigia-van': 'Vigia das câmeras' };
   const SIT = { atualizado: ['ok', 'Em dia'], desatualizado: ['alerta', 'Atrasado'], falhou: ['erro', 'Falhou'], sem_dados: ['alerta', 'Sem dados'] };
   const MOT = { login: 'Pede login', sem_internet: 'Sem internet no S23', sem_resposta: 'A aba travou', fechada: 'A aba fechou' };
   // Cada item: nome e o botão que resolve. ver = abre o portal no navegador do servidor; acao = botão pronto; link = outra tela.
