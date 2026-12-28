@@ -172,4 +172,30 @@ function criar({ db }) {
   return { upgrade };
 }
 
-module.exports = { criar, abas, liberar, liberado, LUGARES };
+// ---------- sair de um portal (para entrar com outra conta) ----------
+const DO_PORTAL = {
+  shopee: ['https://sp.spx.shopee.com.br/', 'https://accounts.shopee.com.br/'],
+  ml: ['https://places.mercadolivre.com.br/', 'https://envios.mercadolivre.com.br/', 'https://www.mercadolivre.com.br/', 'https://www.mercadolivre.com/', 'https://www.mercadolibre.com/'],
+  correios: ['https://correiosatende.correios.com.br/', 'https://auth.correios.com.br/', 'https://cas.correios.com.br/'],
+  loja: ['https://seller.shopee.com.br/', 'https://accounts.shopee.com.br/'],
+  'afiliado-shopee': ['https://affiliate.shopee.com.br/', 'https://accounts.shopee.com.br/'],
+  'afiliado-amazon': ['https://associados.amazon.com.br/', 'https://www.amazon.com.br/']
+};
+async function sair(id) {
+  const urls = Object.hasOwn(DO_PORTAL, id) ? DO_PORTAL[id] : null; const lugar = LUGARES.find((x) => x.id === id);
+  if (!urls || !lugar) throw Object.assign(new Error('Portal desconhecido.'), { status: 400 });
+  let alvo; try { const aba = await abrirLugar(id); alvo = (await http('/json/list')).find((t) => t.id === aba); if (!alvo) throw new Error('aba'); } catch { throw Object.assign(new Error('O navegador do S23 não respondeu. Toque em “Religar o navegador”, em Servidor.'), { status: 502 }); }
+  const { WebSocket } = require('ws'); const c = new WebSocket(alvo.webSocketDebuggerUrl); let n = 0; const espera = new Map();
+  await new Promise((ok, nao) => { c.once('open', ok); c.once('error', nao); });
+  c.on('message', (m) => { const d = JSON.parse(m); const f = espera.get(d.id); if (f) { espera.delete(d.id); f(d); } });
+  const cmd = (method, params = {}) => new Promise((ok, nao) => { const i = (n += 1); const t = setTimeout(() => { espera.delete(i); nao(Object.assign(new Error('O navegador do S23 demorou demais. Tente de novo.'), { status: 502 })); }, 15_000); espera.set(i, (d) => { clearTimeout(t); if (d.error) nao(new Error(d.error.message)); else ok(d.result || {}); }); c.send(JSON.stringify({ id: i, method, params })); });
+  try {
+    const { cookies = [] } = await cmd('Network.getCookies', { urls });
+    for (const k of cookies) await cmd('Network.deleteCookies', { name: k.name, domain: k.domain, path: k.path });
+    for (const u of urls) await cmd('Storage.clearDataForOrigin', { origin: new URL(u).origin, storageTypes: 'local_storage,session_storage,indexeddb' }).catch(() => {});
+    await cmd('Page.navigate', { url: lugar.url }).catch(() => {});
+    console.log(`[navegador] saiu de ${lugar.nome} pelo painel (${cookies.length} cookies)`); return { ok: true, apagados: cookies.length };
+  } finally { c.close(); }
+}
+
+module.exports = { sair, criar, abas, liberar, liberado, LUGARES };

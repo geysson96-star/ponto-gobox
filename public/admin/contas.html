@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Contas e logins · GoBox</title>
+<link rel="icon" href="/assets/cubo.png">
+<link rel="stylesheet" href="/base.css">
+<link rel="stylesheet" href="/admin/contas.css?v=1">
+<script src="/admin/topo.js?v=20261228ct"></script>
+<script src="/admin/contas.js?v=1" defer></script>
+</head>
+<body>
+<header class="topo"><h1>Contas e logins</h1><p>Tudo que entra com login. Aqui você troca, entra ou sai de cada um.</p></header>
+<main id="lista"><p class="vazio">Carregando…</p></main>
+<p id="msg" role="status" aria-live="polite" hidden></p>
+<dialog id="janela" aria-labelledby="j-titulo">
+  <form id="j-form" novalidate autocomplete="off">
+    <h2 id="j-titulo"></h2><p id="j-texto"></p><div id="j-campos"></div><p id="j-erro" role="alert" hidden></p>
+    <div class="j-acoes"><button type="button" class="b" id="j-nao">Cancelar</button><button type="submit" class="b forte" id="j-sim">Salvar</button></div>
+  </form>
+</dialog>
+</body>
+</html>

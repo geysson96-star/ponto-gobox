@@ -104,11 +104,12 @@ async function criarConta(db, config, { nome, usuario, senha }) {
   gravarContas(db, contas);
   return situacao(db);
 }
-async function editarConta(db, config, id, { nome, senha, ativo }) {
+async function editarConta(db, config, id, { nome, usuario, senha, ativo }) {
   const contas = lerContas(db);
   const c = contas.find((x) => x.id === id);
   if (!c) throw erro('Acesso não encontrado.', 404);
   let derrubar = false;
+  if (usuario !== undefined) { const u = validarUsuario(usuario, config, contas, id); if (u !== c.usuario) { c.usuario = u; derrubar = true; } }
   if (nome !== undefined) c.nome = String(nome).trim().slice(0, 40) || c.usuario;
   if (senha !== undefined && senha !== null && senha !== '') { c.hash = await validarSenha(senha, config); derrubar = true; }
   if (ativo !== undefined) { c.ativo = Boolean(ativo); if (!c.ativo) derrubar = true; }

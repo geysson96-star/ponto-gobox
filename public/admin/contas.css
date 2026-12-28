@@ -1,0 +1,18 @@
+* { box-sizing: border-box; } [hidden] { display: none !important; }
+body { margin: 0 auto; max-width: 860px; padding: 20px 16px 60px; font-family: var(--fonte); color: var(--texto); background: var(--superficie); }
+.topo { margin-bottom: 18px; } .topo h1 { margin: 0 0 6px; } .topo p { margin: 0; color: var(--texto-suave); font-size: 15px; }
+section { margin: 0 0 16px; padding: 6px 20px; border: 1px solid var(--borda-clara); border-radius: 20px; background: #fff; }
+section > h2 { margin: 14px 0 8px; font-size: 17px; }
+.linha { display: flex; align-items: center; gap: 8px 16px; padding: 14px 0; border-top: 1px solid var(--borda-clara); }
+.quem { flex: 1 1 240px; min-width: 0; } .quem b { display: block; font-size: 15px; font-weight: 600; } .quem small { display: block; font-size: 13.5px; color: var(--texto-suave); overflow-wrap: anywhere; }
+.estado { flex: 0 0 132px; font-size: 13.5px; color: var(--texto-suave); } .estado:empty { display: none; }
+.estado::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: #A9B0BF; } .estado.ok { color: #14663A; } .estado.ok::before { background: #1F9D55; } .estado.falta { color: #B3140A; } .estado.falta::before { background: #FF1F06; }
+.botoes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; flex: 0 1 auto; }
+.b { min-height: 44px; padding: 0 16px; border: 1px solid var(--borda); border-radius: 12px; background: #fff; color: #001866; font: inherit; font-size: 14.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; text-decoration: none; }
+.b:hover { background: #F4F6FB; } .b:disabled { opacity: .55; cursor: default; } .b.sair { color: #B3140A; } .b.forte { background: #001866; border-color: #001866; color: #fff; } .b:focus-visible, input:focus-visible { outline: 3px solid #9DB2FF; outline-offset: 2px; }
+dialog { width: min(440px, calc(100vw - 32px)); padding: 24px; border: 0; border-radius: 20px; color: inherit; } dialog::backdrop { background: rgba(0, 12, 51, .5); }
+dialog h2 { margin: 0 0 6px; font-size: 20px; } dialog p { margin: 0 0 12px; font-size: 14.5px; line-height: 1.5; color: var(--texto-suave); } dialog p a { color: #001866; } #j-erro { color: #B3140A; }
+dialog label { display: block; margin: 0 0 12px; font-size: 14px; font-weight: 600; } dialog input { display: block; width: 100%; min-height: 48px; margin-top: 6px; padding: 0 14px; border: 1px solid var(--borda); border-radius: 12px; font: inherit; font-size: 16px; font-weight: 400; }
+.j-acoes { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
+#msg { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); width: max-content; max-width: 92vw; margin: 0; padding: 12px 18px; border-radius: 12px; background: #1D1D1F; color: #fff; font-size: 15px; z-index: 9; } .vazio { color: var(--texto-suave); }
+@media (max-width: 620px) { section { padding: 4px 16px; } .linha { flex-wrap: wrap; } .quem { flex: 1 1 58%; } .estado { flex: 0 0 auto; } .botoes { flex: 1 1 100%; justify-content: flex-start; } .botoes .b { flex: 1 1 auto; justify-content: center; } }

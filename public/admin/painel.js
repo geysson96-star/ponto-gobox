@@ -314,6 +314,12 @@
             catch (e) { msgEq(e.message, true); }
           } }, 'Trocar senha'),
           el('button', { type: 'button', class: 'botao-secundario botao-pequeno', onclick: async () => {
+            const novo = window.prompt(`Usuário novo no lugar de "${c.usuario}". A senha continua a mesma.`, c.usuario);
+            if (!novo || novo === c.usuario) return;
+            try { desenharEq(await api(`/equipe-acesso/${c.id}`, { method: 'PUT', body: { usuario: novo } })); msgEq(`Usuário trocado. Entre com ele no notebook.`); }
+            catch (e) { msgEq(e.message, true); }
+          } }, 'Trocar usuário'),
+          el('button', { type: 'button', class: 'botao-secundario botao-pequeno', onclick: async () => {
             if (!window.confirm(`Excluir o acesso "${c.nome}" (${c.usuario})? Quem estiver usando sai na hora.`)) return;
             try { desenharEq(await api(`/equipe-acesso/${c.id}`, { method: 'DELETE' })); msgEq(`Acesso ${c.nome} excluído.`); }
             catch (e) { msgEq(e.message, true); }

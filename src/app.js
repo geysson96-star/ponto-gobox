@@ -47,6 +47,7 @@ function createApp({ config, db }) {
     next();
   });
   const pontoAcesso = require('./ponto-acesso').criar({ config });
+  const contas = require('./contas').criar({ config, pontoAcesso, instagram: { situacao: () => app.locals.instagram.situacao() } }); // aplica as chaves trocadas pelo painel
 
   app.use(helmet({
     contentSecurityPolicy: {
@@ -739,7 +740,8 @@ function createApp({ config, db }) {
       else if (acao === 'recarreguei') roboNumeros.salvar(dir, { recarga: true });
       else if (acao === 'numero') roboNumeros.salvar(dir, { numeroServidor: numero });
       else if (acao === 'tirar-pessoal') await pedirRobo('/numeros/tirar-pessoal', {});
-      else if (acao === 'sair' && ['servidor', 'empresa'].includes(numero)) await pedirRobo('/numeros/sair', { numero, trocar: valor === 'trocar' });
+      else if (acao === 'usar-pessoal') roboNumeros.salvar(dir, { pessoalAtivo: true });
+      else if (acao === 'sair' && ['servidor', 'empresa', 'pessoal'].includes(numero)) await pedirRobo('/numeros/sair', { numero, trocar: valor === 'trocar' });
       else return res.status(400).json({ erro: 'Pedido desconhecido.' });
       return res.json(roboNumeros.painel(dir));
     } catch (e) { return res.status(e.status || 500).json({ erro: e.message }); }
@@ -760,6 +762,21 @@ function createApp({ config, db }) {
     if (!await auth.checkCredentials(config, config.ADMIN_USER, (req.body || {}).senha)) { escudo.errou(req); return res.status(403).json({ erro: 'Senha incorreta.' }); }
     aoVivo.liberar(req); return res.json({ ok: true });
   });
+
+  // Contas e logins: tudo que tem login, com trocar, entrar e sair.
+  const listaContas = () => {
+    const so = (f, p) => { try { return f(); } catch { return p; } };
+    return { grupos: contas.listar({ whatsapp: so(() => roboNumeros.painel(config.DATA_DIR), null), lojas: so(() => app.locals.lojasShopee.lojas(), []), equipe: so(() => equipe.situacao(db), null), openApi: so(() => require('./achadinhos').infoShopee(db), null) }) };
+  };
+  const contaRota = (fn) => async (req, res) => { res.set('Cache-Control', 'no-store'); try { const x = await fn(req.body || {}); return res.json({ ...listaContas(), ...(x || {}) }); } catch (e) { if (!e.status) console.error('[contas]', e.message); return res.status(e.status || 500).json({ erro: e.status ? e.message : 'Não deu certo agora. Nada mudou.' }); } };
+  admin.get('/contas', requireAdmin, (req, res) => { res.set('Cache-Control', 'no-store'); res.json(listaContas()); });
+  admin.post('/contas/portal-sair', requireAdmin, contaRota(async (b) => { await aoVivo.sair(String(b.id || '')); }));
+  admin.post('/contas/ponto-senha', requireAdmin, loginLimiter, contaRota((b) => contas.senhaPonto(b)));
+  admin.post('/contas/ponto-conta', requireAdmin, loginLimiter, contaRota((b) => contas.contaPonto(b)));
+  admin.post('/contas/gemini', requireAdmin, contaRota((b) => contas.chaveGemini(b)));
+  admin.post('/contas/instagram', requireAdmin, contaRota((b) => app.locals.instagram.trocar(b.chave)));
+  admin.post('/contas/instagram-sair', requireAdmin, contaRota(() => app.locals.instagram.sair()));
+  admin.post('/contas/avisos-novo', requireAdmin, contaRota(() => { contas.canalNovo(); if (String(process.env.PREFIX || '').includes('com.termux')) require('node:child_process').execFile('pm2', ['restart', 'controle'], { timeout: 30_000 }, () => {}); }));
 
   // Domínio próprio (src/dominio.js): ligar pede a senha do painel, porque guarda o código do túnel.
   const dominio = require('./dominio');

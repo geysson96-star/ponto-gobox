@@ -32,6 +32,7 @@
       ['Painel da equipe', 'Onde os funcionários entram', '/equipe/', 'funcionario balcao']
     ]],
     ['Senhas e segurança', [
+      ['Trocar qualquer conta ou login', 'WhatsApp, Shopee, Mercado Livre, Correios, Instagram, Ponto e chaves', '#contas', 'entrar sair deslogar logout login conta usuario trocar mudar portal'],
       ['Trocar a minha senha', 'A do administrador deste painel', '#acesso-equipe/ms-form', 'senha admin administrador mudar'],
       ['Revisar todas as senhas', 'A lista de tudo que tem senha, uma por uma', '#senhas', 'checklist conta login acesso'],
       ['Sair de todos os aparelhos', 'Se perder um celular ou desconfiar de alguém', '#servidor/seguranca', 'deslogar sessao roubo perdi'],

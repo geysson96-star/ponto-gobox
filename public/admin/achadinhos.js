@@ -1,6 +1,7 @@
 'use strict';
 // Painel dos Achadinhos do Dia: liga/desliga, abastece ofertas (Shopee automática, planilhas e links), fila e horários.
 (function () {
+  let trocandoChave = location.hash === '#ach-shopee-form';
   const $ = (s) => document.querySelector(s);
   function el(tag, attrs, ...filhos) {
     const n = document.createElement(tag);
@@ -46,7 +47,7 @@
       el('div', { class: 'ach-box' }, el('b', {}, lojas.length), el('span', {}, lojas.length ? lojas.map(([n, l]) => `${n} ${l.total}`).join(' · ') : 'nenhuma loja ainda')));
     // Shopee
     const sp = d.shopeeApi;
-    $('#ach-shopee-form').hidden = sp.configurada;
+    $('#ach-shopee-form').hidden = sp.configurada && !trocandoChave; $('#ach-shopee-trocar').hidden = !sp.configurada || trocandoChave;
     $('#ach-shopee-buscar').hidden = !sp.configurada;
     const ub = sp.ultimaBusca;
     $('#ach-shopee-st').textContent = sp.configurada
@@ -123,7 +124,7 @@
   $('#ach-shopee-form').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try {
-      await api('/achadinhos/shopee', { method: 'POST', body: { appId: $('#ach-appid').value, segredo: $('#ach-segredo').value } });
+      await api('/achadinhos/shopee', { method: 'POST', body: { appId: $('#ach-appid').value, segredo: $('#ach-segredo').value } }); trocandoChave = false;
       $('#ach-segredo').value = '';
       aviso('Shopee conectada. Buscando ofertas…');
       const r = await api('/achadinhos/shopee/buscar', { method: 'POST' });
@@ -131,6 +132,7 @@
     } catch (e) { aviso(e.message); }
     carregar();
   });
+  $('#ach-shopee-trocar').addEventListener('click', () => { trocandoChave = true; $('#ach-shopee-form').hidden = false; $('#ach-shopee-trocar').hidden = true; $('#ach-appid').focus(); });
   $('#ach-shopee-buscar').addEventListener('click', async () => {
     try { aviso('Buscando na Shopee…'); const r = await api('/achadinhos/shopee/buscar', { method: 'POST' }); aviso(`${r.novas} nova(s), ${r.atualizadas} atualizada(s).`); } catch (e) { aviso(e.message); }
     carregar();

@@ -18,8 +18,8 @@ function criar({ db, dataDir, atendimento = require('./atendimento'), fetchFn = 
   let est = { pausa: {}, bot: {}, hist: {}, token: null, renovadoEm: 0, ultima: null, erro: null, respondidas: 0 };
   try { if (arq) est = { ...est, ...JSON.parse(fs.readFileSync(arq, 'utf8')) }; } catch { /* primeiro uso */ }
   const gravar = () => { if (!arq) return; try { fs.writeFileSync(arq + '.tmp', JSON.stringify(est)); fs.renameSync(arq + '.tmp', arq); } catch (e) { console.error('[instagram] gravar', e.message); } };
-  const token = () => est.token || process.env.IG_TOKEN || '';
-  const conta = () => process.env.IG_CONTA || CONTA_PADRAO;
+  const token = () => (est.desligado ? '' : est.token || process.env.IG_TOKEN || '');
+  const conta = () => est.conta || process.env.IG_CONTA || CONTA_PADRAO;
   const configurado = () => Boolean(token());
 
   function avisarDono(texto) {
@@ -133,11 +133,23 @@ function criar({ db, dataDir, atendimento = require('./atendimento'), fetchFn = 
     try { return crypto.timingSafeEqual(Buffer.from(esperado), Buffer.from(String(header))); } catch { return false; }
   }
 
+  // Troca de conta pelo painel: confere a chave no Instagram antes de guardar.
+  async function trocar(chave) {
+    const t = String(chave || '').trim(); const e = (m, status = 400) => Object.assign(new Error(m), { status });
+    if (!/^(IG|EAA)[\w.-]{30,600}$/.test(t)) throw e('Essa chave não parece completa. Ela começa com IG ou EAA.');
+    const urls = /^EAA/.test(t) ? ['https://graph.facebook.com/v23.0/me?fields=instagram_business_account{id,username}'] : ['https://graph.instagram.com/v23.0/me?fields=user_id,username'];
+    let r; try { r = await fetchFn(urls[0], { headers: { Authorization: `Bearer ${t}` }, signal: AbortSignal.timeout(20_000) }); } catch { throw e('Não consegui falar com o Instagram agora. Nada mudou.', 502); }
+    const j = await r.json().catch(() => ({})); const c = j.instagram_business_account || { id: j.user_id, username: j.username };
+    if (!r.ok || !c.id) throw e('O Instagram recusou essa chave. Nada mudou.', 409);
+    est.token = t; est.conta = String(c.id); est.usuario = c.username || ''; est.desligado = false; est.erro = null; est.renovadoEm = 0; gravar();
+  }
+  function sair() { est.desligado = true; est.token = null; est.usuario = ''; est.erro = null; gravar(); }
+
   function situacao() {
-    return { configurado: configurado(), ultima: est.ultima, erro: est.erro, respondidas: est.respondidas, pausadas: Object.values(est.pausa).filter((t) => t > agora()).length };
+    return { usuario: est.usuario || '', configurado: configurado(), ultima: est.ultima, erro: est.erro, respondidas: est.respondidas, pausadas: Object.values(est.pausa).filter((t) => t > agora()).length };
   }
 
-  return { receber, renovar, verificar, assinaturaOk, situacao, _estado: () => est };
+  return { trocar, sair, receber, renovar, verificar, assinaturaOk, situacao, _estado: () => est };
 }
 
 module.exports = { criar };

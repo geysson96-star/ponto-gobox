@@ -59,8 +59,8 @@ function criar({ config, fetchFn = fetch }) {
   async function sairCelular(id) { if (seguro()) await comoAdmin('DELETE', uidCelular(id)); }
 
   return {
-    acessoCelular, sairCelular,
-    configurado: Boolean(config.PONTO_EMAIL && config.PONTO_SENHA),
+    acessoCelular, sairCelular, esquecer() { uid = null; },
+    get configurado() { return Boolean(config.PONTO_EMAIL && config.PONTO_SENHA); },
     seguro: Boolean(conta && config.FIREBASE_API_KEY),
     async acesso() {
       if (conta && config.FIREBASE_API_KEY) return { token: tokenPersonalizado(await uidDoAdmin()) };

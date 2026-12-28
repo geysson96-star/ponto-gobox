@@ -21,20 +21,21 @@ const INTERVALO = 2 * 60_000;
 const PORTA = config.PORT || 3000;
 
 function lerEstado() { try { return JSON.parse(fs.readFileSync(ARQ, 'utf8')); } catch { return {}; } }
-function gravarEstado(e) { fs.mkdirSync(path.dirname(ARQ), { recursive: true }); fs.writeFileSync(ARQ, JSON.stringify(e, null, 2)); }
+function gravarEstado(e) { const t = lerEstado().topico; if (t) e.topico = t; fs.mkdirSync(path.dirname(ARQ), { recursive: true }); fs.writeFileSync(ARQ, JSON.stringify(e, null, 2)); }
 
 const estado = lerEstado();
 if (!estado.topico) { estado.topico = 'gobox-' + crypto.randomBytes(9).toString('hex'); gravarEstado(estado); }
-const TOPICO = process.env.NTFY_TOPICO || estado.topico;
+// O canal pode ser trocado pelo painel (Contas e logins): vale sempre o que está no arquivo.
+const topico = () => process.env.NTFY_TOPICO || lerEstado().topico || estado.topico;
 estado.alertas = estado.alertas || {};
-console.log(`[monitor] alertas no app ntfy, tópico: ${TOPICO}`);
+console.log(`[monitor] alertas no app ntfy, tópico: ${topico()}`);
 
 const PAINEL = process.env.SITE_FIXO ? `${process.env.SITE_FIXO.replace(/\/$/, '')}/admin/servidor.html` : '';
 async function avisar(titulo, texto, prioridade = 'default', tags = '', abrir = '') {
   estado.historico = [...(estado.historico || []), { em: new Date().toISOString(), titulo, texto, ruim: tags === 'warning' }].slice(-40);
   gravarEstado(estado);
   try {
-    await fetch(`https://ntfy.sh/${TOPICO}`, {
+    await fetch(`https://ntfy.sh/${topico()}`, {
       method: 'POST',
       headers: { Title: `=?UTF-8?B?${Buffer.from(titulo).toString('base64')}?=`, Priority: prioridade, Tags: tags, ...(PAINEL ? { Click: PAINEL + abrir } : {}) },
       body: texto
@@ -66,7 +67,7 @@ const BATIMENTO_CADA = 10 * 60_000;
 let batimentoEm = 0;
 async function batimento() {
   if (Date.now() - batimentoEm < BATIMENTO_CADA) return;
-  const r = await fetch(`https://ntfy.sh/${TOPICO}/s23-parado`, {
+  const r = await fetch(`https://ntfy.sh/${topico()}/s23-parado`, {
     method: 'POST',
     headers: { Title: `=?UTF-8?B?${Buffer.from('S23 parou de responder').toString('base64')}?=`, Priority: 'urgent', Tags: 'rotating_light', In: '25m' },
     body: 'O servidor está sem dar sinal há uns 25 minutos: congelado, desligado ou sem internet. Site, robôs e Achadinhos param. Veja se está na tomada e no Wi-Fi e acenda a tela.',

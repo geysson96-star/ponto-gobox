@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex, nofollow">
 <title>WhatsApp do robô · GoBox</title>
-<script src="/admin/topo.js?v=20261228rv"></script>
-<link rel="icon" href="/assets/cubo.png"><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/admin/manual.css?v=3"><link rel="stylesheet" href="/admin/whatsapp.css?v=20261228rv"><script src="/admin/whatsapp.js?v=6" defer></script>
+<script src="/admin/topo.js?v=20261228ct"></script>
+<link rel="icon" href="/assets/cubo.png"><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/admin/manual.css?v=3"><link rel="stylesheet" href="/admin/whatsapp.css?v=20261228rv"><script src="/admin/whatsapp.js?v=20261228ct" defer></script>
 </head>
 <body>
 <header><h1>WhatsApp do robô</h1></header>
@@ -24,6 +24,7 @@
   <section id="empresa" hidden>
     <div class="zap-topo"><h2>Número da empresa</h2><span class="zap-estado" id="em-estado"></span></div>
     <p class="zap-num" id="em-num"></p>
+    <button type="button" class="zap-bt" id="em-usar" hidden>Conectar um número da empresa</button>
     <div id="em-passos" hidden>
       <p class="nota">Assim que você ler o código, ele passa a responder os clientes e vira o número do botão de WhatsApp do site.</p>
       <ol><li>Deixe esta tela aberta em outro aparelho.</li><li>No <b>celular da empresa</b>, abra o WhatsApp › três pontinhos (ou Configurações, no iPhone) › <b>Aparelhos conectados</b> › <b>Conectar aparelho</b>.</li><li>Aponte a câmera para o código.</li></ol>
@@ -37,6 +38,8 @@
     <div class="zap-topo"><h2>Seu número</h2><span class="zap-estado" id="ps-estado"></span></div>
     <p class="nota" id="ps-nota"></p>
     <div id="ps-qr" class="qr" role="img" aria-label="QR Code para conectar o seu número"></div>
+    <details class="zap-sair" id="ps-sair" hidden><summary>Trocar ou desconectar</summary><p class="nota">O número novo precisa estar nos mesmos grupos. Até ler o QR, só os outros números mandam mensagem.</p><div class="zap-linha"><button type="button" class="zap-bt" data-sair="pessoal" data-modo="mesmo">Desconectar e ler o QR de novo</button><button type="button" class="zap-bt" data-sair="pessoal" data-modo="trocar">Trocar por outro número</button></div></details>
+    <button type="button" class="zap-bt" id="ps-voltar" hidden>Usar meu número no robô</button>
     <button type="button" class="zap-bt perigo" id="ps-tirar" hidden>Tirar meu número do robô</button>
   </section>
 </main>

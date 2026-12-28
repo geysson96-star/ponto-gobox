@@ -24,7 +24,7 @@ const GRUPOS = [
   ['Sistemas da GoBox', [
     { id: 'painel', nome: 'Painel e notebook da agência', para: 'Uma senha só para os dois. Abre faturamento, folha, robôs e servidor.', link: '#acesso-equipe/ms-form', passos: 'Digite a atual e a nova duas vezes. Os outros aparelhos saem na hora e o notebook muda junto.', critica: true },
     { id: 'equipe', nome: 'Logins da equipe', para: 'Os funcionários digitam só para entrar no notebook. O GoBox Equipe abre sozinho.', link: '#acesso-equipe', passos: 'Apague quem saiu e troque a senha de quem dividiu com outra pessoa.' },
-    { id: 'ponto', nome: 'Administrador do Ponto', para: 'Horas e escala dos funcionários.', link: '#ponto', passos: 'No painel e nos celulares ele entra sozinho. O S23 também usa essa senha. Peça ao Claude para trocar junto, para o Ponto não parar.' },
+    { id: 'ponto', nome: 'Administrador do Ponto', para: 'Horas e escala dos funcionários.', link: '#contas/ponto', passos: 'Toque em Trocar a senha. Ela muda no Ponto e no servidor de uma vez, e os celulares continuam entrando sozinhos.' },
     { id: 'ponto-codigos', nome: 'Códigos de 4 números do ponto', para: 'Cada funcionário bate o ponto com o seu.', link: '#ponto', passos: 'Desative quem saiu. Troque o código de quem contou para outra pessoa.' },
     { id: 'celulares', nome: 'Senha que destrava os celulares da agência', para: 'Tira o celular da tela da GoBox.', link: '#celulares/senha-bloco', passos: 'Só você deve saber. Troque se um funcionário viu você digitando.' },
     { id: 'aparelhos', nome: 'Celulares dos entregadores', para: 'Quem recebe rota e manda a localização.', link: '#monitoramento', passos: 'Em Aparelhos, remova quem não entrega mais.' },
@@ -59,8 +59,8 @@ const GRUPOS = [
   ['Chaves que os sistemas usam sozinhos', [
     { id: 'firebase', nome: 'Chave do Firebase', para: 'O Ponto e a cópia dos dados usam.', passos: 'Peça ao Claude para trocar junto: a chave nova vai direto para o S23.' },
     { id: 'evolution', nome: 'Robô antigo no computador (n8n e Evolution)', para: 'O S23 já faz o trabalho dele.', passos: 'Se não usa mais, desinstale do computador. Assim a chave antiga não serve para nada.' },
-    { id: 'gemini', nome: 'Chave do Gemini', para: 'Assistente, respostas do robô e áudios.', link: 'https://aistudio.google.com/app/apikey', passos: 'Só troque se vazar.' },
-    { id: 'instagram-chave', nome: 'Chave do Instagram', para: 'Publica os posts e responde as mensagens.', link: 'https://developers.facebook.com/apps', passos: 'Só troque se vazar.' },
+    { id: 'gemini', nome: 'Chave do Gemini', para: 'Assistente, respostas do robô e áudios.', link: '#contas/gemini', passos: 'Só troque se vazar.' },
+    { id: 'instagram-chave', nome: 'Chave do Instagram', para: 'Publica os posts e responde as mensagens.', link: '#contas/instagram', passos: 'Só troque se vazar.' },
     { id: 'render', nome: 'Render (site antigo, suspenso)', para: 'Ainda guarda as chaves antigas do site.', link: 'https://dashboard.render.com', passos: 'Quando tiver certeza de que não vai usar, apague o serviço por lá.' }
   ]]
 ];

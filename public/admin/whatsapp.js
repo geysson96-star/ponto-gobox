@@ -58,7 +58,8 @@
 
     estado($('#ps-estado'), ps.conectado, 'Conectado', ps.ativo ? 'Desconectado' : 'Fora do robô');
     $('#ps-nota').textContent = !ps.ativo ? 'Seu número não faz mais nada no robô.' : d.podeTirarPessoal ? 'Tudo já sai pelos outros números. Você pode tirar o seu.' : 'Segura o que ainda não passou e fica de reserva dos grupos. Dá para tirar quando nada mais depender dele.';
-    qr($('#ps-qr'), ps.svg); $('#ps-tirar').hidden = !d.podeTirarPessoal;
+    qr($('#ps-qr'), ps.svg); $('#ps-tirar').hidden = !d.podeTirarPessoal; $('#ps-sair').hidden = !ps.conectado; $('#ps-voltar').hidden = ps.ativo; $('#em-usar').hidden = em.usar;
+    if (!mostrar.foi) { mostrar.foi = true; const alvo = /^#[a-z]+$/.test(location.hash) && $(location.hash); if (alvo) { const x = alvo.querySelector('details.zap-sair:not([hidden])'); if (x) x.open = true; alvo.scrollIntoView(); } }
   }
   async function fazer(corpo, feito) {
     if (ocupado) return; ocupado = true; dizer('Fazendo…');
@@ -79,9 +80,11 @@
   $('#sv-form').addEventListener('submit', (e) => { e.preventDefault(); fazer({ acao: 'numero', numero: $('#sv-campo').value }, 'Número salvo.'); });
   document.querySelector('[data-acao=recarreguei]').addEventListener('click', () => fazer({ acao: 'recarreguei' }, 'Anotado.'));
   $('#em-salvos-campo').addEventListener('change', (e) => fazer({ acao: 'responder-salvos', valor: e.target.checked }, e.target.checked ? 'Agora responde quem está salvo também.' : 'Só responde quem não está salvo.'));
+  $('#ps-voltar').addEventListener('click', () => fazer({ acao: 'usar-pessoal' }, 'O código para ler aparece em alguns segundos.'));
+  $('#em-usar').addEventListener('click', () => { if (confirm('O número da empresa passa a responder os clientes assim que você ler o código. Continuar?')) fazer({ acao: 'passar', funcao: 'atendimento', para: 'empresa' }, 'O código para ler aparece em alguns segundos.'); });
   $('#ps-tirar').addEventListener('click', () => { if (confirm('Tirar seu número do robô? Você continua nos grupos; só o robô deixa de usar o seu WhatsApp.')) fazer({ acao: 'tirar-pessoal' }, 'Seu número saiu do robô.'); });
   for (const b of document.querySelectorAll('[data-sair]')) b.addEventListener('click', () => {
-    const empresa = b.dataset.sair === 'empresa'; const trocar = b.dataset.modo === 'trocar'; const qual = empresa ? 'da empresa' : 'do servidor';
+    const empresa = b.dataset.sair !== 'servidor'; const trocar = b.dataset.modo === 'trocar'; const qual = { empresa: 'da empresa', servidor: 'do servidor', pessoal: 'que é o seu' }[b.dataset.sair];
     if (!confirm(trocar ? `Tirar o número ${qual} do robô e conectar outro? O WhatsApp continua normal no celular.` : `Desconectar o número ${qual}? O WhatsApp continua normal no celular; só o robô sai dele.`)) return;
     b.closest('details').open = false; fazer({ acao: 'sair', numero: b.dataset.sair, valor: b.dataset.modo }, trocar && !empresa ? 'Desconectado. Digite o número novo.' : 'Desconectado. O código para ler aparece em alguns segundos.');
   });

@@ -41,8 +41,8 @@ test('menu: toda aba do menu e todo destino das Configurações existem', () => 
   const destinos = [...central.matchAll(/', '(#[^']+)', '/g)].map((m) => m[1]); assert.ok(destinos.length > 20);
   for (const d of [...destinos, ...senhas.GRUPOS.flatMap(([, l]) => l.map((i) => i.link || '#inicio'))]) { if (!d.startsWith('#')) { assert.match(d, /^https:\/\//); continue; } assert.ok(abas.has(d.slice(1).split('/')[0]), d); }
   // cada parte citada (#aba/parte) existe na página certa
-  const pagina = { servidor: 'admin/servidor.html', whatsapp: 'admin/whatsapp.html', celulares: 'admin/celulares.html' };
-  for (const d of destinos.concat(senhas.GRUPOS.flatMap(([, l]) => l.map((i) => i.link || '')))) { const [a, parte] = d.replace(/^#/, '').split('/'); if (!d.startsWith('#') || !parte || parte.startsWith('ver=')) continue; assert.ok((pagina[a] ? pub(pagina[a]) : html).includes(`id="${parte}"`), d); }
+  const pagina = { servidor: 'admin/servidor.html', whatsapp: 'admin/whatsapp.html', celulares: 'admin/celulares.html' }; const contas = fs.readFileSync(path.join(__dirname, '..', 'src', 'contas.js'), 'utf8');
+  for (const d of destinos.concat(senhas.GRUPOS.flatMap(([, l]) => l.map((i) => i.link || '')))) { const [a, parte] = d.replace(/^#/, '').split('/'); if (!d.startsWith('#') || !parte || parte.startsWith('ver=')) continue; if (a === 'contas') { assert.ok(contas.includes(`linha('${parte}'`), d); continue; } assert.ok((pagina[a] ? pub(pagina[a]) : html).includes(`id="${parte}"`), d); }
 });
 
 test('páginas do painel: todas têm caminho de volta', () => {

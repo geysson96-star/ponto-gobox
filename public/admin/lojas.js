@@ -77,6 +77,11 @@
       $('#lj-entrar').scrollIntoView({ behavior: 'smooth' });
     } catch (e) { aviso(e.message); }
   });
+  async function tirar(trocar) {
+    if (!lojaAtual || !confirm(trocar ? `Sair de "${lojaAtual.nome}" e entrar com outra loja?` : `Sair de "${lojaAtual.nome}"? O painel para de impulsionar os anúncios dela. A loja continua normal na Shopee.`)) return;
+    try { await api(`/lojas/${encodeURIComponent(lojaAtual.id)}`, { method: 'DELETE' }); listar.verificou = true; await listar(); aviso('Você saiu dessa loja.'); if (trocar) $('#lj-adicionar').click(); } catch (e) { aviso(e.message); }
+  }
+  $('#lj-trocar').addEventListener('click', () => tirar(true)); $('#lj-tirar').addEventListener('click', () => tirar(false));
   $('#lj-voltar').addEventListener('click', () => listar().catch((e) => aviso(e.message)));
   $('#lj-busca').addEventListener('input', desenharAnuncios);
   $('#lj-salvar').addEventListener('click', async () => {

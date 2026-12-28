@@ -417,7 +417,7 @@ async function tirarPessoal() {
 
 // Desconectar pelo painel: sai do WhatsApp do celular, apaga a sessão e espera um QR novo (do mesmo número ou de outro).
 async function sairDoNumero({ numero, trocar }) {
-  const n = numeros[numero]; if (!n || n.id === 'pessoal') throw new Error('Número desconhecido.');
+  const n = numeros[numero]; if (!n) throw new Error('Número desconhecido.');
   n.saindo = Boolean(n.sock && n.rodando);
   if (n.sock) { try { await n.sock.logout(); } catch { try { n.sock.end(new Error('saiu pelo painel')); } catch { /* já estava fora */ } } }
   await espera(1500); n.saindo = false; n.rodando = false; // o WhatsApp ainda grava a sessão ao sair: só apaga depois
