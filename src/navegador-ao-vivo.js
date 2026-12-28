@@ -23,6 +23,8 @@ const EXTRAS = [
 const LUGARES = [...PORTAIS, ...EXTRAS];
 const TECLAS = {
   Enter: { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' }, Tab: { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 },
+  Delete: { key: 'Delete', code: 'Delete', windowsVirtualKeyCode: 46 }, Home: { key: 'Home', code: 'Home', windowsVirtualKeyCode: 36 }, End: { key: 'End', code: 'End', windowsVirtualKeyCode: 35 },
+  PageUp: { key: 'PageUp', code: 'PageUp', windowsVirtualKeyCode: 33 }, PageDown: { key: 'PageDown', code: 'PageDown', windowsVirtualKeyCode: 34 },
   Backspace: { key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 }, Escape: { key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 },
   ArrowUp: { key: 'ArrowUp', code: 'ArrowUp', windowsVirtualKeyCode: 38 }, ArrowDown: { key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 },
   ArrowLeft: { key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37 }, ArrowRight: { key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 }
@@ -65,8 +67,20 @@ async function abrirLugar(id) {
 
 // ---------- sessão ao vivo ----------
 const num = (v, max) => Math.max(0, Math.min(max, Number(v) || 0));
+// Tamanho em que a página do portal é desenhada, a partir da área livre na tela de quem está vendo.
+// Computador: ponto por ponto, a página preenche a janela. Celular: 480 de largura nas telas de login ("ajustar ao celular")
+// ou a largura de computador reduzida, sempre na mesma proporção da área, para não sobrar faixa nem cortar.
+function medidas(area, celular) {
+  const w = num(area && area.w, 4000); const h = num(area && area.h, 4000);
+  if (w < 200 || h < 150) return celular ? { width: 480, height: 860, escala: 1.5 } : { width: 1366, height: 800, escala: 1 };
+  if (celular && w > h) return { width: Math.min(1400, Math.round(340 * w / h)), height: 340, escala: 1.5 }; // celular deitado
+  const largura = celular ? 480 : w >= 700 ? Math.max(1024, Math.min(1600, Math.round(w))) : 1366;
+  const altura = Math.round(largura * h / w);
+  return { width: largura, height: Math.max(celular ? 420 : 480, Math.min(celular ? 1100 : w >= 700 ? 1400 : 1700, altura)), escala: celular ? 1.5 : 1 };
+}
+const estreita = (area) => !area || !(Number(area.w) >= 700);
 function sessao(cliente) {
-  let cdp = null; let seq = 0; const espera = new Map(); let quadro = null; let mandando = false; let vista = { w: 1366, h: 800 }; let ocioso; let atual = null;
+  let cdp = null; let seq = 0; const espera = new Map(); let quadro = null; let mandando = false; let vista = { w: 1366, h: 800 }; let ocioso; let atual = null; let area = null; let noCelular = false;
   const json = (o) => { if (cliente.readyState === 1) cliente.send(JSON.stringify(o)); };
   const cmd = (method, params = {}) => new Promise((ok) => {
     if (!cdp || cdp.readyState !== 1) return ok(null);
@@ -86,14 +100,13 @@ function sessao(cliente) {
     const t = (await http('/json/list')).find((x) => x.id === abaId && x.type === 'page');
     if (!t) { json({ t: 'erro', msg: 'Essa aba foi fechada. Escolha outra.' }); return; }
     atual = abaId;
-    if (celular == null) celular = /login|auth|signin|account/i.test(t.url); // tela de login: já abre no tamanho do celular
+    if (celular == null) celular = estreita(area) && /login|auth|signin|account/i.test(t.url); // login visto no celular: já abre no tamanho dele
     const meu = new WebSocket(t.webSocketDebuggerUrl); cdp = meu;
     meu.onmessage = (m) => {
       let d; try { d = JSON.parse(m.data); } catch { return; }
       if (d.id) { const f = espera.get(d.id); if (f) { espera.delete(d.id); f(d.result || null); } return; }
       if (d.method === 'Page.screencastFrame') {
         quadro = Buffer.from(d.params.data, 'base64');
-        const md = d.params.metadata || {}; if (md.deviceWidth && (md.deviceWidth !== vista.w || md.deviceHeight !== vista.h)) { vista = { w: md.deviceWidth, h: md.deviceHeight }; json({ t: 'tamanho', ...vista }); }
         entregar(); cmd('Page.screencastFrameAck', { sessionId: d.params.sessionId });
       }
       if (d.method === 'Page.frameNavigated' && !d.params.frame.parentId) json({ t: 'pagina', endereco: semBusca(d.params.frame.url) });
@@ -107,32 +120,40 @@ function sessao(cliente) {
     await foto();
   }
   async function modo(celular) {
-    if (celular) await cmd('Emulation.setDeviceMetricsOverride', { width: 480, height: 860, deviceScaleFactor: 1.5, mobile: false });
-    else await cmd('Emulation.clearDeviceMetricsOverride');
-    const m = await cmd('Page.getLayoutMetrics'); const v = m && (m.cssVisualViewport || m.visualViewport);
-    if (v) vista = { w: Math.round(v.clientWidth), h: Math.round(v.clientHeight) };
+    noCelular = Boolean(celular); const d = medidas(area, noCelular);
+    await cmd('Emulation.setDeviceMetricsOverride', { width: d.width, height: d.height, deviceScaleFactor: d.escala, mobile: false });
+    vista = { w: d.width, h: d.height }; // a medida é a que pedimos: a que vem no quadro muda com a densidade da tela
     json({ t: 'tamanho', ...vista });
     await cmd('Page.stopScreencast');
-    await cmd('Page.startScreencast', { format: 'jpeg', quality: 60, maxWidth: celular ? 720 : 1366, maxHeight: celular ? 1290 : 1000, everyNthFrame: 1 });
+    await cmd('Page.startScreencast', { format: 'jpeg', quality: 60, maxWidth: Math.round(d.width * d.escala), maxHeight: Math.round(d.height * d.escala), everyNthFrame: 1 });
   }
   async function foto() { const r = await cmd('Page.captureScreenshot', { format: 'jpeg', quality: 60 }); if (r && r.data) { quadro = Buffer.from(r.data, 'base64'); entregar(); } }
   async function campo() {
     const r = await cmd('Runtime.evaluate', { returnByValue: true, expression: '(()=>{let e=document.activeElement;while(e&&e.shadowRoot&&e.shadowRoot.activeElement)e=e.shadowRoot.activeElement;if(!e)return null;if(e.tagName==="INPUT")return /^(button|submit|checkbox|radio|image)$/.test(e.type)?null:e.type;return e.tagName==="TEXTAREA"||e.isContentEditable?"text":null})()' });
     json({ t: 'campo', tipo: (r && r.result && r.result.value) || null });
   }
-  async function tecla(k) {
-    const d = TECLAS[k]; if (!d) return;
-    await cmd('Input.dispatchKeyEvent', { type: d.text ? 'keyDown' : 'rawKeyDown', ...d }); await cmd('Input.dispatchKeyEvent', { type: 'keyUp', key: d.key, code: d.code, windowsVirtualKeyCode: d.windowsVirtualKeyCode });
+  async function tecla(k, shift) {
+    const d = Object.hasOwn(TECLAS, k) ? TECLAS[k] : null; if (!d) return; const modifiers = shift ? 8 : 0;
+    await cmd('Input.dispatchKeyEvent', { type: d.text ? 'keyDown' : 'rawKeyDown', ...d, modifiers }); await cmd('Input.dispatchKeyEvent', { type: 'keyUp', key: d.key, code: d.code, windowsVirtualKeyCode: d.windowsVirtualKeyCode, modifiers });
   }
   let fila = Promise.resolve();
   cliente.on('message', (dados, binario) => {
     if (binario || dados.length > 4000) return;
     let m; try { m = JSON.parse(dados.toString()); } catch { return; }
     vivo();
+    if (m.area && typeof m.area === 'object') area = { w: num(m.area.w, 4000), h: num(m.area.h, 4000) };
     fila = fila.then(async () => {
       if (m.t === 'aba') return entrar(String(m.id || ''), m.celular);
       if (m.t === 'lugar') return entrar(await abrirLugar(String(m.id || '')), m.celular);
-      if (m.t === 'modo') return modo(m.celular);
+      if (m.t === 'modo') { await modo(m.celular); return foto(); }
+      if (m.t === 'area') { if (!cdp) return undefined; await modo(noCelular); return foto(); } // a janela mudou de tamanho ou o celular virou
+      // Segurar e arrastar (barra de rolagem, seleção, peça de encaixe): quem arrasta é a pessoa; aqui só repassa.
+      if (m.t === 'aperta' || m.t === 'arrasta' || m.t === 'solta') {
+        const x = num(m.x, vista.w); const y = num(m.y, vista.h);
+        if (m.t === 'aperta') await cmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+        await cmd('Input.dispatchMouseEvent', { type: { aperta: 'mousePressed', arrasta: 'mouseMoved', solta: 'mouseReleased' }[m.t], x, y, button: 'left', buttons: m.t === 'solta' ? 0 : 1, clickCount: m.t === 'arrasta' ? 0 : m.duplo ? 2 : 1 });
+        return m.t === 'solta' ? campo() : undefined;
+      }
       if (m.t === 'toque') {
         const x = num(m.x, vista.w); const y = num(m.y, vista.h);
         await cmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
@@ -142,7 +163,8 @@ function sessao(cliente) {
       }
       if (m.t === 'rolar') return cmd('Input.dispatchMouseEvent', { type: 'mouseWheel', x: num(m.x, vista.w), y: num(m.y, vista.h), deltaX: 0, deltaY: Math.max(-2000, Math.min(2000, Number(m.dy) || 0)) });
       if (m.t === 'texto') { await cmd('Input.insertText', { text: String(m.v || '').slice(0, 1000) }); return; }
-      if (m.t === 'tecla') return tecla(String(m.k));
+      if (m.t === 'tecla') { await tecla(String(m.k), Boolean(m.shift)); return /^(Tab|Enter)$/.test(m.k) ? campo() : undefined; }
+      if (m.t === 'tudo') return cmd('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 2, commands: ['selectAll'] });
       if (m.t === 'limpar') { await cmd('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 2, commands: ['selectAll'] }); return tecla('Backspace'); }
       if (m.t === 'recarregar') return cmd('Page.reload');
       if (m.t === 'voltar') { const h = await cmd('Page.getNavigationHistory'); if (h && h.currentIndex > 0) await cmd('Page.navigateToHistoryEntry', { entryId: h.entries[h.currentIndex - 1].id }); return; }
@@ -199,4 +221,4 @@ async function sair(id) {
   } finally { c.close(); }
 }
 
-module.exports = { sair, criar, abas, liberar, liberado, LUGARES };
+module.exports = { sair, criar, abas, liberar, liberado, medidas, LUGARES };

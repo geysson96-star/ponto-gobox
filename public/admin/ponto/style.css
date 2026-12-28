@@ -250,3 +250,72 @@ table.sem td,table.sem th{white-space:nowrap;font-size:13.5px;padding:10px 8px}
 .cfg-bloco{border:1px solid var(--line);border-radius:12px;padding:12px;margin:0;display:grid;gap:10px}.cfg-bloco legend{font-weight:600;font-size:14px;padding:0 6px}
 @media(max-width:640px){.tur-l{grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:12px;padding:10px}.tur-l .check{grid-column:1}.tur-l b[data-tr=h]{grid-column:2;grid-row:1;text-align:right}.tur-h{display:none}.tur-l.folga .tur-f{grid-column:2;text-align:right}.esc-hora{grid-template-columns:1fr 1fr}}
 @media print{body.imprimindo>*:not(#print-area){display:none!important}#print-area table{border-collapse:collapse;width:100%}#print-area td,#print-area th{border:1px solid #999;padding:6px;text-align:left;font-size:12px}}
+
+/* ---------- Tela inteira, notebook e celular ----------
+   Dentro do painel o Ponto usa toda a largura. As medidas aqui são as do quadro, não as do monitor. */
+.a-head .sub{text-transform:none}.a-head .sub::first-letter{text-transform:uppercase}
+html.embutido.no-painel .wrap{max-width:1560px;padding:0}
+@media (max-width:599px){html.embutido.no-painel .wrap{padding:16px 14px 28px}html.embutido.no-painel .a-head h1{font-size:24px}}
+html.embutido.no-painel .a-head h1{margin:0}
+.esc-leg span{display:inline-flex;align-items:center;gap:4px}
+.dialog{overscroll-behavior:contain}
+.dialog .foot{position:sticky;bottom:-20px;margin:0 -20px -20px;padding:12px 20px 16px;background:var(--surface);border-top:1px solid var(--line);z-index:2}
+.rep-barra .r-quem{flex:1 1 150px;min-width:0;max-width:340px}.rep-barra .r-quem select{width:100%;min-width:0}
+.cards{grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
+.card .row{gap:6px}.card .row .btn.sm{padding-inline:8px;font-size:12.5px}
+.chips{gap:5px 4px}
+/* Escala do mês: os dias se ajustam à largura; só rola para o lado quando não couber mesmo. */
+table.esc{width:100%}
+table.esc th.esc-d,table.esc td.esc-c{min-width:27px}
+.esc-d button,.esc-c button{width:100%;min-width:27px;padding-inline:0}
+table.esc td.r,table.esc th.r{padding:0 8px}
+@media (min-width:901px) and (max-width:1240px){.cols{grid-template-columns:minmax(0,1fr) 248px;gap:12px}.feed li{padding-inline:12px}
+  td{padding:10px 9px}th{padding-inline:9px;letter-spacing:.04em}table.esc td,table.esc th{padding:0}table.esc .esc-nome{min-width:118px;max-width:150px;padding:7px 10px}.esc-h{font-size:11px}}
+/* Notebook: tela baixa, menos espaço vazio em cima para caber mais gente. */
+@media (min-width:701px) and (max-height:760px){.tabs{margin:10px 0 14px}.kpi{padding:8px 14px}.kpi .v{font-size:24px}.kpis{margin-bottom:12px}td{padding-block:9px}.feed{max-height:420px}}
+@media (min-width:701px) and (max-width:900px){th,td{padding-inline:7px}th{letter-spacing:.02em}.bar{min-width:64px}table.esc td,table.esc th{padding:0}table.esc .esc-nome{padding:7px 9px;min-width:110px;max-width:130px}}
+@media (min-width:1300px){.cards{grid-template-columns:repeat(auto-fill,minmax(350px,1fr))}}
+@media (min-width:1500px){.cols{grid-template-columns:minmax(0,1fr) 380px}}
+/* Celular e tablet em pé */
+@media (max-width:700px){
+  .a-head{flex-wrap:nowrap;align-items:flex-start}.a-head .right{flex:none}
+  html.embutido .a-clock{display:none}
+  .a-head h1{font-size:24px}
+  html:not(.embutido) .a-head{flex-wrap:wrap}
+  .tabs{gap:0;margin:14px 0}.tabs button{flex:1 0 auto;padding:11px 7px;font-size:14px}
+  .kpi{padding:10px 12px}.kpi .v{font-size:26px}.kpi .l{font-size:11.5px;letter-spacing:.04em}
+  .toolbar .btn{min-height:44px}.toolbar>span[style]{display:none}
+  .toolbar{align-items:center}
+  #tab-acessos .toolbar .btn,#tab-acessos .toolbar .muted{flex:1 1 100%}
+  .rep-barra{display:grid;grid-template-columns:1fr 1fr;align-items:end}.rep-barra .field input,.rep-barra .field select{width:100%;min-width:0;min-height:44px;font-size:16px}
+  .rep-barra .r-quem,.rep-barra .primary{grid-column:1/-1;max-width:none}
+  .esc-barra{display:grid;grid-template-columns:44px 1fr 1fr 44px}.esc-barra h2{min-width:0!important;grid-column:2/4}.esc-barra [data-act=rod-open]{grid-column:1/3}.esc-barra [data-act=sem-open]{grid-column:3/5}
+  table.esc .esc-nome{min-width:104px;max-width:112px;padding:8px;font-size:12.5px;line-height:1.3}
+  table.esc th.esc-d,table.esc td.esc-c,.esc-d button,.esc-c button{min-width:40px}.esc-c button{height:46px}.esc-h{font-size:12.5px}
+  /* linha de tabela = cartão */
+  table.tc,table.tc>tbody,table.tc>tbody>tr,table.tc>tbody>tr>td{display:block;width:auto}
+  table.tc>thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  table.tc>tbody>tr{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;padding:14px 16px;border-bottom:1px solid var(--line)}
+  table.tc>tbody>tr:last-child{border-bottom:0}
+  table.tc>tbody>tr>td{padding:0;border:0;text-align:left;min-width:0}
+  table.tc>tbody>tr>td.num[data-t]::before{content:attr(data-t);display:block;font-size:12px;font-weight:500;color:var(--muted);line-height:1.35}
+  table.tc .who .nm{font-size:16px}
+  #agora-table .who{grid-column:1}#agora-table td[data-t="Situação"]{grid-column:2;grid-row:1;justify-self:end;text-align:right}
+  #agora-table .pill{white-space:normal}
+  #agora-table td[data-t="Marcações de hoje"]{grid-column:1/-1}
+  #rep-out>table>tbody>tr.sum{grid-template-columns:repeat(3,1fr)}
+  #rep-out>table>tbody>tr.sum>td:first-child,#rep-out>table>tbody>tr.sum>td[data-t="Pendências"]{grid-column:1/-1}
+  #rep-out>table>tbody>tr.sum>td[data-t="Pendências"]:has(>.muted){display:none}
+  table.tc tr.sum:hover td{background:none}table.tc tr.sum.open{background:var(--sunk)}#u-list .hide-sm{display:none}
+  #rep-out>table>tbody>tr.detail{display:block;padding:0}
+  .detail-in{padding:10px}.detail-in table.tc>tbody>tr{grid-template-columns:repeat(4,1fr);gap:8px 6px;padding:12px}
+  .detail-in table.tc td:first-child,.detail-in table.tc td:last-child{grid-column:span 2;align-self:center;font-weight:600;white-space:normal!important}
+  .detail-in table.tc td:last-child{grid-column:3/-1;grid-row:1;text-align:right}
+  .detail-in table.tc td[data-t="Marcações"],.detail-in table.tc td[colspan]{grid-column:1/-1}
+  .detail-in .btn.sm{min-height:38px;margin:2px 0}
+  #u-list table.tc td:first-child{grid-column:1/-1}#u-list .cg{overflow-wrap:anywhere}#u-list td.r{text-align:right}
+  #sem-tab table.tc td{font-size:14px}#sem-tab table.tc td:first-child{grid-column:1/-1;font-size:16px}
+  #sem-tab table.tc td[data-t]:not(:first-child)::before{content:attr(data-t);display:inline-block;min-width:52px;color:var(--muted);font-size:13px;font-weight:500}
+  .overlay{padding:8px}.dialog{max-height:calc(100% - 16px);padding:16px}.dialog .foot{bottom:-16px;margin:0 -16px -16px;padding:12px 16px}.dialog .foot .btn{flex:1 1 auto;min-height:46px}
+  .dialog h2{font-size:21px}.dialog input,.dialog select{font-size:16px!important}
+}

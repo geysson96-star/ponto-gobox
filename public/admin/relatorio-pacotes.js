@@ -49,7 +49,7 @@
           Object.values(e.atencao).map((a) => el('li', {}, el('span', {}, a.nome), el('b', {}, `${num(a.entraram)}`), el('small', {}, `${num(a.resolvidos)} resolvidos${a.noPainel ? ` (${a.noPainel} à mão)` : ''} · ${num(a.abertos)} em aberto`)))) : el('p', { class: 'nota' }, 'Nada passou pela Atenção neste período.'),
         e.perdidos.length ? el('details', { class: 'rp-perd' }, el('summary', {}, `Ver os ${e.perdidos.length} perdidos`),
           el('ul', {}, e.perdidos.map((p) => el('li', {}, el('code', {}, p.codigo), ` · ${p.status || ''} · desde ${new Date(p.entrou_em).toLocaleDateString('pt-BR')}${p.saiu_em ? ` · ${p.como}` : ' · em aberto'}`)))) : null))),
-      picos(d.picos));
+      picos(d.picos) || '');
   }
   // Horários de pico do período (hora da Bahia): barras por hora, das 6h às 22h.
   function picos(pc) {

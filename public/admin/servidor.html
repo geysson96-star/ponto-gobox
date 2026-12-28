@@ -8,14 +8,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="GoBox">
 <title>Servidor · GoBox</title>
-<script src="/admin/topo.js?v=20261228tc"></script>
+<script src="/admin/topo.js?v=resp2"></script>
 <link rel="manifest" href="/admin/painel.webmanifest">
 <link rel="icon" href="/assets/cubo.png">
 <link rel="apple-touch-icon" href="/assets/cubo.png">
-<link rel="stylesheet" href="/admin/servidor.css?v=10">
+<link rel="stylesheet" href="/admin/servidor.css?v=11">
 <script src="/admin/problemas.js?v=2" defer></script>
 <script src="/admin/servidor.js?v=14" defer></script>
-<script src="/admin/ao-vivo.js?v=3" defer></script>
+<script src="/admin/ao-vivo.js?v=4" defer></script>
 </head>
 <body>
 <header class="topo">
@@ -120,8 +120,10 @@
 <div id="vivo" class="vivo" role="dialog" aria-modal="true" aria-label="Navegador do servidor" hidden>
   <div class="vivo-topo">
     <button type="button" id="vivo-fechar" class="vivo-btn">Fechar</button>
+    <button type="button" class="vivo-btn so-pc" data-f="voltar" aria-label="Voltar uma página"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
     <select id="vivo-aba" aria-label="Aba do navegador"></select>
     <button type="button" id="vivo-recarregar" class="vivo-btn" aria-label="Recarregar a página"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6"/></svg></button>
+    <p class="vivo-dica so-pc">Clique na página e digite normalmente.</p>
   </div>
   <form id="vivo-senha" class="vivo-senha" hidden>
     <h2>Confirme a sua senha</h2>
@@ -131,7 +133,7 @@
     <p id="vivo-erro" class="erro" role="alert"></p>
     <button class="botao largo">Continuar</button>
   </form>
-  <div id="vivo-area" class="vivo-area" hidden><canvas id="vivo-tela" width="1366" height="800"></canvas></div>
+  <div id="vivo-area" class="vivo-area" hidden><canvas id="vivo-tela" width="1366" height="800"></canvas><textarea id="vivo-teclado" class="vivo-teclado" rows="1" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Teclado para a página aberta"></textarea></div>
   <p id="vivo-msg" class="vivo-msg" role="status"></p>
   <div id="vivo-dialogo" class="vivo-dialogo" hidden><p></p><div><button type="button" class="vivo-btn" data-ok="0">Cancelar</button><button type="button" class="vivo-btn forte" data-ok="1">OK</button></div></div>
   <div id="vivo-base" class="vivo-base" hidden>
@@ -142,7 +144,7 @@
     <div class="vivo-teclas">
       <button type="button" data-k="Enter">Enter</button><button type="button" data-k="Tab">Próximo campo</button><button type="button" data-k="Backspace">Apagar</button>
       <button type="button" data-f="limpar">Limpar campo</button><button type="button" data-f="cima">Subir</button><button type="button" data-f="baixo">Descer</button>
-      <button type="button" data-f="voltar">Voltar</button><button type="button" data-f="zoom">Zoom</button><button type="button" data-f="modo" aria-pressed="false">Ajustar ao celular</button>
+      <button type="button" data-f="voltar">Voltar</button><button type="button" data-f="zoom">Zoom</button><button type="button" data-f="arrastar" aria-pressed="false">Arrastar com o dedo</button><button type="button" data-f="modo" aria-pressed="false">Ajustar ao celular</button>
     </div>
   </div>
 </div>

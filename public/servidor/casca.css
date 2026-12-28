@@ -36,4 +36,7 @@ body.quadro-cheio .sv-propria { display: none; }
 #tc-nova { display: grid; grid-template-columns: 1fr 1.4fr auto; gap: 10px; padding: 14px 18px; border-top: 1px solid var(--borda-clara); }
 #tc-msg { min-height: 1.4em; margin: 0; padding: 0 18px 14px; }
 #tc-nova input { min-width: 0; height: 46px; padding: 0 12px; border: 1px solid var(--borda); border-radius: 12px; font: inherit; font-size: 16px; }
-@media (max-width: 720px) { .sv-propria { flex-direction: column; align-items: stretch; } #tc-nova { grid-template-columns: 1fr; } .sv .lateral { border-bottom-color: #001866; } }
+@media (max-width: 860px) { .sv-propria { flex-direction: column; align-items: stretch; } #tc-nova { grid-template-columns: 1fr; } .sv .lateral { border-bottom-color: #001866; } }
+/* Celular estreito com o botão Voltar: o nome encurta em vez de invadir o Menu. */
+.sv .sv-marca { min-width: 0; flex: 0 1 auto; overflow: hidden; } .sv .sv-marca img { flex: none; } .sv .sv-marca b { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .sv .botao-menu, .sv .botao-voltar { flex: none; }
+@media (max-width: 420px) { .sv .botao-voltar:not([hidden]) ~ .sv-marca b { display: none; } }

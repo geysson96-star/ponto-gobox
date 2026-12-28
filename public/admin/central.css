@@ -22,7 +22,6 @@
 @keyframes achado { 0%, 60% { box-shadow: 0 0 0 3px var(--azul); } 100% { box-shadow: 0 0 0 3px transparent; } }
 
 /* Página aberta dentro do painel */
-.aba-quadro .ponto-frame { border-radius: 0; background: transparent; }
 .ponto-frame.cheio { position: fixed; inset: 0; z-index: 100; width: 100vw; height: 100dvh; min-height: 0; border-radius: 0; background: var(--branco); }
 body.quadro-cheio { overflow: hidden; }
 
@@ -63,7 +62,7 @@ body.quadro-cheio { overflow: hidden; }
 .sn-botoes { display: flex; flex-wrap: wrap; gap: 8px; } .sn-botoes .botao-principal, .sn-botoes .botao-secundario { flex: 1 1 140px; min-height: 48px; }
 .sn-dialogo .mensagem-erro:empty { display: none; }
 
-@media (max-width: 720px) {
+@media (max-width: 860px) {
   .lateral { flex: 0 0 100%; gap: 0; padding: 0; }
   .lateral .marca { min-height: 60px; padding: 0 12px; }
   .lateral .marca-cubo { height: 28px; } .lateral .marca-nome { height: 20px; }
@@ -84,17 +83,58 @@ body.quadro-cheio { overflow: hidden; }
   .cx-grade { grid-template-columns: minmax(0, 1fr); }
   .sn-campos { grid-template-columns: 1fr; }
   .cabecalho .acoes .botao-principal { width: 100%; } .cabecalho .acoes:has(> .botao-principal:only-child) { width: 100%; }
-  .ponto-frame { height: calc(100dvh - 60px - 62px - env(safe-area-inset-bottom)); min-height: 0; border-radius: 0; }
-  .aba:has(> .ponto-frame) { margin: -20px -14px -96px; }
-  /* Tabela de logins vira cartões: nada escondido para o lado */
-  .eq-lista, .eq-lista tbody, .eq-lista tr, .eq-lista td { display: block; min-width: 0; } .eq-lista thead { display: none; }
-  .eq-lista tr { padding: 12px 6px; border-top: 1px solid var(--borda-clara); } .eq-lista tr:first-child { border-top: 0; } .eq-lista td { padding: 3px 4px; border: 0; } .eq-lista .eq-acoes { text-align: left; white-space: normal; padding-top: 8px; }
-  .eq-lista td[data-t]::before { content: attr(data-t) ": "; color: var(--texto-suave); font-size: 13px; }
+  .principal { --alto: calc(100dvh - 60px - 62px - env(safe-area-inset-bottom)); }
+  .cartoes-fontes, .lista-configuracoes { grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) { .seta-menu, .sn-barra i { transition: none; } .achado { animation: none; } }
 
-#contabilidade-frame { border-radius: 0; background: transparent; }
 
 .menu-rotulo { margin: 14px 12px 4px; font-size: 12px; font-weight: 600; color: var(--texto-suave); }
 
 .sn-fora { padding: 6px 20px; } .sn-fora summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; color: var(--azul); cursor: pointer; } .sn-fora ul { list-style: none; margin: 0 0 10px; padding: 0; } .sn-fora li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--borda-clara); font-size: 15px; }
+
+/* Computador: o menu fica parado (rola sozinho se não couber) e só o conteúdo anda. */
+@media (min-width: 861px) {
+  .layout { flex-wrap: nowrap; }
+  .lateral { flex: 0 0 240px; position: sticky; top: 0; align-self: flex-start; height: 100vh; height: 100dvh; overflow-y: auto; scrollbar-width: thin; }
+  .menu { flex: 1 0 auto; } .rodape-menu { flex: none; }
+  .principal { flex: 1 1 0; }
+}
+@media (min-width: 861px) and (max-width: 1180px) { .lateral { flex-basis: 212px; padding: 24px 10px; } .principal { padding: 28px 24px 48px; } .cabecalho h1 { font-size: 30px; } }
+@media (min-width: 861px) and (max-height: 760px) { .lateral { padding-block: 18px; gap: 18px; } .principal { padding-top: 26px; } }
+/* Telas que abrem num quadro (Ponto, Rastreamento, Contas…) ocupam toda a área: uma rolagem só, sem moldura dentro de moldura. */
+.principal:has(> .aba:not([hidden]) > .ponto-frame) { padding: 0; height: var(--alto, 100dvh); display: flex; flex-direction: column; }
+.principal:has(> .aba:not([hidden]) > .ponto-frame) > .sv-propria { margin: 16px 20px 0; }
+.aba:has(> .ponto-frame):not([hidden]) { flex: 1 1 0; min-height: 0; }
+.aba > .ponto-frame:not(.cheio) { flex: 1 1 0; min-height: 0; height: 100%; }
+/* Monitor grande: o texto não vira uma linha sem fim. */
+@media (min-width: 1700px) { .principal > .aba:not(:has(> .ponto-frame)) { max-width: 1480px; } }
+
+/* Tabela em espaço estreito vira cartões: nada escondido para o lado (public/admin/tabelas.js põe o nome de cada coluna). */
+.rolagem, .tabela-rolagem { container-type: inline-size; }
+@container (max-width: 800px) { .rolagem > table { min-width: 0; } .rolagem th, .rolagem td { padding-inline: 12px; } }
+@container (max-width: 680px) {
+  .tabc:not(.eq-lista), .tabc:not(.eq-lista) > tbody { display: block; min-width: 0; }
+  .tabc:not(.eq-lista) > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tabc:not(.eq-lista) > tbody > tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px 14px; padding: 14px 18px; border-top: 1px solid var(--borda-clara); }
+  .tabc:not(.eq-lista) > tbody > tr:first-child { border-top: 0; }
+  .tabc:not(.eq-lista) > tbody > tr > * { display: block; min-width: 0; padding: 0; border: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  .tabc:not(.eq-lista) > tbody > tr > :first-child { grid-column: 1 / -1; font-size: 15px; font-weight: 600; color: var(--texto); }
+  .tabc:not(.eq-lista) > tbody > tr > .vago { display: none; }
+  .tabc:not(.eq-lista) > tbody > tr > [data-t]:not([data-t=""])::before { content: attr(data-t); display: block; font-size: 12px; font-weight: 500; color: var(--texto-suave); }
+  .tabc:not(.eq-lista) > tbody > tr > .eq-acoes, .tabc:not(.eq-lista) > tbody > tr > :has(> .acoes-linha) { grid-column: 1 / -1; }
+  .tabc:not(.eq-lista) > tbody > tr > .tabela-vazia { padding: 14px 0; text-align: center; font-weight: 400; color: var(--texto-suave); }
+}
+@container (max-width: 860px) {
+  .tabc.eq-lista, .tabc.eq-lista > tbody { display: block; min-width: 0; }
+  .tabc.eq-lista > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tabc.eq-lista > tbody > tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px 14px; padding: 14px 18px; border-top: 1px solid var(--borda-clara); }
+  .tabc.eq-lista > tbody > tr:first-child { border-top: 0; }
+  .tabc.eq-lista > tbody > tr > * { display: block; min-width: 0; padding: 0; border: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  .tabc.eq-lista > tbody > tr > :first-child { grid-column: 1 / -1; font-size: 15px; font-weight: 600; color: var(--texto); }
+  .tabc.eq-lista > tbody > tr > .vago { display: none; }
+  .tabc.eq-lista > tbody > tr > [data-t]:not([data-t=""])::before { content: attr(data-t); display: block; font-size: 12px; font-weight: 500; color: var(--texto-suave); }
+  .tabc.eq-lista > tbody > tr > .eq-acoes, .tabc.eq-lista > tbody > tr > :has(> .acoes-linha) { grid-column: 1 / -1; }
+  .tabc.eq-lista > tbody > tr > .tabela-vazia { padding: 14px 0; text-align: center; font-weight: 400; color: var(--texto-suave); }
+}
+@container (max-width: 680px) { .frt-tabela tr.total { background: var(--superficie); } .frt-tabela tr.total > *, .frt-tabela tr.lucro > * { background: none; } }

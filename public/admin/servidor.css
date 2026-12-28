@@ -83,9 +83,17 @@ button.cartao:focus-visible, .acao:focus-visible, .botao:focus-visible, .vivo bu
 .vivo-btn { min-width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--borda); background: #fff; color: var(--azul); font: inherit; font-size: 14px; font-weight: 600; padding: 0 12px; display: grid; place-items: center; }
 .vivo-btn.forte { background: var(--azul); border-color: var(--azul); color: #fff; }
 .vivo-area { flex: 1; min-height: 0; overflow: auto; position: relative; background: #E9EBF2; -webkit-overflow-scrolling: touch; }
-.vivo-area canvas { display: block; width: 100%; height: auto; touch-action: pan-x pan-y; }
+.vivo-area canvas { display: block; width: 100%; height: 100%; object-fit: contain; object-position: top center; touch-action: none; user-select: none; -webkit-user-select: none; }
+.vivo.ampliado .vivo-area canvas, .vivo.digitando .vivo-area canvas { height: auto; touch-action: pan-x pan-y; } .vivo.ampliado.arrastando .vivo-area canvas { touch-action: none; }
+.vivo-teclado { position: fixed; top: 50%; left: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; resize: none; pointer-events: none; }
+.so-pc { display: none; }
+@media (max-height: 480px) { .vivo:not(.pc) .vivo-topo { padding-block: 4px; } .vivo:not(.pc) .vivo-base { display: grid; grid-template-columns: minmax(200px, 40%) minmax(0, 1fr); gap: 8px; padding-block: 4px; } .vivo:not(.pc) .vivo-base[hidden] { display: none; } .vivo:not(.pc) .vivo-teclas { padding-top: 0; align-items: center; } .vivo:not(.pc) .vivo-topo select, .vivo:not(.pc) .vivo-btn { height: 40px; } }
+.vivo.pc .vivo-base { display: none; } .vivo.pc .so-pc { display: grid; }
+.vivo.pc .vivo-topo { grid-template-columns: auto auto minmax(200px, 340px) auto 1fr; align-items: center; padding: 8px 14px; }
+.vivo-topo .vivo-dica { margin: 0 0 0 8px; font-size: 14px; color: var(--suave); }
+.vivo.pc .vivo-area { background: #fff; } .vivo.pc .vivo-area:focus-within { box-shadow: inset 0 0 0 2px #C9D2F0; }
 .toque { position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; background: rgba(0,24,102,.28); pointer-events: none; }
-.vivo-msg { margin: 0; padding: 0 14px; font-size: 14px; color: var(--suave); } .vivo-msg:not(:empty) { padding-block: 12px; }
+.vivo-msg { position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 76px); transform: translateX(-50%); width: max-content; max-width: calc(100% - 28px); margin: 0; padding: 12px 18px; border-radius: 14px; background: #fff; box-shadow: 0 8px 30px rgba(0,24,102,.18); font-size: 15px; color: var(--texto); } .vivo-msg:empty { display: none; }
 .vivo-base { border-top: 1px solid var(--borda); padding: 8px 10px calc(env(safe-area-inset-bottom) + 8px); background: #fff; }
 .vivo-base form { display: grid; grid-template-columns: 1fr auto; gap: 8px; } .vivo-base input { min-width: 0; height: 44px; border-radius: 12px; border: 1px solid var(--borda); padding: 0 12px; font: inherit; font-size: 16px; }
 .no-campo .vivo-base input { border-color: var(--azul); box-shadow: 0 0 0 2px #C9D2F0; }
@@ -93,7 +101,7 @@ button.cartao:focus-visible, .acao:focus-visible, .botao:focus-visible, .vivo bu
 .vivo-teclas button[aria-pressed=true] { background: var(--azul); color: #fff; }
 .vivo-senha { display: flex; flex-direction: column; gap: 12px; padding: 24px 18px; max-width: 420px; width: 100%; margin: 0 auto; } .vivo-senha h2 { margin: 0; font-size: 20px; text-transform: none; letter-spacing: 0; color: var(--azul); } .vivo-senha p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--suave); } .vivo-senha .erro { color: var(--erro); }
 .vivo-senha input { height: 46px; border-radius: 12px; border: 1px solid var(--borda); padding: 0 12px; font-size: 16px; } .vivo-senha .fora { position: absolute; left: -9999px; }
-.vivo-dialogo { position: absolute; inset: auto 14px 30% 14px; background: #fff; border-radius: 16px; padding: 16px; box-shadow: 0 10px 40px rgba(0,24,102,.25); } .vivo-dialogo p { margin: 0 0 12px; font-size: 14px; } .vivo-dialogo div { display: flex; gap: 8px; justify-content: flex-end; }
+.vivo-dialogo { position: absolute; inset: auto 14px 30% 14px; max-width: 440px; margin-inline: auto; background: #fff; border-radius: 16px; padding: 16px; box-shadow: 0 10px 40px rgba(0,24,102,.25); } .vivo-dialogo p { margin: 0 0 12px; font-size: 14px; } .vivo-dialogo div { display: flex; gap: 8px; justify-content: flex-end; }
 @media (min-width: 640px) { .grade { grid-template-columns: repeat(3, 1fr); } .acoes { grid-template-columns: 1fr 1fr; } }
 
 button, input, select { font-family: inherit; }
@@ -107,3 +115,4 @@ button, input, select { font-family: inherit; }
 .dom-botoes { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
 #dom-form [hidden] { display: none; } #dom-link { text-align: center; text-decoration: none; display: grid; place-items: center; } .dom-mao summary { min-height: 40px; display: flex; align-items: center; font-size: 14px; }
 a.botao:not([hidden]) { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; box-sizing: border-box; }
+.vivo:has(> .vivo-senha:not([hidden])) .vivo-topo > :not(#vivo-fechar) { visibility: hidden; }

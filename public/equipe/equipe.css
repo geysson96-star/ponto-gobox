@@ -137,3 +137,8 @@ body.no-mapa .eq-layout { height: 100dvh; min-height: 0; } body.no-mapa .eq-cont
   .eq-paginas .nota { text-align: center; } .eq-paginas button { min-height: 46px; }
   .eq-envio { padding: 16px; } .eq-envio-num { font-size: 28px; } .eq-msg-acoes { margin-left: 0; width: 100%; justify-content: space-between; } .eq-msg-acoes > button { min-height: 48px; }
 }
+
+/* Tablet e janela estreita: o menu inteiro cabe, sem rolar para o lado. */
+@media (min-width: 721px) and (max-width: 980px) { .eq-nav { gap: 2px; padding: 8px 12px; justify-content: space-between; } .eq-nav button, .eq-nav a { gap: 6px; padding: 0 9px; font-size: 13.5px; } .eq-nav i { display: none; } .eq-nav em { display: inline; font-style: normal; } }
+@media (min-width: 721px) and (max-width: 840px) { .eq-nav svg { display: none; } }
+@media (min-width: 1500px) { .eq-conteudo { max-width: 1240px; } }

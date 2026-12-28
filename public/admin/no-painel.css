@@ -6,10 +6,18 @@ html.no-painel { --cartao: #FFFFFF; }
 html.no-painel .ach-status > * { background: #FFFFFF; }
 html.no-painel body h1 { margin: 0 0 6px; font-size: 34px; font-weight: 700; line-height: 1.25; letter-spacing: -.03em; color: #1D1D1F; }
 html.no-painel body > header p { margin: 0; font-size: 15px; color: #6E6E73; }
-@media (min-width: 640px) {
-  html.no-painel body { max-width: 1000px; margin: 0; padding: 0 2px 40px; }
+@media (min-width: 600px) {
+  html.no-painel body { max-width: none; margin: 0; padding: 28px clamp(20px, 3.4vw, 40px) 48px; }
   html.no-painel body > header { max-width: none; margin: 0 0 20px; padding: 0; }
-  html.no-painel body > main { max-width: none; margin: 0; padding: 0 0 40px; }
-  html.no-painel body > main.wrap { max-width: 1180px; }
+  html.no-painel body > main { max-width: 1180px; margin: 0; padding: 0; }
 }
-@media (max-width: 639px) { html.no-painel body h1 { font-size: 28px; } }
+@media (max-width: 599px) { html.no-painel body h1 { font-size: 28px; } }
+@media (min-width: 600px) and (max-width: 940px) { html.no-painel body h1 { font-size: 30px; } }
+html.no-painel body > main.wrap { max-width: none; padding-inline: 0; }
+@media (min-width: 600px) { html.no-painel body > main.wrap { padding-block: 0; } }
+/* Monitor grande: os blocos dividem a largura em vez de deixar metade da tela vazia. */
+@media (min-width: 1360px) {
+  html.no-painel body > main { max-width: 1560px; }
+  html.no-painel body > main.colunas { columns: 2; column-gap: 20px; }
+  html.no-painel body > main.colunas > * { break-inside: avoid; margin-block: 0 16px; }
+}

@@ -149,10 +149,10 @@ function renderShell() {
     </div>
   </section>
   <section id="tab-relatorio" hidden>
-    <div class="toolbar">
+    <div class="toolbar rep-barra">
       <label class="field">De<input type="date" id="r-de"></label>
       <label class="field">Até<input type="date" id="r-ate"></label>
-      <label class="field">Funcionário<select id="r-fid"><option value="todos">Todos</option></select></label>
+      <label class="field r-quem">Funcionário<select id="r-fid"><option value="todos">Todos</option></select></label>
       <button class="btn" data-act="r-mes">Este mês</button>
       <button class="btn" data-act="r-mesant">Mês passado</button>
       <span style="flex:1"></span>
@@ -161,17 +161,17 @@ function renderShell() {
     <div class="panel"><div class="table-wrap" id="rep-out"></div></div>
   </section>
   <section id="tab-escala" hidden>
-    <div class="toolbar">
+    <div class="toolbar esc-barra">
       <button class="btn" data-act="esc-prev" aria-label="Mês anterior">‹</button>
       <h2 id="esc-mes" style="font-size:20px;min-width:170px;text-align:center;text-transform:capitalize"></h2>
       <button class="btn" data-act="esc-next" aria-label="Próximo mês">›</button>
       <span style="flex:1"></span>
-      <span class="esc-leg"><b class="t-m">M</b>Manhã <b class="t-t">T</b>Tarde <i class="c-aj"></i>Ajustado <i class="c-fe"></i>Feriado <i class="c-fo"></i>Folga</span>
       <button class="btn" data-act="rod-open">Rodízio de sábado</button>
       <button class="btn primary" data-act="sem-open">Escala da semana</button>
     </div>
     <div id="rod-box"></div>
     <div class="panel"><div class="table-wrap" id="esc-out"></div></div>
+    <div class="esc-leg" style="margin:10px 2px 0"><span><b class="t-m">M</b>Manhã</span><span><b class="t-t">T</b>Tarde</span><span><i class="c-aj"></i>Ajustado</span><span><i class="c-fe"></i>Feriado</span><span><i class="c-fo"></i>Folga</span></div>
     <p class="muted" style="font-size:13px;margin:10px 2px 0">Clique num dia para mudar o horário, dar folga ou trocar com um colega. Clique no número do dia no topo para aplicar a todos (por exemplo, um feriado). Os dias sem ajuste seguem os horários de cada funcionário, em Equipe › Horários.</p>
   </section>
   <section id="tab-equipe" hidden>
@@ -235,6 +235,15 @@ sincronizarRelogio().then(tick); setInterval(sincronizarRelogio, 10 * 60000);
 let lastDay = today();
 setInterval(() => { if (today() !== lastDay) { lastDay = today(); refresh(); } else if (S.tab === "agora") renderAgora(); }, 30000);
 
+/* No celular cada linha da tabela vira um cartão (style.css): o nome da coluna vai junto do valor. */
+function cartoes(caixa) {
+  if (!caixa) return;
+  for (const tb of caixa.querySelectorAll("table")) {
+    tb.classList.add("tc"); const nomes = [...(tb.tHead ? tb.tHead.rows[0].cells : [])].map(h => h.textContent.trim());
+    for (const l of tb.tBodies[0] ? tb.tBodies[0].rows : []) { let i = 0; for (const c of l.cells) { if (c.colSpan === 1 && nomes[i]) c.dataset.t = nomes[i]; i += c.colSpan; } }
+  }
+}
+
 /* ---------- Agora ---------- */
 function renderAgora() {
   if (!$("#kpis")) return;
@@ -261,6 +270,7 @@ function renderAgora() {
         <td class="r num">${ex > 0 ? `<b class="neg">+${dur(ex)}</b> <span class="muted" style="font-size:12px">${x.ex100 ? "100%" : "50%"}</span>` : `<span class="muted">—</span>`}</td>
         <td class="hide-sm"><div class="bar ${m > jm ? "over" : ""}"><i style="width:${pct.toFixed(1)}%"></i></div><div class="muted num" style="font-size:12px;margin-top:3px">${pv.ini ? turnoTxt(pv) : jm ? "de " + dur(jm) : (pv.tipo === "feriado" ? "feriado" : "folga hoje")}</div></td></tr>`;
     }).join("")}</tbody></table>`;
+  cartoes($("#agora-table"));
   const feed = [];
   list.forEach(e => { if (e.dia === td) (e.hoje || []).forEach(y => feed.push({ ...y, nome: e.nome })); });
   feed.sort((a, b) => b.ts - a.ts);
@@ -453,6 +463,7 @@ function renderAcessos() {
     <td><span class="role ${esc(u.role)}">${u.role === "admin" ? "Administrador" : "Celular"}</span></td>
     <td class="hide-sm muted num">${u.criado ? new Date(u.criado).toLocaleDateString("pt-BR") : "—"}</td>
     <td class="r">${u.id === S.me.uid ? `<span class="muted">Você</span>` : `<button class="btn sm danger" data-act="u-del" data-uid="${esc(u.id)}">Remover acesso</button>`}</td></tr>`).join("")}</tbody></table>`;
+  cartoes($("#u-list"));
 }
 function userForm(role) {
   openModal(`<h2>${role === "admin" ? "Adicionar administrador" : "Criar acesso do celular"}</h2>
@@ -627,6 +638,7 @@ function renderRep() {
       <td>${s.inc ? `<span class="tag inc">${s.inc} dia${s.inc > 1 ? "s" : ""} sem saída</span>` : `<span class="muted">—</span>`}</td></tr>${det}`;
   }).join("")}</tbody></table>
   <p class="muted" style="margin:0;padding:10px 14px;font-size:13px;border-top:1px solid var(--line)">Previstas: horas da escala no período. Extras 50%: o que passa do previsto, e horas trabalhadas em sábados ou dias de folga. Extras 100%: domingos e feriados. Devidas: horas que faltaram, incluindo faltas (use Abonar para atestados e folgas combinadas). Diferenças de até ${tol()} minutos por dia não contam. Banco = extras − devidas. Clique numa linha para ver os dias.</p>`;
+  cartoes(out);
 }
 async function exportCsv() {
   if (!S.rep.data) await loadRep();
@@ -673,6 +685,8 @@ function renderEscala() {
     }).join("");
     return `<tr><td class="esc-nome"><div class="nm">${esc(e.nome)}</div><div class="cg">${esc(e.codigo || "")}</div></td>${cells}<td class="r num"><b>${dur(tot)}</b></td></tr>`;
   }).join("")}${picoLinha(list, dias)}</tbody></table>`;
+  // Tela estreita: abre já no dia de hoje, em vez de no dia 1º.
+  if (S.escRol !== mes && out.clientWidth) { S.escRol = mes; const h = out.querySelector(".esc-d.hoje"); out.scrollLeft = h ? Math.max(0, h.offsetLeft - out.querySelector(".esc-nome").offsetWidth - 40) : 0; }
 }
 /* Quantas pessoas estão na loja no horário de pico, dia a dia (só conta quem tem horário cadastrado) */
 const pico = () => ({ ini: S.cfg.picoIni || "18:00", fim: S.cfg.picoFim || "19:00", min: Number.isFinite(S.cfg.picoMin) ? S.cfg.picoMin : 2 });
@@ -694,7 +708,7 @@ async function semanaForm(ref) {
     <div class="toolbar" style="margin:0"><button class="btn sm" data-act="sem-nav" data-n="-7" aria-label="Semana anterior">‹</button><b>${fmtDay(ds[0])} a ${fmtDay(ds[6])}</b><button class="btn sm" data-act="sem-nav" data-n="7" aria-label="Próxima semana">›</button></div>
     <div class="table-wrap" id="sem-tab"><table class="sem"><thead><tr><th>Funcionário</th>${ds.map(d => `<th>${DOWC[keyToDate(d).getDay()]} ${Number(d.slice(8))}</th>`).join("")}<th class="r">Horas</th></tr></thead><tbody>${list.map(e => { let t = 0; return `<tr><td><b>${esc(e.nome)}</b></td>${ds.map(d => { const p = previsto(e, d, S.escalas); t += p.min; return `<td class="${p.min ? "" : "muted"}">${prevCurto(p)}</td>`; }).join("")}<td class="r num">${horasTxt(t)}</td></tr>`; }).join("")}</tbody></table></div>
     <div class="foot"><button class="btn" data-act="modal-close">Fechar</button><button class="btn" data-act="sem-print">Imprimir</button><button class="btn primary" data-act="sem-copy">Copiar para o WhatsApp</button></div>`);
-  $("#modal-root .dialog").classList.add("larga");
+  $("#modal-root .dialog").classList.add("larga"); cartoes($("#sem-tab"));
 }
 async function semanaCopiar() {
   const ds = semanaDias(S.semRef), ab = semAB(ds[0]);
