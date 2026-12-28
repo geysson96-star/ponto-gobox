@@ -12,6 +12,7 @@
     'ponto-senha': { titulo: 'Trocar a senha do Ponto', texto: 'Muda no Ponto e no servidor ao mesmo tempo. O painel e os celulares continuam entrando sozinhos.', campos: [['nova', 'Senha nova', 'password', 'new-password'], ['repetida', 'Repita a senha nova', 'password', 'new-password']], feito: 'Senha do Ponto trocada.' },
     'ponto-conta': { titulo: 'Entrar com outra conta no Ponto', texto: 'Precisa ser uma conta de administrador do Ponto.', campos: [['email', 'E-mail', 'email', 'off'], ['senha', 'Senha', 'password', 'off']], feito: 'O Ponto agora usa essa conta.', botao: 'Entrar' },
     gemini: { titulo: 'Chave do Gemini', texto: 'Crie ou copie a chave no Google AI Studio e cole aqui. Ela fica só no servidor.', link: ['Abrir o Google AI Studio', 'https://aistudio.google.com/app/apikey'], campos: [['chave', 'Chave', 'password', 'off']], feito: 'Chave do Gemini trocada.' },
+    'portal-senha': { titulo: 'Senha', texto: 'A mesma que você usa para entrar no portal. Fica cifrada no servidor e só vai para os aparelhos da agência.', campos: [['usuario', 'Usuário', 'text', 'off'], ['senha', 'Senha', 'password', 'new-password']], feito: 'Guardada. Os aparelhos puxam quando o login cair.' },
     instagram: { titulo: 'Conta do Instagram', texto: 'Gere a chave da conta no site da Meta e cole aqui. Ela fica só no servidor.', link: ['Abrir o site da Meta', 'https://developers.facebook.com/apps'], campos: [['chave', 'Chave de acesso', 'password', 'off']], feito: 'O robô agora usa essa conta do Instagram.' }
   };
   const janela = $('#janela'); let aoConfirmar = null;
@@ -30,9 +31,9 @@
   const ir = (destino) => { const a = el('a'); a.href = destino; document.body.append(a); a.click(); a.remove(); };
   function clicou(c, b) {
     if (b.ver) return ir(`/admin/servidor.html#ver=${b.ver}`);
-    if (b.form) { const f = FORMS[b.form]; return abrir(f, async (d) => { desenhar(await api(`/${b.form}`, d)); dizer(f.feito); }); }
+    if (b.form) { const f = b.id ? { ...FORMS[b.form], titulo: `${FORMS[b.form].titulo}: ${c.nome}` } : FORMS[b.form]; return abrir(f, async (d) => { desenhar(await api(`/${b.form}`, b.id ? { ...d, id: b.id } : d)); dizer(f.feito); }); }
     if (b.portal) return abrir({ titulo: b.so === 'sair' ? `Sair de ${c.nome}?` : `Trocar a conta de ${c.nome}?`, texto: `${b.so === 'sair' ? 'A leitura para até alguém entrar de novo.' : 'A conta de agora sai e a tela de login abre para você entrar com a outra.'} ${b.aviso || ''}`, botao: b.so === 'sair' ? 'Sair' : 'Sair e entrar com outra' }, async () => { desenhar(await api('/portal-sair', { id: b.portal })); if (b.so === 'sair') dizer(`Você saiu de ${c.nome}.`); else ir(`/admin/servidor.html#ver=${b.portal}`); });
-    if (b.acao) return abrir({ titulo: `${b.t}: ${c.nome}?`, texto: b.aviso || '', botao: b.t }, async () => { desenhar(await api(`/${b.acao}`, {})); if (b.acao === 'avisos-novo') ir('/admin/avisos.html'); else dizer('Pronto.'); });
+    if (b.acao) return abrir({ titulo: `${b.t}: ${c.nome}?`, texto: b.aviso || '', botao: b.t }, async () => { desenhar(await api(`/${b.acao}`, b.id ? { id: b.id } : {})); if (b.acao === 'avisos-novo') ir('/admin/avisos.html'); else dizer('Pronto.'); });
     return undefined;
   }
   const juntar = (l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} e ${l[l.length - 1]}` : l[0] || '');
@@ -40,7 +41,7 @@
   function desenhar(d) {
     $('#unificar').hidden = !(d.unificar || []).length; $('#un-texto').textContent = `Ainda têm senha própria: ${juntar(d.unificar || [])}.`;
     const varias = new Set(d.grupos.map((g) => g.area)).size > 1; let area = ''; $('#lista').replaceChildren(...d.grupos.map((g) => {
-      const s = el('section'); if (varias && g.area !== area) { area = g.area; s.dataset.area = area; } s.append(el('h2', '', g.nome));
+      const s = el('section'); if (varias && g.area !== area) { area = g.area; s.dataset.area = area; } s.append(el('h2', '', g.nome)); if (g.nota) s.append(el('p', 'nota', g.nota));
       for (const c of g.itens) {
         const l = el('div', 'linha'); l.id = c.id; const q = el('div', 'quem'); q.append(el('b', '', c.nome), el('small', '', c.conta ? `${c.para} · ${c.conta}` : c.para));
         const bs = el('div', 'botoes');

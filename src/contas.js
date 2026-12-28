@@ -18,7 +18,7 @@ const PORTAIS = {
   'afiliado-amazon': { nome: 'Amazon Associados', para: 'Ofertas dos Achadinhos', aviso: '' }
 };
 
-function criar({ config, pontoAcesso = null, instagram = null, fetchFn = fetch, env = process.env }) {
+function criar({ config, pontoAcesso = null, instagram = null, portais = null, fetchFn = fetch, env = process.env }) {
   const arq = config.DATA_DIR ? path.join(config.DATA_DIR, 'chaves.json') : null;
   const original = Object.fromEntries(NOMES.map((n) => [n, sha(env[n] || '')]));
   const ler = () => { try { return JSON.parse(fs.readFileSync(arq, 'utf8')) || {}; } catch { return {}; } };
@@ -86,6 +86,9 @@ function criar({ config, pontoAcesso = null, instagram = null, fetchFn = fetch, 
         linha('zap-site', 'Botão de WhatsApp do site', 'O número que o cliente chama', ['', ''], '', [{ t: 'Trocar o número', ir: '#site' }])
       ] : []],
       ['Empresa', 'Portais da agência', ['shopee', 'ml', 'correios'].map(portal)],
+      ['Empresa', 'Senhas para os aparelhos', portais ? portais.listar().map((p) => linha(`senha-${p.id}`, p.nome, p.para, p.estado, p.conta, [
+        { t: p.tem ? 'Trocar a senha' : 'Guardar a senha', form: 'portal-senha', id: p.id },
+        ...(p.tem ? [{ t: 'Apagar', acao: 'portal-esquecer', id: p.id, aviso: 'Quem já está conectado continua. Quando o login cair, será preciso digitar a senha no aparelho.' }] : [])])) : [], 'Digite uma vez. Quando o login cair em um celular ou no notebook da agência, ele puxa daqui. Quem já está conectado não sai.'],
       ['Empresa', 'Logins da GoBox', [
         linha('painel', 'Painel, notebook e celulares', 'O seu acesso de administrador, com uma senha só', ['ok', ''], 'adm', [{ t: 'Trocar a senha', ir: '#acesso-equipe/ms-form' }]),
         linha('equipe', 'Equipe', 'Notebook e GoBox Equipe', equipe && equipe.total ? ['ok', `${equipe.ativos} ${equipe.ativos === 1 ? 'ligado' : 'ligados'}`] : ['falta', 'Nenhum login'], equipe ? equipe.contas.map((c) => c.usuario).join(', ') : '', [{ t: 'Trocar, criar ou apagar', ir: '#acesso-equipe' }]),
@@ -106,7 +109,7 @@ function criar({ config, pontoAcesso = null, instagram = null, fetchFn = fetch, 
         linha('gemini', 'Chave do Gemini', 'Assistente e respostas do robô', env.GEMINI_API_KEY ? ['ok', 'Ligada'] : ['falta', 'Falta a chave'], '', [{ t: env.GEMINI_API_KEY ? 'Trocar a chave' : 'Colocar a chave', form: 'gemini' }]),
         linha('avisos', 'Canal de avisos do celular', 'Os alertas do servidor', ['', ''], '', [{ t: 'Ver o canal', ir: '#avisos' }, { t: 'Gerar um novo', acao: 'avisos-novo', aviso: 'O canal de agora para de receber. Você assina o novo no aplicativo ntfy logo em seguida.' }])
       ]]
-    ].filter(([, , l]) => l.length).map(([area, nome, itens]) => ({ area, nome, itens }));
+    ].filter(([, , l]) => l.length).map(([area, nome, itens, nota]) => ({ area, nome, itens, ...(nota ? { nota } : {}) }));
   }
   return { pontoAutomatico, pontoSozinho, listar, senhaPonto, contaPonto, chaveGemini, canalNovo };
 }

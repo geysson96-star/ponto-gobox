@@ -43,7 +43,8 @@ function createApp({ config, db }) {
     next();
   });
   const pontoAcesso = require('./ponto-acesso').criar({ config });
-  const contas = require('./contas').criar({ config, pontoAcesso, instagram: { situacao: () => app.locals.instagram.situacao() } }); // aplica as chaves trocadas pelo painel
+  const portaisSenhas = require('./portais-senhas').criar({ config }); // senhas dos portais que os aparelhos da agência puxam quando o login cai
+  const contas = require('./contas').criar({ config, pontoAcesso, portais: portaisSenhas, instagram: { situacao: () => app.locals.instagram.situacao() } }); // aplica as chaves trocadas pelo painel
 
   app.use(helmet({
     contentSecurityPolicy: {
@@ -297,6 +298,11 @@ function createApp({ config, db }) {
   app.post('/celular/api/parear', parearLimiter, celRota((req) => celulares.parear(req.body || {})));
   app.post('/celular/api/ponto', rateLimit({ windowMs: 60_000, limit: 20, legacyHeaders: false }), celRota((req) => { const c = celulares.doToken((req.body || {}).token, true); return pontoAcesso.acessoCelular(c.id, c.nome); }));
   app.post('/celular/api/equipe', rateLimit({ windowMs: 60_000, limit: 60, legacyHeaders: false }), celRota((req) => equipe.sessaoDoCelular(db, config, celulares.doToken((req.body || {}).token), (req.body || {}).atual)));
+  // Login de um portal caiu num aparelho da agência: ele pede a senha guardada, ou conta se entrou com ela.
+  const pedirSenha = (quem, b) => { const id = String(b.id || ''); if (b.entrou || b.falhou) { portaisSenhas.contar(id, quem, b); return { ok: true }; } return portaisSenhas.entregar(id, quem); };
+  const portalLimiter = rateLimit({ windowMs: 10 * 60_000, limit: 40, legacyHeaders: false });
+  app.post('/celular/api/portal', portalLimiter, celRota((req) => { const b = req.body || {}; return pedirSenha(celulares.doPortal(b.token, b.id), b); }));
+  app.post('/notebook/api/portal', portalLimiter, celRota((req) => { const b = req.body || {}; return pedirSenha(require('./notebook').doPasse(db, b.passe), b); }));
   app.post('/celular/api/sinal', rateLimit({ windowMs: 60_000, limit: 120, legacyHeaders: false }), express.json({ limit: '128kb' }), celRota((req) => celulares.sinal(req.body || {})));
   app.post('/api/rastreio/parear', parearLimiter, (req, res) => { res.set('Cache-Control', 'no-store'); try { res.json(rastreio.parear(req.body && req.body.codigo)); } catch (e) { res.status(e.status || 400).json({ erro: e.message }); } });
 
@@ -793,6 +799,8 @@ function createApp({ config, db }) {
     return res.json({ ...listaContas(req), avisos });
   });
   admin.post('/contas/portal-sair', requireAdmin, contaRota(async (b) => { await aoVivo.sair(String(b.id || '')); }));
+  admin.post('/contas/portal-senha', requireAdmin, contaRota((b) => portaisSenhas.guardar(String(b.id || ''), b)));
+  admin.post('/contas/portal-esquecer', requireAdmin, contaRota((b) => portaisSenhas.apagar(String(b.id || ''))));
   admin.post('/contas/ponto-senha', requireAdmin, loginLimiter, contaRota((b) => contas.senhaPonto(b)));
   admin.post('/contas/ponto-conta', requireAdmin, loginLimiter, contaRota((b) => contas.contaPonto(b)));
   admin.post('/contas/gemini', requireAdmin, contaRota((b) => contas.chaveGemini(b)));

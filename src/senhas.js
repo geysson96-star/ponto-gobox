@@ -44,9 +44,9 @@ const GRUPOS = [
     { id: 'links', nome: 'Links dos entregadores e da devolução', para: 'Quem tem o link entra sem senha.', link: '#entregas', passos: 'Se um link vazar ou alguém sair, gere outro.' }
   ], 'empresa'],
   ['Portais da agência', [
-    { id: 'shopee-spx', nome: 'Shopee SPX', para: 'Envios e retiradas da Shopee.', link: '#servidor/ver=shopee', passos: 'Se trocar, entre de novo pelo navegador do servidor.' },
+    { id: 'shopee-spx', nome: 'Shopee SPX', para: 'Envios e retiradas da Shopee.', link: '#servidor/ver=shopee', passos: 'Se trocar, entre de novo pelo navegador do servidor e atualize em Contas conectadas › Senhas para os aparelhos.' },
     { id: 'ml', nome: 'Mercado Livre Places', para: 'Pacotes, sacas e rotas do Mercado Livre.', link: '#servidor/ver=ml', passos: 'Se trocar, entre de novo pelo navegador do servidor.', duas: true },
-    { id: 'correios', nome: 'Correios Atende', para: 'Postagens da agência.', link: '#servidor/ver=correios', passos: 'Se trocar, entre de novo pelo navegador do servidor e nos celulares.' }
+    { id: 'correios', nome: 'Correios Atende', para: 'Postagens da agência.', link: '#servidor/ver=correios', passos: 'Se trocar, entre de novo pelo navegador do servidor e atualize em Contas conectadas › Senhas para os aparelhos.' }
   ], 'empresa'],
   ['Redes e mensagens', [
     { id: 'instagram', nome: 'Instagram e Facebook da GoBox', para: 'Perfil, página e anúncios.', link: 'https://accountscenter.instagram.com/password_and_security/', duas: true, critica: true },

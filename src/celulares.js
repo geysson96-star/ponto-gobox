@@ -206,6 +206,8 @@ function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br',
     };
   }
   const guardarMcu = (v) => { if (/^\d{8}$/.test(String(v || ''))) gravarCfg('mcu', v); }; const temMcu = () => Boolean(cfg('mcu'));
-  return { mesmaSenha, guardarMcu, temMcu, atender, mostrarPeloNome, apagarSobras, listar, adicionar, salvar, senha, ordenar, codigo, excluir, parear, sinal, doToken };
+  /** Só o celular que tem esse site liberado pode pedir a senha dele. */
+  function doPortal(token, id) { const c = doToken(token, true); const g = ler(linha(c.id).regras, padrao()); if (!(g.sites || []).includes(String(id))) throw erro('Este celular não usa esse portal.', 403); return c.nome; }
+  return { doPortal, mesmaSenha, guardarMcu, temMcu, atender, mostrarPeloNome, apagarSobras, listar, adicionar, salvar, senha, ordenar, codigo, excluir, parear, sinal, doToken };
 }
 module.exports = { criar, SITES };

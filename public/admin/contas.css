@@ -18,3 +18,4 @@ dialog label { display: block; margin: 0 0 12px; font-size: 14px; font-weight: 6
 @media (max-width: 620px) { section { padding: 4px 16px; } .linha { flex-wrap: wrap; } .quem { flex: 1 1 58%; } .estado { flex: 0 0 auto; } .botoes { flex: 1 1 100%; justify-content: flex-start; } .botoes .b { flex: 1 1 auto; justify-content: center; } }
 section[data-area] { margin-top: 48px; position: relative; } section[data-area]::before { content: attr(data-area); position: absolute; left: 2px; top: -34px; font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
 #unificar { padding: 18px 20px; } #unificar h2 { margin: 0; } #unificar p { margin: 4px 0 14px; font-size: 14.5px; color: var(--texto-suave); }
+.nota { margin: -2px 0 12px; font-size: 14px; line-height: 1.45; color: var(--texto-suave); }

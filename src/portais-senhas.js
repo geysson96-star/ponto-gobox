@@ -1,0 +1,62 @@
+'use strict';
+// Senhas dos portais (Correios, Shopee, Mercado Livre) para os aparelhos da agência. O dono digita uma vez no painel;
+// quem já está conectado continua. Só quando o login cai o aparelho pede a senha aqui, e só aparelho cadastrado recebe.
+// Fica cifrada em data/portais-senhas.json (fora do banco: não vai para as cópias nem para o Firebase) e a chave fica em
+// outra pasta. Nenhuma resposta do painel traz a senha de volta.
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const crypto = require('node:crypto');
+
+const erro = (m, status = 400) => Object.assign(new Error(m), { status });
+const PORTAIS = {
+  correios: { nome: 'Correios', onde: 'Celulares e notebook' },
+  shopee: { nome: 'Shopee SPX', onde: 'Notebook. No aplicativo dos celulares ainda não' },
+  ml: { nome: 'Mercado Livre', onde: 'Notebook. Se você entra com o Google, deixe sem senha' }
+};
+const curto = (v) => String(v || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 40);
+const mascara = (u) => (/@/.test(u) ? u.replace(/^(.{2}).*(@.*)$/, '$1•••$2') : `${u.slice(0, 2)}•••${u.length > 5 ? u.slice(-2) : ''}`);
+
+function criar({ config = {}, agora = () => Date.now() } = {}) {
+  const arq = config.DATA_DIR ? path.join(config.DATA_DIR, 'portais-senhas.json') : null;
+  const arqChave = config.CHAVE_PORTAIS || path.join(os.homedir(), '.gobox', 'portais.chave');
+  const ler = () => { try { return JSON.parse(fs.readFileSync(arq, 'utf8')) || {}; } catch { return {}; } };
+  function gravar(d) { fs.mkdirSync(path.dirname(arq), { recursive: true }); fs.writeFileSync(`${arq}.novo`, JSON.stringify(d), { mode: 0o600 }); fs.renameSync(`${arq}.novo`, arq); }
+  function chave(criarSeFaltar) {
+    try { const k = Buffer.from(fs.readFileSync(arqChave, 'utf8').trim(), 'hex'); if (k.length === 32) return k; } catch { /* ainda não existe */ }
+    if (!criarSeFaltar) return null;
+    const k = crypto.randomBytes(32); fs.mkdirSync(path.dirname(arqChave), { recursive: true, mode: 0o700 }); fs.writeFileSync(arqChave, k.toString('hex'), { mode: 0o600 }); return k;
+  }
+  function fechar(id, dado) { const iv = crypto.randomBytes(12); const c = crypto.createCipheriv('aes-256-gcm', chave(true), iv); c.setAAD(Buffer.from(id)); const x = Buffer.concat([c.update(JSON.stringify(dado), 'utf8'), c.final()]); return [iv, c.getAuthTag(), x].map((b) => b.toString('base64')).join('.'); }
+  function abrir(id, caixa) { try { const [iv, tag, x] = String(caixa).split('.').map((b) => Buffer.from(b, 'base64')); const d = crypto.createDecipheriv('aes-256-gcm', chave(false), iv, { authTagLength: 16 }); d.setAAD(Buffer.from(id)); d.setAuthTag(tag); return JSON.parse(Buffer.concat([d.update(x), d.final()]).toString('utf8')); } catch { return null; } }
+  const conhecido = (id) => { if (!Object.hasOwn(PORTAIS, String(id))) throw erro('Portal desconhecido.', 404); return String(id); };
+
+  function guardar(id, { usuario, senha } = {}) {
+    conhecido(id); const u = String(usuario || '').trim(); const s = String(senha || '');
+    if (!u || !s) throw erro('Digite o usuário e a senha.'); if (u.length > 190 || s.length > 190 || /[\u0000-\u001f\u007f]/.test(u + s)) throw erro('Confira o usuário e a senha: há algum caractere estranho.');
+    const d = ler(); d[id] = { caixa: fechar(id, { u, s }), conta: mascara(u), em: Math.max(agora(), ((d[id] || {}).em || 0) + 1) }; gravar(d);
+  }
+  function apagar(id) { conhecido(id); const d = ler(); delete d[id]; gravar(d); }
+  /** Para um aparelho já reconhecido. `nada` = não há senha guardada (o aparelho esquece a que recebeu antes). */
+  function entregar(id, quem) {
+    conhecido(id); const d = ler(); const p = d[id]; const x = p && abrir(id, p.caixa); if (!x) return { nada: true };
+    p.pediu = { quem: curto(quem), em: agora() }; gravar(d); console.log(`[portais] ${id}: senha entregue a ${curto(quem)}`); return { u: x.u, s: x.s, em: p.em };
+  }
+  /** O aparelho conta se entrou. Vale só para a senha de agora, não para uma antiga. */
+  function contar(id, quem, { entrou, falhou } = {}) {
+    conhecido(id); const d = ler(); const p = d[id]; const em = Number(entrou || falhou); if (!p || p.em !== em) return;
+    if (entrou) { p.entrou = { quem: curto(quem), em: agora() }; delete p.falhou; } else p.falhou = { quem: curto(quem), em: agora() }; gravar(d);
+  }
+  const hora = (t) => new Date(t).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ' às');
+  function listar() {
+    const d = ler();
+    return Object.entries(PORTAIS).map(([id, p]) => {
+      const g = d[id]; const abre = Boolean(g && abrir(id, g.caixa));
+      const estado = !g ? ['', 'Sem senha'] : !abre ? ['falta', 'Digite de novo'] : g.falhou ? ['falta', 'Confira a senha'] : ['ok', 'Guardada'];
+      const uso = !abre ? '' : g.falhou ? `não entrou em ${g.falhou.quem}, ${hora(g.falhou.em)}` : g.entrou ? `entrou em ${g.entrou.quem}, ${hora(g.entrou.em)}` : '';
+      return { id, nome: p.nome, para: p.onde, estado, conta: abre ? [g.conta, uso].filter(Boolean).join(' · ') : '', tem: Boolean(g) };
+    });
+  }
+  return { guardar, apagar, entregar, contar, listar };
+}
+module.exports = { criar, PORTAIS };

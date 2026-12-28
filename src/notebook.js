@@ -29,8 +29,17 @@ function sinalAssinado(db, config, { pub, dados, ass } = {}) {
   if (!ok) throw erro('Assinatura inválida.', 403); let d; try { d = JSON.parse(dados); } catch { throw erro('Pedido inválido.'); } if (!d || Math.abs(Date.now() / 1000 - Number(d.t)) > 3600) throw erro('Relógio do notebook errado.');
   const r = sinal(db, { pub, nome: d.nome, versao: d.versao, feito: d.feito, ok: d.ok }, d.papel === 'dono' ? 'dono' : '', false);
   if (!r.aguardando && d.papel === 'equipe') { try { const s = require('./equipe').sessaoDoCelular(db, config, `nb:${impressao(crypto.createPublicKey(pub))}`, d.atual); if (s.cookie) { const c = s.cookie.split(';')[0]; r.sessao = { cookie: c.slice(0, c.indexOf('=')), valor: c.slice(c.indexOf('=') + 1) }; } } catch { /* nenhum acesso da equipe ligado */ } }
+  if (!r.aguardando) r.passe = passe(db, impressao(crypto.createPublicKey(pub)), d.passe);
   return r;
 }
+/** Passe de um dia para a extensão do notebook pedir a senha de um portal quando o login cai. O site guarda só a marca dele. */
+const marcaPasse = (p) => crypto.createHash('sha256').update(`passe:${p}`).digest('hex');
+function passe(db, id, atual) {
+  const l = ler(db); const n = l.find((x) => x.id === id); if (!n) return undefined;
+  if (n.passe && atual && n.passe.marca === marcaPasse(atual) && n.passe.ate - Date.now() > 6 * 3600_000) return undefined; // o que ele tem ainda serve
+  const p = crypto.randomBytes(32).toString('base64url'); n.passe = { marca: marcaPasse(p), ate: Date.now() + 24 * 3600_000 }; gravar(db, l); return p;
+}
+function doPasse(db, p) { const m = p ? marcaPasse(String(p)) : ''; const n = m && ler(db).find((x) => x.autorizado !== false && x.passe && x.passe.marca === m && x.passe.ate > Date.now()); if (!n) throw erro('Este computador não foi reconhecido.', 403); return n.nome; }
 function autorizar(db, id) { const l = ler(db); const n = l.find((x) => x.id === id); if (!n) throw erro('Notebook não encontrado.', 404); n.autorizado = true; gravar(db, l); return listar(db); }
 /** A senha do notebook é sempre a do painel. Chamado quando o administrador entra ou troca a senha (só aí ela passa por aqui):
  *  fecha a senha com a chave de cada notebook que ainda não está igual. `marca` identifica a senha sem dizer qual é. */
@@ -47,4 +56,4 @@ function trocar(db, id, { nova, repetida } = {}, marca = '') {
 }
 function excluir(db, id) { require('./equipe').sairCelular(db, `nb:${id}`); gravar(db, ler(db).filter((x) => x.id !== id)); return listar(db); }
 const listar = (db, config = {}) => ({ notebooks: ler(db).map((n) => ({ id: n.id, codigo: n.id.slice(0, 6).toUpperCase(), nome: n.nome, versao: n.versao, quem: n.quem || '', autorizado: n.autorizado !== false, visto: n.visto, desde: n.desde, igual: Boolean(n.marca) && n.marca === marcaDe(config), pendente: Boolean(n.pendente), falhou: Boolean(n.falhou), trocadaEm: n.trocadaEm || null })) });
-module.exports = { marcaDe, igualar, sinal, sinalAssinado, autorizar, trocar, excluir, listar };
+module.exports = { doPasse, marcaDe, igualar, sinal, sinalAssinado, autorizar, trocar, excluir, listar };
