@@ -851,10 +851,12 @@ function createApp({ config, db }) {
       res.json({ ok: true });
     } catch { res.status(502).json({ erro: 'Não consegui mandar o teste agora.' }); }
   });
-  admin.get('/lojas', requireAdmin, (req, res) => res.json({ configurado: lj().configurado(), app: lj().infoApp(), retorno: retornoShopee(), lojas: lj().lojas(), adicionando: lj().adicionando() }));
-  // Central do Vendedor (navegador do S23): ver se há loja logada e abrir janela de login para outra loja.
+  admin.get('/lojas', requireAdmin, (req, res) => res.json({ configurado: lj().configurado(), app: lj().infoApp(), retorno: retornoShopee(), lojas: lj().lojas(), entrando: lj().entrando() }));
+  // Central do Vendedor (navegador do S23): ver se há loja logada e abrir o login de uma loja na tela ao vivo.
   admin.post('/lojas/central/verificar', requireAdmin, async (req, res) => { try { res.json({ loja: await lj().verificarCentral(), lojas: lj().lojas() }); } catch (e) { erroJson(res, Object.assign(e, { status: e.status || 409 })); } });
-  admin.post('/lojas/central/adicionar', requireAdmin, async (req, res) => { try { res.json(await lj().adicionarLojaCentral()); } catch (e) { erroJson(res, Object.assign(e, { status: e.status || 409 })); } });
+  admin.post('/lojas/entrar', requireAdmin, jsonPequeno, async (req, res) => {
+    try { res.json(await lj().entrarCentral(String((req.body || {}).id || '').replace(/[^\w-]/g, ''), (aba, nome) => aoVivo.avisarFim(aba, nome ? `Loja ${nome} conectada.` : ''))); } catch (e) { erroJson(res, Object.assign(e, { status: e.status || 409 })); }
+  });
   admin.post('/lojas/app', requireAdmin, (req, res) => { try { res.json({ app: lj().configurarApp(req.body || {}) }); } catch (e) { erroJson(res, e); } });
   admin.get('/lojas/conectar', requireAdmin, (req, res) => {
     if (!lj().configurado()) return res.status(409).json({ erro: 'Falta configurar o app da Shopee (Partner ID e Partner Key) no S23.' });

@@ -5,7 +5,7 @@
 (function () {
   const $ = (s) => document.querySelector(s);
   const vivo = $('#vivo'); const tela = $('#vivo-tela'); const area = $('#vivo-area'); const ctx = tela.getContext('2d');
-  let ws = null; let vista = { w: 1366, h: 800 }; let celular = null; let zoom = 1; let pedido = null; let ultimoToque = 0; let fechando = false; let depois = null; let aberta = null; let tentativas = 0; let relogio = null;
+  let ws = null; let vista = { w: 1366, h: 800 }; let celular = null; let zoom = 1; let pedido = null; let ultimoToque = 0; let fechando = false; let depois = null; let aberta = null; let tentativas = 0; let relogio = null; let volta = null;
   const msg = (t) => { $('#vivo-msg').textContent = t || ''; };
   // Mouse e teclado de verdade numa tela larga; o resto é tratado como celular.
   const mouse = window.matchMedia('(any-hover: hover) and (any-pointer: fine)'); const teclado = $('#vivo-teclado');
@@ -17,8 +17,8 @@
     const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.erro || 'Não deu certo. Tente de novo.'); return d;
   };
 
-  async function abrir(lugar) {
-    pedido = lugar || pedido; vivo.hidden = false; document.body.classList.add('com-vivo'); if (window.goboxCheio) window.goboxCheio(true); fechando = false; msg('Abrindo…');
+  async function abrir(lugar, telaDeVolta) {
+    if (telaDeVolta) volta = telaDeVolta; pedido = lugar || pedido; vivo.hidden = false; document.body.classList.add('com-vivo'); if (window.goboxCheio) window.goboxCheio(true); fechando = false; msg('Abrindo…');
     let d; try { d = await api('/admin/api/navegador'); } catch (e) { msg(e.message); return; }
     if (!d.liberado) { $('#vivo-senha').hidden = false; area.hidden = true; $('#vivo-base').hidden = true; msg(''); $('#vivo-pw').focus(); return; }
     $('#vivo-senha').hidden = true;
@@ -29,7 +29,7 @@
     const g2 = document.createElement('optgroup'); g2.label = 'Abrir';
     for (const l of d.lugares) if (!abertos.has(l.id)) g2.append(new Option(l.nome, 'lugar:' + l.id));
     s.append(g1); if (g2.children.length) s.append(g2);
-    if (pedido) ligar({ t: 'lugar', id: pedido }); else if (s.options.length) ligar(deValor(s.value));
+    if (pedido) ligar(pedido.startsWith('aba-') ? { t: 'aba', id: pedido.slice(4) } : { t: 'lugar', id: pedido }); else if (s.options.length) ligar(deValor(s.value));
     else msg('Nenhuma aba aberta no servidor.');
   }
   const deValor = (v) => { const i = v.indexOf(':'); return { t: v.slice(0, i), id: v.slice(i + 1) }; };
@@ -60,6 +60,7 @@
       if (d.t === 'campo') { const t = $('#vivo-texto'); t.type = d.tipo === 'password' ? 'password' : 'text'; t.placeholder = d.tipo ? (d.tipo === 'password' ? 'Digite a senha aqui' : 'Digite aqui e toque em Digitar') : 'Toque num campo da tela e digite aqui'; vivo.classList.toggle('no-campo', Boolean(d.tipo)); }
       if (d.t === 'erro' || d.t === 'fim') msg(d.msg || d.motivo);
       if (d.t === 'fim') fechando = true; // parou por falta de uso: só volta se a pessoa escolher a aba
+      if (d.t === 'pronto') { fechando = true; msg(d.msg); setTimeout(() => { if (!vivo.hidden) fechar(); }, 1500); }
       if (d.t === 'dialogo') { $('#vivo-dialogo p').textContent = d.msg; $('#vivo-dialogo').hidden = false; }
     };
   }
@@ -72,7 +73,8 @@
       if (!d.liberado) { abrir(); return; } ligar(aberta && d.abas.some((a) => a.id === aberta) ? { t: 'aba', id: aberta } : deValor($('#vivo-aba').value));
     }, Math.min(6000, 900 * tentativas));
   }
-  function fechar() { fechando = true; clearTimeout(relogio); relogio = null; aberta = null; $('#vivo-janela').hidden = true; depois = null; $('#vivo-senha').hidden = true; if (ws) ws.close(); ws = null; vivo.hidden = true; document.body.classList.remove('com-vivo'); if (window.goboxCheio) window.goboxCheio(false); pedido = null; $('#vivo-texto').value = ''; teclado.value = ''; vivo.style.height = ''; vivo.style.top = ''; if (location.hash.startsWith('#ver=')) history.replaceState(null, '', location.pathname); document.dispatchEvent(new Event('gobox-atualizar')); }
+  function fechar() { fechando = true; clearTimeout(relogio); relogio = null; aberta = null; $('#vivo-janela').hidden = true; depois = null; $('#vivo-senha').hidden = true; if (ws) ws.close(); ws = null; vivo.hidden = true; document.body.classList.remove('com-vivo'); if (window.goboxCheio) window.goboxCheio(false); pedido = null; $('#vivo-texto').value = ''; teclado.value = ''; vivo.style.height = ''; vivo.style.top = ''; if (location.hash.startsWith('#ver=')) history.replaceState(null, '', location.pathname); document.dispatchEvent(new Event('gobox-atualizar'));
+    if (volta) { const a = document.createElement('a'); a.href = `/admin/${volta}.html`; volta = null; document.body.append(a); a.click(); a.remove(); } }
 
   const aplicarZoom = () => { vivo.classList.toggle('ampliado', zoom > 1); tela.style.width = zoom > 1 ? `${zoom * 100}%` : ''; };
   // Onde o ponto da tela cai na página (a imagem fica inteira dentro da área, então pode haver uma beirada).

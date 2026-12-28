@@ -120,7 +120,7 @@ test('loja pela Central do Vendedor: entra sozinha com todos os anúncios e reve
     produtos: async () => [1, 2, 3, 4, 5, 6, 7].map((id) => ({ id, nome: `P${id}`, imagem: '', preco: 10, estoque: 1 })),
     impulsionados: async () => new Map(),
     impulsionar: async (sessao, ids) => { feitos.push([sessao, ...ids]); return { ok: ids, falhas: [] }; },
-    adicionandoAgora: () => false
+    entrandoAgora: () => null
   };
   const lj = criar({ dataDir: null, agora: () => t, central });
   const loja = await lj.verificarCentral();
@@ -148,7 +148,7 @@ test('loja da Central: avisa quando desconecta, lembra a cada 6 h e avisa quando
     identificar: async () => ({ shopId: '9', nome: 'Loja X' }),
     produtos: async () => { if (fora) throw Object.assign(new Error('saiu'), { desconectada: true }); return [{ id: 1 }]; },
     impulsionados: async () => new Map([[1, { restaSeg: 100 }]]),
-    impulsionar: async () => ({ ok: [], falhas: [] }), status: async () => ({}), adicionandoAgora: () => false
+    impulsionar: async () => ({ ok: [], falhas: [] }), status: async () => ({}), entrandoAgora: () => null
   };
   const lj = criar({ dataDir: dir, agora: () => t, central, fetchFn });
   await lj.ciclo(); assert.equal(avisos.length, 0);
@@ -156,4 +156,37 @@ test('loja da Central: avisa quando desconecta, lembra a cada 6 h e avisa quando
   t += 3600_000; await lj.ciclo(); assert.equal(avisos.length, 1);
   t += 6 * 3600_000; await lj.ciclo(); assert.equal(avisos.length, 2);
   fora = false; await lj.ciclo(); assert.match(avisos[2], /voltou/);
+});
+
+test('entrar numa loja pela tela: a primeira usa a janela normal, as outras a delas, e a tirada não volta sozinha', async () => {
+  const { criar } = require('../src/lojas-shopee'); let pedido = null; let logada = { shopId: '604', nome: 'Loja A' }; const fim = [];
+  const central = { identificar: async () => logada, produtos: async () => [{ id: 1 }], impulsionados: async () => new Map(), impulsionar: async () => ({ ok: [], falhas: [] }), status: async () => ({}), apagarSessao() {}, entrandoAgora: () => 'ABA',
+    entrar: async (o) => { pedido = o; return { aba: 'ABA' }; } };
+  const lj = criar({ dataDir: null, central }); const de = (id) => lj._estado().lojas[id]; assert.equal(lj.entrando(), 'ABA');
+  assert.deepEqual(await lj.entrarCentral('', (a, n) => fim.push(n)), { aba: 'ABA' }); assert.equal(pedido.principal, true); assert.equal(await pedido.aoEntrar({ id: '604', nome: 'Loja A' }), 'Loja A'); assert.equal(de('604').sessao, 'principal');
+  await lj.entrarCentral(''); assert.equal(pedido.principal, false); await pedido.aoEntrar({ id: '777', nome: 'Loja B' }); assert.equal(de('777').sessao, '777');
+  await lj.entrarCentral('777'); assert.equal(pedido.principal, false); await assert.rejects(lj.entrarCentral('999'), /não encontrada/);
+  // "Entrar de novo" e a pessoa entra com outra conta: a loja de antes fica na lista, pedindo o login dela.
+  de('604').erro = 'saiu'; await lj.entrarCentral('604'); assert.equal(pedido.principal, true); await pedido.aoEntrar({ id: '888', nome: 'Loja C' }); assert.equal(de('888').sessao, 'principal'); assert.equal(de('604').sessao, '604'); assert.match(de('604').erro, /Entre de novo/);
+  // Tirar da lista não desloga o navegador: a conferência de 10 em 10 minutos não pode trazer a loja de volta.
+  logada = { shopId: '888', nome: 'Loja C' }; lj.remover('888'); assert.equal(await lj.verificarCentral(), null); assert.equal(de('888'), undefined);
+  await lj.entrarCentral(''); assert.equal(pedido.principal, false, 'a janela normal ainda está na loja tirada'); await pedido.aoEntrar({ id: '888', nome: 'Loja C' }); assert.ok(de('888'));
+});
+
+test('o login da loja guarda a sessão só quando a Shopee confirma quem entrou, e fecha a janela separada', async (t) => {
+  const http = require('node:http'); const { WebSocketServer } = require('ws'); const os2 = require('os'); const dir = fs.mkdtempSync(path.join(os2.tmpdir(), 'sc-')); const aba = { targetId: 'T1', type: 'page', url: '', browserContextId: 'C1' }; const feito = []; let respostas = 0; const abas = [];
+  const servidor = http.createServer((q, r) => r.end(JSON.stringify({ webSocketDebuggerUrl: `ws://127.0.0.1:${servidor.address().port}/x` }))); const wss = new WebSocketServer({ server: servidor });
+  wss.on('connection', (c) => c.on('message', (m) => {
+    const d = JSON.parse(m); feito.push(d.method); const R = { 'Target.getBrowserContexts': { browserContextIds: abas.length ? ['C1'] : [] }, 'Target.createBrowserContext': { browserContextId: 'C1' }, 'Target.createTarget': { targetId: 'T1' }, 'Target.getTargets': { targetInfos: abas }, 'Target.attachToTarget': { sessionId: 'S' }, 'Storage.getCookies': { cookies: [{ name: 'SPC_CDS', value: 'x', domain: '.shopee.com.br', path: '/', session: true }, { name: 'outro', value: 'y', domain: '.google.com', path: '/' }] } };
+    if (d.method === 'Target.createTarget') { aba.url = d.params.url; abas.push(aba); }
+    if (d.method === 'Runtime.evaluate') { respostas += 1; R[d.method] = { result: { value: respostas < 4 ? { status: 403, texto: '{}' } : { status: 200, texto: JSON.stringify({ shopid: 55, shop_name: 'Loja Nova' }) } } }; }
+    c.send(JSON.stringify({ id: d.id, result: R[d.method] || {} }));
+  }));
+  await new Promise((ok) => servidor.listen(0, '127.0.0.1', ok)); t.after(() => { for (const c of wss.clients) c.terminate(); servidor.close(); });
+  const sc = require('../src/shopee-central').criar({ cdpUrl: `http://127.0.0.1:${servidor.address().port}`, pasta: dir, passoMs: 20 }); let entrou = null;
+  const acabou = new Promise((ok) => { sc.entrar({ aoEntrar: async (q) => { entrou = q; return q.nome; }, aoFim: (a, n) => ok([a, n]) }).then((r) => assert.equal(r.aba, 'T1')); });
+  const manter = setInterval(() => {}, 50); t.after(() => clearInterval(manter)); await new Promise((r) => setTimeout(r, 120)); assert.equal(sc.entrandoAgora(), 'T1'); assert.equal(entrou, null, 'ainda na tela de login'); assert.match(aba.url, /accounts\.shopee\.com\.br\/seller\/login/);
+  aba.url = 'https://seller.shopee.com.br/portal/product/list/live/all'; assert.deepEqual(await acabou, ['T1', 'Loja Nova']); assert.deepEqual(entrou, { id: '55', nome: 'Loja Nova' });
+  const salvo = JSON.parse(fs.readFileSync(path.join(dir, '55.json'), 'utf8')); assert.deepEqual(salvo.cookies.map((k) => [k.name, k.expires, k.sameSite]), [['SPC_CDS', -1, 'Lax']]); assert.equal(fs.statSync(path.join(dir, '55.json')).mode & 0o777, 0o600);
+  await new Promise((r) => setTimeout(r, 700)); assert.ok(feito.includes('Target.disposeBrowserContext')); assert.equal(sc.entrandoAgora(), null);
 });

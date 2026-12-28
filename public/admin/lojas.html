@@ -9,25 +9,20 @@
 <script src="/admin/topo.js?v=resp2"></script>
 <link rel="icon" href="/assets/cubo.png">
 <link rel="stylesheet" href="/admin/servidor.css?v=3">
-<link rel="stylesheet" href="/admin/lojas.css?v=2">
-<script src="/admin/lojas.js?v=20261228ct" defer></script>
+<link rel="stylesheet" href="/admin/lojas.css?v=3">
+<script src="/admin/lojas.js?v=3" defer></script>
 </head>
 <body class="lj-corpo">
 <header class="lj-topo">
-  <div><h1>Lojas Shopee</h1><p class="lj-sub">O S23 reimpulsiona sozinho 5 anúncios a cada 4 horas, revezando.</p></div>
+  <div><h1>Lojas Shopee</h1><p class="lj-sub">O servidor reimpulsiona sozinho 5 anúncios a cada 4 horas, revezando.</p></div>
   <div class="lj-topo-acoes">
     <button type="button" id="lj-adicionar" class="botao">+ Adicionar loja</button>
   </div>
 </header>
 <p id="lj-aviso" class="lj-aviso" hidden></p>
 <section id="lj-entrar" class="lj-config" hidden>
-  <h2>Entrar numa loja</h2>
-  <ol class="lj-passos">
-    <li><b>Toque em “Ver o navegador do servidor”</b> e escolha a aba da Shopee.<br><a class="botao" href="/admin/servidor.html#ver=loja">Ver o navegador do servidor</a></li>
-    <li><b>Na janela de login da Shopee</b> que abriu, toque em <i>Fazer login com SMS</i>, digite o telefone da loja e o código.</li>
-    <li><b>Pronto:</b> a loja aparece aqui sozinha e já começa a reimpulsionar todos os anúncios.</li>
-  </ol>
-  
+  <p>Tem um login de loja aberto no servidor.</p>
+  <button type="button" id="lj-continuar" class="botao">Continuar o login</button>
 </section>
 
 <section id="lj-lista" class="lj-lista" aria-live="polite"></section>

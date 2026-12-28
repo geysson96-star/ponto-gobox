@@ -9,7 +9,7 @@
 // (DATA_DIR/shopee-app.json, só leitura do dono); a Key nunca volta ao navegador.
 // Tokens das lojas só em DATA_DIR/lojas-shopee.json.
 // Caminho sem app oficial (via 'central'): a Central do Vendedor logada no navegador do S23
-// (src/shopee-central.js). Uma janela/sessão por loja; o dono entra pelo VNC com login por SMS.
+// (src/shopee-central.js). Uma janela/sessão por loja; o dono entra pela tela ao vivo, no computador ou no celular.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -276,16 +276,22 @@ function criar({ dataDir, fetchFn = fetch, agora = () => Date.now(), central = n
     if (!central) return null;
     const jaTem = Object.values(est.lojas).find((l) => ehCentral(l) && l.sessao === 'principal');
     if (jaTem) return publica(jaTem);
-    const quem = await central.identificar('principal');
+    const quem = await central.identificar('principal'); if ((est.fora || []).includes(quem.shopId)) return null; // o dono tirou esta loja daqui
     const loja = await novaLojaCentral({ id: quem.shopId || 'principal', nome: quem.nome, sessao: 'principal' });
     return publica(loja);
   }
-  async function adicionarLojaCentral() {
-    if (!central) throw Object.assign(new Error('Navegador do S23 indisponível.'), { status: 503 });
-    return central.adicionarLoja(async ({ id, nome }) => {
-      const loja = await novaLojaCentral({ id, nome, sessao: id });
-      avisarDono(`Loja conectada — ${loja.nome}`, 'Já aparece em Lojas Shopee, reimpulsionando sozinha.');
-    });
+  // Entrar numa loja (id) de novo, ou numa nova (sem id). A primeira usa a janela normal do navegador.
+  async function entrarCentral(id, aoFim) {
+    if (!central) throw Object.assign(new Error('O navegador do servidor não está disponível.'), { status: 503 });
+    const daJanela = () => Object.values(est.lojas).find((l) => ehCentral(l) && l.sessao === 'principal'); const l = id ? est.lojas[String(id)] : null;
+    if (id && !ehCentral(l)) throw Object.assign(new Error('Loja não encontrada.'), { status: 404 });
+    const principal = l ? l.sessao === 'principal' : !daJanela() && !(est.fora || []).length;
+    return central.entrar({ principal, aoFim, aoEntrar: async (q) => {
+      // Entrou com outra loja na janela normal: a anterior continua na lista, esperando o login dela.
+      const antes = principal ? daJanela() : null; if (antes && antes.id !== q.id) Object.assign(antes, { sessao: antes.id, erro: 'Entre de novo nesta loja.' });
+      const loja = await novaLojaCentral({ id: q.id, nome: q.nome, sessao: principal ? 'principal' : q.id }); loja.falhasSeguidas = 0; loja.avisadoEm = null; est.fora = (est.fora || []).filter((x) => x !== q.id); gravar();
+      avisarDono(`Loja conectada — ${loja.nome}`, 'O reimpulsionar já está rodando nela.', 'white_check_mark'); return loja.nome;
+    } });
   }
 
   function publica(l) {
@@ -311,10 +317,11 @@ function criar({ dataDir, fetchFn = fetch, agora = () => Date.now(), central = n
   function remover(id) {
     const l = est.lojas[String(id)];
     if (ehCentral(l) && central && l.sessao !== 'principal') central.apagarSessao(l.sessao);
+    if (ehCentral(l) && l.sessao === 'principal') est.fora = [...new Set([...(est.fora || []), l.id])]; // continua logada no navegador: sem isto voltava sozinha para a lista
     delete est.lojas[String(id)]; gravar();
   }
 
-  return { verificarCentral, adicionarLojaCentral, adicionando: () => Boolean(central && central.adicionandoAgora()), configurado, configurarApp, infoApp, linkConectar, concluirConexao, anuncios, impulsionarAgora, salvarFila, ciclo, cicloLoja, vendas, lojas, remover, assinar, _estado: () => est };
+  return { verificarCentral, entrarCentral, entrando: () => (central ? central.entrandoAgora() : null), configurado, configurarApp, infoApp, linkConectar, concluirConexao, anuncios, impulsionarAgora, salvarFila, ciclo, cicloLoja, vendas, lojas, remover, assinar, _estado: () => est };
 }
 
 module.exports = { criar, VAGAS };

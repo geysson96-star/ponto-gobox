@@ -94,6 +94,9 @@ function medidas(area, celular) {
   return { width: largura, height: Math.max(celular ? 420 : 480, Math.min(celular ? 1100 : w >= 700 ? 1400 : 1700, altura)), escala: celular ? 1.5 : 1 };
 }
 const estreita = (area) => !area || !(Number(area.w) >= 700);
+const naTela = new Set(); // telas ao vivo abertas agora
+// O login terminou (loja da Shopee): a tela que estava nessa aba agradece e fecha sozinha.
+function avisarFim(aba, texto) { if (texto) for (const t of naTela) if (t.atual() === aba || t.mae() === aba) t.fim(texto); }
 function sessao(cliente) {
   let cdp = null; let seq = 0; const espera = new Map(); let quadro = null; let mandando = false; let vista = { w: 1366, h: 800 }; let ocioso; let atual = null; let area = null; let noCelular = false;
   // Janelas: "Entrar com o Google" (Facebook, Apple…) abre uma janela separada, e o site fica esperando ela fechar.
@@ -224,10 +227,11 @@ function sessao(cliente) {
   });
   // Página parada não manda nada, e o caminho da internet derruba conexão muda em 100 s: este sinal mantém viva.
   const sinal = setInterval(() => json({ t: 'oi' }), 30_000);
-  cliente.on('close', () => { clearTimeout(ocioso); clearInterval(sinal); fecharCdp(); if (nav) { try { nav.close(); } catch { /* já fechou */ } } });
+  cliente.on('close', () => { clearTimeout(ocioso); clearInterval(sinal); naTela.delete(eu); fecharCdp(); if (nav) { try { nav.close(); } catch { /* já fechou */ } } });
   cliente.on('error', () => {});
   vivo();
-  return { atual: () => atual };
+  const eu = { atual: () => atual, mae: () => (mae ? mae.id : null), fim: (msg) => { mae = null; fecharCdp(); json({ t: 'pronto', msg }); } }; naTela.add(eu);
+  return eu;
 }
 
 // Avisa o vigia das abas (outro processo) para não trocar a aba da frente enquanto o dono usa.
@@ -273,4 +277,4 @@ async function sair(id) {
   } finally { c.close(); }
 }
 
-module.exports = { sair, criar, sessao, abas, liberar, liberado, medidas, LUGARES };
+module.exports = { sair, criar, sessao, avisarFim, abas, liberar, liberado, medidas, LUGARES };

@@ -35,3 +35,4 @@
 .lj-form { display: grid; gap: 12px; max-width: 420px; }
 .lj-form label { display: grid; gap: 4px; font-weight: 600; font-size: 14px; }
 .lj-form input, .lj-form select { padding: 11px 12px; border: 1px solid var(--borda); border-radius: 12px; font: inherit; font-weight: 400; }
+.lj-pede { display: grid; gap: 10px; } .lj-pede .botao { justify-self: start; } @media (max-width: 560px) { .lj-pede .botao { justify-self: stretch; } } #lj-entrar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; } #lj-entrar[hidden] { display: none; } #lj-entrar p { margin: 0; }

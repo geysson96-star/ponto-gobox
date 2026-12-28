@@ -20,7 +20,7 @@
     if (!r.ok) throw new Error('O servidor respondeu ' + r.status);
     desenhar(await r.json());
     // Aviso do iPhone abre direto na aba: servidor.html#ver=correios
-    const m = location.hash.match(/^#ver=([a-z-]+)$/); if (primeira && m) window.goboxVer(m[1]);
+    const m = location.hash.match(/^#ver=([\w-]+)(?:\.([a-z]+))?$/); if (primeira && m) window.goboxVer(m[1], m[2]); // "ver=aba-ID.lojas": fecha e volta para Lojas
     await seguranca();
     primeira = false;
   }

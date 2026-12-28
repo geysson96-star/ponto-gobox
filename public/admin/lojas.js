@@ -15,17 +15,17 @@
 
   async function listar() {
     $('#lj-loja').hidden = true; $('#lj-lista').hidden = false;
-    let { lojas, adicionando } = await api('/lojas');
+    let { lojas, entrando } = await api('/lojas');
     $('#lj-adicionar').hidden = false;
-    $('#lj-entrar').hidden = !adicionando;
+    $('#lj-entrar').hidden = !entrando; aberto = entrando;
     clearTimeout(listar.espera);
-    if (adicionando) listar.espera = setTimeout(() => listar().catch(() => {}), 8000);
+    if (entrando) listar.espera = setTimeout(() => listar().catch(() => {}), 8000);
     if (!lojas.length && !listar.verificou) {
       listar.verificou = true;
-      $('#lj-lista').innerHTML = '<div class="lj-vazio">Procurando a loja logada no navegador do S23…</div>';
+      $('#lj-lista').innerHTML = '<div class="lj-vazio">Procurando a loja logada no servidor…</div>';
       try { lojas = (await api('/lojas/central/verificar', { method: 'POST' })).lojas; } catch { /* nenhuma logada */ }
     }
-    if (!lojas.length) { $('#lj-lista').innerHTML = '<div class="lj-vazio">Nenhuma loja ainda. Toque em “+ Adicionar loja” e entre com o telefone da loja e o código do SMS.</div>'; return; }
+    if (!lojas.length) { $('#lj-lista').innerHTML = '<div class="lj-vazio">Nenhuma loja ainda. Use “+ Adicionar loja” e entre como você entra na Shopee: senha, SMS, Google ou Facebook. Funciona no computador e no celular.</div>'; return; }
     $('#lj-lista').replaceChildren(...lojas.map((l) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'lj-card';
       const ic = document.createElement('span'); ic.className = 'lj-ic'; ic.textContent = (l.nome || 'S').trim()[0].toUpperCase();
@@ -33,10 +33,10 @@
       const nm = document.createElement('b'); nm.textContent = l.nome;
       const st = document.createElement('span'); st.className = 'lj-st' + (l.erro ? ' erro' : '');
       const vendas = l.via === 'central' ? '' : ` · hoje ${l.vendasHoje ? l.vendasHoje.qtd : 0} venda(s), ${(l.vendasHoje ? l.vendasHoje.valor : 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}`;
-      st.textContent = l.erro ? `⚠️ ${l.erro}` : `${l.auto ? 'Reimpulsionando sozinho' : 'Reimpulsionar desligado'} · ${l.todos ? 'todos os anúncios' : `${l.fila} na fila`} · último impulso ${quando(l.ultimoImpulso)}${vendas}`;
+      st.textContent = l.erro ? `${l.erro.split('. ')[0].replace(/\.$/, '')}. O reimpulsionar está parado.` : `${l.auto ? 'Reimpulsionando sozinho' : 'Reimpulsionar desligado'} · ${l.todos ? 'todos os anúncios' : `${l.fila} na fila`} · último impulso ${quando(l.ultimoImpulso)}${vendas}`;
       tx.append(nm, st); b.append(ic, tx);
-      b.addEventListener('click', () => abrir(l));
-      return b;
+      b.addEventListener('click', () => abrir(l)); if (!l.erro || l.via !== 'central') return b;
+      const caixa = document.createElement('div'); caixa.className = 'lj-pede'; const de = document.createElement('button'); de.type = 'button'; de.className = 'botao'; de.textContent = 'Entrar de novo'; de.addEventListener('click', () => entrar(l.id, de)); caixa.append(b, de); return caixa;
     }));
   }
 
@@ -69,17 +69,18 @@
     } catch (e) { $('#lj-anuncios').innerHTML = ''; aviso(e.message); }
   }
 
-  $('#lj-adicionar').addEventListener('click', async () => {
-    try {
-      await api('/lojas/central/adicionar', { method: 'POST' });
-      aviso('Abri a janela de login da Shopee no navegador do S23. Entre por “Ver o navegador do servidor”. Depois a loja aparece aqui sozinha.');
-      await listar();
-      $('#lj-entrar').scrollIntoView({ behavior: 'smooth' });
-    } catch (e) { aviso(e.message); }
-  });
+  let aberto = null; const verLogin = (aba) => { const a = document.createElement('a'); a.href = `/admin/servidor.html#ver=aba-${aba}.lojas`; document.body.append(a); a.click(); a.remove(); };
+  // Abre o login da Shopee na tela ao vivo: mouse e teclado no computador, toque no celular. Ao entrar, ela volta sozinha para cá.
+  async function entrar(id, botao) {
+    if (botao) botao.disabled = true; aviso('Abrindo o login da Shopee…');
+    try { verLogin((await api('/lojas/entrar', { method: 'POST', body: { id } })).aba); }
+    catch (e) { aviso(e.message); }
+    if (botao) botao.disabled = false;
+  }
+  $('#lj-adicionar').addEventListener('click', (e) => entrar('', e.currentTarget)); $('#lj-continuar').addEventListener('click', () => verLogin(aberto));
   async function tirar(trocar) {
     if (!lojaAtual || !confirm(trocar ? `Sair de "${lojaAtual.nome}" e entrar com outra loja?` : `Sair de "${lojaAtual.nome}"? O painel para de impulsionar os anúncios dela. A loja continua normal na Shopee.`)) return;
-    try { await api(`/lojas/${encodeURIComponent(lojaAtual.id)}`, { method: 'DELETE' }); listar.verificou = true; await listar(); aviso('Você saiu dessa loja.'); if (trocar) $('#lj-adicionar').click(); } catch (e) { aviso(e.message); }
+    try { await api(`/lojas/${encodeURIComponent(lojaAtual.id)}`, { method: 'DELETE' }); listar.verificou = true; await listar(); aviso('Você saiu dessa loja.'); if (trocar) entrar(''); } catch (e) { aviso(e.message); }
   }
   $('#lj-trocar').addEventListener('click', () => tirar(true)); $('#lj-tirar').addEventListener('click', () => tirar(false));
   $('#lj-voltar').addEventListener('click', () => listar().catch((e) => aviso(e.message)));
