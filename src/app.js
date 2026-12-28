@@ -298,6 +298,7 @@ function createApp({ config, db }) {
   if (process.env.NODE_ENV !== 'test') { setTimeout(buscarMcu, 15_000).unref(); setInterval(buscarMcu, 5 * 60_000).unref(); }
   const celRota = (fn) => async (req, res) => { res.set('Cache-Control', 'no-store'); try { res.json(await fn(req)); } catch (e) { if (!e.status) console.error('[celulares]', e.message); res.status(e.status || 500).json({ erro: e.status ? e.message : 'Não deu certo agora. Tente de novo.' }); } };
   app.post('/celular/api/parear', parearLimiter, celRota((req) => celulares.parear(req.body || {})));
+  app.post('/celular/api/equipe', rateLimit({ windowMs: 60_000, limit: 60, legacyHeaders: false }), celRota((req) => equipe.sessaoDoCelular(db, config, celulares.doToken((req.body || {}).token), (req.body || {}).atual)));
   app.post('/celular/api/sinal', rateLimit({ windowMs: 60_000, limit: 120, legacyHeaders: false }), express.json({ limit: '128kb' }), celRota((req) => celulares.sinal(req.body || {})));
   app.post('/api/rastreio/parear', parearLimiter, (req, res) => { res.set('Cache-Control', 'no-store'); try { res.json(rastreio.parear(req.body && req.body.codigo)); } catch (e) { res.status(e.status || 400).json({ erro: e.message }); } });
 

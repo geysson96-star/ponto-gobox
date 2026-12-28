@@ -18,7 +18,7 @@ const { normalizeCode } = require('./normalize');
 const sacas = require('./sacas');
 
 const COOKIE = 'gobox_equipe';
-const HORAS_SESSAO = 15 * 24; // 15 dias no computador da agência
+const HORAS_SESSAO = 180 * 24; // 6 meses, renovados a cada uso: aparelho da agência fica sempre conectado
 const CHAVE = 'equipe:contas';
 const CHAVE_ANTIGA = 'equipe:acesso';
 const MAX_CONTAS = 30;
@@ -32,6 +32,7 @@ function preparar(db) {
     CREATE TABLE IF NOT EXISTS financeiro (chave TEXT PRIMARY KEY, json TEXT NOT NULL);`);
   const cols = db.prepare('PRAGMA table_info(sessoes_equipe)').all().map((c) => c.name);
   if (!cols.includes('conta_id')) db.exec('ALTER TABLE sessoes_equipe ADD COLUMN conta_id TEXT');
+  if (!cols.includes('celular_id')) db.exec('ALTER TABLE sessoes_equipe ADD COLUMN celular_id TEXT');
 }
 function lerKV(db, chave) {
   const r = db.prepare('SELECT json FROM financeiro WHERE chave = ?').get(chave);
@@ -142,6 +143,24 @@ function contaLogada(db, req) {
   return c && c.ativo ? c : null;
 }
 const logado = (db, req) => Boolean(contaLogada(db, req));
+const validade = () => new Date(Date.now() + HORAS_SESSAO * 3600_000).toISOString();
+/** Quem usa não é desconectado: renova a sessão (no máximo uma vez por dia). */
+function renovar(db, config, req, res) {
+  const t = cookies(req)[COOKIE]; const r = db.prepare('SELECT expires_at FROM sessoes_equipe WHERE token_hash = ?').get(sha256(t));
+  if (!r || Date.parse(r.expires_at) - Date.now() > (HORAS_SESSAO - 24) * 3600_000) return;
+  db.prepare('UPDATE sessoes_equipe SET expires_at = ? WHERE token_hash = ?').run(validade(), sha256(t)); res.setHeader('Set-Cookie', `${COOKIE}=${t}; ${attrs(config, HORAS_SESSAO * 3600)}`);
+}
+/** Celular da agência já ligado ao painel: o GoBox Equipe abre conectado, sem ninguém digitar senha.
+ *  Some quando o celular é excluído, ou quando o dono troca a senha ou desliga o acesso (aí ele pega outra, se houver acesso ligado). */
+function sessaoDoCelular(db, config, celularId, atual) {
+  preparar(db); const contas = lerContas(db).filter((c) => c.ativo);
+  if (atual) { const r = db.prepare('SELECT expires_at, conta_id FROM sessoes_equipe WHERE token_hash = ?').get(sha256(String(atual))); if (r && Date.parse(r.expires_at) > Date.now() && contas.some((c) => c.id === r.conta_id)) return { ok: true }; }
+  if (!contas.length) throw erro('Nenhum acesso da equipe ligado.', 503); const token = crypto.randomBytes(32).toString('base64url');
+  db.prepare('DELETE FROM sessoes_equipe WHERE celular_id = ?').run(celularId);
+  db.prepare('INSERT INTO sessoes_equipe (token_hash, created_at, expires_at, conta_id, celular_id) VALUES (?, ?, ?, ?, ?)').run(sha256(token), agoraIso(), validade(), contas[0].id, celularId);
+  return { ok: true, cookie: `${COOKIE}=${token}; ${attrs(config, HORAS_SESSAO * 3600)}` };
+}
+const sairCelular = (db, id) => { preparar(db); db.prepare('DELETE FROM sessoes_equipe WHERE celular_id = ?').run(id); };
 
 let hashFalso = null;
 function criarRotas({ db, config, rastreio }) {
@@ -181,7 +200,7 @@ function criarRotas({ db, config, rastreio }) {
     res.setHeader('Set-Cookie', `${COOKIE}=; ${attrs(config, 0)}`);
     res.json({ ok: true });
   });
-  r.get('/me', (req, res) => { const c = contaLogada(db, req); res.json({ autenticado: Boolean(c), nome: c ? c.nome : null }); });
+  r.get('/me', (req, res) => { const c = contaLogada(db, req); if (c) renovar(db, config, req, res); res.json({ autenticado: Boolean(c), nome: c ? c.nome : null }); });
 
   const exigir = (req, res, next) => (logado(db, req) ? next() : res.status(401).json({ erro: 'Sessão expirada. Entre novamente.' }));
   // Notebook com GoBox OS (src/notebook.js): o próprio sistema dá sinal com a sessão de quem entrou nele.
@@ -330,4 +349,4 @@ function criarRotas({ db, config, rastreio }) {
   return r;
 }
 
-module.exports = { criarRotas, situacao, criarConta, editarConta, excluirConta, preparar, logado, COOKIE };
+module.exports = { criarRotas, situacao, criarConta, editarConta, excluirConta, preparar, logado, sessaoDoCelular, sairCelular, COOKIE };

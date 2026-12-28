@@ -151,7 +151,8 @@ function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br',
     return listar();
   }
   function codigo(id) { linha(id); return { id, codigo: novoCodigo(id) }; }
-  function excluir(id) { linha(id); db.prepare('DELETE FROM celulares WHERE id = ?').run(id); return listar(); }
+  function doToken(token) { const r = token ? db.prepare('SELECT id FROM celulares WHERE token_hash = ?').get(sha(token)) : null; if (!r) throw erro('Celular não reconhecido.', 410); return r.id; }
+  function excluir(id) { linha(id); require('./equipe').sairCelular(db, id); db.prepare('DELETE FROM celulares WHERE id = ?').run(id); return listar(); }
 
   // ---------- celular ----------
   function parear({ codigo: c, modelo } = {}) {
@@ -198,6 +199,6 @@ function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br',
     };
   }
   const guardarMcu = (v) => { if (/^\d{8}$/.test(String(v || ''))) gravarCfg('mcu', v); }; const temMcu = () => Boolean(cfg('mcu'));
-  return { guardarMcu, temMcu, atender, mostrarPeloNome, apagarSobras, listar, adicionar, salvar, senha, ordenar, codigo, excluir, parear, sinal };
+  return { guardarMcu, temMcu, atender, mostrarPeloNome, apagarSobras, listar, adicionar, salvar, senha, ordenar, codigo, excluir, parear, sinal, doToken };
 }
 module.exports = { criar, SITES };
