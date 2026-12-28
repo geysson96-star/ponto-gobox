@@ -94,7 +94,7 @@ function medidas(area, celular) {
   return { width: largura, height: Math.max(celular ? 420 : 480, Math.min(celular ? 1100 : w >= 700 ? 1400 : 1700, altura)), escala: celular ? 1.5 : 1 };
 }
 const estreita = (area) => !area || !(Number(area.w) >= 700);
-const naTela = new Set(); // telas ao vivo abertas agora
+const naTela = new Set(); let ultima = null; // telas ao vivo abertas agora, e a última que a pessoa usou
 // O login terminou (loja da Shopee): a tela que estava nessa aba agradece e fecha sozinha.
 function avisarFim(aba, texto) { if (texto) for (const t of naTela) if (t.atual() === aba || t.mae() === aba) t.fim(texto); }
 function sessao(cliente) {
@@ -155,6 +155,8 @@ function sessao(cliente) {
         quadro = Buffer.from(d.params.data, 'base64');
         entregar(); cmd('Page.screencastFrameAck', { sessionId: d.params.sessionId });
       }
+      // Outra aba veio para a frente (o robô das ofertas, por exemplo): a imagem congelaria. Traz de volta a que a pessoa está usando.
+      if (d.method === 'Page.screencastVisibilityChanged' && !d.params.visible && ultima === eu) setTimeout(() => { if (cdp === meu && ultima === eu) cmd('Page.bringToFront').then(foto); }, 400);
       if (d.method === 'Page.frameNavigated' && !d.params.frame.parentId) json({ t: 'pagina', endereco: semBusca(d.params.frame.url) });
       if (d.method === 'Page.javascriptDialogOpening') json({ t: 'dialogo', msg: String(d.params.message || '').slice(0, 300) });
     };
@@ -189,7 +191,7 @@ function sessao(cliente) {
   cliente.on('message', (dados, binario) => {
     if (binario || dados.length > 4000) return;
     let m; try { m = JSON.parse(dados.toString()); } catch { return; }
-    vivo();
+    vivo(); ultima = eu;
     if (m.area && typeof m.area === 'object') area = { w: num(m.area.w, 4000), h: num(m.area.h, 4000) };
     fila = fila.then(async () => {
       if (m.t === 'aba') return entrar(String(m.id || ''), m.celular);
@@ -227,7 +229,7 @@ function sessao(cliente) {
   });
   // Página parada não manda nada, e o caminho da internet derruba conexão muda em 100 s: este sinal mantém viva.
   const sinal = setInterval(() => json({ t: 'oi' }), 30_000);
-  cliente.on('close', () => { clearTimeout(ocioso); clearInterval(sinal); naTela.delete(eu); fecharCdp(); if (nav) { try { nav.close(); } catch { /* já fechou */ } } });
+  cliente.on('close', () => { clearTimeout(ocioso); clearInterval(sinal); naTela.delete(eu); if (ultima === eu) ultima = null; fecharCdp(); if (nav) { try { nav.close(); } catch { /* já fechou */ } } });
   cliente.on('error', () => {});
   vivo();
   const eu = { atual: () => atual, mae: () => (mae ? mae.id : null), fim: (msg) => { mae = null; fecharCdp(); json({ t: 'pronto', msg }); } }; naTela.add(eu);

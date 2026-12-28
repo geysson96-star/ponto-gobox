@@ -3,7 +3,7 @@
 const test = require('node:test'); const assert = require('node:assert'); const http = require('node:http'); const { EventEmitter } = require('node:events'); const { WebSocketServer } = require('ws');
 
 test('a tela ao vivo segue a janela de login e volta para a página que a abriu', async (t) => {
-  const abas = [{ id: 'LOJA', type: 'page', title: 'Loja', url: 'https://shopee.com.br/buyer/login' }]; const donas = {}; const conexoes = {}; let geral = null; const pedidos = [];
+  const abas = [{ id: 'LOJA', type: 'page', title: 'Loja', url: 'https://shopee.com.br/buyer/login' }]; const donas = {}; const conexoes = {}; let geral = null; const pedidos = []; const frente = [];
   const porta = () => servidor.address().port; const lista = () => abas.map((a) => ({ ...a, webSocketDebuggerUrl: `ws://127.0.0.1:${porta()}/pagina/${a.id}` }));
   const servidor = http.createServer((q, r) => {
     r.setHeader('content-type', 'application/json'); if (q.url.startsWith('/json/new')) pedidos.push(decodeURIComponent(q.url.split('?')[1]));
@@ -14,7 +14,7 @@ test('a tela ao vivo segue a janela de login e volta para a página que a abriu'
   wss.on('connection', (c, q) => {
     const id = q.url.split('/')[2]; if (id) conexoes[id] = c; else geral = c;
     c.on('message', (m) => {
-      const d = JSON.parse(m); if (!id) { for (const a of abas) c.send(JSON.stringify({ method: 'Target.targetCreated', params: { targetInfo: info(a) } })); }
+      const d = JSON.parse(m); if (id && d.method === 'Page.bringToFront') frente.push(id); if (!id) { for (const a of abas) c.send(JSON.stringify({ method: 'Target.targetCreated', params: { targetInfo: info(a) } })); }
       if (d.method === 'Page.close') { fecharAba(id); return; } // aba fechada não responde: ninguém pode ficar esperando
       c.send(JSON.stringify({ id: d.id, result: d.method === 'Page.getNavigationHistory' ? { currentIndex: 0, entries: [{ id: 1 }] } : {} }));
     });
@@ -33,6 +33,8 @@ test('a tela ao vivo segue a janela de login e volta para a página que a abriu'
   nasce('OUTRA', 'NINGUEM'); nasce('GOOGLE', 'LOJA'); const j = await abriu('GOOGLE'); assert.equal(j.mae, 'Loja'); assert.equal(j.nome, 'Conta Google');
   // Quem sai e volta ao mesmo lugar cai na janela que ficou esperando.
   manda({ t: 'aba', id: 'LOJA' }); await abriu('LOJA'); manda({ t: 'lugar', id: 'afiliado-shopee' }); await abriu('GOOGLE');
+  // O robô das ofertas pôs outra aba na frente: a do login volta, senão a imagem congela.
+  const antes = frente.length; conexoes.GOOGLE.send(JSON.stringify({ method: 'Page.screencastVisibilityChanged', params: { visible: false } })); await new Promise((r) => setTimeout(r, 600)); assert.deepEqual(frente.slice(antes), ['GOOGLE']);
   // Entrou: o site fecha a janela sozinho.
   fecharAba('GOOGLE'); assert.equal((await abriu('LOJA')).mae, null);
   // "Voltar" no começo da janela e o botão "Fechar janela" também levam de volta.
