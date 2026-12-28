@@ -43,7 +43,7 @@ async function buscarMl({ jaTem = () => false, paginas = 5, limite = 25, tag = '
     const ctx = b.contexts()[0];
     p = await ctx.newPage();
     await p.goto(HUB, { waitUntil: 'domcontentloaded', timeout: 45_000 }).catch(() => {});
-    if (!/mercadolivre\.com\.br\/afiliados/.test(p.url())) throw Object.assign(new Error('Mercado Livre: a conta de afiliado saiu no S23. Entre de novo pelo VNC.'), { desconectada: true });
+    if (!/mercadolivre\.com\.br\/afiliados/.test(p.url())) throw Object.assign(new Error('Mercado Livre: a conta de afiliado saiu no S23. Entre de novo em SERVIDOR_GEYSSON › Contas conectadas.'), { desconectada: true });
     const cards = [];
     for (const sort of ['relevance']) {
       for (let i = 0; i < paginas; i += 1) {

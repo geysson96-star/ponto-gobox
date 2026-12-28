@@ -13,11 +13,13 @@
   $('#g-fechar').addEventListener('click', () => $('#grande').close());
 
   function desenhar() {
-    $('#falta').hidden = d.existe; for (const s of ['#agora', '#chegadas', '#telegram']) $(s).hidden = !d.existe; $('#ultima').hidden = !d.ultima; if (!d.existe) return;
+    $('#falta').hidden = d.existe; for (const s of ['#agora', '#chegadas', '#pedidos', '#telegram']) $(s).hidden = !d.existe; $('#ultima').hidden = !d.ultima; if (!d.existe) return;
     const s = $('#cm-selo'); s.textContent = d.online ? 'Programa no ar' : 'Programa parado'; s.classList.toggle('fora', !d.online);
     $('#cm-estado').textContent = !d.online ? 'O vigia está parado' : d.hoje ? 'Vigiando hoje' : 'Hoje ele não está vigiando';
     $('#cm-texto').textContent = !d.online ? 'Em Servidor, toque em “Religar tudo”.' : `${d.hoje ? 'Você recebe no Telegram a foto de cada entrega que chegar.' : 'As fotos da câmera chegam, mas ninguém é avisado.'} ${d.fotosHoje ? `${d.fotosHoje} ${d.fotosHoje === 1 ? 'foto recebida' : 'fotos recebidas'} hoje.` : ''}${d.amanha && !d.hoje ? ' Amanhã ele vigia.' : ''}`;
-    const fixo = d.modo === 'todos' || d.domingo; $('[data-ordem="vigiar hoje"]').hidden = d.hoje; $('[data-ordem="nao vigiar hoje"]').hidden = !d.hoje || fixo; $('[data-ordem="vigiar amanha"]').hidden = d.amanha; $('#cm-modo').value = d.modo === 'todos' ? 'vigiar todos' : 'so domingo';
+    const fixo = d.fixo; $('[data-ordem="vigiar hoje"]').hidden = d.hoje; $('[data-ordem="nao vigiar hoje"]').hidden = !d.hoje || fixo; $('[data-ordem="vigiar amanha"]').hidden = d.amanha;
+    if (!mexendo) { $('#cm-prog-txt').textContent = `${d.entregas.texto.charAt(0).toUpperCase()}${d.entregas.texto.slice(1)}.`; for (const c of $('.cm-chips').querySelectorAll('input')) c.checked = d.entregas.dias.includes(c.value); $('[name=de]').value = d.entregas.de; $('[name=ate]').value = d.entregas.ate; $('#cm-salvar').hidden = true; }
+    $('#cm-pedidos').replaceChildren(...d.pedidos.map(linhaPedido));
     if (d.ultima) { foto($('#cm-ultima'), 'ultima.jpg', d.ultima.texto || 'Última foto', d.ultima.em); $('#cm-ultima-txt').textContent = `${quando(d.ultima.em)}. ${d.ultima.texto || ''} ${d.ultima.titulo ? 'Virou aviso.' : 'Não virou aviso.'}`; }
     $('#cm-vazio').hidden = d.eventos.length > 0;
     $('#cm-lista').replaceChildren(...d.eventos.map((e) => { const li = el('li'); const b = el('button'); b.type = 'button'; b.className = 'cm-foto'; foto(b, e.foto, `${e.titulo}. ${e.texto || ''}`); li.append(b, el('b', e.titulo), el('small', quando(e.em)), el('small', e.texto || '')); return li; }));
@@ -32,7 +34,31 @@
   const rodar = () => carregar().catch((e) => dizer(e.message));
   async function ordem(o, feito) { try { await api('/ordem', 'POST', { ordem: o }); dizer(feito); setTimeout(rodar, 5000); } catch (e) { dizer(e.message); } }
   for (const b of document.querySelectorAll('[data-ordem]')) b.addEventListener('click', () => ordem(b.dataset.ordem, 'Combinado. A tela muda em alguns segundos.'));
-  $('#cm-modo').addEventListener('change', (e) => ordem(e.target.value, 'Combinado. A tela muda em alguns segundos.'));
+  // ---------- dias e horas ----------
+  let mexendo = false;
+  $('.cm-chips').append(...[['dom', 'Dom'], ['seg', 'Seg'], ['ter', 'Ter'], ['qua', 'Qua'], ['qui', 'Qui'], ['sex', 'Sex'], ['sab', 'Sáb']].map(([v, n]) => { const l = el('label'); const i = el('input'); i.type = 'checkbox'; i.value = v; l.append(i, el('span', n)); return l; }));
+  $('#cm-prog').addEventListener('input', () => { mexendo = true; $('#cm-salvar').hidden = false; });
+  $('#cm-prog').addEventListener('submit', async (e) => {
+    e.preventDefault(); const b = $('#cm-salvar'); b.disabled = true;
+    try { const r = await api('/entregas', 'PUT', { dias: [...$('.cm-chips').querySelectorAll(':checked')].map((x) => x.value), datas: d.entregas.datas, de: $('[name=de]').value, ate: $('[name=ate]').value }); mexendo = false; b.hidden = true; dizer(r.texto); setTimeout(rodar, 5000); } catch (x) { dizer(x.message); } b.disabled = false;
+  });
+
+  // ---------- outros pedidos e relatório ----------
+  function linhaPedido(p) {
+    const li = el('li'); const q = el('div'); q.append(el('b', p.nome), el('small', p.texto)); const r = el('button', 'Relatório'); r.type = 'button'; r.className = 'b'; r.addEventListener('click', () => abrirRelatorio(p));
+    const x = el('button', 'Apagar'); x.type = 'button'; x.className = 'b sair'; x.addEventListener('click', async () => { if (!confirm(`Apagar o pedido “${p.nome}”?`)) return; try { await api(`/pedidos/${p.id}`, 'DELETE'); dizer('Pedido apagado.'); rodar(); } catch (e) { dizer(e.message); } }); li.append(q, r, x); return li;
+  }
+  let doRelatorio = null; const hojeBahia = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+  async function verRelatorio() {
+    const p = doRelatorio; const h = $('#r-horas'); h.replaceChildren(); $('#r-nota').textContent = 'Lendo…';
+    try {
+      const r = await api(`/relatorio?id=${encodeURIComponent(p.id)}&dia=${$('#r-dia').value}`); const pessoas = p.tipo === 'pessoas'; const maior = Math.max(1, ...r.horas.map((x) => (pessoas ? x.maximo : x.com)));
+      h.replaceChildren(...r.horas.map((x) => { const v = pessoas ? x.maximo : x.com; const l = el('div'); l.className = 'r-linha'; const c = el('span'); const i = el('i'); i.style.width = `${Math.round(100 * v / maior)}%`; c.append(i); l.append(el('b', x.hora), c, el('em', pessoas ? `até ${v} numa foto · ${x.com} de ${x.fotos} fotos com gente` : `${x.com} de ${x.fotos} fotos`)); return l; }));
+      $('#r-nota').textContent = r.fotos ? 'A conta é por foto. A câmera manda foto quando há movimento, então a mesma pessoa pode aparecer em várias.' : 'Nada anotado nesse dia. Para um dia que já passou, peça o relatório para a IA.';
+    } catch (e) { $('#r-nota').textContent = e.message; }
+  }
+  function abrirRelatorio(p) { doRelatorio = p; $('#r-titulo').textContent = p.nome; $('#r-dia').value = hojeBahia(); $('#r-dia').max = hojeBahia(); $('#relatorio').showModal(); verRelatorio(); }
+  $('#r-dia').addEventListener('change', verRelatorio); $('#r-fechar').addEventListener('click', () => $('#relatorio').close());
   $('#tg-teste').addEventListener('click', () => ordem('testar', 'Pedi o teste. Ele chega no Telegram em até 20 segundos.'));
 
   // ---------- troca do Telegram ----------

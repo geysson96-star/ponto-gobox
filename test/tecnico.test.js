@@ -26,7 +26,7 @@ const ultimoResultado = (visto) => visto[visto.length - 1].contents.at(-1).parts
 
 test('técnico: desligado não aceita; muda, testa, propõe, publica e desfaz', async () => {
   const s = preparar([f('procurar', { texto: 'olá' }), f('ler', { arquivo: 'src/ola.js' }), f('trocar', { arquivo: 'src/ola.js', antigo: 'Olá, GoBox', novo: 'Bem-vindo à GoBox' }), f('propor', { titulo: 'x', resumo: 'x', conferir: 'x' }), f('testar'), f('propor', { titulo: 'Novo cumprimento', resumo: 'O texto muda.', conferir: 'Abra o site.' })]);
-  await assert.rejects(s.t.pedir({ texto: 'mude o olá' }), /desligado/); s.t.ligar(true);
+  await assert.rejects(s.t.pedir({ texto: 'mude o olá' }), /desligad/); s.t.ligar(true);
   const p = await s.t.pedir({ texto: 'mude o olá' }); await assert.rejects(s.t.pedir({ texto: 'outro pedido' }), /Já estou/); await p.terminar;
   const j = s.t.painel().atual; assert.equal(j.estado, 'proposta', j.resposta); assert.equal(j.proposta.titulo, 'Novo cumprimento'); assert.equal(j.proposta.testes, 1); assert.deepEqual(j.proposta.arquivos, [{ nome: 'src/ola.js', mais: 1, menos: 1 }]);
   assert.match(ultimoResultado(s.visto.slice(0, 5))[0], /Rode "testar"/, 'não propõe sem testar'); assert.ok(!s.noAr('src/ola.js').includes('Bem-vindo'), 'nada no ar antes de aprovar'); assert.ok(fs.readFileSync(path.join(s.raiz, 'src/ola.js'), 'utf8').includes('Olá'), 'o sistema no ar não é tocado');
@@ -61,7 +61,7 @@ test('técnico: ação pronta, pergunta com continuação, parar e atualização
   await (await s.t.pedir({ texto: 'Ponha Oi', continuar: q.id })).terminar; const p = s.t.painel().atual; assert.equal(p.id, q.id); assert.equal(p.estado, 'proposta', p.resposta); assert.deepEqual(p.falas.map((x) => x.de), ['dono', 'tecnico', 'dono']);
   // outra pessoa publicou enquanto isso, em outro arquivo: junta, testa e publica
   fs.writeFileSync(path.join(s.raiz, 'src/novo.js'), '// novo\n'); s.git(s.raiz, 'add', '-A'); s.git(s.raiz, 'commit', '-q', '-m', 'outra'); s.git(s.raiz, 'push', '-q'); await s.t.publicar(p.id); assert.ok(s.noAr('src/ola.js').includes('Oi, GoBox')); assert.equal(s.noAr('src/novo.js'), '// novo\n');
-  assert.throws(() => s.t.parar(), /Não há/); s.t.ligar(false); await assert.rejects(s.t.pedir({ texto: 'mais uma' }), /desligado/);
+  assert.throws(() => s.t.parar(), /Não há/); s.t.ligar(false); await assert.rejects(s.t.pedir({ texto: 'mais uma' }), /desligad/);
 });
 
 test('técnico: pedido cortado por reinício não fica pensando para sempre', () => {

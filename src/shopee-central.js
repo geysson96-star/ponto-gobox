@@ -41,7 +41,7 @@ function criar({ cdpUrl = process.env.CDP_URL || 'http://127.0.0.1:9222', conect
     }
   }
 
-  const DESLOGOU = 'A Shopee saiu da conta no S23. Entre de novo pelo VNC (login por SMS).';
+  const DESLOGOU = 'A Shopee saiu da conta no S23. Entre de novo em SERVIDOR_GEYSSON › Servidor › Ver o navegador (login por SMS).';
   function comPagina(sessao, fn) {
     if (sessao && sessao !== 'principal') return comSessaoSalva(sessao, fn);
     return emSerie(async () => {

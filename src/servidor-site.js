@@ -122,7 +122,7 @@ function criarSite({ config, db, porta = config.PORT, acoes = require('./servido
   // Técnico: a IA que cuida do servidor. Ligar, publicar e desfazer pedem a senha de novo.
   // A chave do Gemini pode ter sido trocada em Contas conectadas: relê antes de cada pedido.
   const geminiInicial = process.env.GEMINI_API_KEY || ''; const relerChaves = () => { process.env.GEMINI_API_KEY = geminiInicial; require('./contas').criar({ config: { DATA_DIR: config.DATA_DIR } }); };
-  let tec = tecnicoPronto; const tecnico = () => { tec = tec || require('./tecnico').criar({ db, dataDir: config.DATA_DIR, registros: acoes.registros, acoes: acoes.lista, acao: acoes.executar, situacao: async () => { const s = await situacao(''); const { teclas: _t, enderecoPublico: _e, acoes: _a, ...resto } = s; return resto; } }); return tec; };
+  let tec = tecnicoPronto; const tecnico = () => { tec = tec || require('./tecnico').criar({ db, dataDir: config.DATA_DIR, registros: acoes.registros, acoes: acoes.lista, acao: acoes.executar, cameras, situacao: async () => { const s = await situacao(''); const { teclas: _t, enderecoPublico: _e, acoes: _a, ...resto } = s; return resto; } }); return tec; };
   api.get('/tecnico', rota(() => tecnico().painel()));
   // Texto para colar em qualquer outra IA: guia, situação de agora e últimos erros, sem senhas.
   api.get('/tecnico/outra-ia', rota(async (req) => ({ texto: await require('./outra-ia').texto({ situacao: () => situacao(req.sessao), registros: acoes.registros, servicos: acoes.SERVICOS || [] }) })));
@@ -145,6 +145,9 @@ function criarSite({ config, db, porta = config.PORT, acoes = require('./servido
   api.get('/cameras/foto/:nome', (req, res) => { try { res.set('Cache-Control', 'private, max-age=3600').type('jpeg').sendFile(cameras.foto(req.params.nome), { dotfiles: 'allow' }); } catch (e) { res.status(e.status || 500).json({ erro: e.message }); } });
   api.post('/cameras/ordem', json, rota((req) => { cameras.ordem(String((req.body || {}).ordem || '')); }));
   api.post('/cameras/telegram', devagar, json, rota(async (req) => { await comSenha(req); console.log('[câmeras] troca do Telegram pedida pelo site'); return cameras.trocar(req.body || {}); }));
+  api.put('/cameras/entregas', json, rota((req) => ({ texto: cameras.programar(req.body || {}) })));
+  api.delete('/cameras/pedidos/:id', rota((req) => { cameras.apagarPedido(String(req.params.id)); }));
+  api.get('/cameras/relatorio', rota((req) => cameras.relatorio({ id: String(req.query.id || ''), dia1: String(req.query.dia || ''), dia2: String(req.query.ate || req.query.dia || '') })));
   api.delete('/cameras/telegram', rota(() => { cameras.cancelar(); }));
 
   // O resto mora no site da GoBox. Nada fora destas duas listas passa.

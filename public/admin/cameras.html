@@ -8,9 +8,9 @@
 <link rel="icon" href="/assets/apps/servidor-1.png">
 <link rel="stylesheet" href="/base.css">
 <link rel="stylesheet" href="/admin/tecnico.css?v=2">
-<link rel="stylesheet" href="/admin/cameras.css?v=1">
+<link rel="stylesheet" href="/admin/cameras.css?v=2">
 <script src="/admin/topo.js?v=resp2"></script>
-<script src="/admin/cameras.js?v=1" defer></script>
+<script src="/admin/cameras.js?v=2" defer></script>
 </head>
 <body>
 <header class="topo"><h1>Monitoramento</h1><p>O vigia olha as fotos da câmera da frente e avisa quando uma entrega chega.</p></header>
@@ -20,10 +20,20 @@
     <div class="cm-topo"><h2 id="cm-estado">Lendo…</h2><span class="selo" id="cm-selo"></span></div>
     <p id="cm-texto"></p>
     <div class="acoes cm-dias"><button type="button" class="b" data-ordem="vigiar hoje">Vigiar hoje</button><button type="button" class="b" data-ordem="nao vigiar hoje">Parar por hoje</button><button type="button" class="b" data-ordem="vigiar amanha">Vigiar amanhã</button></div>
-    <label class="cm-modo">Nos outros dias<select id="cm-modo"><option value="so domingo">Vigiar só aos domingos</option><option value="vigiar todos">Vigiar todos os dias</option></select></label>
+    <form id="cm-prog" class="cm-prog">
+      <h3>Avisos de entrega</h3><p id="cm-prog-txt"></p>
+      <div class="cm-chips" role="group" aria-label="Dias da semana"></div>
+      <div class="cm-horas"><label>Das<input type="time" name="de"></label><label>até<input type="time" name="ate"></label><button type="submit" class="b forte" id="cm-salvar" hidden>Salvar</button></div>
+    </form>
   </section>
   <section id="ultima" hidden><h2>Última foto analisada</h2><button type="button" class="cm-foto" id="cm-ultima"></button><p id="cm-ultima-txt"></p></section>
   <section id="chegadas" hidden><h2>Chegadas dos últimos 30 dias</h2><ul id="cm-lista"></ul><p id="cm-vazio" hidden>Nenhuma ainda. As fotos dos próximos avisos ficam guardadas aqui.</p></section>
+  <section id="pedidos" hidden>
+    <h2>Outros pedidos para a câmera</h2>
+    <p>Peça para a IA com as suas palavras: “conta as pessoas das 14h às 16h”, “me avisa se o portão ficar aberto no domingo”, “relatório de pessoas de ontem à tarde”.</p>
+    <ul id="cm-pedidos"></ul>
+    <div class="acoes"><a class="b forte" href="/#tecnico">Pedir para a IA</a></div>
+  </section>
   <section id="telegram" hidden>
     <h2>Telegram dos avisos</h2><p id="tg-quem"></p>
     <div id="tg-espera" hidden><p><b>Falta um passo.</b> No Telegram que vai receber os avisos, abra o robô, toque em Iniciar e mande este código:</p><p class="cm-codigo" id="tg-codigo"></p><p id="tg-ate"></p></div>
@@ -45,6 +55,7 @@
     <div class="acoes"><button type="button" class="b" id="j-nao">Cancelar</button><button type="submit" class="b forte" id="j-sim">Continuar</button></div>
   </form>
 </dialog>
+<dialog id="relatorio" aria-labelledby="r-titulo"><h2 id="r-titulo"></h2><label>Dia<input type="date" id="r-dia"></label><div id="r-horas"></div><p id="r-nota"></p><div class="acoes"><button type="button" class="b" id="r-fechar">Fechar</button></div></dialog>
 <dialog id="grande" aria-label="Foto"><img id="g-img" alt=""><p id="g-txt"></p><div class="acoes"><button type="button" class="b" id="g-fechar">Fechar</button></div></dialog>
 </body>
 </html>

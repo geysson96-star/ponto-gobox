@@ -40,7 +40,7 @@ Um celular Samsung Galaxy S23 com Termux fica ligado 24 horas e é o servidor. T
 
 ## Primeiro, olhe
 
-Pelo site, sem Termux: SERVIDOR_GEYSSON › Servidor mostra o que está fora e tem os botões de religar. Em Técnico (IA) já existe uma IA que conserta sozinha: sugira tentar lá antes.
+Pelo site, sem Termux: SERVIDOR_GEYSSON › Servidor mostra o que está fora e tem os botões de religar. Em IA do servidor já existe uma IA que conserta sozinha: sugira tentar lá antes.
 
 No Termux:
 

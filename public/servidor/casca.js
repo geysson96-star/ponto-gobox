@@ -5,7 +5,7 @@ if (window.top !== window.self) window.top.location.replace(`/${location.hash}`)
 (function () {
   if (window.top !== window.self) return;
   const $ = (s) => document.querySelector(s); const $$ = (s) => [...document.querySelectorAll(s)];
-  const QUADROS = { servidor: ['/admin/servidor.html', 'Servidor'], tecnico: ['/admin/tecnico.html', 'Técnico'], cameras: ['/admin/cameras.html', 'Monitoramento'], achadinhos: ['/admin/achadinhos.html', 'Achadinhos'], lojas: ['/admin/lojas.html', 'Lojas Shopee'], assistente: ['/admin/assistente.html', 'Assistente de voz'],
+  const QUADROS = { servidor: ['/admin/servidor.html', 'Servidor'], tecnico: ['/admin/tecnico.html', 'IA do servidor'], cameras: ['/admin/cameras.html', 'Monitoramento'], achadinhos: ['/admin/achadinhos.html', 'Achadinhos'], lojas: ['/admin/lojas.html', 'Lojas Shopee'], assistente: ['/admin/assistente.html', 'Assistente de voz'],
     avisos: ['/admin/avisos.html', 'Avisos no celular'], contas: ['/admin/contas.html', 'Contas conectadas'], manual: ['/admin/manual', 'Manual'] };
   const MODULOS = { senhas: 'goboxSenhas', aplicativos: 'goboxAplicativos' };
   let gobox = 'https://goboxtobias.com.br'; let abaAtual = ''; let passo = 0; let propria = true; // já criou a senha só daqui?

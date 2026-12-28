@@ -135,7 +135,7 @@ async function cuponsMl(p, { ignorar = () => false, limite = 10, paginasProduto 
   const porProcurar = bons.filter((x) => !x.lista).slice(0, 14);
   if (porProcurar.length) {
     await ir('https://www.mercadolivre.com.br/afiliados/hub', 1500);
-    if (!/mercadolivre\.com\.br\/afiliados/.test(p.url())) throw Object.assign(new Error('Mercado Livre: a conta de afiliado saiu no S23. Entre de novo pelo VNC.'), { desconectada: true });
+    if (!/mercadolivre\.com\.br\/afiliados/.test(p.url())) throw Object.assign(new Error('Mercado Livre: a conta de afiliado saiu no S23. Entre de novo em SERVIDOR_GEYSSON › Contas conectadas.'), { desconectada: true });
   }
   const candidatos = [];
   for (const c of porProcurar) {

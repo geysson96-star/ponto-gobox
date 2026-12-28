@@ -4,25 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Técnico · SERVIDOR_GEYSSON</title>
+<title>IA do servidor · SERVIDOR_GEYSSON</title>
 <link rel="icon" href="/assets/cubo.png">
 <link rel="stylesheet" href="/base.css">
 <link rel="stylesheet" href="/admin/tecnico.css?v=2">
 <script src="/admin/topo.js?v=resp2"></script>
-<script src="/admin/tecnico.js?v=3" defer></script>
+<script src="/admin/tecnico.js?v=4" defer></script>
 </head>
 <body>
-<header class="topo"><h1>Técnico</h1><p>A IA que cuida do servidor. Ela mexe numa cópia, testa e só publica com a sua senha.</p></header>
+<header class="topo"><h1>IA do servidor</h1><p>Peça com as suas palavras. Ela conserta, muda o sistema, programa a câmera e faz relatórios. Mudança no sistema só vai para o ar com a sua senha.</p></header>
 <main>
   <section id="desligado" hidden>
-    <h2>O Técnico está desligado</h2>
-    <p>Quem entrar neste site com ele ligado pode pedir mudanças no sistema. Para publicar, a senha é pedida de novo.</p>
-    <button type="button" class="b forte" id="ligar">Ligar o Técnico</button>
+    <h2>A IA está desligada</h2>
+    <p>Quem entrar neste site com ela ligada pode pedir mudanças no sistema. Para publicar, a senha é pedida de novo.</p>
+    <button type="button" class="b forte" id="ligar">Ligar a IA</button>
   </section>
   <section id="conversa" aria-live="polite" hidden></section>
   <form id="pedir" hidden>
     <label for="texto" id="rotulo">O que você precisa?</label>
-    <textarea id="texto" rows="3" maxlength="4000" placeholder="Ex.: o robô do WhatsApp parou, veja o que houve"></textarea>
+    <textarea id="texto" rows="3" maxlength="4000" placeholder="Ex.: relatório de pessoas de ontem, das 14h às 16h"></textarea>
     <div id="ideias"></div>
     <div class="acoes"><button type="button" class="b" id="novo" hidden>Começar outro pedido</button><button type="submit" class="b forte" id="enviar">Enviar</button></div>
   </form>
@@ -34,7 +34,7 @@
     <div class="acoes"><a class="b" href="https://chat.deepseek.com" target="_blank" rel="noopener">DeepSeek</a><a class="b" href="https://chatgpt.com" target="_blank" rel="noopener">ChatGPT</a><a class="b" href="https://gemini.google.com" target="_blank" rel="noopener">Gemini</a><button type="button" class="b forte" id="copiar-ia">Copiar tudo</button></div>
     <textarea id="texto-ia" rows="8" readonly hidden aria-label="Texto para colar em outra IA"></textarea>
   </section>
-  <button type="button" class="b sair" id="desligar" hidden>Desligar o Técnico</button>
+  <button type="button" class="b sair" id="desligar" hidden>Desligar a IA</button>
 </main>
 <p id="msg" role="status" aria-live="polite" hidden></p>
 <dialog id="janela" aria-labelledby="j-titulo">

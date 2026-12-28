@@ -55,15 +55,15 @@
   const desfazer = (id, titulo) => comSenha({ titulo: 'Desfazer esta mudança', texto: `“${titulo}” sai do ar e o site volta como era. Leva cerca de 1 minuto.`, botao: 'Desfazer' }, (senha) => api(`/${id}/desfazer`, { senha }));
   async function carregar() { try { desenhar(await api('')); } catch (e) { clearTimeout(vez); vez = setTimeout(carregar, 6000); if (!dados) dizer(e.message); } }
   // ---------- botões ----------
-  for (const i of ['Veja se está tudo certo com o servidor', 'O robô do WhatsApp parou, veja o que houve', 'Mude um texto do site']) { const b = el('button', 'b', i); b.type = 'button'; b.onclick = () => { $('#texto').value = i; $('#texto').focus(); }; $('#ideias').append(b); }
+  for (const i of ['Veja se está tudo certo com o servidor', 'Relatório de pessoas de ontem, das 14h às 16h', 'Avise das entregas também no sábado, das 7h às 18h', 'O robô do WhatsApp parou, veja o que houve']) { const b = el('button', 'b', i); b.type = 'button'; b.onclick = () => { $('#texto').value = i; $('#texto').focus(); }; $('#ideias').append(b); }
   $('#novo').addEventListener('click', () => { $('#pedir').dataset.novo = '1'; desenhar(dados); $('#texto').focus(); });
   $('#pedir').addEventListener('submit', async (e) => {
     e.preventDefault(); const b = $('#enviar'); b.disabled = true;
     try { await api('/pedir', { texto: $('#texto').value, continuar: $('#pedir').dataset.continuar || undefined }); $('#texto').value = ''; delete $('#pedir').dataset.novo; await carregar(); } catch (er) { dizer(er.message); }
     b.disabled = false;
   });
-  $('#ligar').addEventListener('click', () => comSenha({ titulo: 'Ligar o Técnico', texto: 'Confirme a senha deste site.', botao: 'Ligar' }, (senha) => api('/ligar', { ligar: true, senha })));
-  $('#desligar').addEventListener('click', async () => { try { desenhar(await api('/ligar', { ligar: false })); dizer('Técnico desligado.'); } catch (e) { dizer(e.message); } });
+  $('#ligar').addEventListener('click', () => comSenha({ titulo: 'Ligar a IA', texto: 'Confirme a senha deste site.', botao: 'Ligar' }, (senha) => api('/ligar', { ligar: true, senha })));
+  $('#desligar').addEventListener('click', async () => { try { desenhar(await api('/ligar', { ligar: false })); dizer('IA desligada.'); } catch (e) { dizer(e.message); } });
   // ---------- outra IA ----------
   // O texto é buscado antes do toque: o iPhone só deixa copiar no mesmo instante do toque.
   let paraIa = ''; const buscarIa = () => api('/outra-ia').then((d) => { paraIa = d.texto; }).catch(() => {});
