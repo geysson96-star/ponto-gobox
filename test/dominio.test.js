@@ -93,7 +93,7 @@ test('domínio: o endereço de reserva manda as páginas para o domínio, e volt
   try {
     await dominio.vigiar(1e12); assert.equal(ir('/rota/abc?x=1', pagina), '302 https://goboxteste.com.br/rota/abc?x=1'); assert.equal(ir('/admin/', pagina), '302 https://goboxteste.com.br/admin/');
     for (const u of ['/webhook/gobox-instagram?hub.mode=subscribe', '/shopee/callback?code=1', '/app/tela.html', '/api/endereco', '/saude']) assert.equal(ir(u, pagina), 'segue', u);
-    assert.equal(ir('/admin/api/servidor', { accept: '*/*' }), 'segue', 'chamada de dados'); assert.equal(ir('/admin/', { ...pagina }, 'POST'), 'segue'); assert.equal(ir('/admin/', { ...pagina, host: '127.0.0.1:3000' }), 'segue', 'Deck do S23');
+    assert.equal(ir('/admin/api/servidor', { accept: '*/*' }), 'segue', 'chamada de dados'); assert.equal(ir('/admin/', { ...pagina }, 'POST'), 'segue'); assert.equal(ir('/admin/', { ...pagina, host: '127.0.0.1:3000' }), 'segue', 'app do S23');
     noAr = false; await dominio.vigiar(1e12 + 3e5); assert.equal(ir('/rota/abc', pagina), 'segue', 'domínio caiu: a reserva atende'); noAr = true; await dominio.vigiar(1e12 + 6e5); assert.match(ir('/rota/abc', pagina), /^302/);
   } finally { globalThis.fetch = real; for (const k of Object.keys(guarda)) if (guarda[k] === undefined) delete process.env[k]; else process.env[k] = guarda[k]; }
 });

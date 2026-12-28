@@ -39,7 +39,7 @@ async function versaoPonto(buscar = fetch, agora = Date.now()) {
   return ponto.versao;
 }
 
-async function lista({ base, publicDir, casa, buscar }) {
+async function lista({ base, publicDir, buscar }) {
   const qr = (t) => require('qrcode').toString(t, { type: 'svg', margin: 1 });
   let rota = null; try { rota = JSON.parse(fs.readFileSync(path.join(publicDir, 'rota-inteligente', 'versao.json'), 'utf8')); } catch { /* ainda sem versão publicada */ }
   const apps = [
@@ -50,9 +50,7 @@ async function lista({ base, publicDir, casa, buscar }) {
     ...(rota ? [{ id: 'rota', nome: 'GoBox Rota Inteligente', icone: '/assets/icone-rota.png', texto: 'Lê o manifesto ou os prints das entregas e organiza a melhor rota no mapa.', onde: 'Celular dos entregadores', versao: rota.nome, baixar: rota.apk, link: `${base}/rota-inteligente/`,
       nota: 'As próximas versões avisam dentro do próprio aplicativo.' }] : []),
     { id: 'celular', nome: 'GoBox Celular', icone: '/assets/apps/celular-2.webp', texto: 'Vira a tela inicial dos celulares da agência, só com os aplicativos liberados.', onde: 'Celulares da agência', versao: doArquivo(path.join(publicDir, 'app', 'GoBox-Celular.apk')), baixar: '/app/GoBox-Celular.apk', link: `${base}/app/GoBox-Celular.apk`,
-      nota: 'Escolha os aplicativos e gere o código em Celulares da agência.' },
-    { id: 'deck', nome: 'GoBox Deck', icone: '/assets/apps/deck-2.webp', texto: 'As teclas que controlam o servidor e o assistente por voz.', onde: 'Só no S23, o servidor', versao: doArquivo(path.join(casa, 'app', 'GoBox.apk')), abrir: '/admin/deck.html',
-      nota: 'Já está instalado e se atualiza sozinho. Em outros aparelhos, abra pelo navegador.' }
+      nota: 'Escolha os aplicativos e gere o código em Celulares da agência.' }
   ];
   for (const a of apps) if (a.link) a.qr = await qr(a.link);
   return apps;

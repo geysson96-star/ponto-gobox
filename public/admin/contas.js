@@ -39,8 +39,8 @@
   $('#un-ir').addEventListener('click', () => abrir({ titulo: 'Usar uma senha só', texto: 'Digite a sua senha do painel. Ela passa a valer no notebook e nos celulares, e o Ponto fica automático.', campos: [['senha', 'Senha do painel', 'password', 'current-password']], botao: 'Unificar' }, async (d) => { const r = await api('/unificar', d); desenhar(r); if (r.avisos && r.avisos.length) throw new Error(r.avisos.join(' ')); dizer('Pronto. Agora é uma senha só.'); }));
   function desenhar(d) {
     $('#unificar').hidden = !(d.unificar || []).length; $('#un-texto').textContent = `Ainda têm senha própria: ${juntar(d.unificar || [])}.`;
-    let area = ''; $('#lista').replaceChildren(...d.grupos.map((g) => {
-      const s = el('section'); if (g.area !== area) { area = g.area; s.dataset.area = area; } s.append(el('h2', '', g.nome));
+    const varias = new Set(d.grupos.map((g) => g.area)).size > 1; let area = ''; $('#lista').replaceChildren(...d.grupos.map((g) => {
+      const s = el('section'); if (varias && g.area !== area) { area = g.area; s.dataset.area = area; } s.append(el('h2', '', g.nome));
       for (const c of g.itens) {
         const l = el('div', 'linha'); l.id = c.id; const q = el('div', 'quem'); q.append(el('b', '', c.nome), el('small', '', c.conta ? `${c.para} · ${c.conta}` : c.para));
         const bs = el('div', 'botoes');

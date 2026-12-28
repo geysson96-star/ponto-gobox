@@ -8,14 +8,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="GoBox">
 <title>Servidor · GoBox</title>
-<script src="/admin/topo.js?v=20261228ct"></script>
+<script src="/admin/topo.js?v=20261228tc"></script>
 <link rel="manifest" href="/admin/painel.webmanifest">
 <link rel="icon" href="/assets/cubo.png">
 <link rel="apple-touch-icon" href="/assets/cubo.png">
 <link rel="stylesheet" href="/admin/servidor.css?v=10">
-<script src="/voltar-deck.js?v=2" defer></script>
-<script src="/admin/problemas.js?v=1" defer></script>
-<script src="/admin/servidor.js?v=13" defer></script>
+<script src="/admin/problemas.js?v=2" defer></script>
+<script src="/admin/servidor.js?v=14" defer></script>
 <script src="/admin/ao-vivo.js?v=3" defer></script>
 </head>
 <body>
@@ -62,7 +61,7 @@
     <div class="cartao" id="seg-resumo"></div>
     <div class="acoes">
       <button type="button" class="acao" id="seg-copiar"><b>Guardar uma cópia dos dados agora</b><small id="seg-copia-txt">A cópia sai sozinha todo dia de madrugada e ficam as 14 últimas.</small></button>
-      <button type="button" class="acao" id="seg-baixar"><b>Baixar a última cópia</b><small>Para guardar no iPhone ou no computador. Pede a senha do painel.</small></button>
+      <button type="button" class="acao" id="seg-baixar"><b>Baixar a última cópia</b><small>Para guardar no iPhone ou no computador. Pede a sua senha.</small></button>
       <button type="button" class="acao" id="seg-sair"><b>Sair de todos os aparelhos</b><small>Use se perder um celular ou desconfiar de alguém. Você entra de novo com a senha.</small></button>
     </div>
   </section>
@@ -125,10 +124,10 @@
     <button type="button" id="vivo-recarregar" class="vivo-btn" aria-label="Recarregar a página"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6"/></svg></button>
   </div>
   <form id="vivo-senha" class="vivo-senha" hidden>
-    <h2>Confirme a senha do painel</h2>
+    <h2>Confirme a sua senha</h2>
     <p>Esta tela controla os portais já logados. A confirmação vale 30 minutos.</p>
     <input type="text" autocomplete="username" class="fora" id="vivo-usuario" tabindex="-1" aria-hidden="true">
-    <label>Senha do painel<input id="vivo-pw" type="password" autocomplete="current-password" required></label>
+    <label>Senha deste site<input id="vivo-pw" type="password" autocomplete="current-password" required></label>
     <p id="vivo-erro" class="erro" role="alert"></p>
     <button class="botao largo">Continuar</button>
   </form>

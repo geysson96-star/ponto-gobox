@@ -31,23 +31,15 @@
     ['Senhas e segurança', [
       ['Trocar qualquer conta ou login', 'WhatsApp, Shopee, Mercado Livre, Correios, Instagram, Ponto e chaves', '#contas', 'entrar sair deslogar logout login conta usuario trocar mudar portal'],
       ['Trocar a minha senha', 'A do administrador deste painel', '#acesso-equipe/ms-form', 'senha admin administrador mudar'],
-      ['Revisar todas as senhas', 'A lista de tudo que tem senha, uma por uma', '#senhas', 'checklist conta login acesso'],
-      ['Sair de todos os aparelhos', 'Se perder um celular ou desconfiar de alguém', '#servidor/seguranca', 'deslogar sessao roubo perdi'],
-      ['Guardar ou baixar uma cópia dos dados', 'Sai sozinha todo dia; aqui você faz na hora', '#servidor/seguranca', 'backup copia seguranca']
+      ['Revisar todas as senhas', 'A lista de tudo que tem senha, uma por uma', '#senhas', 'checklist conta login acesso']
     ]],
-    ['Meu servidor', [
-      ['Achadinhos do Dia', 'Ligar, pausar, ritmo e lojas das ofertas', '#achadinhos', 'afiliado oferta grupo amazon shein aliexpress'],
-      ['Lojas Shopee', 'Adicionar ou tirar loja e impulsionar anúncios', '#lojas', 'anuncio venda loja shopee'],
-      ['Assistente por voz e Deck', 'A tela de teclas do S23', '/admin/assistente.html', 'voz falar teclas alexa'],
-      ['Como está o servidor', 'Portais, bateria, serviços e botões para religar', '#servidor', 'bateria caiu parado reiniciar status'],
-      ['Fazer login na Shopee, Mercado Livre ou Correios', 'Abre o navegador do servidor', '#servidor/ver=shopee', 'portal login venceu spx places navegador'],
-      ['Receber os avisos no iPhone', 'Assinar o canal de alertas', '#avisos', 'notificacao ntfy alerta'],
-      ['Endereço do site (domínio)', 'Validade e volta ao endereço anterior', '#servidor/dominio', 'dominio registro.br vencimento link'],
+    ['Leitura dos portais', [
       ['Extensão e leitura dos portais', 'Regras de leitura de cada empresa', '#configuracoes', 'integracao chave extensao importar'],
       ['Histórico de importações', 'As últimas 100 leituras', '#importacoes', 'importacao falhou'],
-      ['Manual do dono', 'O que fazer em cada caso, sem o Claude', '#manual', 'ajuda como parou problema']
+      ['Fazer login na Shopee, Mercado Livre ou Correios', 'Entrar, trocar de conta ou sair', '#contas', 'portal login venceu spx places navegador']
     ]],
     ['Links externos', [
+      ['SERVIDOR_GEYSSON', 'O site do servidor: o S23, a IA, os Achadinhos, as lojas e o assistente', '/servidor', 's23 celular tecnico ia achadinhos lojas assistente deck widgets backup copia bateria manual avisos dominio'],
       ['Consulta de pacotes', 'O site que os clientes usam', '/', 'site cliente'],
       ['Shopee SPX', 'Portal da agência', 'https://sp.spx.shopee.com.br', 'shopee portal'],
       ['Mercado Livre Places', 'Pacotes da unidade', 'https://places.mercadolivre.com.br/', 'places ml portal'],

@@ -124,7 +124,7 @@
     b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(c); b.textContent = 'Copiado'; } catch { b.textContent = 'Segure para copiar'; } setTimeout(() => { b.textContent = 'Copiar'; }, 1800); });
     li.append(b); $('#codigos').append(li);
   }
-  for (const n of ['gobox-site', 'robo', 'navegador', 'monitor', 'ngrok', 'dominio', 'jellyfin', 'controle']) $('#reg-servico').append(new Option(NOMES[n] || n, n));
+  for (const n of ['gobox-site', 'servidor-site', 'robo', 'navegador', 'monitor', 'ngrok', 'dominio', 'jellyfin', 'controle']) $('#reg-servico').append(new Option(NOMES[n] || n, n));
   async function registros() {
     const t = $('#reg-texto'); t.textContent = 'Lendo…';
     try { const r = await fetch(`/admin/api/servidor/registros/${$('#reg-servico').value}`, { credentials: 'same-origin' }); const d = await r.json(); t.textContent = r.ok ? [...(d.error.length ? ['— Erros —', ...d.error, ''] : []), '— Atividade —', ...d.out].join('\n') : d.erro; t.scrollTop = t.scrollHeight; } catch { t.textContent = 'Não consegui ler agora.'; }
@@ -142,7 +142,7 @@
       [copias.length ? `Última cópia dos dados: ${copias[0].dia.split('-').reverse().join('/')} (${copias[0].mb} MB)` : 'Ainda não há cópia dos dados', copias.length > 0]];
     const box = $('#seg-resumo'); box.innerHTML = '';
     for (const [t, ok] of linhas) box.append(el('div', 'seg-linha ' + (ok ? 'ok' : 'alerta'), `<span class="ponto"></span>${esc(t)}`));
-    if (d.aparelhos.length) { const x = el('details', 'seg-ap', `<summary>${d.aparelhos.length} aparelho(s) já entraram no painel</summary>`); for (const a of d.aparelhos) x.append(el('div', 'seg-linha', `${esc(a.nome)}<time>último acesso ${dataBr(a.ultimo)}</time>`)); box.append(x); }
+    if (d.aparelhos.length) { const x = el('details', 'seg-ap', `<summary>${d.aparelhos.length} aparelho(s) já entraram nos dois sites</summary>`); for (const a of d.aparelhos) x.append(el('div', 'seg-linha', `${esc(a.nome)}<time>último acesso ${dataBr(a.ultimo)}</time>`)); box.append(x); }
     if (location.hash === '#seguranca' && primeira) $('#seguranca').scrollIntoView();
   }
   const ocupar = async (b, f) => { const s = b.querySelector('small'); const antes = s.textContent; b.disabled = true; s.textContent = 'Fazendo…'; try { s.textContent = await f(); } catch (e) { s.textContent = e.message; } setTimeout(() => { s.textContent = antes; b.disabled = false; }, 5000); seguranca(); };

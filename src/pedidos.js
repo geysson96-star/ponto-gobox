@@ -1,5 +1,5 @@
 'use strict';
-// Pedidos para o Claude, feitos pela tecla "Pedir ao Claude" do GoBox Deck.
+// Pedidos para o Claude, feitos em "Pedir ao Claude", no site do servidor.
 // Ficam em DATA_DIR/pedidos-claude.json; o canal de controle do S23 copia a lista para o
 // repositório privado, e o Claude lê, faz a mudança e marca como feito com uma resposta.
 const fs = require('fs');

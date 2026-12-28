@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SERVIDOR_GEYSSON</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#001866">
+<meta name="apple-mobile-web-app-title" content="Servidor">
+<link rel="icon" href="/assets/apps/servidor-1.png">
+<link rel="apple-touch-icon" href="/assets/apps/servidor-1.png">
+<link rel="manifest" href="/servidor/servidor.webmanifest">
+<link rel="stylesheet" href="/base.css">
+<link rel="stylesheet" href="/admin/admin.css?v=20261228nb">
+<link rel="stylesheet" href="/admin/aplicativos.css?v=2">
+<link rel="stylesheet" href="/admin/central.css?v=20261228nu">
+<link rel="stylesheet" href="/servidor/casca.css?v=1">
+</head>
+<body class="admin sv">
+
+<section id="tela-login" class="tela-login" hidden>
+  <form id="form-login" class="cartao-login">
+    <img src="/assets/apps/servidor-1.png" alt="" width="64" height="64" class="sv-selo">
+    <h1>SERVIDOR_GEYSSON</h1>
+    <label for="usuario">Usuário</label>
+    <input id="usuario" name="usuario" type="text" autocomplete="username" autocapitalize="off" value="adm" required>
+    <label for="senha">Senha</label>
+    <input id="senha" name="senha" type="password" autocomplete="current-password" required>
+    <p id="erro-login" class="mensagem-erro" role="alert"></p>
+    <button type="submit" class="botao-principal botao-grande">Entrar</button>
+  </form>
+</section>
+
+<div id="tela-painel" class="layout" hidden>
+  <nav class="lateral" aria-label="Menu do servidor">
+    <div class="marca">
+      <button type="button" id="voltar-painel" class="botao-voltar" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Voltar</span></button>
+      <a href="#servidor" class="marca-link sv-marca" aria-label="SERVIDOR_GEYSSON, ir para o início"><img src="/assets/apps/servidor-1.png" alt="" width="32" height="32"><b>SERVIDOR_GEYSSON</b></a>
+      <button type="button" id="abrir-menu" class="botao-menu" aria-expanded="false" aria-controls="menu-principal">Menu</button>
+    </div>
+    <div class="menu" id="menu-principal">
+      <button type="button" class="item-menu" data-aba="servidor"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.500h.01M7 16.500h.01"/></svg><span>Servidor</span></button>
+      <button type="button" class="item-menu" data-aba="tecnico"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 6.500a4 4 0 0 0-5.300 5L4 16.700 7.300 20l5.200-5.200a4 4 0 0 0 5-5.300l-2.600 2.600-2.300-.600-.600-2.300z"/></svg><span>Técnico (IA)</span></button>
+      <p class="menu-rotulo">Vendas</p>
+      <button type="button" class="item-menu" data-aba="achadinhos"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3h7a2 2 0 0 1 2 2v7l-9 9-9-9z"/><circle cx="16.500" cy="7.500" r="1.500"/></svg><span>Achadinhos</span></button>
+      <button type="button" class="item-menu" data-aba="lojas"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9l2-5h12l2 5M4 9v11h16V9M4 9h16M9 20v-6h6v6"/></svg><span>Lojas Shopee</span></button>
+      <p class="menu-rotulo">Celular</p>
+      <button type="button" class="item-menu" data-aba="assistente"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Assistente de voz</span></button>
+      <button type="button" class="item-menu" data-aba="aplicativos"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><path d="M16.75 13.5v6.5M13.500 16.75H20"/></svg><span>Aplicativos</span></button>
+      <button type="button" class="item-menu" data-aba="avisos"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></svg><span>Avisos no celular</span></button>
+      <p class="menu-rotulo">Ajustes</p>
+      <button type="button" class="item-menu" data-aba="contas"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h12l-3.500-3.500M17 17H5l3.500 3.500"/></svg><span>Contas conectadas</span></button>
+      <button type="button" class="item-menu" data-aba="senhas"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/></svg><span>Central de senhas</span><span class="contador" id="contador-senhas" hidden></span></button>
+      <button type="button" class="item-menu" data-aba="manual"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h10a4 4 0 0 1 4 4v12H9a4 4 0 0 1-4-4z"/><path d="M9 9h6M9 13h6"/></svg><span>Manual</span></button>
+      <a class="item-menu" id="ir-gobox" href="https://goboxtobias.com.br/admin/" target="_blank" rel="noopener"><svg class="icone-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>Painel da GoBox</span></a>
+    </div>
+    <div class="rodape-menu">
+      <button type="button" id="trocar-senha" class="botao-texto">Trocar a senha</button>
+      <button type="button" id="botao-sair" class="botao-texto">Sair</button>
+    </div>
+  </nav>
+
+  <nav class="barra-baixo" aria-label="Atalhos">
+    <button type="button" data-ir="servidor"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.500h.01M7 16.500h.01"/></svg>Servidor</button>
+    <button type="button" data-ir="tecnico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 6.500a4 4 0 0 0-5.300 5L4 16.700 7.300 20l5.200-5.200a4 4 0 0 0 5-5.300l-2.600 2.600-2.300-.600-.600-2.300z"/></svg>Técnico</button>
+    <button type="button" data-ir="achadinhos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3h7a2 2 0 0 1 2 2v7l-9 9-9-9z"/><circle cx="16.500" cy="7.500" r="1.500"/></svg>Achadinhos</button>
+    <button type="button" data-ir="lojas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9l2-5h12l2 5M4 9v11h16V9M4 9h16M9 20v-6h6v6"/></svg>Lojas</button>
+    <button type="button" id="barra-menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Menu</button>
+  </nav>
+
+  <main class="principal">
+    <div id="sv-propria" class="sv-propria" hidden><p><b>Este site ainda usa a senha do painel da GoBox.</b> Ela também abre o notebook e os celulares da agência. Crie uma só para cá.</p><button type="button" class="botao-principal botao-medio" data-senha>Criar a senha</button></div>
+    <section id="aba-quadro" class="aba aba-quadro" hidden></section>
+
+        <section id="aba-senhas" class="aba" hidden>
+      <div class="cabecalho">
+        <div><h1>Central de senhas</h1><p class="descricao">Tudo que precisa de senha no servidor. Aqui fica só a data da revisão: nunca escreva a senha nesta tela.</p></div>
+        <div class="acoes"><button type="button" id="sn-comecar" class="botao-principal botao-medio">Revisar uma por uma</button></div>
+      </div>
+      <p id="sn-msg" class="aviso-geral" role="status" hidden></p>
+      <div id="sn-resumo" class="sn-resumo"></div>
+      <div id="sn-lista" class="sn-lista"></div>
+      <form id="sn-nova" class="tabela-bloco sn-nova" autocomplete="off">
+        <div class="fin-titulo-bloco"><h2>Faltou alguma?</h2><span class="nota">Só o nome da conta, sem a senha</span></div>
+        <div><input name="nome" maxlength="60" placeholder="Ex.: conta de um serviço" aria-label="Nome da conta"><input name="link" maxlength="300" inputmode="url" placeholder="Link para trocar (opcional)" aria-label="Link para trocar"><button class="botao-secundario">Adicionar</button></div>
+      </form>
+    </section>
+    <dialog id="sn-revisao" class="dialogo sn-dialogo" aria-labelledby="sn-r-nome"></dialog>
+
+    <section id="aba-aplicativos" class="aba" hidden>
+      <div class="cabecalho"><div><h1>Aplicativos</h1><p class="descricao">O que instalar num celular seu para acompanhar o servidor.</p></div></div>
+      <p id="app-msg" class="nota" role="status"></p>
+      <div id="app-instalar" class="app-grade"></div>
+      <section class="tabela-bloco sv-teclas" id="teclas">
+        <div class="fin-titulo-bloco"><h2>Teclas do widget</h2><span class="nota">Escolha quais aparecem e em que ordem</span></div>
+        <ul id="tc-lista"></ul>
+        <form id="tc-nova" autocomplete="off"><input name="nome" maxlength="22" placeholder="Nome do botão" aria-label="Nome do botão"><input name="link" maxlength="300" inputmode="url" placeholder="https://…" aria-label="Link do botão"><button class="botao-secundario">Criar botão</button></form>
+        <p id="tc-msg" class="nota" role="status"></p>
+      </section>
+    </section>
+  </main>
+</div>
+
+<dialog id="dlg-senha" class="dialogo sv-senha" aria-labelledby="ds-titulo">
+  <form method="dialog" id="ds-form">
+    <h2 id="ds-titulo">Senha do SERVIDOR_GEYSSON</h2>
+    <p>Pelo menos 10 caracteres e diferente da senha do painel da GoBox. Os outros aparelhos saem na hora.</p>
+    <input type="text" autocomplete="username" value="adm" class="sr-only" tabindex="-1" aria-hidden="true">
+    <label>Senha de agora<input name="atual" type="password" autocomplete="current-password" required></label>
+    <label>Senha nova<input name="nova" type="password" autocomplete="new-password" minlength="10" maxlength="72" required></label>
+    <label>Repita a senha nova<input name="repetida" type="password" autocomplete="new-password" minlength="10" maxlength="72" required></label>
+    <p id="ds-erro" class="mensagem-erro" role="alert"></p>
+    <div class="sv-botoes"><button type="submit" class="botao-principal botao-medio">Salvar</button><button type="button" class="botao-secundario" id="ds-fechar">Cancelar</button></div>
+  </form>
+</dialog>
+
+<script src="/servidor/casca.js?v=1" defer></script>
+<script src="/admin/aplicativos.js?v=3" defer></script>
+<script src="/admin/senhas.js?v=20261228nu" defer></script>
+</body>
+</html>

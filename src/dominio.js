@@ -7,6 +7,8 @@
 // Permissão e código valem como senha: ficam em arquivos só do S23, nunca no GitHub, no banco, nos registros ou na tela. O endereço do ngrok continua no ar ao lado: o Instagram e os links antigos usam ele.
 // O site só passa a usar o domínio novo depois de responder por ele.
 const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path'); const { execFile, spawn } = require('node:child_process');
+// Endereço do site do servidor (src/servidor-site.js), no mesmo domínio.
+const doServidor = (d) => `servidor-geysson.${d}`;
 const erro = (m, status = 400) => Object.assign(new Error(m), { status });
 const casa = () => process.env.DOMINIO_CASA || os.homedir();
 const arqToken = () => path.join(casa(), '.gobox-tunel-token');
@@ -85,9 +87,9 @@ async function montarTunel(d) {
   try { const c = fs.readFileSync(arqConf(), 'utf8').match(/^tunnel: ([0-9a-f-]{36})$/m); if (c && fs.existsSync(path.join(pastaCf(), `${c[1]}.json`))) id = c[1]; } catch { /* primeira vez */ }
   try {
     if (!id) { const nome = `gobox-${Date.now().toString(36)}`; const o = await cf('tunnel', 'create', nome); const m = o.match(/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/); if (!m) throw new Error('túnel sem número'); id = m[0]; }
-    for (const h of [d, `www.${d}`]) await cf('tunnel', 'route', 'dns', '--overwrite-dns', id, h);
+    for (const h of [d, `www.${d}`, doServidor(d)]) await cf('tunnel', 'route', 'dns', '--overwrite-dns', id, h);
   } catch (e) { console.warn('[domínio]', e.message.slice(0, 200)); throw erro('A Cloudflare não deixou apontar o domínio. Confira se ele aparece como ativo lá e se você escolheu esse domínio ao autorizar.', 502); }
-  fs.writeFileSync(arqConf(), `tunnel: ${id}\ncredentials-file: ${path.join(pastaCf(), `${id}.json`)}\ningress:\n${[d, `www.${d}`].map((h) => `  - hostname: ${h}\n    service: http://localhost:3000\n`).join('')}  - service: http_status:404\n`, { mode: 0o600 });
+  fs.writeFileSync(arqConf(), `tunnel: ${id}\ncredentials-file: ${path.join(pastaCf(), `${id}.json`)}\ningress:\n${[[d, 3000], [`www.${d}`, 3000], [doServidor(d), 3010]].map(([h, porta]) => `  - hostname: ${h}\n    service: http://localhost:${porta}\n`).join('')}  - service: http_status:404\n`, { mode: 0o600 });
   return ['tunnel', '--no-autoupdate', '--config', arqConf(), 'run'];
 }
 function esquecer() { if (pedido) pedido.filho.kill(); pedido = null; fs.rmSync(arqCert(), { force: true }); fs.rmSync(arqConf(), { force: true }); }
@@ -181,4 +183,4 @@ function endereco(req, res, next) {
   res.set('Cache-Control', 'no-store'); return res.redirect(302, para); // 302: o navegador não guarda
 }
 const aviso = (titulo, texto, op) => require('./avisar').avisar(pastaDados(), titulo, texto, op);
-module.exports = { aviso, endereco, vigiar, autorizar, esquecer, situacao, ligar, conferir, voltar, normalizar, acharToken };
+module.exports = { doServidor, aviso, endereco, vigiar, autorizar, esquecer, situacao, ligar, conferir, voltar, normalizar, acharToken };

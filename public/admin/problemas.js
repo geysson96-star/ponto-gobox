@@ -1,13 +1,14 @@
 'use strict';
 // O que precisa de atenção no servidor: a mesma lista no Início do painel e na tela Servidor.
 (function () {
-  const NOMES = { 'gobox-site': 'Site', ngrok: 'Link da internet', dominio: 'Domínio próprio', tunel: 'Túnel antigo', navegador: 'Navegador dos portais', tela: 'Tela do navegador', monitor: 'Avisos', robo: 'Robô do WhatsApp',
+  const NOMES = { 'gobox-site': 'Site da GoBox', 'servidor-site': 'SERVIDOR_GEYSSON', ngrok: 'Link da internet', dominio: 'Domínio próprio', tunel: 'Túnel antigo', navegador: 'Navegador dos portais', tela: 'Tela do navegador', monitor: 'Avisos', robo: 'Robô do WhatsApp',
     controle: 'Canal de manutenção', jellyfin: 'Filmes e músicas', instagram: 'Instagram', 'vigia-van': 'Aviso de van na porta' };
   const SIT = { atualizado: ['ok', 'Em dia'], desatualizado: ['alerta', 'Atrasado'], falhou: ['erro', 'Falhou'], sem_dados: ['alerta', 'Sem dados'] };
   const MOT = { login: 'Pede login', sem_internet: 'Sem internet no S23', sem_resposta: 'A aba travou', fechada: 'A aba fechou' };
   // Cada item: nome e o botão que resolve. ver = abre o portal no navegador do servidor; acao = botão pronto; link = outra tela.
   function problemas(d) {
     const l = [];
+    if (d.siteFora) l.push({ nome: 'O site da GoBox não está respondendo', acao: 'religar-site', botao: 'Religar o site' });
     for (const f of d.fontes || []) {
       const m = (d.motivos || {})[f.id]; const s = SIT[f.situacao] || ['alerta', String(f.situacao)];
       if (m === 'login' || s[0] !== 'ok') l.push({ nome: `${f.nome}: ${(MOT[m] || s[1]).toLowerCase()}`, ver: f.id, botao: m === 'login' ? 'Fazer login' : 'Ver a aba' });

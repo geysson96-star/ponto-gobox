@@ -39,7 +39,7 @@ test('robô: hora da mensagem em segundos, em número grande ou ausente', () => 
   assert.equal(m.horaDa({}, 5), 5);
 });
 
-test('robô: áudio de cliente vira texto com o tipo certo; o do Deck continua só em WAV', async () => {
+test('robô: áudio de cliente vira texto com o tipo certo; o da página de voz continua só em WAV', async () => {
   const as = require('../src/assistente'); process.env.GEMINI_API_KEY = 'teste'; let corpo;
   const fetchFalso = async (url, o) => { corpo = JSON.parse(o.body); return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: 'meu pacote chegou?' }] } }] }) }; };
   assert.equal((await as.transcrever(Buffer.alloc(900, 1), { cliente: true, tipo: 'audio/ogg', fetch: fetchFalso })).texto, 'meu pacote chegou?');

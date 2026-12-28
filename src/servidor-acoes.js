@@ -17,7 +17,7 @@ const ACOES = {
   'religar-filmes': { nome: 'Religar filmes e músicas', texto: 'Reinicia o Jellyfin.', cmd: pm2('restart', 'jellyfin') },
   acordar: { nome: 'Manter o celular acordado', texto: 'Liga de novo a trava que impede o Android de congelar o servidor.', cmd: ['termux-wake-lock', [], 15_000] },
   atualizar: { nome: 'Buscar atualização agora', texto: 'Pega a versão nova do GitHub sem esperar os 5 minutos.', depois: true, cmd: ['bash', [path.join(casa, 'atualizar.sh')], 300_000] },
-  'religar-site': { nome: 'Religar o site', texto: 'O site some por uns 10 segundos e volta.', depois: true, cmd: pm2('restart', 'gobox-site') },
+  'religar-site': { nome: 'Religar o site da GoBox', texto: 'O site da GoBox some por uns 10 segundos e volta. Este aqui continua aberto.', depois: true, cmd: pm2('restart', 'gobox-site') },
   'religar-tudo': { nome: 'Religar tudo', texto: 'Reinicia todos os serviços. Fica fora por cerca de 1 minuto.', depois: true, cmd: pm2('restart', 'all') }
 };
 const lista = () => Object.entries(ACOES).map(([id, a]) => ({ id, nome: a.nome, texto: a.texto }));
@@ -40,7 +40,7 @@ async function executar(id) {
 }
 
 // Últimas linhas do registro de um serviço, sem chaves nem telefones.
-const SERVICOS = ['gobox-site', 'robo', 'navegador', 'monitor', 'ngrok', 'dominio', 'jellyfin', 'controle'];
+const SERVICOS = ['gobox-site', 'servidor-site', 'robo', 'navegador', 'monitor', 'ngrok', 'dominio', 'jellyfin', 'controle'];
 const limpar = (t) => t.replace(/\x1b\[[0-9;]*m/g, '').replace(/gobox-[0-9a-f]{18}/g, '•••').replace(/[A-Za-z0-9_-]{32,}/g, '•••').replace(/\b(?:55)?\d{10,11}\b(?=@|\b)/g, (n) => n.slice(0, 4) + '•••');
 function registros(nome) {
   if (!SERVICOS.includes(nome)) throw Object.assign(new Error('Serviço desconhecido.'), { status: 400 });
