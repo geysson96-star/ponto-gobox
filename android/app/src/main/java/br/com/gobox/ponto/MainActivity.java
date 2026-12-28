@@ -49,9 +49,32 @@ public class MainActivity extends Activity {
             }
         });
 
+        web.addJavascriptInterface(new Acesso(), "GoBoxPonto");
         setContentView(web);
         if (savedInstanceState != null) web.restoreState(savedInstanceState);
         else web.loadUrl(appUrl);
+    }
+
+    /** O GoBox Celular (o aplicativo que cuida dos celulares da agência) entrega o acesso do ponto deste aparelho. */
+    private class Acesso {
+        @android.webkit.JavascriptInterface
+        public void pedir() {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                try { startActivityForResult(new Intent().setClassName("com.gobox.celular", "com.gobox.celular.AcessoPonto"), 7); } catch (Exception e) { entregar(""); }
+            } });
+        }
+    }
+
+    private void entregar(String token) {
+        String u = web.getUrl();
+        if (u == null || !"https".equals(Uri.parse(u).getScheme()) || !String.valueOf(Uri.parse(appUrl).getHost()).equals(Uri.parse(u).getHost())) return;
+        web.evaluateJavascript("window.gboxAcesso&&window.gboxAcesso(" + org.json.JSONObject.quote(token) + ")", null);
+    }
+
+    @Override
+    protected void onActivityResult(int pedido, int resultado, Intent dados) {
+        super.onActivityResult(pedido, resultado, dados);
+        if (pedido == 7) entregar(resultado == RESULT_OK && dados != null && dados.getStringExtra("token") != null ? dados.getStringExtra("token") : "");
     }
 
     private void showOffline() {

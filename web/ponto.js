@@ -1,6 +1,6 @@
 // Ponto GoBox — terminal do celular da agência (só para os funcionários baterem ponto).
 import {
-  configured, auth, db, onAuthStateChanged, signInWithEmailAndPassword, signOut,
+  configured, auth, db, onAuthStateChanged, signInWithEmailAndPassword, signInWithCustomToken, signOut,
   doc, collection, getDoc, onSnapshot, writeBatch, batchDay,
   $, esc, pad, dayKey, today, hm, dur, fmtDay, longDate, LABEL, SHORT, STATUS,
   derive, isOpen, isStale, minHoje, empStatus, errMsg, toast, notConfigured, previsto, mesDe, horasTxt, setRodizio, TURNO, agora, agoraMs, relogio, sincronizarRelogio,
@@ -18,7 +18,7 @@ const ativos = () => Object.values(S.emps).filter(e => e.ativo !== false);
 if (!configured) notConfigured(root);
 else onAuthStateChanged(auth, async user => {
   S.unsub.forEach(u => u()); S.unsub = []; S.ready = false;
-  if (!user) return renderLogin();
+  if (!user) return entrarSozinho();
   let role = null;
   try { const u = await getDoc(doc(db, "usuarios", user.uid)); role = u.exists() ? u.data().role : null; } catch {}
   if (role !== "terminal") {
@@ -27,6 +27,7 @@ else onAuthStateChanged(auth, async user => {
       ? "Essa é uma conta de administrador. No celular use o acesso do celular, criado no painel em Acessos."
       : "Este acesso não está liberado. Crie um acesso do celular no painel, em Acessos.");
   }
+  tentouAcesso = 0;
   S.email = user.email || "";
   renderShell();
   S.unsub.push(onSnapshot(collection(db, "funcionarios"), snap => {
@@ -38,6 +39,23 @@ else onAuthStateChanged(auth, async user => {
   for (const mes of [mesDe(today()), mesDe(dayKey(new Date(hj.getFullYear(), hj.getMonth() + 1, 1)))]) S.unsub.push(onSnapshot(doc(db, "escala", mes), s => { S.escalas[mes] = s.exists() ? s.data() : {}; renderBody(); }, () => {}));
   requestWake();
 });
+
+/* ---------- celular da agência: o GoBox Celular entrega o acesso, sem e-mail nem senha ---------- */
+let esperaAcesso = null, tentouAcesso = 0;
+function entrarSozinho() {
+  // uma tentativa por vez, e no máximo 3 seguidas: se o painel não liberar, sobra o jeito de sempre
+  if (!window.GoBoxPonto || tentouAcesso >= 3) return renderLogin();
+  tentouAcesso++;
+  root.innerHTML = `<div class="login"><gobox-logo style="width:220px;margin:0 auto;display:block"></gobox-logo><div class="k-card"><img src="icone-ponto.png" alt="" width="84" height="84" style="display:block;margin:0 auto"><h2 class="k-title">Conectando…</h2><p class="muted" style="margin:0;text-align:center">Só um instante.</p></div></div>`;
+  clearTimeout(esperaAcesso); esperaAcesso = setTimeout(() => renderLogin(), 25000);
+  window.GoBoxPonto.pedir();
+}
+window.gboxAcesso = async token => {
+  if (auth.currentUser) return;
+  clearTimeout(esperaAcesso);
+  if (!token) return renderLogin();
+  try { await signInWithCustomToken(auth, token); } catch (e) { renderLogin(errMsg(e)); }
+};
 
 /* ---------- login do celular (feito uma vez pelo administrador) ---------- */
 function renderLogin(msg = "") {
