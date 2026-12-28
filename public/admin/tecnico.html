@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Técnico · GoBox</title>
+<link rel="icon" href="/assets/cubo.png">
+<link rel="stylesheet" href="/base.css">
+<link rel="stylesheet" href="/admin/tecnico.css?v=1">
+<script src="/admin/topo.js?v=20261228tc"></script>
+<script src="/admin/tecnico.js?v=1" defer></script>
+</head>
+<body>
+<header class="topo"><h1>Técnico</h1><p>A IA que cuida do servidor. Ela mexe numa cópia, testa e só publica com a sua senha.</p></header>
+<main>
+  <section id="desligado" hidden>
+    <h2>O Técnico está desligado</h2>
+    <p>Quem entrar no painel com ele ligado pode pedir mudanças no sistema. Para publicar, a senha é pedida de novo.</p>
+    <button type="button" class="b forte" id="ligar">Ligar o Técnico</button>
+  </section>
+  <section id="conversa" aria-live="polite" hidden></section>
+  <form id="pedir" hidden>
+    <label for="texto" id="rotulo">O que você precisa?</label>
+    <textarea id="texto" rows="3" maxlength="4000" placeholder="Ex.: o robô do WhatsApp parou, veja o que houve"></textarea>
+    <div id="ideias"></div>
+    <div class="acoes"><button type="button" class="b" id="novo" hidden>Começar outro pedido</button><button type="submit" class="b forte" id="enviar">Enviar</button></div>
+  </form>
+  <section id="antes" hidden><h2>Pedidos anteriores</h2><ul id="lista"></ul></section>
+  <button type="button" class="b sair" id="desligar" hidden>Desligar o Técnico</button>
+</main>
+<p id="msg" role="status" aria-live="polite" hidden></p>
+<dialog id="janela" aria-labelledby="j-titulo">
+  <form id="j-form" novalidate autocomplete="off">
+    <h2 id="j-titulo"></h2><p id="j-texto"></p>
+    <label>Senha do painel <input id="j-senha" type="password" autocomplete="current-password" maxlength="200" required></label>
+    <p id="j-erro" role="alert" hidden></p>
+    <div class="acoes"><button type="button" class="b" id="j-nao">Cancelar</button><button type="submit" class="b forte" id="j-sim">Confirmar</button></div>
+  </form>
+</dialog>
+</body>
+</html>

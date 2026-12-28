@@ -752,6 +752,22 @@ function createApp({ config, db }) {
   app.locals.navegadorAoVivo = aoVivo.criar({ db });
   const respErro = (res, e) => res.status(e.status || 502).json({ erro: e.message || 'Não deu certo.' });
   admin.post('/servidor/acao', requireAdmin, async (req, res) => { try { res.json(await servidorAcoes.executar(String((req.body || {}).acao || ''))); } catch (e) { respErro(res, e); } });
+  // Técnico: a IA que cuida do servidor. Ligar, publicar e desfazer pedem a senha do painel de novo.
+  let tecnicoPronto = null; const tecnico = () => { tecnicoPronto = tecnicoPronto || require('./tecnico').criar({ db, dataDir: config.DATA_DIR, situacao: async () => { const s = await require('./servidor').situacao(); return { ...s, portais: allSourceStatus(db).map((f) => ({ nome: f.name, situacao: f.state, ultima: f.lastSuccessAt })) }; }, registros: servidorAcoes.registros, acoes: servidorAcoes.lista, acao: servidorAcoes.executar }); return tecnicoPronto; };
+  const tecRota = (fn, senha) => async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+      if (senha && !await auth.checkCredentials(config, config.ADMIN_USER, (req.body || {}).senha)) { escudo.errou(req); return res.status(403).json({ erro: 'A senha está errada.' }); }
+      return res.json(await fn(req));
+    } catch (e) { if (!e.status) console.error('[tecnico]', e); return res.status(e.status || 500).json({ erro: e.status ? e.message : 'Não deu certo agora.' }); }
+  };
+  admin.get('/tecnico', requireAdmin, tecRota(() => tecnico().painel()));
+  admin.post('/tecnico/ligar', requireAdmin, (req, res, next) => ((req.body || {}).ligar ? loginLimiter(req, res, next) : next()), (req, res) => tecRota(() => { const sim = Boolean((req.body || {}).ligar); console.log(`[segurança] Técnico ${sim ? 'ligado' : 'desligado'} pelo painel`); return tecnico().ligar(sim); }, Boolean((req.body || {}).ligar))(req, res));
+  admin.post('/tecnico/pedir', requireAdmin, rateLimit({ windowMs: 60 * 60_000, limit: 40, legacyHeaders: false, handler: (req, res) => res.status(429).json({ erro: 'Muitos pedidos seguidos. Espere um pouco.' }) }), tecRota(async (req) => ({ id: (await tecnico().pedir(req.body || {})).id })));
+  admin.post('/tecnico/parar', requireAdmin, tecRota(() => tecnico().parar()));
+  admin.post('/tecnico/:id/descartar', requireAdmin, tecRota((req) => tecnico().descartar(req.params.id)));
+  admin.post('/tecnico/:id/publicar', requireAdmin, loginLimiter, tecRota((req) => tecnico().publicar(req.params.id), true));
+  admin.post('/tecnico/:id/desfazer', requireAdmin, loginLimiter, tecRota((req) => tecnico().desfazer(req.params.id), true));
   admin.get('/servidor/registros/:nome', requireAdmin, (req, res) => { try { res.set('Cache-Control', 'no-store'); res.json(servidorAcoes.registros(String(req.params.nome))); } catch (e) { respErro(res, e); } });
   admin.get('/navegador', requireAdmin, async (req, res) => {
     res.set('Cache-Control', 'no-store');

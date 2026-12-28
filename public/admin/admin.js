@@ -109,7 +109,7 @@ if (window.top !== window.self) window.top.location.replace(location.pathname + 
   // Folha de pagamento e Notas fiscais são a mesma tela (contabilidade), abertas na parte certa.
   const PARTE_DE = { folha: 'cc', notas: 'nf' };
   // Páginas próprias que abrem dentro do painel, com o menu à vista (public/admin/topo.js cuida do outro lado).
-  const QUADROS = { contas: ['/admin/contas.html', 'Contas conectadas'], servidor: ['/admin/servidor.html', 'Servidor'], whatsapp: ['/admin/whatsapp.html', 'WhatsApp da empresa'], achadinhos: ['/admin/achadinhos.html', 'Achadinhos'],
+  const QUADROS = { contas: ['/admin/contas.html', 'Contas conectadas'], tecnico: ['/admin/tecnico.html', 'Técnico'], servidor: ['/admin/servidor.html', 'Servidor'], whatsapp: ['/admin/whatsapp.html', 'WhatsApp da empresa'], achadinhos: ['/admin/achadinhos.html', 'Achadinhos'],
     lojas: ['/admin/lojas.html', 'Lojas Shopee'], celulares: ['/admin/celulares.html', 'Celulares da agência'], avisos: ['/admin/avisos.html', 'Avisos no celular'], manual: ['/admin/manual', 'Manual do dono'] };
   function abrirQuadro(aba, ancora) {
     const caixa = $('#aba-quadro'); const f = caixa.querySelector('iframe');

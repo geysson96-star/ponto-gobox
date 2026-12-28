@@ -40,6 +40,7 @@
       ['Lojas Shopee', 'Adicionar ou tirar loja e impulsionar anúncios', '#lojas', 'anuncio venda loja shopee'],
       ['Assistente por voz e Deck', 'A tela de teclas do S23', '/admin/assistente.html', 'voz falar teclas alexa'],
       ['Como está o servidor', 'Portais, bateria, serviços e botões para religar', '#servidor', 'bateria caiu parado reiniciar status'],
+      ['Técnico: pedir uma mudança ou um conserto', 'A IA que mexe no sistema e publica com a sua senha', '#tecnico', 'ia inteligencia artificial claude gemini consertar atualizar modificar programar'],
       ['Fazer login na Shopee, Mercado Livre ou Correios', 'Abre o navegador do servidor', '#servidor/ver=shopee', 'portal login venceu spx places navegador'],
       ['Receber os avisos no iPhone', 'Assinar o canal de alertas', '#avisos', 'notificacao ntfy alerta'],
       ['Endereço do site (domínio)', 'Validade e volta ao endereço anterior', '#servidor/dominio', 'dominio registro.br vencimento link'],
