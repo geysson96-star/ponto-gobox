@@ -88,7 +88,9 @@ function quemAtende(dir) { const c = ler(dir); const n = c.funcoes.atendimento; 
 // Situação para o painel e os widgets: só cobra os números que fazem alguma coisa.
 function situacao(dir) {
   const c = ler(dir);
-  const st = NUMEROS.filter((n) => emUso(c, n)).map((n) => ({ ...status(dir, n), nome: n })); if (!st.length || !st.some((s) => s.em)) return null;
+  // O pessoal que só está de reserva não derruba nada: fora do ar, as funções seguem pelos outros números.
+  const cobra = (n) => emUso(c, n) && (n !== 'pessoal' || Object.values(c.funcoes).includes('pessoal') || quemAtende(dir) === 'pessoal');
+  const st = NUMEROS.filter(cobra).map((n) => ({ ...status(dir, n), nome: n })); if (!st.length || !st.some((s) => s.em)) return null;
   // Sem sessão gravada, religar o robô não adianta: só lendo o QR.
   const falta = st.filter((s) => !s.conectado && (s.precisaQr || !temSessao(dir, s.nome))).map((s) => s.nome);
   return { conectado: st.every((s) => s.conectado), em: st[0].em || null, precisaQr: falta.length > 0, falta };

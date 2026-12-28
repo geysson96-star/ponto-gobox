@@ -73,3 +73,9 @@ test('número da empresa: o pessoal responde os clientes até o QR da empresa se
   rn.salvar(d, { funcoes: { sacas: 'empresa' } }); assert.equal(rn.ler(d).funcoes.sacas, 'servidor', 'a empresa só responde clientes');
 });
 test('número completo com o 9 da frente', () => { assert.equal(rn.completo('557999990000@s.whatsapp.net'), '5579999990000'); assert.equal(rn.completo('(79) 99999-0000'), '5579999990000'); assert.equal(rn.completo('7934110000'), '557934110000'); assert.equal(rn.completo('123'), ''); });
+test('número pessoal só de reserva, fora do ar, não vira "WhatsApp desligado"', () => {
+  const d = pasta(); st(d, 'pessoal', { conectado: false, precisaQr: true }); st(d, 'servidor', { conectado: true }); st(d, 'empresa', { conectado: true }); fs.mkdirSync(path.join(d, rn.PASTAS.empresa.sessao), { recursive: true }); fs.writeFileSync(path.join(d, rn.PASTAS.empresa.sessao, 'creds.json'), '{"me":{"id":"1"}}');
+  rn.salvar(d, { funcoes: { achadinhos: 'servidor', sacas: 'servidor', equipe: 'servidor', atendimento: 'empresa' } }); const s = rn.situacao(d); assert.deepEqual([s.conectado, s.falta], [true, []]);
+  rn.salvar(d, { funcoes: { sacas: 'pessoal' } }); assert.deepEqual([rn.situacao(d).conectado, rn.situacao(d).falta], [false, ['pessoal']]);
+  rn.salvar(d, { funcoes: { sacas: 'servidor' } }); st(d, 'servidor', { conectado: false, precisaQr: true }); assert.deepEqual(rn.situacao(d).falta, ['servidor']);
+});
