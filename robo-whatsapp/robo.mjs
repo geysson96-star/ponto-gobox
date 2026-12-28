@@ -239,7 +239,7 @@ async function iniciar(n) {
     if (qr) {
       gravarStatus(n, { precisaQr: true }); gravarQr(n, qr);
       // O QR muda a cada poucos segundos: um aviso a cada 6 horas basta. O do servidor só é gerado com a tela aberta.
-      if (n.id === 'pessoal' && Date.now() - n.avisouQr > 6 * 3600_000) { n.avisouQr = Date.now(); log('Precisa do QR: painel > Robos e vendas > WhatsApp'); avisarCelular('Robô do WhatsApp', 'Precisa conectar de novo. Abra o painel › Robôs e vendas › WhatsApp e leia o QR.'); }
+      if (n.id === 'pessoal' && Date.now() - n.avisouQr > 6 * 3600_000) { n.avisouQr = Date.now(); log('Precisa do QR: painel > Operacao > WhatsApp'); avisarCelular('Robô do WhatsApp', 'Precisa conectar de novo. Abra o painel › Operação › WhatsApp e leia o QR.'); }
     }
     if (connection === 'open') aoConectar(n).catch((e) => log(`[${nome(n)}]`, e.message));
     if (connection === 'close') {
@@ -252,7 +252,7 @@ async function iniciar(n) {
       if (cod === DisconnectReason.loggedOut) {
         log(`O WhatsApp desconectou o ${nome(n)}. Apagando a sessão; vai pedir QR de novo.`);
         fs.rmSync(SESSAO, { recursive: true, force: true });
-        avisarCelular('Robô do WhatsApp desconectado', `O ${nome(n)} foi desconectado. Abra o painel › Robôs e vendas › WhatsApp e leia o QR.`);
+        avisarCelular('Robô do WhatsApp desconectado', `O ${nome(n)} foi desconectado. Abra o painel › Operação › WhatsApp e leia o QR.`);
       } else log(`Conexão do ${nome(n)} caiu (código`, cod, '). Reconectando…');
       // Sem sessão, o servidor e a empresa só voltam a pedir o QR quando a tela for aberta de novo.
       if (n.id !== 'pessoal' && !temSessao(n) && !nums.qrPedido(config.DATA_DIR, Date.now(), n.id)) { gravarQr(n, null); n.rodando = false; return; }

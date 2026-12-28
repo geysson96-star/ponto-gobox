@@ -23,7 +23,7 @@ const GRUPOS = [
   ]],
   ['Sistemas da GoBox', [
     { id: 'painel', nome: 'Painel e notebook da agência', para: 'Uma senha só para os dois. Abre faturamento, folha, robôs e servidor.', link: '#acesso-equipe/ms-form', passos: 'Digite a atual e a nova duas vezes. Os outros aparelhos saem na hora e o notebook muda junto.', critica: true },
-    { id: 'equipe', nome: 'Logins da equipe', para: 'Os funcionários digitam só para entrar no notebook. O GoBox Equipe abre sozinho.', link: '#acesso-equipe', passos: 'Apague quem saiu e troque a senha de quem dividiu com outra pessoa.' },
+    { id: 'equipe', nome: 'Acessos da equipe', para: 'Os funcionários digitam só para entrar no notebook. O GoBox Equipe abre sozinho.', link: '#acesso-equipe', passos: 'Apague quem saiu e troque a senha de quem dividiu com outra pessoa.' },
     { id: 'ponto', nome: 'Administrador do Ponto', para: 'Horas e escala dos funcionários.', link: '#contas/ponto', passos: 'Toque em Trocar a senha. Ela muda no Ponto e no servidor de uma vez, e os celulares continuam entrando sozinhos.' },
     { id: 'ponto-codigos', nome: 'Códigos de 4 números do ponto', para: 'Cada funcionário bate o ponto com o seu.', link: '#ponto', passos: 'Desative quem saiu. Troque o código de quem contou para outra pessoa.' },
     { id: 'celulares', nome: 'Senha que destrava os celulares da agência', para: 'Tira o celular da tela da GoBox.', link: '#celulares/senha-bloco', passos: 'Só você deve saber. Troque se um funcionário viu você digitando.' },
@@ -36,7 +36,7 @@ const GRUPOS = [
     { id: 'ml', nome: 'Mercado Livre Places', para: 'Pacotes, sacas e rotas do Mercado Livre.', link: '#servidor/ver=ml', passos: 'Se trocar, entre de novo pelo navegador do servidor.', duas: true },
     { id: 'correios', nome: 'Correios Atende', para: 'Postagens da agência.', link: '#servidor/ver=correios', passos: 'Se trocar, entre de novo pelo navegador do servidor e nos celulares.' }
   ]],
-  ['Vendas e afiliados', [
+  ['Meu servidor: vendas e afiliados', [
     { id: 'lojas-shopee', nome: 'Lojas Shopee', para: 'Vendas, anúncios e o dinheiro das lojas.', link: '#lojas', duas: true },
     { id: 'tiktok', nome: 'TikTok Shop', para: 'Loja e pagamentos.', link: 'https://seller-br.tiktok.com', duas: true },
     { id: 'afiliados', nome: 'Contas de afiliado', para: 'Shopee, Amazon, Mercado Livre, AliExpress e Shein: a comissão dos Achadinhos cai nelas.', link: '#achadinhos', duas: true },

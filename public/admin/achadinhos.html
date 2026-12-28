@@ -11,9 +11,9 @@
 <link rel="stylesheet" href="/admin/servidor.css?v=3">
 <link rel="stylesheet" href="/admin/deck.css?v=11">
 <link rel="stylesheet" href="/admin/lojas.css?v=2">
-<link rel="stylesheet" href="/admin/achadinhos.css?v=20261228rv">
+<link rel="stylesheet" href="/admin/achadinhos.css?v=20261228mn">
 <script src="/voltar-deck.js?v=2" defer></script>
-<script src="/admin/achadinhos.js?v=20261228ct" defer></script>
+<script src="/admin/achadinhos.js?v=20261228mn" defer></script>
 </head>
 <body class="lj-corpo">
 <header class="lj-topo">
@@ -28,7 +28,7 @@
 <section class="ach-status" id="ach-status" aria-live="polite"></section>
 
 <section class="lj-config">
-  <h2>Abastecer ofertas</h2>
+  <h2>Fontes de ofertas</h2>
   <div class="ach-fontes">
     <div class="ach-fonte">
       <h3><span class="ach-dot shopee"></span>Shopee automática</h3>
@@ -79,6 +79,13 @@
   <h2>Próximas ofertas</h2>
   <p class="lj-sub">As melhores primeiro (desconto, vendas e comissão), alternando as lojas. Sem ofertas novas, o robô repete as mais antigas.</p>
   <ul class="ach-fila" id="ach-fila"></ul>
+</section>
+
+<section class="lj-config" id="numero">
+  <h2>Número que posta</h2>
+  <p class="lj-sub" id="ach-num-st">Carregando…</p>
+  <div class="ach-num"><select id="ach-num" aria-label="Número que posta as ofertas"></select><a class="botao secundario" href="/admin/whatsapp.html#servidor">Trocar ou conectar números</a></div>
+  <button type="button" id="ach-num-ja" class="botao secundario" hidden></button>
 </section>
 
 <section class="lj-config">

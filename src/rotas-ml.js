@@ -3,7 +3,7 @@
 //
 // Regras de pagamento (pedido do dono):
 // - Paga só pacote ENTREGUE. Valor do dia da entrega: seg a sáb = valorPacote, domingo = valorDomingo
-//   (os mesmos valores da aba Entregas da rota).
+//   (os mesmos valores da aba Rotas e repasses).
 // - Cada pacote (unidade do ML) é pago UMA vez só, mesmo que tenha falhado e voltado para a rota em
 //   outro dia: conta para quem entregou, no dia em que entregou.
 // - Falha não é paga. Na conferência do dia seguinte aparece se o pacote voltou para rota, foi
@@ -217,7 +217,7 @@ function motoristas(db) { garantir(db); return db.prepare("SELECT DISTINCT motor
 function limparNomes(db, antesDe) { garantir(db); db.prepare('UPDATE ml_paradas SET nome = NULL WHERE dia < ? AND nome IS NOT NULL').run(antesDe); }
 function limparParadas(db, antesDe) { garantir(db); db.prepare('DELETE FROM ml_paradas WHERE dia < ?').run(antesDe); }
 
-// Cada motorista que aparece no Monitoramento do ML ganha um link sozinho (Entregas da rota).
+// Cada motorista que aparece no Monitoramento do ML ganha um link sozinho (Rotas e repasses).
 // Quem você excluiu não volta. O link mostra o que ele fez na semana e pede só os insucessos.
 function sincronizarPessoas(db) {
   const lista = entregas.pessoas(db);

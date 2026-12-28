@@ -763,7 +763,7 @@ function createApp({ config, db }) {
     aoVivo.liberar(req); return res.json({ ok: true });
   });
 
-  // Contas e logins: tudo que tem login, com trocar, entrar e sair.
+  // Contas conectadas: tudo que tem login, com trocar, entrar e sair.
   const listaContas = () => {
     const so = (f, p) => { try { return f(); } catch { return p; } };
     return { grupos: contas.listar({ whatsapp: so(() => roboNumeros.painel(config.DATA_DIR), null), lojas: so(() => app.locals.lojasShopee.lojas(), []), equipe: so(() => equipe.situacao(db), null), openApi: so(() => require('./achadinhos').infoShopee(db), null) }) };

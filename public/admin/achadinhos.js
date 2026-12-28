@@ -132,6 +132,18 @@
     } catch (e) { aviso(e.message); }
     carregar();
   });
+  // Por qual WhatsApp as ofertas saem. Os números são os mesmos da tela WhatsApp; aqui só se escolhe.
+  const NUM = { servidor: 'Número do servidor', pessoal: 'Número pessoal' }; const dia = (t) => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+  function mostrarNumero(d) {
+    const f = d.funcoes.find((x) => x.id === 'achadinhos'); const s = $('#ach-num'); const ok = d[f.numero] && d[f.numero].conectado;
+    s.replaceChildren(...f.opcoes.map((o) => new Option(NUM[o], o, false, o === f.numero))); s.disabled = f.opcoes.length < 2;
+    $('#ach-num-st').textContent = d.aquecendoAte ? `Até ${dia(d.aquecendoAte)}, o do servidor e o seu dividem as ofertas, para o número novo não ser bloqueado.` : !ok ? `${NUM[f.numero]} está desconectado.` : d.devagarAte ? `Conectado. Até ${dia(d.devagarAte)} as ofertas saem mais espaçadas, para o número novo não ser bloqueado.` : d.achadinhosSoServidor ? 'Conectado. Só o número do servidor é administrador do grupo, então só ele pode postar.' : 'Conectado.';
+    const b = $('#ach-num-ja'); b.hidden = !(d.aquecendoAte || d.devagarAte); b.textContent = d.aquecendoAte ? 'Usar só o do servidor já' : 'Voltar ao ritmo normal já';
+  }
+  const mudarNumero = async (corpo) => { try { mostrarNumero(await api('/whatsapp', corpo ? { method: 'POST', body: corpo } : undefined)); if (corpo) aviso('Pronto.'); } catch (e) { if (corpo) { aviso(e.message); mudarNumero(); } else $('#ach-num-st').textContent = 'Não consegui ver os números agora.'; } };
+  $('#ach-num').addEventListener('change', (ev) => mudarNumero(ev.target.value === 'pessoal' ? { acao: 'voltar', funcao: 'achadinhos' } : { acao: 'passar', funcao: 'achadinhos', para: 'servidor' }));
+  $('#ach-num-ja').addEventListener('click', () => { if (confirm('O risco de o WhatsApp bloquear o número novo aumenta. Continuar?')) mudarNumero({ acao: 'sem-dividir' }); });
+  mudarNumero();
   $('#ach-shopee-trocar').addEventListener('click', () => { trocandoChave = true; $('#ach-shopee-form').hidden = false; $('#ach-shopee-trocar').hidden = true; $('#ach-appid').focus(); });
   $('#ach-shopee-buscar').addEventListener('click', async () => {
     try { aviso('Buscando na Shopee…'); const r = await api('/achadinhos/shopee/buscar', { method: 'POST' }); aviso(`${r.novas} nova(s), ${r.atualizadas} atualizada(s).`); } catch (e) { aviso(e.message); }

@@ -1,6 +1,6 @@
 'use strict';
 // Relatório de pacotes por período (semana, mês, ano ou datas livres): o que entrou e saiu da agência
-// e o que passou pela aba Atenção (retiradas vencidas, falhas, perdidos…), por empresa.
+// e o que passou pela aba Pendências (retiradas vencidas, falhas, perdidos…), por empresa.
 (function () {
   const $ = (s) => document.querySelector(s);
   function el(tag, attrs, ...filhos) {

@@ -1,6 +1,6 @@
 'use strict';
 // Tela "Localizar" do painel da equipe: os pacotes que precisam ser achados na agência, vindos da
-// mesma lista da aba Atenção. Bipou ou tocou em "Achei", ele fica marcado para todos.
+// mesma lista da aba Pendências. Bipou ou tocou em "Achei", ele fica marcado para todos.
 // Só marca aqui: não muda nada no portal da Shopee nem do Mercado Livre.
 const atencao = require('./atencao');
 

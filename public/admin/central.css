@@ -94,3 +94,5 @@ body.quadro-cheio { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .seta-menu, .sn-barra i { transition: none; } .achado { animation: none; } }
 
 #contabilidade-frame { border-radius: 0; background: transparent; }
+
+.menu-rotulo { margin: 14px 12px 4px; font-size: 12px; font-weight: 600; color: var(--texto-suave); }

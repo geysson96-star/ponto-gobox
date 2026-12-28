@@ -17,7 +17,7 @@
   function mostrar(d) {
     const sv = d.servidor; const ps = d.pessoal;
     ['#servidor', '#empresa', '#funcoes', '#pessoal'].forEach((s) => { $(s).hidden = false; });
-    const em = d.empresa; const NOME = { servidor: 'Número do servidor', empresa: 'Número da empresa', pessoal: 'Seu número' };
+    const em = d.empresa; const NOME = { servidor: 'Número do servidor', empresa: 'Número da empresa', pessoal: 'Número pessoal' };
     estado($('#sv-estado'), sv.conectado, 'Conectado', d.numeroServidor ? 'Falta conectar' : 'Falta o número');
     $('#sv-num').textContent = d.numeroServidor; $('#sv-form').hidden = !!d.numeroServidor;
     $('#sv-passos').hidden = sv.conectado || !d.numeroServidor; qr($('#sv-qr'), sv.svg);
@@ -35,11 +35,11 @@
     $('#sv-sair').hidden = !sv.conectado; $('#em-sair').hidden = !em.conectado;
     const lista = $('#fn-lista'); lista.replaceChildren();
     const ligado = { servidor: sv.conectado, empresa: em.conectado, pessoal: ps.conectado };
-    for (const f of d.funcoes) {
+    for (const f of d.funcoes.filter((x) => x.id !== 'achadinhos')) {
       const l = document.createElement('div'); l.className = 'zap-fn';
       const t = document.createElement('div'); const b = document.createElement('b'); b.textContent = f.nome; b.id = `fn-${f.id}`; const s = document.createElement('small');
       const espera = f.numero !== 'pessoal' && !ligado[f.numero];
-      s.textContent = f.id === 'achadinhos' && d.aquecendoAte ? 'O do servidor e o seu, dividindo' : espera ? (ps.ativo && !(f.id === 'achadinhos' && d.achadinhosSoServidor) ? 'Falta conectar. Até lá, sai pelo seu' : 'Falta conectar') : 'Funcionando';
+      s.textContent = espera ? (ps.ativo ? 'Falta conectar. Até lá, sai pelo seu' : 'Falta conectar') : 'Funcionando';
       s.className = espera ? '' : 'sv'; t.append(b, s); l.append(t);
       const sel = document.createElement('select'); sel.setAttribute('aria-labelledby', b.id);
       for (const o of f.opcoes) { const op = document.createElement('option'); op.value = o; op.textContent = NOME[o]; op.selected = o === f.numero; sel.append(op); }
@@ -47,17 +47,8 @@
       sel.addEventListener('change', () => fazer(sel.value === 'pessoal' ? { acao: 'voltar', funcao: f.id } : { acao: 'passar', funcao: f.id, para: sel.value }, `Pronto: ${f.nome} no ${NOME[sel.value].toLowerCase()}.`));
       l.append(sel); lista.append(l);
     }
-    const n = $('#fn-nota'); n.replaceChildren();
-    if (d.aquecendoAte) {
-      n.append(`Até ${data(d.aquecendoAte)}, o número do servidor posta 1 de cada 3 ofertas e o seu posta as outras. Número novo que já começa mandando muita propaganda é bloqueado mais fácil. `);
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'zap-bt'; b.textContent = 'Usar só o do servidor já'; b.addEventListener('click', () => { if (confirm('O risco de o WhatsApp bloquear o número novo aumenta. Usar só ele mesmo assim?')) fazer({ acao: 'sem-dividir' }, 'Agora só o número do servidor posta.'); }); n.append(b);
-    } else if (d.devagarAte) {
-      n.append(`Até ${data(d.devagarAte)}, as ofertas saem três vezes mais espaçadas: só o número do servidor posta, e número novo que manda muita propaganda é bloqueado mais fácil. `);
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'zap-bt'; b.textContent = 'Voltar ao ritmo normal já'; b.addEventListener('click', () => { if (confirm('O risco de o WhatsApp bloquear o número novo aumenta. Voltar ao ritmo normal mesmo assim?')) fazer({ acao: 'sem-dividir' }, 'Ofertas no ritmo normal.'); }); n.append(b);
-    } else n.textContent = ps.ativo ? 'Se o do servidor cair, o seu assume os grupos até ele voltar.' : '';
-
     estado($('#ps-estado'), ps.conectado, 'Conectado', ps.ativo ? 'Desconectado' : 'Fora do robô');
-    $('#ps-nota').textContent = !ps.ativo ? 'Seu número não faz mais nada no robô.' : d.podeTirarPessoal ? 'Tudo já sai pelos outros números. Você pode tirar o seu.' : 'Segura o que ainda não passou e fica de reserva dos grupos. Dá para tirar quando nada mais depender dele.';
+    $('#ps-nota').textContent = !ps.ativo ? 'Seu número não é mais usado pelo robô.' : d.podeTirarPessoal ? 'Tudo já sai pelos outros números. Você pode tirar o seu.' : 'Segura o que ainda não passou e fica de reserva dos grupos. Dá para tirar quando nada mais depender dele.';
     qr($('#ps-qr'), ps.svg); $('#ps-tirar').hidden = !d.podeTirarPessoal; $('#ps-sair').hidden = !ps.conectado; $('#ps-voltar').hidden = ps.ativo; $('#em-usar').hidden = em.usar;
     if (!mostrar.foi) { mostrar.foi = true; const alvo = /^#[a-z]+$/.test(location.hash) && $(location.hash); if (alvo) { const x = alvo.querySelector('details.zap-sair:not([hidden])'); if (x) x.open = true; alvo.scrollIntoView(); } }
   }

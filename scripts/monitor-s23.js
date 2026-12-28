@@ -25,7 +25,7 @@ function gravarEstado(e) { const t = lerEstado().topico; if (t) e.topico = t; fs
 
 const estado = lerEstado();
 if (!estado.topico) { estado.topico = 'gobox-' + crypto.randomBytes(9).toString('hex'); gravarEstado(estado); }
-// O canal pode ser trocado pelo painel (Contas e logins): vale sempre o que está no arquivo.
+// O canal pode ser trocado pelo painel (Contas conectadas): vale sempre o que está no arquivo.
 const topico = () => process.env.NTFY_TOPICO || lerEstado().topico || estado.topico;
 estado.alertas = estado.alertas || {};
 console.log(`[monitor] alertas no app ntfy, tópico: ${topico()}`);

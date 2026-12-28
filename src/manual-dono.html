@@ -15,23 +15,23 @@
 <section id="mudar"><h2>Quero mudar alguma coisa</h2>
 <p>Toque na lupa e escreva o que quer: “trocar whatsapp”, “apagar login”, “feriado”. Ou abra Sistema › Configurações, que tem a lista inteira.</p>
 <ul>
-<li><b>Trocar, entrar ou sair de qualquer conta:</b> Sistema › Contas e logins.</li>
-<li><b>Trocar o WhatsApp do robô:</b> Robôs e vendas › WhatsApp › Trocar ou desconectar. Depois leia o código com o número novo.</li>
-<li><b>Criar, desligar ou apagar um login:</b> Equipe › Logins da equipe.</li>
+<li><b>Trocar, entrar ou sair de qualquer conta:</b> Sistema › Contas conectadas.</li>
+<li><b>Trocar o WhatsApp do robô:</b> Operação › WhatsApp › Trocar ou desconectar. Depois leia o código com o número novo.</li>
+<li><b>Criar, desligar ou apagar um login:</b> Equipe › Acessos da equipe.</li>
 <li><b>Celular da agência novo, perdido ou trocado:</b> Equipe › Celulares da agência.</li>
-<li><b>Revisar as senhas:</b> Sistema › Senhas e acessos › Revisar uma por uma. Ali fica só a data da revisão, nunca a senha.</li>
+<li><b>Revisar as senhas:</b> Sistema › Central de senhas › Revisar uma por uma. Ali fica só a data da revisão, nunca a senha.</li>
 </ul></section>
 
 <section id="avisos"><h2>Chegou um aviso no celular</h2>
 <table>
 <tr><th>Aviso</th><th>O que fazer</th></tr>
 <tr><td>Login venceu (Shopee, Mercado Livre ou Correios)</td><td>Toque no aviso. Abre a tela do servidor: confirme a senha do painel, toque no campo, digite o login e entre. A leitura volta sozinha em alguns minutos.</td></tr>
-<tr><td>Sem leitura</td><td>Espere 10 minutos, ele tenta sozinho. Se continuar: Servidor › Resolver um problema › Recuperar os portais.</td></tr>
-<tr><td>WhatsApp desconectado</td><td>Servidor › Resolver um problema › Religar o robô. Se pedir o código, abra Robôs e vendas › WhatsApp e leia com o WhatsApp do número da GoBox (abra a tela em outro aparelho, como o computador).</td></tr>
+<tr><td>Sem leitura</td><td>Espere 10 minutos, ele tenta sozinho. Se continuar: Meu servidor › Servidor › Resolver um problema › Recuperar os portais.</td></tr>
+<tr><td>WhatsApp desconectado</td><td>Meu servidor › Servidor › Resolver um problema › Religar o robô. Se pedir o código, abra Operação › WhatsApp e leia com o WhatsApp do número da GoBox (abra a tela em outro aparelho, como o computador).</td></tr>
 <tr><td>S23 fora da tomada</td><td>Ele continua funcionando na bateria. Abaixo de 25% chega outro aviso: ligue o carregador.</td></tr>
 <tr><td>O S23 parou</td><td>Ele está desligado ou sem internet há mais de 25 minutos. Veja "Tudo parou".</td></tr>
 <tr><td>Celular quente</td><td>Tire da capa e do sol. Acima de 45 °C ele pode se desligar.</td></tr>
-<tr><td>Senha errada várias vezes ou entrada de aparelho novo</td><td>Se foi você ou alguém da equipe, ignore. Se não: Servidor › Segurança › Sair de todos os aparelhos, e troque a senha do painel.</td></tr>
+<tr><td>Senha errada várias vezes ou entrada de aparelho novo</td><td>Se foi você ou alguém da equipe, ignore. Se não: Meu servidor › Servidor › Segurança › Sair de todos os aparelhos, e troque a senha do painel.</td></tr>
 </table></section>
 
 <section id="parou"><h2>Tudo parou</h2>
@@ -44,10 +44,10 @@
 </ol></section>
 
 <section id="logins"><h2>Quem entra com o quê</h2>
-<p><b>Você:</b> usuário <b>adm</b> e a mesma senha, no painel e no notebook. Para trocar: Equipe › Logins da equipe › Minha senha de administrador. O notebook muda junto em uns 2 minutos, se estiver ligado.</p>
-<p><b>Equipe:</b> o login criado em Equipe › Logins da equipe. Ele abre o notebook, e o GoBox Equipe entra sozinho.</p>
+<p><b>Você:</b> usuário <b>adm</b> e a mesma senha, no painel e no notebook. Para trocar: Equipe › Acessos da equipe › Minha senha de administrador. O notebook muda junto em uns 2 minutos, se estiver ligado.</p>
+<p><b>Equipe:</b> o login criado em Equipe › Acessos da equipe. Ele abre o notebook, e o GoBox Equipe entra sozinho.</p>
 <p><b>Celulares da agência:</b> o GoBox Equipe e o Ponto entram sozinhos. A senha de Equipe › Celulares da agência abre as configurações do celular: só você deve saber.</p>
-<p><b>Notebook novo:</b> aparece em Equipe › Logins da equipe. Toque em Autorizar.</p>
+<p><b>Notebook novo:</b> aparece em Equipe › Acessos da equipe. Toque em Autorizar.</p>
 </section>
 <section id="ponto"><h2>Funcionários e ponto</h2>
 <ul>
@@ -73,7 +73,7 @@
 
 <section id="copia"><h2>Cópia dos dados e troca de celular</h2>
 <ul>
-<li>Toda madrugada sai uma cópia e ficam as 14 últimas, <b>dentro do S23</b>. Uma vez por mês baixe uma: Servidor › Segurança › Baixar a última cópia. Se o S23 quebrar ou for roubado, é ela que salva.</li>
+<li>Toda madrugada sai uma cópia e ficam as 14 últimas, <b>dentro do S23</b>. Uma vez por mês baixe uma: Meu servidor › Servidor › Segurança › Baixar a última cópia. Se o S23 quebrar ou for roubado, é ela que salva.</li>
 <li><b>Voltar uma cópia:</b> no Termux, <code>pm2 stop gobox-site</code>, <code>cp ~/gobox-consulta/data/copias/NOME.sqlite ~/gobox-consulta/data/gobox.sqlite</code>, <code>rm -f ~/gobox-consulta/data/gobox.sqlite-wal ~/gobox-consulta/data/gobox.sqlite-shm</code>, <code>pm2 start gobox-site</code>. Para ver os nomes: <code>ls ~/gobox-consulta/data/copias</code>.</li>
 <li><b>Cópia do servidor inteiro</b> (logins, robô e configurações): no Termux, <code>bash ~/gobox-consulta/scripts/backup-s23.sh</code>. O arquivo fica em Downloads. Passe para o computador e guarde bem: ele contém os seus acessos.</li>
 <li><b>Celular novo:</b> instale Termux, Termux:API e Termux:Boot pela F-Droid, ponha essa cópia em Downloads e siga o começo do arquivo <code>scripts/restaurar-s23.sh</code>.</li>
@@ -81,7 +81,7 @@
 
 <section id="filmes"><h2>Filmes e músicas</h2>
 <ol>
-<li>Primeira vez, no Wi-Fi da loja: Servidor › Filmes e músicas › abra o endereço e crie o seu usuário administrador.</li>
+<li>Primeira vez, no Wi-Fi da loja: Meu servidor › Servidor › Filmes e músicas › abra o endereço e crie o seu usuário administrador.</li>
 <li>Adicione as pastas: <code>/midia/HD/Filmes</code>, <code>/midia/HD/Series</code> e <code>/midia/HD/Musicas</code> (sem HD: <code>/midia/Celular/…</code>).</li>
 <li>Crie um usuário para cada pessoa em Painel › Usuários.</li>
 <li>HD: formato exFAT, num hub USB-C com entrada de energia própria, para o S23 carregar ao mesmo tempo. Ligou, em uns 3 minutos aparece e chega um aviso.</li>
@@ -89,7 +89,7 @@
 </ol></section>
 
 <section id="contas"><h2>Suas contas</h2>
-<p>A lista completa, para revisar uma por uma, fica em Sistema › Senhas e acessos. Guarde o login destas contas num lugar seguro. Perder uma delas é o que mais dá trabalho.</p>
+<p>A lista completa, para revisar uma por uma, fica em Sistema › Central de senhas. Guarde o login destas contas num lugar seguro. Perder uma delas é o que mais dá trabalho.</p>
 <table>
 <tr><th>Conta</th><th>Para que serve</th><th>Se parar</th></tr>
 <tr><td>GitHub (geysson96-star)</td><td>Guarda o código do site e publica o Ponto. Ative a verificação em duas etapas.</td><td>O site continua. Só não atualiza.</td></tr>

@@ -13,14 +13,11 @@
       ['Cadastro de entregadores no site', 'Ligar ou pausar o “Trabalhe com a gente”', '#site', 'motoboy trabalhe vaga'],
       ['Quem usou o site', 'Pessoas, visitas e pesquisas por dia', '#acessos', 'estatistica visitas acessos']
     ]],
-    ['WhatsApp e robôs', [
+    ['WhatsApp da empresa', [
       ['Conectar, trocar ou desconectar um WhatsApp', 'Número do servidor e o da empresa', '#whatsapp', 'qr sair deslogar logar numero celular robo telefone chip'],
       ['Quem responde os clientes', 'Escolher o número de cada função', '#whatsapp/funcoes', 'atendimento robo resposta automatica'],
       ['Avisos das sacas', 'Mensagens nos grupos dos entregadores', '#sacas', 'grupo delivery mercado livre'],
-      ['Resumo diário dos colaboradores', 'Horário e o que entra na mensagem', '#sacas', 'grupo equipe mensagem 8h'],
-      ['Achadinhos do Dia', 'Ligar, pausar, ritmo e lojas das ofertas', '#achadinhos', 'afiliado oferta grupo amazon shein aliexpress'],
-      ['Lojas Shopee', 'Adicionar ou tirar loja e impulsionar anúncios', '#lojas', 'anuncio venda loja shopee'],
-      ['Assistente por voz e Deck', 'A tela de teclas do S23', '/admin/assistente.html', 'voz falar teclas alexa']
+      ['Resumo diário dos colaboradores', 'Horário e o que entra na mensagem', '#sacas', 'grupo equipe mensagem 8h']
     ]],
     ['Pessoas e celulares', [
       ['Criar ou apagar um login da equipe', 'Também desliga e troca a senha', '#acesso-equipe', 'usuario conta funcionario balcao excluir senha acesso'],
@@ -38,7 +35,10 @@
       ['Sair de todos os aparelhos', 'Se perder um celular ou desconfiar de alguém', '#servidor/seguranca', 'deslogar sessao roubo perdi'],
       ['Guardar ou baixar uma cópia dos dados', 'Sai sozinha todo dia; aqui você faz na hora', '#servidor/seguranca', 'backup copia seguranca']
     ]],
-    ['Servidor (S23)', [
+    ['Meu servidor', [
+      ['Achadinhos do Dia', 'Ligar, pausar, ritmo e lojas das ofertas', '#achadinhos', 'afiliado oferta grupo amazon shein aliexpress'],
+      ['Lojas Shopee', 'Adicionar ou tirar loja e impulsionar anúncios', '#lojas', 'anuncio venda loja shopee'],
+      ['Assistente por voz e Deck', 'A tela de teclas do S23', '/admin/assistente.html', 'voz falar teclas alexa'],
       ['Como está o servidor', 'Portais, bateria, serviços e botões para religar', '#servidor', 'bateria caiu parado reiniciar status'],
       ['Fazer login na Shopee, Mercado Livre ou Correios', 'Abre o navegador do servidor', '#servidor/ver=shopee', 'portal login venceu spx places navegador'],
       ['Receber os avisos no iPhone', 'Assinar o canal de alertas', '#avisos', 'notificacao ntfy alerta'],
@@ -47,7 +47,7 @@
       ['Histórico de importações', 'As últimas 100 leituras', '#importacoes', 'importacao falhou'],
       ['Manual do dono', 'O que fazer em cada caso, sem o Claude', '#manual', 'ajuda como parou problema']
     ]],
-    ['Páginas de fora', [
+    ['Links externos', [
       ['Consulta de pacotes', 'O site que os clientes usam', '/', 'site cliente'],
       ['Shopee SPX', 'Portal da agência', 'https://sp.spx.shopee.com.br', 'shopee portal'],
       ['Mercado Livre Places', 'Pacotes da unidade', 'https://places.mercadolivre.com.br/', 'places ml portal'],

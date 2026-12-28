@@ -1,5 +1,5 @@
 'use strict';
-// "Contas e logins" do painel: tudo o que o sistema usa com login, num lugar só, com trocar, entrar e sair.
+// "Contas conectadas" do painel: tudo o que o sistema usa com login, num lugar só, com trocar, entrar e sair.
 // As chaves trocadas por aqui ficam em data/chaves.json (só neste servidor, modo 600, nunca no GitHub nem na cópia do Firebase)
 // e valem no lugar das do .env. Se a do .env mudar depois, à mão, ela volta a valer. Nenhuma senha ou chave sai nas respostas.
 const fs = require('node:fs');
@@ -75,33 +75,36 @@ function criar({ config, pontoAcesso = null, instagram = null, fetchFn = fetch, 
       return linha(id, p.nome, p.para, st, '', [{ t: 'Entrar ou ver', ver: id }, { t: 'Trocar de conta', portal: id, aviso: p.aviso }, { t: 'Sair', portal: id, so: 'sair', aviso: p.aviso }]); };
     const ig = instagram ? instagram.situacao() : { configurado: false };
     return [
-      ['WhatsApp', z ? [
-        linha('zap-servidor', 'Número do servidor', 'Ofertas e avisos nos grupos', fone('servidor', z.servidor.conectado), z.numeroServidor, [{ t: z.servidor.conectado ? 'Trocar ou sair' : 'Conectar', ir: '#whatsapp/servidor' }]),
+      ['Empresa', 'WhatsApp', z ? [
         linha('zap-empresa', 'Número da empresa', 'Responde os clientes', fone('empresa', z.empresa.conectado, z.empresa.usar), z.empresa.numero, [{ t: z.empresa.conectado ? 'Trocar ou sair' : 'Conectar', ir: '#whatsapp/empresa' }]),
-        linha('zap-pessoal', 'Seu número', 'Reserva dos grupos', fone('pessoal', z.pessoal.conectado, z.pessoal.ativo), z.pessoal.final ? `final ${z.pessoal.final}` : '', [{ t: z.pessoal.ativo ? 'Trocar ou sair' : 'Usar de novo', ir: '#whatsapp/pessoal' }]),
-        linha('zap-funcoes', 'Quem faz o quê', 'Qual número manda cada mensagem', ['', ''], '', [{ t: 'Escolher', ir: '#whatsapp/funcoes' }]),
+        linha('zap-servidor', 'Número do servidor', 'Avisos das sacas e resumo dos colaboradores', fone('servidor', z.servidor.conectado), z.numeroServidor, [{ t: z.servidor.conectado ? 'Trocar ou sair' : 'Conectar', ir: '#whatsapp/servidor' }]),
+        linha('zap-pessoal', 'Número pessoal', 'Reserva dos grupos', fone('pessoal', z.pessoal.conectado, z.pessoal.ativo), z.pessoal.final ? `final ${z.pessoal.final}` : '', [{ t: z.pessoal.ativo ? 'Trocar ou sair' : 'Usar de novo', ir: '#whatsapp/pessoal' }]),
+        linha('zap-funcoes', 'Funções de cada número', 'Qual número manda cada mensagem', ['', ''], '', [{ t: 'Escolher', ir: '#whatsapp/funcoes' }]),
         linha('zap-site', 'Botão de WhatsApp do site', 'O número que o cliente chama', ['', ''], '', [{ t: 'Trocar o número', ir: '#site' }])
       ] : []],
-      ['Portais da agência (no servidor)', ['shopee', 'ml', 'correios'].map(portal)],
-      ['Vendas e afiliados', [
-        ...lojas.map((l) => linha(`loja-${l.id}`, l.nome, 'Loja Shopee', l.erro ? ['falta', 'Pede login'] : ['ok', 'Conectada'], '', [{ t: 'Trocar ou tirar', ir: '#lojas' }])),
-        linha('loja-nova', lojas.length ? 'Outra loja Shopee' : 'Loja Shopee', 'Impulsiona os anúncios sozinha', ['', lojas.length ? '' : 'Nenhuma ainda'], '', [{ t: 'Adicionar', ir: '#lojas' }]),
-        ...['afiliado-shopee', 'afiliado-amazon'].map(portal),
-        ...(openApi ? [linha('shopee-api', 'Chave da Shopee Afiliados (Open API)', 'Busca de ofertas sem abrir o portal', openApi.configurada ? ['ok', 'Ligada'] : ['', 'Não usada'], '', [{ t: openApi.configurada ? 'Trocar' : 'Colocar', ir: '#achadinhos/ach-shopee-form' }])] : [])
-      ]],
-      ['Redes e robôs', [
-        linha('instagram', 'Instagram', 'Responde o Direct', ig.configurado ? (ig.erro ? ['falta', 'Com erro'] : ['ok', 'Ligado']) : ['', 'Desligado'], ig.usuario ? `@${ig.usuario}` : '', [{ t: ig.configurado ? 'Trocar de conta' : 'Ligar', form: 'instagram' }, ...(ig.configurado ? [{ t: 'Sair', acao: 'instagram-sair', aviso: 'O robô para de responder o Direct.' }] : [])]),
-        linha('gemini', 'Chave do Gemini', 'Assistente e respostas do robô', env.GEMINI_API_KEY ? ['ok', 'Ligada'] : ['falta', 'Falta a chave'], '', [{ t: env.GEMINI_API_KEY ? 'Trocar a chave' : 'Colocar a chave', form: 'gemini' }]),
-        linha('avisos', 'Canal de avisos do celular', 'Os alertas do servidor', ['', ''], '', [{ t: 'Ver o canal', ir: '#avisos' }, { t: 'Gerar um novo', acao: 'avisos-novo', aviso: 'O canal de agora para de receber. Você assina o novo no aplicativo ntfy logo em seguida.' }])
-      ]],
-      ['Logins da GoBox', [
+      ['Empresa', 'Portais da agência', ['shopee', 'ml', 'correios'].map(portal)],
+      ['Empresa', 'Logins da GoBox', [
         linha('painel', 'Painel e notebook', 'O seu acesso de administrador', ['ok', ''], 'adm', [{ t: 'Trocar a senha', ir: '#acesso-equipe/ms-form' }]),
         linha('equipe', 'Equipe', 'Notebook e GoBox Equipe', equipe && equipe.total ? ['ok', `${equipe.ativos} ${equipe.ativos === 1 ? 'ligado' : 'ligados'}`] : ['falta', 'Nenhum login'], equipe ? equipe.contas.map((c) => c.usuario).join(', ') : '', [{ t: 'Trocar, criar ou apagar', ir: '#acesso-equipe' }]),
         linha('ponto', 'Administrador do Ponto', 'Horas, escala e folha', config.PONTO_EMAIL ? ['ok', 'Ligado'] : ['falta', 'Falta entrar'], mascara(config.PONTO_EMAIL), [...(config.PONTO_EMAIL ? [{ t: 'Trocar a senha', form: 'ponto-senha' }] : []), { t: 'Entrar com outra conta', form: 'ponto-conta' }]),
         linha('celulares', 'Celulares da agência', 'Senha que abre as configurações', ['', ''], '', [{ t: 'Trocar a senha', ir: '#celulares/senha-bloco' }]),
         linha('entregadores', 'Celulares dos entregadores', 'Código do aplicativo', ['', ''], '', [{ t: 'Trocar ou tirar', ir: '#monitoramento' }])
+      ]],
+      ['Empresa', 'Instagram', [
+        linha('instagram', 'Instagram', 'Responde o Direct', ig.configurado ? (ig.erro ? ['falta', 'Com erro'] : ['ok', 'Ligado']) : ['', 'Desligado'], ig.usuario ? `@${ig.usuario}` : '', [{ t: ig.configurado ? 'Trocar de conta' : 'Ligar', form: 'instagram' }, ...(ig.configurado ? [{ t: 'Sair', acao: 'instagram-sair', aviso: 'O robô para de responder o Direct.' }] : [])])
+      ]],
+      ['Meu servidor', 'Vendas e afiliados', [
+        ...lojas.map((l) => linha(`loja-${l.id}`, l.nome, 'Loja Shopee', l.erro ? ['falta', 'Pede login'] : ['ok', 'Conectada'], '', [{ t: 'Trocar ou tirar', ir: '#lojas' }])),
+        linha('loja-nova', lojas.length ? 'Outra loja Shopee' : 'Loja Shopee', 'Impulsiona os anúncios sozinha', ['', lojas.length ? '' : 'Nenhuma ainda'], '', [{ t: 'Adicionar', ir: '#lojas' }]),
+        ...['afiliado-shopee', 'afiliado-amazon'].map(portal),
+        ...(openApi ? [linha('shopee-api', 'Chave da Shopee Afiliados (Open API)', 'Busca de ofertas sem abrir o portal', openApi.configurada ? ['ok', 'Ligada'] : ['', 'Não usada'], '', [{ t: openApi.configurada ? 'Trocar' : 'Colocar', ir: '#achadinhos/ach-shopee-form' }])] : []),
+        ...(z ? [linha('achadinhos-numero', 'Número que posta os Achadinhos', 'Grupo de ofertas', ['', ''], '', [{ t: 'Trocar', ir: '#achadinhos/numero' }])] : [])
+      ]],
+      ['Meu servidor', 'Servidor', [
+        linha('gemini', 'Chave do Gemini', 'Assistente e respostas do robô', env.GEMINI_API_KEY ? ['ok', 'Ligada'] : ['falta', 'Falta a chave'], '', [{ t: env.GEMINI_API_KEY ? 'Trocar a chave' : 'Colocar a chave', form: 'gemini' }]),
+        linha('avisos', 'Canal de avisos do celular', 'Os alertas do servidor', ['', ''], '', [{ t: 'Ver o canal', ir: '#avisos' }, { t: 'Gerar um novo', acao: 'avisos-novo', aviso: 'O canal de agora para de receber. Você assina o novo no aplicativo ntfy logo em seguida.' }])
       ]]
-    ].filter(([, l]) => l.length).map(([nome, itens]) => ({ nome, itens }));
+    ].filter(([, , l]) => l.length).map(([area, nome, itens]) => ({ area, nome, itens }));
   }
   return { listar, senhaPonto, contaPonto, chaveGemini, canalNovo };
 }

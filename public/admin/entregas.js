@@ -1,5 +1,5 @@
 'use strict';
-// Aba "Entregas da rota": links dos entregadores, conferência do dia e pagamento semanal.
+// Aba "Rotas e repasses": links dos entregadores, conferência do dia e pagamento semanal.
 (function () {
   const $ = (s) => document.querySelector(s);
   function el(tag, attrs, ...filhos) {

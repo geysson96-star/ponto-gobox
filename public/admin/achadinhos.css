@@ -35,3 +35,4 @@
 .ach-meu summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; color: #001866; }
 
 .ach-fonte .lj-form { grid-template-columns: minmax(0, 1fr); } .ach-fonte .lj-form input { width: 100%; min-width: 0; box-sizing: border-box; }
+.ach-num { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; } .ach-num select { min-height: 46px; min-width: 210px; padding: 0 12px; border: 1px solid var(--borda); border-radius: 12px; background: #fff; font: inherit; } #ach-num-ja { margin-top: 10px; }

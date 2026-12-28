@@ -46,7 +46,7 @@ async function lista({ base, publicDir, casa, buscar }) {
     { id: 'ponto', nome: 'Ponto GoBox', icone: '/assets/apps/ponto-2.webp', texto: 'Os funcionários batem o ponto com o código de 4 números.', onde: 'Celular da agência', versao: await versaoPonto(buscar), baixar: PONTO, link: PONTO,
       nota: 'Se já estiver instalado, instale por cima, sem apagar o antigo.' },
     { id: 'entregador', nome: 'GoBox Entregador', icone: '/assets/apps/entregador-2.webp', texto: 'Rota no mapa, devolução dos pacotes e a semana de cada entregador.', onde: 'Celular dos entregadores', versao: doArquivo(path.join(publicDir, 'app', 'GoBox-Entregador.apk')), baixar: '/app/GoBox-Entregador.apk', link: `${base}/app`,
-      nota: 'Depois de instalar, digite o código que aparece em Mapa e rotas › Aparelhos.' },
+      nota: 'Depois de instalar, digite o código que aparece em Rastreamento › Aparelhos.' },
     ...(rota ? [{ id: 'rota', nome: 'GoBox Rota Inteligente', icone: '/assets/icone-rota.png', texto: 'Lê o manifesto ou os prints das entregas e organiza a melhor rota no mapa.', onde: 'Celular dos entregadores', versao: rota.nome, baixar: rota.apk, link: `${base}/rota-inteligente/`,
       nota: 'As próximas versões avisam dentro do próprio aplicativo.' }] : []),
     { id: 'celular', nome: 'GoBox Celular', icone: '/assets/apps/celular-2.webp', texto: 'Vira a tela inicial dos celulares da agência, só com os aplicativos liberados.', onde: 'Celulares da agência', versao: doArquivo(path.join(publicDir, 'app', 'GoBox-Celular.apk')), baixar: '/app/GoBox-Celular.apk', link: `${base}/app/GoBox-Celular.apk`,

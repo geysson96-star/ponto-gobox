@@ -1,5 +1,5 @@
 'use strict';
-// Contas e logins: a lista vem pronta do servidor; aqui só desenha e confirma antes de sair ou trocar.
+// Contas conectadas: a lista vem pronta do servidor; aqui só desenha e confirma antes de sair ou trocar.
 (function () {
   const $ = (s) => document.querySelector(s); const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
   let some = null; const dizer = (t) => { const m = $('#msg'); clearTimeout(some); m.textContent = t; m.hidden = !t; some = setTimeout(() => { m.hidden = true; }, 7000); };
@@ -36,8 +36,8 @@
     return undefined;
   }
   function desenhar(d) {
-    $('#lista').replaceChildren(...d.grupos.map((g) => {
-      const s = el('section'); s.append(el('h2', '', g.nome));
+    let area = ''; $('#lista').replaceChildren(...d.grupos.map((g) => {
+      const s = el('section'); if (g.area !== area) { area = g.area; s.dataset.area = area; } s.append(el('h2', '', g.nome));
       for (const c of g.itens) {
         const l = el('div', 'linha'); l.id = c.id; const q = el('div', 'quem'); q.append(el('b', '', c.nome), el('small', '', c.conta ? `${c.para} · ${c.conta}` : c.para));
         const bs = el('div', 'botoes');

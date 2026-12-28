@@ -1,5 +1,5 @@
 'use strict';
-// Senhas e acessos: lista por grupo e a revisão uma por uma. Nenhuma senha passa por aqui.
+// Central de senhas: lista por grupo e a revisão uma por uma. Nenhuma senha passa por aqui.
 (function () {
   const $ = (s) => document.querySelector(s); let dados = null; let fila = []; let pos = 0;
   function el(tag, a, ...f) { const n = document.createElement(tag); for (const [k, v] of Object.entries(a || {})) { if (v == null || v === false) continue; if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else if (k === 'class') n.className = v; else n.setAttribute(k, v === true ? '' : v); } n.append(...f.flat().filter((x) => x != null && x !== false)); return n; }

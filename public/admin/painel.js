@@ -79,8 +79,8 @@
         if (f.pendentes) itens.push(['alerta', `${f.nome}: importação aguardando sua confirmação`, 'Revisar', 'importacoes']);
       }
       if (d.entregadores.pendente) itens.push(['alerta', `${d.entregadores.pendente} cadastro(s) de entregador aguardando aceite`, 'Entregadores', 'motoboys']);
-      if (d.sacas.falhas) itens.push(['perigo', `${d.sacas.falhas} aviso(s) de sacas falharam no envio`, 'Chegada de sacas', 'sacas']);
-      if (d.sacas.envios) itens.push(['ok', `${d.sacas.envios} envio(s) de sacas hoje${d.sacas.envioLigado ? '' : ' (aviso em modo teste)'}`, 'Chegada de sacas', 'sacas']);
+      if (d.sacas.falhas) itens.push(['perigo', `${d.sacas.falhas} aviso(s) de sacas falharam no envio`, 'Controle de sacas', 'sacas']);
+      if (d.sacas.envios) itens.push(['ok', `${d.sacas.envios} envio(s) de sacas hoje${d.sacas.envioLigado ? '' : ' (aviso em modo teste)'}`, 'Controle de sacas', 'sacas']);
       const art = { Correios: 'dos', Shopee: 'da' };
       for (const e of d.notasParaEmitir) itens.push(['alerta', `Nota fiscal ${art[e] || 'do'} ${e} pronta para emitir`, 'Notas fiscais', 'notas']);
       if (d.persistencia === false) itens.push(['perigo', 'Cópia de segurança no Firebase desligada: os dados se perdem se o servidor reiniciar', 'Integrações', 'configuracoes']);
@@ -90,7 +90,7 @@
         const doPortal = itens.filter((i) => i[3] === 'pacotes' || i[3] === 'configuracoes').length; if (doPortal) for (let k = itens.length - 1; k >= 0; k -= 1) if (itens[k][3] === 'pacotes' || (itens[k][3] === 'configuracoes' && /portal/.test(itens[k][1]))) itens.splice(k, 1);
         itens.unshift(...window.goboxServidor.problemas(srv).map((p) => ['perigo', p.nome, p.botao || null, p.link ? (p.link === '/admin/whatsapp.html' ? 'whatsapp' : p.link) : p.ver ? `servidor/ver=${p.ver}` : 'servidor']));
       }
-      if (d.senhas && d.senhas.trocar) itens.push(['alerta', `${d.senhas.trocar} ${d.senhas.trocar === 1 ? 'senha precisa' : 'senhas precisam'} ser trocada${d.senhas.trocar === 1 ? '' : 's'}`, 'Senhas e acessos', 'senhas']);
+      if (d.senhas && d.senhas.trocar) itens.push(['alerta', `${d.senhas.trocar} ${d.senhas.trocar === 1 ? 'senha precisa' : 'senhas precisam'} ser trocada${d.senhas.trocar === 1 ? '' : 's'}`, 'Central de senhas', 'senhas']);
       if (!itens.length) itens.push(['ok', 'Tudo em dia por aqui.', null, null]);
       $('#vg-lista').replaceChildren(...itens.map(([tipo, texto, rotulo, aba]) => el('li', { class: `vg-item ${tipo}` },
         el('span', { class: 'vg-ponto', 'aria-hidden': 'true' }), el('span', null, texto),
@@ -238,6 +238,7 @@
   function aplicarMenu(ocultos) {
     for (const b of $$('.item-menu')) b.hidden = (ocultos || []).includes(b.dataset.aba);
     for (const g of $$('.grupo-menu')) g.hidden = !g.querySelector('.item-menu:not([hidden])');
+    for (const r of $$('.menu-rotulo')) { let n = r.nextElementSibling; let tem = false; while (n && !n.matches('.menu-rotulo')) { tem = tem || !n.hidden; n = n.nextElementSibling; } r.hidden = !tem; }
   }
   function campo(nome) { return $(`#site-form [name="${nome}"]`); }
   function mostrarFechados(a) {
@@ -279,7 +280,7 @@
   });
   window.goboxSite = { abrir: carregarSite, fechar() {} };
 
-  // Abrir a aba Chegada de sacas marca as falhas como vistas.
+  // Abrir a aba Controle de sacas marca as falhas como vistas.
   document.querySelector('.item-menu[data-aba="sacas"]')?.addEventListener('click', async () => {
     contador('sacas', 0);
     try { const d = await api('/visao-geral'); if (d.sacas.ultimaFalha) localStorage.setItem('gobox-sacas-visto', d.sacas.ultimaFalha); } catch { /* ignora */ }

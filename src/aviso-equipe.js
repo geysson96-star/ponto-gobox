@@ -1,6 +1,6 @@
 'use strict';
 // Resumo diário para o grupo de WhatsApp dos colaboradores (padrão: "GoBox_Colaboradores").
-// Uma vez por dia (padrão 9h, horário da Bahia) monta duas mensagens com o que está na aba Atenção:
+// Uma vez por dia (padrão 9h, horário da Bahia) monta duas mensagens com o que está na aba Pendências:
 //  - Mercado Livre: reportar, para distribuir, nova tentativa, para coleta, retirada vencida, perdidos;
 //  - Shopee: retirada vencida, falha na coleta, perdidos.
 // O robô do WhatsApp do S23 pega a mensagem em /api/aviso-equipe/proximo e manda no grupo.

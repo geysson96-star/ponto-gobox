@@ -38,7 +38,7 @@
             ${tipos.length ? tipos.map((t) => `<tr><td>${esc(TIPO[t] || t)}</td><td>${num(e.entraram[t])}</td><td>${num(e.sairam[t])}</td></tr>`).join('') : '<tr class="vazio"><td>—</td><td>sem movimento</td><td></td></tr>'}
             <tr class="tot"><td>Total</td><td>${num(soma(e.entraram))}</td><td>${num(soma(e.sairam))}</td></tr>
           </tbody></table>
-          <table><thead><tr><th>Atenção</th><th>Entraram</th><th>Resolvidos</th><th>Em aberto</th></tr></thead><tbody>
+          <table><thead><tr><th>Pendências</th><th>Entraram</th><th>Resolvidos</th><th>Em aberto</th></tr></thead><tbody>
             ${at.length ? at.map((a) => `<tr><td>${esc(a.nome)}</td><td>${num(a.entraram)}</td><td>${num(a.resolvidos)}${a.noPainel ? ` <small>(${a.noPainel} à mão)</small>` : ''}</td><td>${num(a.abertos)}</td></tr>`).join('') : '<tr class="vazio"><td>—</td><td>nada no período</td><td></td><td></td></tr>'}
           </tbody></table>
         </div>
@@ -80,7 +80,7 @@
       <div class="kpis">
         <div class="kpi"><small>Entraram</small><b>${num(tot.entraram)}</b><span>pacotes na agência</span></div>
         <div class="kpi"><small>Saíram</small><b>${num(tot.sairam)}</b><span>coletados, retirados ou entregues</span></div>
-        <div class="kpi"><small>Atenção</small><b>${num(tot.atencao)}</b><span>${num(tot.resolvidos)} resolvidos</span></div>
+        <div class="kpi"><small>Pendências</small><b>${num(tot.atencao)}</b><span>${num(tot.resolvidos)} resolvidos</span></div>
         <div class="kpi"><small>Devoluções</small><b>${num(tot.devolucoes)}</b><span>Shopee e ML · ${num(tot.reversa)} reversa Correios</span></div>
         <div class="kpi"><small>Perdidos</small><b>${num(tot.perdidos)}</b><span>no período</span></div>
       </div>

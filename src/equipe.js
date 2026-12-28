@@ -242,7 +242,7 @@ function criarRotas({ db, config, rastreio }) {
     res.json({ itens, total, porFonte, pagina, paginas: Math.max(1, Math.ceil(total / tam)) });
   });
 
-  // Localizar: pacotes que a equipe precisa achar na agência (mesmas regras da aba Atenção do dono).
+  // Localizar: pacotes que a equipe precisa achar na agência (mesmas regras da aba Pendências do dono).
   const localizar = require('./localizar');
   r.get('/localizar', exigir, (req, res) => res.json(localizar.listar(db)));
   r.post('/localizar/achei', exigir, (req, res) => {

@@ -170,7 +170,7 @@
         carregarEquipe();
       } }, 'Enviar agora'),
       el('p', { class: 'sac-estado' }, c.ativo
-        ? `Ligado: todo dia às ${c.hora}h, com o que estiver na aba Atenção na hora.${d.enviadoHoje ? ' O de hoje já foi enviado.' : ''}`
+        ? `Ligado: todo dia às ${c.hora}h, com o que estiver na aba Pendências na hora.${d.enviadoHoje ? ' O de hoje já foi enviado.' : ''}`
         : 'Desligado: confira a prévia abaixo. Nada é enviado até você ligar ou tocar em “Enviar agora”.')
     );
     const u = d.ultimo;
