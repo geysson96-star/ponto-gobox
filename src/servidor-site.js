@@ -144,10 +144,11 @@ function criarSite({ config, db, porta = config.PORT, acoes = require('./servido
   api.get('/cameras', rota(() => cameras.situacao()));
   api.get('/cameras/foto/:nome', (req, res) => { try { res.set('Cache-Control', 'private, max-age=3600').type('jpeg').sendFile(cameras.foto(req.params.nome), { dotfiles: 'allow' }); } catch (e) { res.status(e.status || 500).json({ erro: e.message }); } });
   api.post('/cameras/ordem', json, rota((req) => { cameras.ordem(String((req.body || {}).ordem || '')); }));
-  api.post('/cameras/telegram', devagar, json, rota(async (req) => { await comSenha(req); console.log('[câmeras] troca do Telegram pedida pelo site'); return cameras.trocar(req.body || {}); }));
+  api.post('/cameras/telegram', devagar, json, rota(async (req) => { await comSenha(req); console.log(`[câmeras] ${(req.body || {}).somar === true ? 'mais uma pessoa no Telegram, pedida' : 'troca do Telegram pedida'} pelo site`); return cameras.trocar(req.body || {}); }));
   api.put('/cameras/entregas', json, rota((req) => ({ texto: cameras.programar(req.body || {}) })));
   api.delete('/cameras/pedidos/:id', rota((req) => { cameras.apagarPedido(String(req.params.id)); }));
   api.get('/cameras/relatorio', rota((req) => cameras.relatorio({ id: String(req.query.id || ''), dia1: String(req.query.dia || ''), dia2: String(req.query.ate || req.query.dia || '') })));
+  api.delete('/cameras/telegram/quem/:id', rota((req) => ({ nome: cameras.tirar(String(req.params.id)) })));
   api.delete('/cameras/telegram', rota(() => { cameras.cancelar(); }));
 
   // O resto mora no site da GoBox. Nada fora destas duas listas passa.

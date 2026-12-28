@@ -11,28 +11,33 @@ function criar({ pasta = process.env.VIGIA_PASTA || path.join(os.homedir(), 'vig
   const em = (n) => path.join(pasta, n); const ler = (n) => { try { return JSON.parse(fs.readFileSync(em(n), 'utf8')); } catch { return null; } };
   const gravar = (n, d) => { fs.writeFileSync(em(`${n}.site`), JSON.stringify(d), { mode: 0o600 }); fs.renameSync(em(`${n}.site`), em(n)); };
   const existe = () => fs.existsSync(em('vigia_van.py')); const exigir = () => { if (!existe()) throw erro('O programa das câmeras não está neste servidor.', 409); };
-  const espera = () => { const p = ler('parear.json'); return p && p.ate * 1000 > agora() ? { codigo: p.codigo, bot: p.bot || '', ate: new Date(p.ate * 1000).toISOString() } : null; };
+  const espera = () => { const p = ler('parear.json'); return p && p.ate * 1000 > agora() ? { codigo: p.codigo, bot: p.bot || '', somar: p.somar === true, ate: new Date(p.ate * 1000).toISOString() } : null; };
+  // Outras pessoas que também recebem. O número da conversa no Telegram não sai daqui: a tela só vê o nome.
+  const quemMais = () => (Array.isArray(ler('quem-mais.json')) ? ler('quem-mais.json') : []).filter((q) => q && q.id && q.chat);
+  const telegram = () => { const t = ler('telegram.json'); return t ? { ...t, mais: quemMais().map(({ id, nome, usuario }) => ({ id, nome, usuario })) } : null; };
+  function tirar(id) { const l = quemMais(); const x = l.find((q) => q.id === id); if (!x) throw erro('Essa pessoa já não recebe.', 404); gravar('quem-mais.json', l.filter((q) => q.id !== id)); return x.nome; }
   async function situacao() {
     if (!existe()) return { existe: false };
     const m = ler('estado.json') || {}; const hoje = dia(agora()); const amanha = dia(agora() + 86400_000); const extras = Array.isArray(m.extras) ? m.extras : [];
     const s = (await servicos()).find((x) => x.nome === 'vigia-van'); const e = m.entregas && Array.isArray(m.entregas.dias) ? m.entregas : { dias: m.modo === 'todos' ? [...DIAS] : ['dom'], de: '00:00', ate: '23:59' };
     const vigia = (d) => e.dias.includes(DIAS[(new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7]) || extras.includes(d); const u = ler('ultima.json');
     return { existe: true, online: Boolean(s && s.online), entregas: { ...e, datas: extras.filter((d) => d >= hoje), texto: quando({ ...e, datas: extras.filter((d) => d >= hoje) }) }, pedidos: pedidos().map((r) => ({ ...r, texto: textoDe(r) })), hoje: vigia(hoje), amanha: vigia(amanha), fixo: e.dias.includes(DIAS[(new Date(`${hoje}T12:00:00Z`).getUTCDay() + 6) % 7]), ultima: u && fs.existsSync(em('ultima.jpg')) ? u : null, eventos: (ler('historico.json') || []).slice(-60).reverse(),
-      fotosHoje: m.dia_emails === hoje ? Number(m.emails) || 0 : 0, telegram: ler('telegram.json'), trocando: espera() };
+      fotosHoje: m.dia_emails === hoje ? Number(m.emails) || 0 : 0, telegram: telegram(), trocando: espera() };
   }
   function foto(nome) {
     const n = String(nome || ''); const a = n === 'ultima.jpg' ? em(n) : /^\d{8}-\d{6}-\d{3}\.jpg$/.test(n) ? path.join(pasta, 'fotos', n) : null; if (!a || !fs.existsSync(a)) throw erro('Foto não encontrada.', 404); return a;
   }
   function ordem(texto) { exigir(); if (!ORDENS.includes(texto)) throw erro('Pedido desconhecido.'); gravar('comando.json', { texto }); }
   // Troca do Telegram: com chave, usa um robô novo; sem chave, o mesmo robô passa a avisar outra pessoa.
-  async function trocar({ chave } = {}) {
-    exigir(); const c = String(chave || '').trim(); let bot = (ler('telegram.json') || {}).bot || '';
+  // Com `somar`, ninguém sai: mais uma pessoa passa a receber, pelo mesmo robô.
+  async function trocar({ chave, somar } = {}) {
+    exigir(); const mais = somar === true; if (mais && quemMais().length >= 5) throw erro('Já são 6 pessoas recebendo. Tire uma antes.', 409); const c = mais ? '' : String(chave || '').trim(); let bot = (ler('telegram.json') || {}).bot || '';
     if (c) {
       if (!/^\d{6,12}:[\w-]{30,60}$/.test(c)) throw erro('Essa chave não parece completa. Copie de novo do BotFather, inteira.');
       let r; try { r = await fetchFn(`https://api.telegram.org/bot${c}/getMe`, { signal: AbortSignal.timeout(20_000) }); } catch { throw erro('Não consegui falar com o Telegram agora. Tente de novo.', 502); } // sem repetir o endereço: ele leva a chave
       const d = await r.json().catch(() => ({})); if (!r.ok || !d.ok) throw erro('O Telegram não aceitou essa chave. Copie de novo do BotFather.', 409); bot = d.result.username || '';
     }
-    gravar('parear.json', { codigo: String(crypto.randomInt(100000, 1000000)), bot, ate: Math.floor(agora() / 1000) + 15 * 60, ...(c ? { token: c } : {}) }); return espera();
+    gravar('parear.json', { codigo: String(crypto.randomInt(100000, 1000000)), bot, ate: Math.floor(agora() / 1000) + 15 * 60, ...(c ? { token: c } : {}), ...(mais ? { somar: true } : {}) }); return espera();
   }
 
   // ---------- dias, horários e outros pedidos ----------
@@ -75,6 +80,6 @@ function criar({ pasta = process.env.VIGIA_PASTA || path.join(os.homedir(), 'vig
     return { completo: s.estado === 'pronto', fotosNoPeriodo: s.fotos_no_periodo || 0, analisadas: s.feitas || 0, ...relatorio({ id: p.id, dia1: d, de, ate }) };
   }
   const cancelar = () => { fs.rmSync(em('parear.json'), { force: true }); };
-  return { situacao, foto, ordem, trocar, cancelar, programar, pedidos, criarPedido, apagarPedido, relatorio, passado };
+  return { situacao, foto, ordem, trocar, tirar, cancelar, programar, pedidos, criarPedido, apagarPedido, relatorio, passado };
 }
 module.exports = { criar };

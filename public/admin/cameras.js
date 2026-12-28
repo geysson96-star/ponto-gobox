@@ -23,13 +23,16 @@
     if (d.ultima) { foto($('#cm-ultima'), 'ultima.jpg', d.ultima.texto || 'Última foto', d.ultima.em); $('#cm-ultima-txt').textContent = `${quando(d.ultima.em)}. ${d.ultima.texto || ''} ${d.ultima.titulo ? 'Virou aviso.' : 'Não virou aviso.'}`; }
     $('#cm-vazio').hidden = d.eventos.length > 0;
     $('#cm-lista').replaceChildren(...d.eventos.map((e) => { const li = el('li'); const b = el('button'); b.type = 'button'; b.className = 'cm-foto'; foto(b, e.foto, `${e.titulo}. ${e.texto || ''}`); li.append(b, el('b', e.titulo), el('small', quando(e.em)), el('small', e.texto || '')); return li; }));
-    const t = d.telegram; const q = $('#tg-quem'); q.replaceChildren(); if (t && t.quem) q.append('Hoje quem recebe é ', el('b', `${t.quem}${t.usuario ? ` (@${t.usuario})` : ''}`), ', pelo robô ', el('b', `@${t.bot}`), '.'); else q.textContent = 'Ainda não li o nome de quem recebe. Ele aparece aqui quando o vigia reiniciar.';
-    const p = d.trocando; $('#tg-espera').hidden = !p; $('#tg-cancelar').hidden = !p; $('#tg-trocar').hidden = Boolean(p); $('#tg-teste').hidden = Boolean(p); $('#tg-abrir').hidden = !(p && p.bot);
+    const t = d.telegram; const q = $('#tg-quem'); q.replaceChildren(); if (t && t.quem) q.append('Saem pelo robô ', el('b', `@${t.bot}`), '.'); else q.textContent = 'Ainda não li o nome de quem recebe. Ele aparece aqui quando o vigia reiniciar.';
+    const nomeDe = (x) => `${x.quem || x.nome}${x.usuario ? ` (@${x.usuario})` : ''}`;
+    const linhaQuem = (...n) => { const li = el('li'); li.append(...n); return li; };
+    $('#tg-lista').replaceChildren(...(t && t.quem ? [linhaQuem(el('span', nomeDe(t))), ...(t.mais || []).map((x) => { const b = el('button', 'Tirar'); b.type = 'button'; b.className = 'b'; b.setAttribute('aria-label', `Tirar ${x.nome}`); b.addEventListener('click', async () => { if (!confirm(`${x.nome} para de receber os avisos?`)) return; b.disabled = true; try { await api(`/telegram/quem/${x.id}`, 'DELETE'); await carregar(); dizer(`${x.nome} não recebe mais.`); } catch (e) { dizer(e.message); b.disabled = false; } }); return linhaQuem(el('span', nomeDe(x)), b); })] : []));
+    const p = d.trocando; $('#tg-espera').hidden = !p; $('#tg-cancelar').hidden = !p; $('#tg-trocar').hidden = Boolean(p); $('#tg-somar').hidden = Boolean(p) || !(t && t.quem); $('#tg-cancelar').textContent = p && p.somar ? 'Cancelar' : 'Cancelar a troca'; $('#tg-teste').hidden = Boolean(p); $('#tg-abrir').hidden = !(p && p.bot);
     if (p) { $('#tg-codigo').textContent = p.codigo; $('#tg-abrir').href = `https://t.me/${p.bot}`; $('#tg-abrir').textContent = `Abrir @${p.bot}`; const m = Math.max(1, Math.round((Date.parse(p.ate) - Date.now()) / 60000)); $('#tg-ate').textContent = `Vale por mais ${m} ${m === 1 ? 'minuto' : 'minutos'}. Esta tela muda sozinha quando o código chegar.`; }
   }
   async function carregar() {
     const antes = d; d = await api(''); desenhar(); clearTimeout(relogio); relogio = setTimeout(() => { if (document.hidden) { relogio = setTimeout(rodar, 5000); return; } rodar(); }, d.trocando ? 4000 : 60_000);
-    if (antes && antes.trocando && !d.trocando) { const mudou = JSON.stringify(antes.telegram) !== JSON.stringify(d.telegram); dizer(mudou ? 'Pronto. Os avisos agora vão para esse Telegram.' : 'A troca não foi concluída. O Telegram de antes continua valendo.'); }
+    if (antes && antes.trocando && !d.trocando) { const mudou = JSON.stringify(antes.telegram) !== JSON.stringify(d.telegram); dizer(antes.trocando.somar ? (mudou ? 'Pronto. Esse celular também recebe os avisos.' : 'Ninguém foi adicionado. O código venceu ou esse Telegram já recebia.') : mudou ? 'Pronto. Os avisos agora vão para esse Telegram.' : 'A troca não foi concluída. O Telegram de antes continua valendo.'); }
   }
   const rodar = () => carregar().catch((e) => dizer(e.message));
   async function ordem(o, feito) { try { await api('/ordem', 'POST', { ordem: o }); dizer(feito); setTimeout(rodar, 5000); } catch (e) { dizer(e.message); } }
@@ -62,15 +65,16 @@
   $('#tg-teste').addEventListener('click', () => ordem('testar', 'Pedi o teste. Ele chega no Telegram em até 20 segundos.'));
 
   // ---------- troca do Telegram ----------
-  const j = $('#janela'); const modo = () => document.querySelector('[name=modo]:checked').value; const ver = () => { $('#j-novo').hidden = modo() !== 'novo'; };
+  const j = $('#janela'); const modo = () => document.querySelector('[name=modo]:checked').value; let somar = false; const ver = () => { $('#j-novo').hidden = somar || modo() !== 'novo'; $('#j-somar').hidden = !somar; for (const l of j.querySelectorAll('.cm-op')) l.hidden = somar; $('#j-titulo').textContent = somar ? 'Adicionar quem recebe' : 'Trocar o Telegram'; };
   for (const r of document.querySelectorAll('[name=modo]')) r.addEventListener('change', ver);
-  $('#tg-trocar').addEventListener('click', () => { $('#j-form').reset(); $('#j-erro').hidden = true; ver(); j.showModal(); });
+  const abrirJanela = (mais) => { somar = mais; $('#j-form').reset(); $('#j-erro').hidden = true; ver(); j.showModal(); if (mais) $('#j-senha').focus(); };
+  $('#tg-trocar').addEventListener('click', () => abrirJanela(false)); $('#tg-somar').addEventListener('click', () => abrirJanela(true));
   $('#j-nao').addEventListener('click', () => j.close()); j.addEventListener('close', () => $('#j-form').reset());
   $('#j-form').addEventListener('submit', async (e) => {
-    e.preventDefault(); const b = $('#j-sim'); const er = $('#j-erro'); er.hidden = true; const chave = modo() === 'novo' ? $('#j-chave').value.trim() : '';
-    if (modo() === 'novo' && !chave) { er.textContent = 'Cole a chave do robô.'; er.hidden = false; return; }
-    b.disabled = true; try { await api('/telegram', 'POST', { senha: $('#j-senha').value, chave }); j.close(); await carregar(); $('#telegram').scrollIntoView({ block: 'start' }); } catch (x) { er.textContent = x.message; er.hidden = false; } b.disabled = false;
+    e.preventDefault(); const b = $('#j-sim'); const er = $('#j-erro'); er.hidden = true; const novo = !somar && modo() === 'novo'; const chave = novo ? $('#j-chave').value.trim() : '';
+    if (novo && !chave) { er.textContent = 'Cole a chave do robô.'; er.hidden = false; return; }
+    b.disabled = true; try { await api('/telegram', 'POST', { senha: $('#j-senha').value, chave, somar }); j.close(); await carregar(); $('#telegram').scrollIntoView({ block: 'start' }); } catch (x) { er.textContent = x.message; er.hidden = false; } b.disabled = false;
   });
-  $('#tg-cancelar').addEventListener('click', async () => { try { await api('/telegram', 'DELETE'); d.trocando = null; await carregar(); dizer('Troca cancelada. Nada mudou.'); } catch (e) { dizer(e.message); } });
+  $('#tg-cancelar').addEventListener('click', async () => { try { await api('/telegram', 'DELETE'); d.trocando = null; await carregar(); dizer('Cancelado. Nada mudou.'); } catch (e) { dizer(e.message); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) rodar(); }); rodar();
 }());

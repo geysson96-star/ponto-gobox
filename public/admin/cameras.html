@@ -8,9 +8,9 @@
 <link rel="icon" href="/assets/apps/servidor-1.png">
 <link rel="stylesheet" href="/base.css">
 <link rel="stylesheet" href="/admin/tecnico.css?v=2">
-<link rel="stylesheet" href="/admin/cameras.css?v=2">
+<link rel="stylesheet" href="/admin/cameras.css?v=3">
 <script src="/admin/topo.js?v=resp2"></script>
-<script src="/admin/cameras.js?v=2" defer></script>
+<script src="/admin/cameras.js?v=3" defer></script>
 </head>
 <body>
 <header class="topo"><h1>Monitoramento</h1><p>O vigia olha as fotos da câmera da frente e avisa quando uma entrega chega.</p></header>
@@ -35,17 +35,18 @@
     <div class="acoes"><a class="b forte" href="/#tecnico">Pedir para a IA</a></div>
   </section>
   <section id="telegram" hidden>
-    <h2>Telegram dos avisos</h2><p id="tg-quem"></p>
+    <h2>Quem recebe os avisos</h2><p id="tg-quem"></p><ul id="tg-lista" class="tg-lista"></ul>
     <div id="tg-espera" hidden><p><b>Falta um passo.</b> No Telegram que vai receber os avisos, abra o robô, toque em Iniciar e mande este código:</p><p class="cm-codigo" id="tg-codigo"></p><p id="tg-ate"></p></div>
-    <div class="acoes"><button type="button" class="b" id="tg-teste">Mandar um teste</button><button type="button" class="b" id="tg-cancelar" hidden>Cancelar a troca</button><a class="b" id="tg-abrir" target="_blank" rel="noopener" hidden>Abrir o robô</a><button type="button" class="b forte" id="tg-trocar">Trocar o Telegram</button></div>
+    <div class="acoes"><button type="button" class="b forte" id="tg-somar">+ Adicionar quem recebe</button><button type="button" class="b" id="tg-teste">Mandar um teste</button><button type="button" class="b" id="tg-cancelar" hidden>Cancelar a troca</button><a class="b" id="tg-abrir" target="_blank" rel="noopener" hidden>Abrir o robô</a><button type="button" class="b" id="tg-trocar">Trocar o Telegram</button></div>
   </section>
 </main>
 <p id="msg" role="status" aria-live="polite" hidden></p>
 <dialog id="janela" aria-labelledby="j-titulo">
   <form id="j-form" novalidate autocomplete="off">
     <h2 id="j-titulo">Trocar o Telegram</h2>
+    <p id="j-somar" hidden>Os avisos continuam no Telegram de hoje e passam a chegar também em outro celular. Depois da senha aparece um código para mandar por ele.</p>
     <label class="cm-op"><input type="radio" name="modo" value="novo" checked><span><b>Robô novo</b>Criado no Telegram do servidor. É o que tira tudo do seu número pessoal.</span></label>
-    <label class="cm-op"><input type="radio" name="modo" value="mesmo"><span><b>O mesmo robô</b>Só muda quem recebe. O robô continua sendo da conta que criou.</span></label>
+    <label class="cm-op"><input type="radio" name="modo" value="mesmo"><span><b>O mesmo robô</b>Só muda quem recebe primeiro. O robô continua sendo da conta que criou.</span></label>
     <div id="j-novo">
       <ol><li>No Telegram do servidor, abra o <a href="https://t.me/BotFather" target="_blank" rel="noopener">BotFather</a> e mande <b>/newbot</b>.</li><li>Dê um nome, como “Vigia GoBox”, e um usuário terminado em <b>bot</b>.</li><li>Copie a chave que ele mostra e cole aqui.</li></ol>
       <label>Chave do robô<input id="j-chave" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="90"></label>
