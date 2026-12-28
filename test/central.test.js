@@ -15,10 +15,10 @@ test('senhas: revisar, trocar, vencer e pedir troca, sem nunca aceitar uma senha
   assert.deepEqual([ver('github').situacao, ver('github').duas, ver('github').guarda, ver('github').quem], ['ok', true, 'iphone', 'só eu']);
   assert.ok(!db.prepare("SELECT json FROM financeiro WHERE chave = 'senhas:checklist'").get().json.includes('segredo123'));
   assert.equal(ver('github', agora + 200 * 86400_000).situacao, 'vencida');
-  senhas.pedirTroca(db, 'ponto', 'Apareceu num print.'); assert.equal(ver('ponto').situacao, 'trocar'); assert.equal(senhas.listar(db, { agora }).resumo.trocar, 1);
-  senhas.marcar(db, 'ponto', { acao: 'boa' }, agora); assert.equal(ver('ponto').situacao, 'trocar', 'só sai da lista trocando');
-  senhas.marcar(db, 'ponto', { acao: 'troquei' }, agora); assert.equal(ver('ponto').situacao, 'ok'); assert.equal(ver('ponto').motivo, '');
-  senhas.marcar(db, 'ponto', { guarda: 'banana' }, agora); assert.equal(ver('ponto').guarda, '');
+  senhas.pedirTroca(db, 'shopee-spx', 'Apareceu num print.'); assert.equal(ver('shopee-spx').situacao, 'trocar'); assert.equal(senhas.listar(db, { agora }).resumo.trocar, 1);
+  senhas.marcar(db, 'shopee-spx', { acao: 'boa' }, agora); assert.equal(ver('shopee-spx').situacao, 'trocar', 'só sai da lista trocando');
+  senhas.marcar(db, 'shopee-spx', { acao: 'troquei' }, agora); assert.equal(ver('shopee-spx').situacao, 'ok'); assert.equal(ver('shopee-spx').motivo, '');
+  senhas.marcar(db, 'shopee-spx', { guarda: 'banana' }, agora); assert.equal(ver('shopee-spx').guarda, '');
   assert.throws(() => senhas.marcar(db, 'nao-existe', { acao: 'boa' }), /Não achei/); assert.throws(() => senhas.marcar(db, '__proto__', { acao: 'boa' }), /Não achei/);
 });
 

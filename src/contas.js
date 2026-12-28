@@ -46,6 +46,9 @@ function criar({ config, pontoAcesso = null, instagram = null, fetchFn = fetch, 
     const r = await fb('update', { idToken, password: s, returnSecureToken: false }); if (!r.ok) throw erro('O Ponto não aceitou essa senha. Nada mudou.', 409);
     guardar({ PONTO_SENHA: s });
   }
+  // A senha do Ponto passa a ser sorteada e fica só no servidor: ninguém digita, ninguém precisa lembrar.
+  const pontoAutomatico = () => { const g = ler().PONTO_SENHA; return Boolean(g && g.sozinha && g.v === config.PONTO_SENHA); };
+  async function pontoSozinho() { const s = crypto.randomBytes(24).toString('base64url'); await senhaPonto({ nova: s, repetida: s }); const g = ler(); g.PONTO_SENHA.sozinha = true; fs.writeFileSync(`${arq}.novo`, JSON.stringify(g), { mode: 0o600 }); fs.renameSync(`${arq}.novo`, arq); }
   async function contaPonto({ email, senha } = {}) {
     const e = String(email || '').trim(); const s = String(senha || ''); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) || !s) throw erro('Digite o e-mail e a senha.');
     const d = await entrarPonto(e, s); const p = config.FIREBASE_PROJETO || 'ponto-gobox';
@@ -84,10 +87,9 @@ function criar({ config, pontoAcesso = null, instagram = null, fetchFn = fetch, 
       ] : []],
       ['Empresa', 'Portais da agência', ['shopee', 'ml', 'correios'].map(portal)],
       ['Empresa', 'Logins da GoBox', [
-        linha('painel', 'Painel e notebook', 'O seu acesso de administrador', ['ok', ''], 'adm', [{ t: 'Trocar a senha', ir: '#acesso-equipe/ms-form' }]),
+        linha('painel', 'Painel, notebook e celulares', 'O seu acesso de administrador, com uma senha só', ['ok', ''], 'adm', [{ t: 'Trocar a senha', ir: '#acesso-equipe/ms-form' }]),
         linha('equipe', 'Equipe', 'Notebook e GoBox Equipe', equipe && equipe.total ? ['ok', `${equipe.ativos} ${equipe.ativos === 1 ? 'ligado' : 'ligados'}`] : ['falta', 'Nenhum login'], equipe ? equipe.contas.map((c) => c.usuario).join(', ') : '', [{ t: 'Trocar, criar ou apagar', ir: '#acesso-equipe' }]),
-        linha('ponto', 'Administrador do Ponto', 'Horas, escala e folha', config.PONTO_EMAIL ? ['ok', 'Ligado'] : ['falta', 'Falta entrar'], mascara(config.PONTO_EMAIL), [...(config.PONTO_EMAIL ? [{ t: 'Trocar a senha', form: 'ponto-senha' }] : []), { t: 'Entrar com outra conta', form: 'ponto-conta' }]),
-        linha('celulares', 'Celulares da agência', 'Senha que abre as configurações', ['', ''], '', [{ t: 'Trocar a senha', ir: '#celulares/senha-bloco' }]),
+        linha('ponto', 'Administrador do Ponto', 'Horas, escala e folha', config.PONTO_EMAIL ? ['ok', pontoAutomatico() ? 'Automático' : 'Ligado'] : ['falta', 'Falta entrar'], mascara(config.PONTO_EMAIL), [...(config.PONTO_EMAIL ? [{ t: 'Trocar a senha', form: 'ponto-senha' }] : []), { t: 'Entrar com outra conta', form: 'ponto-conta' }]),
         linha('entregadores', 'Celulares dos entregadores', 'Código do aplicativo', ['', ''], '', [{ t: 'Trocar ou tirar', ir: '#monitoramento' }])
       ]],
       ['Empresa', 'Instagram', [
@@ -106,6 +108,6 @@ function criar({ config, pontoAcesso = null, instagram = null, fetchFn = fetch, 
       ]]
     ].filter(([, , l]) => l.length).map(([area, nome, itens]) => ({ area, nome, itens }));
   }
-  return { listar, senhaPonto, contaPonto, chaveGemini, canalNovo };
+  return { pontoAutomatico, pontoSozinho, listar, senhaPonto, contaPonto, chaveGemini, canalNovo };
 }
 module.exports = { criar, PORTAIS };

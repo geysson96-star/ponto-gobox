@@ -109,7 +109,7 @@ function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br',
   function listar() {
     const pub = apk();
     return {
-      temSenha: Boolean(cfg('pin')), sites: SITES.map(({ id, nome }) => ({ id, nome })), ponto: PONTO, nossos: NOSSOS, versaoApp: pub ? pub.versao : null,
+      temSenha: Boolean(cfg('pin') || cfg('forte')), marca: cfg('marca'), sites: SITES.map(({ id, nome }) => ({ id, nome })), ponto: PONTO, nossos: NOSSOS, versaoApp: pub ? pub.versao : null,
       celulares: db.prepare('SELECT * FROM celulares ORDER BY criado').all().map((r) => {
         const e = ler(r.estado, null); const o = ler(r.ordem, null);
         return { id: r.id, nome: r.nome, ligado: Boolean(r.token_hash), visto: r.visto, emDia: Boolean(r.visto && agora() - Date.parse(r.visto) < 4 * 60_000), regras: comGoogle(ler(r.regras, padrao())), estado: e, ordem: o && (!e || e.feito !== o.id) ? o.tipo : null };
@@ -129,7 +129,8 @@ function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br',
     if (b.nome !== undefined) { const n = txt(b.nome, 40); if (!n) throw erro('O celular precisa de um nome.'); db.prepare('UPDATE celulares SET nome = ? WHERE id = ?').run(n, id); }
     if (b.regras) {
       const novas = limparRegras({ ...ler(r.regras, {}), ...b.regras });
-      if (novas.travado && !cfg('pin')) throw erro('Crie primeiro a senha do administrador: sem ela você não consegue destravar pelo próprio celular.');
+      const sai = cfg('pin') || (cfg('forte') && parseFloat((ler(r.estado, null) || {}).app) >= 2.7); // o aplicativo antigo não conhece a senha do painel
+      if (novas.travado && !sai) throw erro('Espere o celular se atualizar e unifique a senha em Contas conectadas: sem ela você não consegue destravar pelo próprio celular.');
       if (novas.travado && !novas.apps.length && !novas.sites.length) throw erro('Libere pelo menos um aplicativo antes de travar.');
       db.prepare('UPDATE celulares SET regras = ? WHERE id = ?').run(JSON.stringify(novas), id);
     }
@@ -139,6 +140,12 @@ function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br',
     const p = String(pin || ''); if (!/^\d{6,10}$/.test(p)) throw erro('A senha precisa ter de 6 a 10 números.');
     if (/^(\d)\1+$/.test(p) || '01234567890'.includes(p) || '09876543210'.includes(p)) throw erro('Essa senha é fácil demais. Escolha outra.');
     const sal = crypto.randomBytes(12).toString('hex'); gravarCfg('sal', sal); gravarCfg('pin', sha(sal + p)); return listar();
+  }
+  // A senha que abre as configurações do celular é a mesma do painel. Vai só a prova dela (PBKDF2), nunca a senha.
+  // Os aplicativos anteriores à 2.7 continuam com a senha de números até se atualizarem.
+  function mesmaSenha(s, marca) {
+    if (cfg('forte') && cfg('marca') === marca) return true; if (!/^[\x20-\x7e]{8,72}$/.test(String(s || ''))) return false;
+    const sal = crypto.randomBytes(16).toString('hex'); gravarCfg('forte', `120000:${sal}:${crypto.pbkdf2Sync(String(s), sal, 120000, 32, 'sha256').toString('hex')}`); gravarCfg('marca', marca); return true;
   }
   function ordenar(id, { tipo, texto } = {}) {
     const r = linha(id); if (!ORDENS.includes(tipo)) throw erro('Ordem desconhecida.'); if (!r.token_hash) throw erro('Esse celular ainda não foi ligado ao painel.', 409);
@@ -192,13 +199,13 @@ function criar({ db, publicDir, ponto = {}, site = 'https://goboxtobias.com.br',
     if (parseFloat(estado.app) >= 1.6) instalar.push(...nossos(g.apps)); // antes da 1.6 o app não sabia comparar o código e baixaria de hora em hora
     return {
       regras: {
-        nome: r.nome, travado: g.travado, enxuto: g.enxuto !== false, pin: cfg('pin'), sal: cfg('sal'), desligar: g.desligar, sites: SITES.map(({ id, nome }) => ({ id, nome })), pessoais: GOOGLE_PESSOAL, apagar: g.apagar || [], mcu: cfg('mcu'), instalar,
+        nome: r.nome, travado: g.travado, enxuto: g.enxuto !== false, ...(parseFloat(estado.app) >= 2.7 && cfg('forte') ? { forte: cfg('forte') } : { pin: cfg('pin'), sal: cfg('sal') }), desligar: g.desligar, sites: SITES.map(({ id, nome }) => ({ id, nome })), pessoais: GOOGLE_PESSOAL, apagar: g.apagar || [], mcu: cfg('mcu'), instalar,
         apps: [...g.sites.map((s) => SITES.find((x) => x.id === s)).filter(Boolean), ...g.apps.map((p) => ({ pacote: p, nome: NOME_APP[p] || nomes.get(p) || cfg(`nome:${p}`) || (p === PONTO ? 'Ponto GoBox' : p), ...(p !== PONTO && !NOSSOS[p] && !/^com\.(android\.camera|google\.android\.dialer)$/.test(p) ? { loja: true } : {}) }))]
       },
       ordem: o && o.id !== estado.feito ? o : null, ...(escolhida ? { escolhida } : {})
     };
   }
   const guardarMcu = (v) => { if (/^\d{8}$/.test(String(v || ''))) gravarCfg('mcu', v); }; const temMcu = () => Boolean(cfg('mcu'));
-  return { guardarMcu, temMcu, atender, mostrarPeloNome, apagarSobras, listar, adicionar, salvar, senha, ordenar, codigo, excluir, parear, sinal, doToken };
+  return { mesmaSenha, guardarMcu, temMcu, atender, mostrarPeloNome, apagarSobras, listar, adicionar, salvar, senha, ordenar, codigo, excluir, parear, sinal, doToken };
 }
 module.exports = { criar, SITES };

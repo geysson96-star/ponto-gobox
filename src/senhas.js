@@ -22,11 +22,9 @@ const GRUPOS = [
     { id: 'claude', nome: 'Claude', para: 'Daqui dá para mexer no site e no S23.', link: 'https://claude.ai/settings', critica: true }
   ]],
   ['Sistemas da GoBox', [
-    { id: 'painel', nome: 'Painel e notebook da agência', para: 'Uma senha só para os dois. Abre faturamento, folha, robôs e servidor.', link: '#acesso-equipe/ms-form', passos: 'Digite a atual e a nova duas vezes. Os outros aparelhos saem na hora e o notebook muda junto.', critica: true },
+    { id: 'painel', nome: 'Painel, notebook e celulares da agência', para: 'Uma senha só para tudo que é seu na GoBox.', link: '#acesso-equipe/ms-form', passos: 'Digite a atual e a nova duas vezes. Os outros aparelhos saem na hora; o notebook e os celulares mudam junto.', critica: true },
     { id: 'equipe', nome: 'Acessos da equipe', para: 'Os funcionários digitam só para entrar no notebook. O GoBox Equipe abre sozinho.', link: '#acesso-equipe', passos: 'Apague quem saiu e troque a senha de quem dividiu com outra pessoa.' },
-    { id: 'ponto', nome: 'Administrador do Ponto', para: 'Horas e escala dos funcionários.', link: '#contas/ponto', passos: 'Toque em Trocar a senha. Ela muda no Ponto e no servidor de uma vez, e os celulares continuam entrando sozinhos.' },
     { id: 'ponto-codigos', nome: 'Códigos de 4 números do ponto', para: 'Cada funcionário bate o ponto com o seu.', link: '#ponto', passos: 'Desative quem saiu. Troque o código de quem contou para outra pessoa.' },
-    { id: 'celulares', nome: 'Senha que destrava os celulares da agência', para: 'Tira o celular da tela da GoBox.', link: '#celulares/senha-bloco', passos: 'Só você deve saber. Troque se um funcionário viu você digitando.' },
     { id: 'aparelhos', nome: 'Celulares dos entregadores', para: 'Quem recebe rota e manda a localização.', link: '#monitoramento', passos: 'Em Aparelhos, remova quem não entrega mais.' },
     { id: 'links', nome: 'Links dos entregadores e da devolução', para: 'Quem tem o link entra sem senha.', link: '#entregas', passos: 'Se um link vazar ou alguém sair, gere outro.' },
     { id: 'avisos', nome: 'Canal de avisos do iPhone', para: 'O nome do canal vale como senha: quem souber lê os avisos.', link: '#avisos', passos: 'Não mande esse nome para ninguém.' }

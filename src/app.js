@@ -297,7 +297,7 @@ function createApp({ config, db }) {
   // Até ter o código da agência nos Correios, tenta ler do navegador do servidor (que já está logado lá).
   const buscarMcu = async () => { if (celulares.temMcu()) return; try { const v = await require('./mcu-correios').lerDoServidor(); if (v) { celulares.guardarMcu(v); console.log('[celulares] código dos Correios lido do servidor'); } } catch { /* navegador fechado: tenta depois */ } };
   if (process.env.NODE_ENV !== 'test') { setTimeout(buscarMcu, 15_000).unref(); setInterval(buscarMcu, 5 * 60_000).unref(); }
-  const celRota = (fn) => async (req, res) => { res.set('Cache-Control', 'no-store'); try { res.json(await fn(req)); } catch (e) { if (!e.status) console.error('[celulares]', e.message); res.status(e.status || 500).json({ erro: e.status ? e.message : 'Não deu certo agora. Tente de novo.' }); } };
+  const celRota = (fn) => async (req, res) => { res.set('Cache-Control', 'no-store'); try { const x = await fn(req); if (x && x.celulares) { x.igual = Boolean(x.marca) && x.marca === require('./notebook').marcaDe(config); delete x.marca; } res.json(x); } catch (e) { if (!e.status) console.error('[celulares]', e.message); res.status(e.status || 500).json({ erro: e.status ? e.message : 'Não deu certo agora. Tente de novo.' }); } };
   app.post('/celular/api/parear', parearLimiter, celRota((req) => celulares.parear(req.body || {})));
   app.post('/celular/api/ponto', rateLimit({ windowMs: 60_000, limit: 20, legacyHeaders: false }), celRota((req) => { const c = celulares.doToken((req.body || {}).token, true); return pontoAcesso.acessoCelular(c.id, c.nome); }));
   app.post('/celular/api/equipe', rateLimit({ windowMs: 60_000, limit: 60, legacyHeaders: false }), celRota((req) => equipe.sessaoDoCelular(db, config, celulares.doToken((req.body || {}).token), (req.body || {}).atual)));
@@ -592,7 +592,7 @@ function createApp({ config, db }) {
     if (!ok) { escudo.errou(req); return res.status(401).json({ erro: 'Usuário ou senha incorretos.' }); }
     auth.createSession(db, config, res);
     escudo.entrou(req, res);
-    try { require('./notebook').igualar(db, config, senha); } catch (e) { console.error('[notebook]', e.message); }
+    try { require('./notebook').igualar(db, config, senha); } catch (e) { console.error('[notebook]', e.message); } try { celulares.mesmaSenha(senha, require('./notebook').marcaDe(config)); } catch (e) { console.error('[celulares]', e.message); }
     return res.json({ ok: true });
   });
 
@@ -613,7 +613,7 @@ function createApp({ config, db }) {
     try {
       if (!await auth.checkCredentials(config, config.ADMIN_USER, atual)) { escudo.errou(req); return res.status(403).json({ erro: 'A senha atual está errada.' }); }
       await senhaPainel.trocar(nova, repetida);
-      try { require('./notebook').igualar(db, config, nova); } catch (e) { console.error('[notebook]', e.message); }
+      try { require('./notebook').igualar(db, config, nova); } catch (e) { console.error('[notebook]', e.message); } try { celulares.mesmaSenha(nova, require('./notebook').marcaDe(config)); } catch (e) { console.error('[celulares]', e.message); }
       db.exec('DELETE FROM sessions');
       auth.createSession(db, config, res);
       console.log('[segurança] senha do administrador trocada pelo painel');
@@ -766,10 +766,21 @@ function createApp({ config, db }) {
   // Contas conectadas: tudo que tem login, com trocar, entrar e sair.
   const listaContas = () => {
     const so = (f, p) => { try { return f(); } catch { return p; } };
-    return { grupos: contas.listar({ whatsapp: so(() => roboNumeros.painel(config.DATA_DIR), null), lojas: so(() => app.locals.lojasShopee.lojas(), []), equipe: so(() => equipe.situacao(db), null), openApi: so(() => require('./achadinhos').infoShopee(db), null) }) };
+    const marca = notebook.marcaDe(config); const nbs = so(() => notebook.listar(db, config).notebooks.filter((n) => n.autorizado && !n.igual && !n.pendente), []); const cel = so(() => celulares.listar(), { celulares: [] });
+    const falta = [...(nbs.length ? ['notebook'] : []), ...(cel.marca !== marca ? ['celulares da agência'] : []), ...(contas.pontoAutomatico() || !config.PONTO_EMAIL ? [] : ['Ponto'])];
+    return { unificar: falta, grupos: contas.listar({ whatsapp: so(() => roboNumeros.painel(config.DATA_DIR), null), lojas: so(() => app.locals.lojasShopee.lojas(), []), equipe: so(() => equipe.situacao(db), null), openApi: so(() => require('./achadinhos').infoShopee(db), null) }) };
   };
   const contaRota = (fn) => async (req, res) => { res.set('Cache-Control', 'no-store'); try { const x = await fn(req.body || {}); return res.json({ ...listaContas(), ...(x || {}) }); } catch (e) { if (!e.status) console.error('[contas]', e.message); return res.status(e.status || 500).json({ erro: e.status ? e.message : 'Não deu certo agora. Nada mudou.' }); } };
   admin.get('/contas', requireAdmin, (req, res) => { res.set('Cache-Control', 'no-store'); res.json(listaContas()); });
+  // Uma senha só: confirma a do painel e deixa notebook e celulares iguais; a do Ponto passa a ser só do servidor.
+  admin.post('/contas/unificar', requireAdmin, loginLimiter, async (req, res) => {
+    const { senha } = req.body || {}; res.set('Cache-Control', 'no-store');
+    if (!await auth.checkCredentials(config, config.ADMIN_USER, senha)) { escudo.errou(req); return res.status(403).json({ erro: 'Essa não é a senha do painel.' }); }
+    const avisos = []; notebook.igualar(db, config, senha);
+    if (!celulares.mesmaSenha(senha, notebook.marcaDe(config))) avisos.push('Os celulares e o notebook só aceitam senha de 8 ou mais letras sem acento, números e símbolos comuns. Troque a do painel e tente de novo.');
+    if (config.PONTO_EMAIL && !contas.pontoAutomatico()) try { await contas.pontoSozinho(); } catch (e) { avisos.push(e.status ? `Ponto: ${e.message}` : 'O Ponto não respondeu agora. Tente de novo depois.'); }
+    return res.json({ ...listaContas(), avisos });
+  });
   admin.post('/contas/portal-sair', requireAdmin, contaRota(async (b) => { await aoVivo.sair(String(b.id || '')); }));
   admin.post('/contas/ponto-senha', requireAdmin, loginLimiter, contaRota((b) => contas.senhaPonto(b)));
   admin.post('/contas/ponto-conta', requireAdmin, loginLimiter, contaRota((b) => contas.contaPonto(b)));

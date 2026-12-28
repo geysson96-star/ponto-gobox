@@ -50,10 +50,9 @@
   function desenhar() {
     if (!dados) return; $('#tela').hidden = false; const l = dados.celulares; const on = l.filter((c) => c.emDia).length;
     $('#resumo').textContent = l.length ? `${l.length} ${l.length === 1 ? 'celular' : 'celulares'} · ${on} com sinal agora` : 'Nenhum celular ainda. Adicione o primeiro abaixo.';
-    $('#senha-texto').textContent = dados.temSenha ? 'Já criada. No celular, toque 5 vezes na logo da GoBox e digite. Para trocar, escreva outra.' : 'Crie antes de travar. No celular, toque 5 vezes na logo da GoBox e digite esta senha.';
+$('#senha-texto').textContent = dados.igual ? 'É a mesma do painel. No celular, toque 5 vezes na logo da GoBox e digite. Para não digitar perto da equipe, use “Destravar por 30 min” em Ordens e ajustes.' : dados.temSenha ? 'Ainda é uma senha só dos celulares. Passe a usar a do painel e tenha uma a menos.' : 'Falta criar. Use a mesma do painel.'; $('#senha-ir').hidden = dados.igual;
     const y = window.scrollY; $('#lista').replaceChildren(...l.map(cartao)); window.scrollTo(0, y);
   }
-  $('#senha-form').addEventListener('submit', tentar(async () => { const d = await api('/senha', 'POST', { pin: $('#pin').value }); $('#pin').value = ''; dizer('Senha salva.'); return d; }));
   $('#apagar').addEventListener('click', tentar(async () => {
     const nomes = new Set(); for (const c of dados.celulares) { const m = new Map(((c.estado || {}).instalados || []).map((x) => [x.pacote, x.nome])); for (const p of [...c.regras.desligar, ...(c.regras.apagar || [])]) if (m.has(p)) nomes.add(m.get(p)); }
     if (!window.confirm(`Apagar de todos os celulares da agência?\n\n${[...nomes].sort((a, b) => a.localeCompare(b, 'pt-BR')).join(', ') || 'Os aplicativos da lista Desligados'}\n\nO que estiver guardado dentro deles se perde. Os que vêm de fábrica não podem ser apagados: ficam desligados.`)) return null;

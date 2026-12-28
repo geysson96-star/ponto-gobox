@@ -47,4 +47,4 @@ function trocar(db, id, { nova, repetida } = {}, marca = '') {
 }
 function excluir(db, id) { require('./equipe').sairCelular(db, `nb:${id}`); gravar(db, ler(db).filter((x) => x.id !== id)); return listar(db); }
 const listar = (db, config = {}) => ({ notebooks: ler(db).map((n) => ({ id: n.id, codigo: n.id.slice(0, 6).toUpperCase(), nome: n.nome, versao: n.versao, quem: n.quem || '', autorizado: n.autorizado !== false, visto: n.visto, desde: n.desde, igual: Boolean(n.marca) && n.marca === marcaDe(config), pendente: Boolean(n.pendente), falhou: Boolean(n.falhou), trocadaEm: n.trocadaEm || null })) });
-module.exports = { igualar, sinal, sinalAssinado, autorizar, trocar, excluir, listar };
+module.exports = { marcaDe, igualar, sinal, sinalAssinado, autorizar, trocar, excluir, listar };
