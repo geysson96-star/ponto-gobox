@@ -28,7 +28,7 @@ const rodar = (cmd, args, { cwd, env, ms = 60_000 } = {}) => new Promise((ok) =>
 
 // ---------- o que ela pode ler e mudar ----------
 const ESCONDIDO = [/(^|\/)\.(?!github)/, /(^|\/)node_modules(\/|$)/, /(^|\/)data(\/|$)/, /\.(sqlite|apk|png|jpe?g|webp|woff2?|ico|pdf|zip|wasm)$/i];
-const PROTEGIDO = [/^scripts\//, /^\.github\//, /(^|\/)package(-lock)?\.json$/, /^src\/(tecnico|auth|escudo|lados|servidor-site|cameras|servidor-acoes|backup-diario|persistencia[^/]*|senhas|contas|config|server)\.js$/, /^public\/admin\/tecnico\./, /^public\/servidor\//, /^test\/(tecnico|servidor-site)\.test\.js$/, /^extensao-edge\//];
+const PROTEGIDO = [/^scripts\//, /^\.github\//, /(^|\/)package(-lock)?\.json$/, /^src\/(tecnico|auth|escudo|lados|servidor-site|cameras|servidor-acoes|backup-diario|persistencia[^/]*|senhas|portais-senhas|contas|config|server)\.js$/, /^public\/admin\/tecnico\./, /^public\/servidor\//, /^test\/(tecnico|servidor-site)\.test\.js$/, /^extensao-edge\//];
 const MUDAVEL = [/^src\//, /^public\//, /^test\//, /^docs\//, /^robo-whatsapp\/[^/]+\.mjs$/];
 function caminho(copia, nome, escrever = false) {
   const n = path.posix.normalize(String(nome || '').replace(/\\/g, '/').replace(/^\.?\//, ''));
@@ -41,7 +41,7 @@ function caminho(copia, nome, escrever = false) {
 }
 // Linhas novas que a IA não pode publicar: abrir programas, ler chaves ou arquivos do aparelho, sites novos.
 const PERIGOSO = [[/child_process|\b(execFile|execSync|spawnSync|spawn|fork)\s*\(/, 'abre programas no aparelho'], [/process\s*(\.|\[)\s*['"]?(env|binding|dlopen|mainModule)/, 'lê chaves do servidor'], [/\.env\b|homedir\s*\(|\/data\/data\/|authorized_keys|sessao\/creds/, 'mexe em arquivos do aparelho'],
-  [/\beval\s*\(|new\s+Function\s*\(|['"](node:)?(vm|net|http|https|dgram|tls|worker_threads|module|inspector)['"]|globalThis\s*\[|\bimport\s*\(|createRequire/, 'usa um recurso proibido'], [/GEMINI_API_KEY|ADMIN_PASSWORD|EXTENSAO_CHAVE|IG_TOKEN|PONTO_SENHA/, 'cita uma chave do servidor'], [/require\s*\(\s*[^'"\s)]/, 'carrega um arquivo de nome escondido']];
+  [/\beval\s*\(|new\s+Function\s*\(|['"](node:)?(vm|net|http|https|dgram|tls|worker_threads|module|inspector)['"]|globalThis\s*\[|\bimport\s*\(|createRequire/, 'usa um recurso proibido'], [/GEMINI_API_KEY|ADMIN_PASSWORD|EXTENSAO_CHAVE|IG_TOKEN|PONTO_SENHA|CHAVE_PORTAIS|portais-?senhas|portais\.chave/i, 'cita uma chave do servidor'], [/require\s*\(\s*[^'"\s)]/, 'carrega um arquivo de nome escondido']];
 async function perigos(copia, diff) {
   const achados = new Set(); const novos = diff.split('\n').filter((l) => /^\+(?!\+\+ )/.test(l)).map((l) => l.slice(1));
   for (const l of novos) for (const [r, porque] of PERIGOSO) if (r.test(l)) achados.add(porque);
