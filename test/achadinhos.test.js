@@ -63,7 +63,7 @@ test('cupons: Amazon com preço final e Mercado Livre só conferido', () => {
   const c = require('../src/achadinhos-cupons'); const ach = require('../src/achadinhos');
   const x = { asin: 'B0A', title: 'Jarra de vidro', price: { priceToPay: { price: '40.0' }, basisPrice: { price: '100.0' } }, image: { hiRes: { baseUrl: 'https://m.media-amazon.com/images/I/a', extension: 'jpg' } }, coupon: { label: { fragments: [{ text: 'Você paga ' }, { money: { amount: '30' } }] } }, customerReviews: { count: { value: 567 }, rating: { shortDisplayString: '4,5' } } };
   const o = c.doProdutoCupom(x); assert.deepEqual([o.preco, o.preco_de, o.so_cupom, o.desconto, o.nota, o.img], [30, 40, 25, 70, 4.5, 'https://m.media-amazon.com/images/I/a.jpg']); assert.equal(c.amazonVale(o), true);
-  assert.equal(c.doProdutoCupom({ ...x, coupon: null }), null); assert.equal(c.amazonVale({ ...o, so_cupom: 5 }), false);
+  assert.equal(c.doProdutoCupom({ ...x, coupon: null }), null); assert.equal(c.amazonVale({ ...o, so_cupom: 5 }), false); assert.equal(c.amazonVale({ ...o, titulo: 'Vinho Tinto 750ml' }), false);
   const agora = Date.parse('2026-12-28T16:00:00Z');
   const n = c.doCupomMl({ campaignId: '1', title: { text: '15% OFF em NIVEA' }, initialSubtitle: { text: 'Em produtos selecionados' }, amount: { minAmount: 'Compra mínima R$ 9,9', capAmount: 'Limite de R$ 100' }, futureCouponInfo: { expiration_date: '2027-01-01T02:59Z' }, items: [{ altText: 'Nivea Milk' }] }, agora);
   assert.deepEqual([n.pct, n.minimo, n.teto, n.lista], [15, 9.9, 100, '']);

@@ -32,7 +32,9 @@ function doProdutoCupom(x) {
     so_cupom: Math.round((1 - com / o.preco) * 100), nota: dinheiro((r.rating || {}).shortDisplayString), avaliacoes: Number((r.count || {}).value) || 0,
     detalhe: 'Marque a caixinha do cupom na página antes de comprar' };
 }
-const amazonVale = (o) => Boolean(o) && o.nota >= 4 && o.avaliacoes >= 20 && o.so_cupom >= 10;
+// O robô posta sozinho: fora bebida alcoólica, remédio e suplemento.
+const FORA = /\b(vinhos?|cervejas?|whisky|vodka|gin|cacha[çc]a|espumante|licor|suplemento|vitamina|c[áa]psulas?|comprimidos?|eletr[óo]litos|creatina|whey|ferro infantil|lisina)\b/i;
+const amazonVale = (o) => Boolean(o) && !FORA.test(o.titulo) && o.nota >= 4 && o.avaliacoes >= 20 && o.so_cupom >= 10;
 
 async function cuponsAmazon(p, { ignorar = () => false, paginas = 5, limite = 25, agora = Date.now() } = {}) {
   await p.goto('https://www.amazon.com.br/deals', { waitUntil: 'domcontentloaded', timeout: 45_000 }).catch(() => {});
@@ -186,4 +188,4 @@ async function abrirNavegadorPadrao() {
 }
 const buscar = (loja, o = {}) => comPagina(o.abrirNavegador || abrirNavegadorPadrao, (p) => (loja === 'amazon' ? cuponsAmazon : cuponsMl)(p, o));
 
-module.exports = { buscar, doProdutoCupom, amazonVale, doCupomMl, confere, montarMl, dinheiro, dataBR, brl };
+module.exports = { buscar, doProdutoCupom, amazonVale, doCupomMl, confere, montarMl, dinheiro, dataBR, brl, FORA };
