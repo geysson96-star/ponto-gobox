@@ -36,7 +36,7 @@
     $('#ach-ativo').checked = c.ativo;
     $('#ach-ativo-txt').textContent = c.ativo ? 'Postando' : 'Desligado';
     $('#ach-min').value = c.intervaloMin; $('#ach-max').value = c.intervaloMax;
-    $('#ach-inicio').value = c.inicio; $('#ach-fim').value = c.fim; $('#ach-cupons').value = c.cupomHoras.join(', ');
+    $('#ach-inicio').value = c.inicio; $('#ach-fim').value = c.fim; $('#ach-cupons').value = c.cupomCada;
     const lojas = Object.entries(d.porLoja);
     const novas = lojas.reduce((t, [, l]) => t + l.novas, 0);
     $('#ach-status').replaceChildren(
@@ -63,15 +63,34 @@
           [brl(o.preco), o.vendas ? `${o.vendas >= 1000 ? `${Math.floor(o.vendas / 1000)} mil+` : Math.round(o.vendas)} vendidos` : '', o.comissao ? `comissão ${Math.round(o.comissao)}%` : ''].filter(Boolean).join(' · '))),
       el('button', { type: 'button', class: 'botao secundario', 'aria-label': `Tirar ${o.titulo || 'oferta'} da fila`, onclick: async () => { await api(`/achadinhos/oferta?chave=${encodeURIComponent(o.chave)}`, { method: 'DELETE' }); carregar(); } }, 'Tirar')))
       : [el('li', { class: 'lj-vazio' }, 'Fila vazia: conecte a Shopee ou envie planilhas e links acima.')]));
+    // Cupons
+    const cb = d.cuponsBusca; const lidos = cb ? [['Amazon', cb.amazon], ['Mercado Livre', cb.ml]].filter(([, x]) => x).map(([n, x]) => `${n} ${x.bons}`).join(', ') : '';
+    $('#ach-cupons-st').textContent = `${c.cupomCada ? `Um cupom a cada ${c.cupomCada} ofertas.` : 'Cupons desligados: escolha “um cupom a cada…” em Horários.'} ${cb ? `Última busca ${hora(cb.em)}${lidos ? `: ${lidos}` : ''}.${cb.erros.length ? ` Com erro: ${cb.erros.join(' ')}` : ''}` : 'A primeira busca sai em alguns minutos.'} Busca de novo a cada 4 horas e só usa cupom conferido, com o seu link.`;
+    $('#ach-cupons-lista').replaceChildren(...(d.cupons.length ? d.cupons.map((o) => el('li', { class: 'ach-of' },
+      o.img ? el('img', { src: o.img, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : el('img', { alt: '' }),
+      el('div', { class: 'ach-txt' }, el('b', {}, o.titulo), el('small', {}, el('span', { class: 'ach-tag' }, o.loja),
+        [o.produto, o.preco && o.precoDe ? `${brl(o.precoDe)} por ${brl(o.preco)}` : '', o.codigo ? `código ${o.codigo}` : '', o.validade ? `até ${o.validade}` : '', o.postado ? `postado ${hora(o.postado)}` : ''].filter(Boolean).join(' · '))),
+      el('button', { type: 'button', class: 'botao secundario', 'aria-label': `Tirar o cupom ${o.titulo}`, onclick: async () => { await api(`/achadinhos/oferta?chave=${encodeURIComponent(o.chave)}`, { method: 'DELETE' }); carregar(); } }, 'Tirar')))
+      : [el('li', { class: 'lj-vazio' }, 'Nenhum cupom pronto agora.')]));
     // Últimos
     $('#ach-ultimos').replaceChildren(...(d.ultimos.length ? d.ultimos.map((p) => el('li', { class: p.ok ? '' : 'erro' },
-      `${hora(p.em)} · ${p.loja || ''} · ${p.titulo ? p.titulo.slice(0, 70) : p.chave}${p.ok ? '' : ` — falhou: ${p.erro || ''}`}`)) : [el('li', {}, 'Nada postado ainda.')]));
+      `${hora(p.em)} · ${p.tipo === 'cupom' ? 'Cupom ' : ''}${p.loja || ''} · ${p.titulo ? p.titulo.slice(0, 70) : p.chave}${p.ok ? '' : ` — falhou: ${p.erro || ''}`}`)) : [el('li', {}, 'Nada postado ainda.')]));
   }
 
   $('#ach-ml-buscar').addEventListener('click', async (ev) => {
     ev.target.disabled = true; aviso('Buscando no Mercado Livre… leva cerca de 1 minuto.');
     try { const r = await api('/achadinhos/ml/buscar', { method: 'POST' }); aviso(`${r.novas} oferta(s) nova(s) do Mercado Livre na fila.`); carregar(); } catch (e) { aviso(e.message); }
     ev.target.disabled = false;
+  });
+  $('#ach-cupons-buscar').addEventListener('click', async () => {
+    try { await api('/achadinhos/cupons/buscar', { method: 'POST' }); aviso('Buscando cupons na Amazon e no Mercado Livre. Leva uns 8 minutos e aparece aqui sozinho.'); } catch (e) { aviso(e.message); }
+  });
+  $('#ach-cupom-form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    try {
+      await api('/achadinhos/cupons', { method: 'POST', body: { titulo: $('#ach-c-titulo').value, link: $('#ach-c-link').value, codigo: $('#ach-c-codigo').value, validade: $('#ach-c-validade').value } });
+      ev.target.reset(); aviso('Cupom adicionado.'); carregar();
+    } catch (e) { aviso(e.message); }
   });
   $('#ach-ativo').addEventListener('change', async (ev) => {
     try { await api('/achadinhos/config', { method: 'PUT', body: { ativo: ev.target.checked } }); aviso(ev.target.checked ? 'Ligado: o robô posta a próxima oferta em até 1 minuto.' : 'Desligado: nada mais será postado.'); carregar(); }
@@ -83,7 +102,7 @@
   $('#ach-config').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try {
-      await api('/achadinhos/config', { method: 'PUT', body: { intervaloMin: $('#ach-min').value, intervaloMax: $('#ach-max').value, inicio: $('#ach-inicio').value, fim: $('#ach-fim').value, cupomHoras: $('#ach-cupons').value.split(/[^\d]+/).filter(Boolean).map(Number) } });
+      await api('/achadinhos/config', { method: 'PUT', body: { intervaloMin: $('#ach-min').value, intervaloMax: $('#ach-max').value, inicio: $('#ach-inicio').value, fim: $('#ach-fim').value, cupomCada: $('#ach-cupons').value || 0 } });
       aviso('Horários salvos.'); carregar();
     } catch (e) { aviso(e.message); }
   });

@@ -3,14 +3,14 @@
 // - Ofertas entram por planilha/links (painel) ou pela API de afiliados da Shopee (automática).
 // - O robô do WhatsApp do S23 pergunta /api/achadinhos/proximo a cada minuto; o site decide se é
 //   hora de postar (intervalo de 30 a 60 min, só entre o início e o fim do dia) e qual oferta.
-// - Escolha: ofertas novas primeiro (melhor pontuação), alternando as lojas; cupom nos horários de
-//   cupom; sem novas, repete a mais antiga já postada (há 3+ dias).
+// - Escolha: ofertas novas primeiro (melhor pontuação), alternando as lojas; um cupom a cada
+//   `cupomCada` ofertas (o mesmo cupom só volta depois de um dia); sem novas, repete a mais antiga já postada (há 3+ dias).
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
 const GRUPO_PADRAO = '120363431704608762@g.us'; // Achadinhos do Dia
-const CONFIG_PADRAO = { ativo: false, intervaloMin: 30, intervaloMax: 60, inicio: 7, fim: 22, cupomHoras: [12, 19], grupo: GRUPO_PADRAO, repetirDias: 3 };
+const CONFIG_PADRAO = { ativo: false, intervaloMin: 30, intervaloMax: 60, inicio: 7, fim: 22, cupomCada: 4, grupo: GRUPO_PADRAO, repetirDias: 3 };
 const FUSO = 3 * 3600_000; // America/Bahia
 
 function garantir(db) {
@@ -21,6 +21,8 @@ function garantir(db) {
       ultimo_post_em TEXT, ativo INTEGER NOT NULL DEFAULT 1);
     CREATE TABLE IF NOT EXISTS ach_posts (id INTEGER PRIMARY KEY, chave TEXT, em TEXT NOT NULL, ok INTEGER, erro TEXT);
     CREATE TABLE IF NOT EXISTS ach_estado (k TEXT PRIMARY KEY, v TEXT);`);
+  const colunas = new Set(db.prepare('PRAGMA table_info(ach_ofertas)').all().map((x) => x.name));
+  for (const [c, t] of [['produto', 'TEXT'], ['preco_de', 'REAL'], ['detalhe', 'TEXT'], ['vence_em', 'TEXT']]) if (!colunas.has(c)) db.exec(`ALTER TABLE ach_ofertas ADD COLUMN ${c} ${t}`);
 }
 const ler = (db, k, padrao) => { const r = db.prepare('SELECT v FROM ach_estado WHERE k = ?').get(k); try { return r ? JSON.parse(r.v) : padrao; } catch { return padrao; } };
 const gravar = (db, k, v) => db.prepare('INSERT OR REPLACE INTO ach_estado (k, v) VALUES (?, ?)').run(k, JSON.stringify(v));
@@ -28,7 +30,7 @@ const gravar = (db, k, v) => db.prepare('INSERT OR REPLACE INTO ach_estado (k, v
 function config(db) { garantir(db); return { ...CONFIG_PADRAO, ...ler(db, 'config', {}) }; }
 function salvarConfig(db, c = {}) {
   const atual = config(db);
-  const n = { ...atual };
+  const n = { ...atual }; delete n.cupomHoras; // era um cupom às 12h e outro às 19h
   if (typeof c.ativo === 'boolean') n.ativo = c.ativo;
   const int = (v, a, b) => Math.min(b, Math.max(a, Math.round(Number(v))));
   if (c.intervaloMin !== undefined) n.intervaloMin = int(c.intervaloMin, 10, 240);
@@ -36,7 +38,7 @@ function salvarConfig(db, c = {}) {
   if (n.intervaloMax < n.intervaloMin) n.intervaloMax = n.intervaloMin;
   if (c.inicio !== undefined) n.inicio = int(c.inicio, 0, 23);
   if (c.fim !== undefined) n.fim = int(c.fim, 1, 24);
-  if (Array.isArray(c.cupomHoras)) n.cupomHoras = c.cupomHoras.map(Number).filter((h) => h >= 0 && h <= 23).slice(0, 6);
+  if (c.cupomCada !== undefined && Number.isFinite(Number(c.cupomCada))) n.cupomCada = int(c.cupomCada, 0, 30); // 0 = sem cupons
   if (c.repetirDias !== undefined) n.repetirDias = int(c.repetirDias, 1, 60);
   if (typeof c.grupo === 'string' && /^\d{10,30}@g\.us$/.test(c.grupo)) n.grupo = c.grupo;
   gravar(db, 'config', n);
@@ -115,11 +117,12 @@ function lerPlanilha(texto) {
 function adicionar(db, ofertas, origem = 'planilha', agora = Date.now()) {
   garantir(db);
   const em = new Date(agora).toISOString();
-  const up = db.prepare(`INSERT INTO ach_ofertas (chave, tipo, loja, titulo, link, preco, vendas, comissao, desconto, img, codigo, validade, score, origem, criado_em)
-    VALUES (@chave, @tipo, @loja, @titulo, @link, @preco, @vendas, @comissao, @desconto, @img, @codigo, @validade, @score, @origem, @criado_em)
+  const up = db.prepare(`INSERT INTO ach_ofertas (chave, tipo, loja, titulo, link, preco, vendas, comissao, desconto, img, codigo, validade, score, origem, criado_em, produto, preco_de, detalhe, vence_em)
+    VALUES (@chave, @tipo, @loja, @titulo, @link, @preco, @vendas, @comissao, @desconto, @img, @codigo, @validade, @score, @origem, @criado_em, @produto, @preco_de, @detalhe, @vence_em)
     ON CONFLICT(chave) DO UPDATE SET titulo = COALESCE(NULLIF(excluded.titulo, ''), titulo), link = excluded.link, preco = excluded.preco,
       vendas = excluded.vendas, comissao = excluded.comissao, desconto = excluded.desconto, img = COALESCE(NULLIF(excluded.img, ''), img),
-      validade = excluded.validade, codigo = excluded.codigo, score = excluded.score, ativo = 1`);
+      validade = excluded.validade, codigo = excluded.codigo, score = excluded.score, ativo = 1,
+      produto = excluded.produto, preco_de = excluded.preco_de, detalhe = excluded.detalhe, vence_em = excluded.vence_em`);
   let novas = 0; let atualizadas = 0; let ignoradas = 0;
   for (const o of ofertas) {
     if (!o || !o.link || !/^https?:\/\//.test(o.link)) continue;
@@ -129,7 +132,8 @@ function adicionar(db, ofertas, origem = 'planilha', agora = Date.now()) {
       chave: String(o.chave || o.link).slice(0, 300), tipo: o.tipo === 'cupom' ? 'cupom' : 'oferta', loja: String(o.loja || lojaDoLink(o.link)).slice(0, 40),
       titulo: String(o.titulo || '').slice(0, 300), link: String(o.link).slice(0, 600), preco: Number(o.preco) || 0, vendas: Number(o.vendas) || 0,
       comissao: Number(o.comissao) || 0, desconto: Number(o.desconto) || 0, img: String(o.img || '').slice(0, 600), codigo: String(o.codigo || '').slice(0, 60),
-      validade: String(o.validade || '').slice(0, 40), score: pontuar(o), origem: String(origem).slice(0, 40), criado_em: em
+      validade: String(o.validade || '').slice(0, 40), score: pontuar(o), origem: String(origem).slice(0, 40), criado_em: em,
+      produto: String(o.produto || '').slice(0, 300), preco_de: Number(o.preco_de) || 0, detalhe: String(o.detalhe || '').slice(0, 300), vence_em: String(o.vence_em || '').slice(0, 30)
     });
     if (antes) atualizadas += 1; else novas += 1;
   }
@@ -154,6 +158,7 @@ function linkDeAfiliado(link) {
 
 // ---------- escolha e texto ----------
 function vencida(o, agora) {
+  if (o.vence_em && Date.parse(o.vence_em) < agora) return true; // cupom que não apareceu mais nas buscas
   const m = String(o.validade || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
   return m ? new Date(+m[3], +m[2] - 1, +m[1], 23, 59, 59).getTime() < agora : false;
 }
@@ -163,17 +168,16 @@ const diaLocal = (agora) => new Date(agora - FUSO).toISOString().slice(0, 10);
 function escolher(db, agora = Date.now()) {
   const cfg = config(db);
   const todas = db.prepare('SELECT * FROM ach_ofertas WHERE ativo = 1').all().filter((o) => !vencida(o, agora) && linkDeAfiliado(o.link));
-  const hora = horaLocal(agora);
-  const hoje = diaLocal(agora);
-  // Cupom: uma vez em cada hora de cupom.
-  if (cfg.cupomHoras.includes(hora) && ler(db, 'cupomFeito', '') !== `${hoje}-${hora}`) {
-    const cupons = todas.filter((o) => o.tipo === 'cupom').sort((a, b) => (a.postado_vezes - b.postado_vezes) || String(a.ultimo_post_em || '').localeCompare(String(b.ultimo_post_em || '')));
-    if (cupons.length) return { oferta: cupons[0], cupomHora: `${hoje}-${hora}` };
+  if (cfg.cupomCada && ler(db, 'desdeCupom', cfg.cupomCada) >= cfg.cupomCada) {
+    const ontem = new Date(agora - 24 * 3600_000).toISOString(); const lojaCupom = ler(db, 'ultimaLojaCupom', '');
+    const cupons = todas.filter((o) => o.tipo === 'cupom' && !(o.ultimo_post_em > ontem))
+      .sort((a, b) => (a.postado_vezes - b.postado_vezes) || (b.score - a.score));
+    if (cupons.length) return { oferta: cupons.find((o) => o.loja !== lojaCupom) || cupons[0] };
   }
   const ofertas = todas.filter((o) => o.tipo !== 'cupom');
   const ultimaLoja = ler(db, 'ultimaLoja', '');
-  const novas = ofertas.filter((o) => !o.postado_vezes).sort((a, b) => b.score - a.score);
-  if (novas.length) return { oferta: novas.find((o) => o.loja !== ultimaLoja) || novas[0] };
+  const novas = ofertas.filter((o) => !o.postado_vezes).sort((a, b) => (Boolean(b.img) - Boolean(a.img)) || (b.score - a.score)); // com foto primeiro
+  if (novas.length) return { oferta: novas.find((o) => o.loja !== ultimaLoja && (o.img || !novas[0].img)) || novas[0] };
   const limite = new Date(agora - cfg.repetirDias * 86400_000).toISOString();
   const repetir = ofertas.filter((o) => o.ultimo_post_em && o.ultimo_post_em < limite)
     .sort((a, b) => String(a.ultimo_post_em).localeCompare(String(b.ultimo_post_em)) || b.score - a.score);
@@ -182,10 +186,13 @@ function escolher(db, agora = Date.now()) {
 }
 
 function texto(o) {
-  const brl = (v) => `R$ ${Number(v).toFixed(2).replace('.', ',')}`;
+  const { brl } = require('./achadinhos-cupons');
   const titulo = o.titulo ? (o.titulo.length > 90 ? `${o.titulo.slice(0, 87)}...` : o.titulo) : 'Achadinho do dia';
   if (o.tipo === 'cupom') {
-    let t = `🎟️ *CUPOM ${String(o.loja || '').toUpperCase()}*\n\n${titulo}\n`;
+    let t = `🎟️ *CUPOM ${String(o.loja || '').toUpperCase()}*\n\n*${titulo}*\n`;
+    if (o.produto) t += `Exemplo: ${o.produto.length > 90 ? `${o.produto.slice(0, 87)}...` : o.produto}\n`;
+    if (o.preco && o.preco_de > o.preco) t += `\n💰 De ${brl(o.preco_de)} por *${brl(o.preco)}* com o cupom\n`;
+    if (o.detalhe) t += `✂️ ${o.detalhe}\n`;
     if (o.codigo) t += `\n🔑 Código: *${o.codigo}*\n`;
     if (o.validade) t += `⏳ Válido até ${o.validade}\n`;
     return `${t}\n👉 Resgate aqui: ${o.link}\n\n_Cupons são limitados e podem acabar a qualquer momento._`;
@@ -209,7 +216,7 @@ function proximo(db, agora = Date.now(), { forcar = false } = {}) {
   }
   const e = escolher(db, agora);
   if (!e) return null;
-  gravar(db, 'emEnvio', { chave: e.oferta.chave, em: agora, cupomHora: e.cupomHora || null });
+  gravar(db, 'emEnvio', { chave: e.oferta.chave, em: agora, cupom: e.oferta.tipo === 'cupom' });
   return { chave: e.oferta.chave, grupo: cfg.grupo, texto: texto(e.oferta), imagem: e.oferta.img || null, loja: e.oferta.loja };
 }
 
@@ -223,9 +230,9 @@ function resultado(db, chave, { ok, erro, ritmo = 1 } = {}, agora = Date.now()) 
   gravar(db, 'emEnvio', null);
   if (ok) {
     db.prepare('UPDATE ach_ofertas SET postado_vezes = postado_vezes + 1, ultimo_post_em = ? WHERE chave = ?').run(em, String(chave));
-    const o = db.prepare('SELECT loja FROM ach_ofertas WHERE chave = ?').get(String(chave));
-    if (o) gravar(db, 'ultimaLoja', o.loja);
-    if (env && env.cupomHora) gravar(db, 'cupomFeito', env.cupomHora);
+    const o = db.prepare('SELECT loja, tipo FROM ach_ofertas WHERE chave = ?').get(String(chave));
+    if (o && o.tipo === 'cupom') { gravar(db, 'desdeCupom', 0); gravar(db, 'ultimaLojaCupom', o.loja); }
+    else if (o) { gravar(db, 'ultimaLoja', o.loja); gravar(db, 'desdeCupom', ler(db, 'desdeCupom', cfg.cupomCada) + 1); }
     const espera = (cfg.intervaloMin + Math.random() * (cfg.intervaloMax - cfg.intervaloMin)) * 60_000 * ritmo;
     gravar(db, 'proximoEm', agora + espera);
   } else {
@@ -242,10 +249,12 @@ function resumo(db, agora = Date.now()) {
   for (const o of todas) { const l = porLoja[o.loja] = porLoja[o.loja] || { total: 0, novas: 0, cupons: 0 }; l.total += 1; if (o.tipo === 'cupom') l.cupons += 1; else if (!o.postado_vezes) l.novas += 1; }
   const fila = todas.filter((o) => o.tipo !== 'cupom' && !o.postado_vezes).sort((a, b) => b.score - a.score).slice(0, 30)
     .map((o) => ({ chave: o.chave, loja: o.loja, titulo: o.titulo, preco: o.preco, desconto: o.desconto, vendas: o.vendas, comissao: o.comissao, img: o.img, link: o.link }));
-  const ultimos = db.prepare(`SELECT p.em, p.ok, p.erro, o.titulo, o.loja, o.chave FROM ach_posts p LEFT JOIN ach_ofertas o ON o.chave = p.chave ORDER BY p.id DESC LIMIT 15`).all();
+  const cupons = todas.filter((o) => o.tipo === 'cupom' && linkDeAfiliado(o.link)).sort((a, b) => (a.postado_vezes - b.postado_vezes) || (b.score - a.score)).slice(0, 40)
+    .map((o) => ({ chave: o.chave, loja: o.loja, titulo: o.titulo, produto: o.produto, preco: o.preco, precoDe: o.preco_de, codigo: o.codigo, validade: o.validade, img: o.img, link: o.link, postado: o.ultimo_post_em }));
+  const ultimos = db.prepare(`SELECT p.em, p.ok, p.erro, o.titulo, o.loja, o.chave, o.tipo FROM ach_posts p LEFT JOIN ach_ofertas o ON o.chave = p.chave ORDER BY p.id DESC LIMIT 15`).all();
   const hoje = diaLocal(agora);
   const postadosHoje = db.prepare("SELECT COUNT(*) AS n FROM ach_posts WHERE ok = 1 AND em >= ?").get(new Date(Date.parse(`${hoje}T00:00:00-03:00`)).toISOString()).n;
-  return { config: cfg, proximoEm: ler(db, 'proximoEm', 0) || null, porLoja, fila, ultimos, postadosHoje, shopeeApi: infoShopee(db), mlBusca: ler(db, 'mlBusca', null), shopeePortalBusca: ler(db, 'shopeePortalBusca', null), amazonBusca: ler(db, 'amazonBusca', null) };
+  return { config: cfg, proximoEm: ler(db, 'proximoEm', 0) || null, porLoja, fila, cupons, cuponsBusca: ler(db, 'cuponsBusca', null), ultimos, postadosHoje, shopeeApi: infoShopee(db), mlBusca: ler(db, 'mlBusca', null), shopeePortalBusca: ler(db, 'shopeePortalBusca', null), amazonBusca: ler(db, 'amazonBusca', null) };
 }
 
 function remover(db, chave) { garantir(db); db.prepare('UPDATE ach_ofertas SET ativo = 0 WHERE chave = ?').run(String(chave)); return { ok: true }; }
@@ -315,10 +324,37 @@ async function buscarMercadoLivre(db, opcoes = {}) {
   }
 }
 
+// Cupons da Amazon e do Mercado Livre (navegador do S23). Uma loja com problema não impede a outra.
+let buscandoCupons = null;
+function buscarCupons(db, opcoes = {}) {
+  garantir(db);
+  if (!buscandoCupons) buscandoCupons = (async () => {
+    const agora = Date.now(); const s = { em: new Date(agora).toISOString(), novas: 0, erros: [] };
+    for (const [loja, nome] of [['amazon', 'Amazon'], ['ml', 'Mercado Livre']]) {
+      // Fora: o que você tirou da lista e, no Mercado Livre, o que acabou de ser conferido.
+      const ignorar = (chave) => { const o = db.prepare('SELECT ativo, vence_em FROM ach_ofertas WHERE chave = ?').get(chave); return Boolean(o) && (!o.ativo || (loja === 'ml' && Date.parse(o.vence_em) > agora + 18 * 3600_000)); };
+      try { const r = await require('./achadinhos-cupons').buscar(loja, { ignorar, ...opcoes }); const a = adicionar(db, r.cupons, `cupons-${loja}`); s.novas += a.novas; s[loja] = { vistos: r.vistos, bons: r.cupons.length }; }
+      catch (e) { s.erros.push(`${nome}: ${e.message.split('\n')[0]}`); console.error('[achadinhos] cupons', nome, e.message); }
+    }
+    gravar(db, 'cuponsBusca', s); return s;
+  })().finally(() => { buscandoCupons = null; });
+  return buscandoCupons;
+}
+// Cupom que você achou (Shopee, Shein, um código): só com link de afiliado da sua conta.
+function adicionarCupom(db, c = {}) {
+  const erro = (m) => Object.assign(new Error(m), { status: 400 });
+  const titulo = String(c.titulo || '').trim(); const link = String(c.link || '').trim(); const m = String(c.validade || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!titulo) throw erro('Escreva o que o cupom dá. Exemplo: R$ 20 OFF acima de R$ 99.');
+  if (!linkDeAfiliado(link)) throw erro('Esse link não é de afiliado da sua conta. Gere o link no portal de afiliados da loja e cole aqui.');
+  const o = { chave: `cupom:meu:${link}:${String(c.codigo || '').trim()}`, tipo: 'cupom', titulo, link, loja: lojaDoLink(link), codigo: String(c.codigo || '').trim(), validade: m ? `${m[3]}/${m[2]}/${m[1]}` : '', desconto: 50 };
+  if (vencida(o, Date.now())) throw erro('Essa validade já passou.');
+  return adicionar(db, [o], 'cupom-manual');
+}
+
 // Amazon pelas Ofertas do dia (navegador do S23 logado na conta de associado).
 async function buscarAmazonOfertas(db, opcoes = {}) {
   garantir(db);
-  const jaTem = (chave) => Boolean(db.prepare('SELECT 1 FROM ach_ofertas WHERE chave = ?').get(chave));
+  const jaTem = (chave) => Boolean(db.prepare("SELECT 1 FROM ach_ofertas WHERE chave = ? AND img <> ''").get(chave));
   try {
     const r0 = await require('./achadinhos-amazon').buscarAmazon({ jaTem, ...opcoes });
     const r = adicionar(db, r0.ofertas, 'amazon-ofertas');
@@ -363,6 +399,12 @@ function iniciar({ db, dataDir, intervaloShopeeMin = 180, intervaloMlMin = 90 } 
     const h = horaLocal(Date.now()); if (h < 6 || h >= 22) return;
     try { const r = await buscarAmazonOfertas(db); console.log(`[achadinhos] Amazon: ${r.novas} nova(s)`); } catch (e) { console.error('[achadinhos] Amazon', e.message); }
   };
+  const buscaCupons = async () => {
+    const h = horaLocal(Date.now()); if (h < 6 || h >= 22 || !config(db).cupomCada) return;
+    try { const r = await buscarCupons(db); console.log(`[achadinhos] cupons: ${r.novas} novo(s)`); } catch (e) { console.error('[achadinhos] cupons', e.message); }
+  };
+  setTimeout(buscaCupons, 13 * 60_000).unref();
+  setInterval(buscaCupons, 4 * 3600_000).unref();
   setTimeout(buscaAmazon, 9 * 60_000).unref();
   setInterval(buscaAmazon, 120 * 60_000).unref();
   setTimeout(buscaShopeePortal, 6 * 60_000).unref();
@@ -375,4 +417,4 @@ function iniciar({ db, dataDir, intervaloShopeeMin = 180, intervaloMlMin = 90 } 
   return { buscarShopeeAgora: busca, buscarMlAgora: buscaMl };
 }
 
-module.exports = { buscarAmazonOfertas, linkDeAfiliado, buscarShopeePeloPortal, buscarMercadoLivre, garantir, config, salvarConfig, lerPlanilha, adicionar, escolher, texto, proximo, resultado, resumo, remover, configurarShopee, infoShopee, buscarShopee, iniciar, _set: (d) => { pastaDados = d; } };
+module.exports = { buscarCupons, adicionarCupom, buscarAmazonOfertas, linkDeAfiliado, buscarShopeePeloPortal, buscarMercadoLivre, garantir, config, salvarConfig, lerPlanilha, adicionar, escolher, texto, proximo, resultado, resumo, remover, configurarShopee, infoShopee, buscarShopee, iniciar, _set: (d) => { pastaDados = d; } };

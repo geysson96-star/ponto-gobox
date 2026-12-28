@@ -1098,6 +1098,11 @@ function createApp({ config, db }) {
   admin.post('/achadinhos/amazon/buscar', requireAdmin, async (req, res) => {
     try { res.json(await require('./achadinhos').buscarAmazonOfertas(db)); } catch (e) { res.status(502).json({ erro: e.message }); }
   });
+  // Cupons: a busca leva uns minutos no S23, então responde na hora e segue por trás.
+  admin.post('/achadinhos/cupons/buscar', requireAdmin, (req, res) => { require('./achadinhos').buscarCupons(db).catch(() => {}); res.status(202).json({ ok: true }); });
+  admin.post('/achadinhos/cupons', requireAdmin, express.json(), (req, res) => {
+    try { res.json(require('./achadinhos').adicionarCupom(db, req.body || {})); } catch (e) { res.status(e.status || 500).json({ erro: e.status ? e.message : 'Não deu certo agora.' }); }
+  });
   admin.post('/achadinhos/ml/buscar', requireAdmin, async (req, res) => {
     try { res.json(await require('./achadinhos').buscarMercadoLivre(db)); } catch (e) { res.status(502).json({ erro: e.message }); }
   });

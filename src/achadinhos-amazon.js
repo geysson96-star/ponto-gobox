@@ -18,7 +18,8 @@ function doProduto(x) {
   const atual = Number((pr.priceToPay || {}).price) || 0;
   const antes = Number((pr.basisPrice || {}).price) || 0;
   const desconto = antes > atual && atual ? Math.round((1 - atual / antes) * 100) : 0;
-  const img = x.image && x.image.baseUrl ? `${x.image.baseUrl}.${x.image.extension || 'jpg'}` : '';
+  const foto = [x.image, (x.image || {}).hiRes, (x.image || {}).lowRes].find((i) => i && i.baseUrl);
+  const img = foto ? `${foto.baseUrl}.${foto.extension || 'jpg'}` : '';
   return { chave: `amazon:${x.asin}`, asin: x.asin, titulo: String(x.title || ''), preco: atual, desconto, vendas: 0, comissao: 0,
     img, loja: 'Amazon', tipo: 'oferta', link: `https://www.amazon.com.br/dp/${x.asin}?tag=${TAG}` };
 }

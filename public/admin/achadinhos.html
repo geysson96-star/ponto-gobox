@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="/admin/lojas.css?v=2">
 <link rel="stylesheet" href="/admin/achadinhos.css?v=2">
 <script src="/voltar-deck.js?v=2" defer></script>
-<script src="/admin/achadinhos.js?v=5" defer></script>
+<script src="/admin/achadinhos.js?v=6" defer></script>
 </head>
 <body class="lj-corpo">
 <header class="lj-topo">
@@ -49,12 +49,29 @@
     </div>
     <div class="ach-fonte">
       <h3><span class="ach-dot outras"></span>Planilhas e links</h3>
-      <p class="lj-sub">Mercado Livre, Amazon, Shein, AliExpress, cupons: envie a planilha (CSV) do painel de afiliados ou cole os links de afiliado, um por linha.</p>
+      <p class="lj-sub">Mercado Livre, Amazon, Shein, AliExpress: envie a planilha (CSV) do painel de afiliados ou cole os links de afiliado, um por linha.</p>
       <input type="file" id="ach-arquivo" aria-label="Planilha de links de afiliado" accept=".csv,.txt,text/csv,text/plain" multiple>
       <textarea id="ach-links" aria-label="Links de afiliado, um por linha" rows="3" placeholder="https://meli.la/...&#10;https://amzn.to/..."></textarea>
       <button type="button" id="ach-importar" class="botao">Adicionar à fila</button>
     </div>
   </div>
+</section>
+
+<section class="lj-config" id="cupons">
+  <h2>Cupons</h2>
+  <p class="lj-sub" id="ach-cupons-st"></p>
+  <button type="button" id="ach-cupons-buscar" class="botao secundario">Buscar cupons agora</button>
+  <ul class="ach-fila" id="ach-cupons-lista"></ul>
+  <details class="ach-meu">
+    <summary>Adicionar um cupom que eu achei</summary>
+    <form id="ach-cupom-form" class="lj-form">
+      <label>O que o cupom dá <input id="ach-c-titulo" maxlength="120" placeholder="R$ 20 OFF acima de R$ 99" required></label>
+      <label>Link de afiliado <input id="ach-c-link" type="url" inputmode="url" placeholder="https://s.shopee.com.br/..." required></label>
+      <label>Código, se tiver <input id="ach-c-codigo" maxlength="60" autocapitalize="characters" autocomplete="off"></label>
+      <label>Válido até <input id="ach-c-validade" type="date"></label>
+      <button class="botao" type="submit">Adicionar cupom</button>
+    </form>
+  </details>
 </section>
 
 <section class="lj-config">
@@ -68,7 +85,7 @@
   <form id="ach-config" class="ach-cfg">
     <label>Postar a cada <input id="ach-min" type="number" min="10" max="240"> a <input id="ach-max" aria-label="Intervalo máximo em minutos" type="number" min="10" max="360"> min</label>
     <label>Das <input id="ach-inicio" type="number" min="0" max="23"> h às <input id="ach-fim" aria-label="Hora de parar" type="number" min="1" max="24"> h</label>
-    <label>Cupons às <input id="ach-cupons" placeholder="12, 19"> h</label>
+    <label>Um cupom a cada <input id="ach-cupons" type="number" min="0" max="30"> ofertas</label>
     <button class="botao secundario" type="submit">Salvar horários</button>
   </form>
 </section>
