@@ -356,7 +356,7 @@
     catch (e) { msgMs(e.message, true); }
     b.disabled = false;
   });
-  // Senha do usuário "dono" do notebook com GoBox OS, trocada de longe.
+  // Senha do usuário "adm" do notebook com GoBox OS, trocada de longe.
   let relogioNb = null;
   const msgNb = (texto, erro) => { const m = $('#nb-msg'); m.textContent = texto; m.classList.toggle('erro', Boolean(erro)); };
   const haNb = (iso) => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 5 ? 'ligado agora' : m < 60 ? `visto há ${m} min` : `visto em ${new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`; };

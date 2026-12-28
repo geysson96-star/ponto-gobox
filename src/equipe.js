@@ -88,7 +88,7 @@ const semAcento = (u) => String(u || '').normalize('NFD').replace(/[\u0300-\u036
 function validarUsuario(u, config, contas, ignorarId) {
   const usuario = semAcento(u);
   if (!/^[a-z0-9._-]{3,30}$/.test(usuario)) throw erro('Usuário: de 3 a 30 letras ou números, sem espaços nem acentos.');
-  if (config && config.ADMIN_USER && (usuario === 'dono' || usuario === String(config.ADMIN_USER).trim().toLowerCase())) {
+  if (config && config.ADMIN_USER && (usuario === 'adm' || usuario === 'dono' || usuario === String(config.ADMIN_USER).trim().toLowerCase())) {
     throw erro('Esse é o usuário do administrador (o navegador pode ter preenchido sozinho). Escolha outro, como "balcao".');
   }
   if (contas.some((c) => c.usuario === usuario && c.id !== ignorarId)) throw erro('Já existe um acesso com esse usuário.');

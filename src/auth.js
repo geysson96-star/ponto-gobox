@@ -30,8 +30,8 @@ function getDummyHash() {
   return dummyHash;
 }
 
-// "dono" é o usuário padrão do administrador, igual ao do notebook da agência. O usuário antigo continua valendo.
-const PADRAO = 'dono';
+// "adm" é o usuário padrão do administrador, igual ao do notebook da agência. O usuário antigo continua valendo.
+const PADRAO = 'adm';
 const nomeLimpo = (u) => String(u || '').trim().toLowerCase();
 const ehAdministrador = (config, u) => { const n = nomeLimpo(u); const a = safeEqual(n, nomeLimpo(config.ADMIN_USER)); const b = safeEqual(n, PADRAO); return a || b; };
 

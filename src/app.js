@@ -620,7 +620,7 @@ function createApp({ config, db }) {
     } catch (e) { return res.status(e.status || 500).json({ erro: e.status ? e.message : 'Não consegui trocar a senha agora.' }); }
   });
 
-  // Notebooks com GoBox OS: trocar de longe a senha do usuário "dono".
+  // Notebooks com GoBox OS: trocar de longe a senha do usuário "adm".
   const nbRota = (fn) => (req, res) => { res.set('Cache-Control', 'no-store'); try { res.json(fn(req)); } catch (e) { res.status(e.status || 500).json({ erro: e.status ? e.message : 'Erro no servidor.' }); } };
   const notebook = require('./notebook');
   admin.post('/notebook', requireAdmin, nbRota((req) => notebook.sinal(db, req.body || {}, 'Administrador')));

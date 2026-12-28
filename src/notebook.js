@@ -1,5 +1,5 @@
 'use strict';
-// Notebooks com GoBox OS: o dono troca daqui, de qualquer cidade, a senha reserva do usuário "dono".
+// Notebooks com GoBox OS: o dono troca daqui, de qualquer cidade, a senha reserva do usuário "adm".
 // Cada notebook cria a própria chave; a senha é fechada com ela na hora e o site guarda só o envelope,
 // que só aquele notebook abre. Aplicada a troca, o envelope é apagado.
 const crypto = require('node:crypto');
