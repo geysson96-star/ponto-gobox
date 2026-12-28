@@ -1,0 +1,2 @@
+{ "name": "SERVIDOR_GEYSSON", "short_name": "Servidor", "start_url": "/", "scope": "/", "display": "standalone", "background_color": "#FFFFFF", "theme_color": "#001866",
+  "icons": [{ "src": "/assets/apps/servidor-1.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }] }

@@ -19,7 +19,7 @@ function aparelho(ua = '') {
   return `${so} (${nav})`;
 }
 
-function criar({ db, config, avisarFn = avisar }) {
+function criar({ db, config, avisarFn = avisar, onde = 'painel' }) {
   db.exec('CREATE TABLE IF NOT EXISTS aparelhos (hash TEXT PRIMARY KEY, nome TEXT, criado TEXT NOT NULL, ultimo TEXT NOT NULL)');
   const presos = new Map(); const conta = new Map(); let erros = []; let avisadoEm = 0; let bloqueiosHoje = 0;
   const ip = (req) => req.ip || (req.socket && req.socket.remoteAddress) || '?';
@@ -43,7 +43,7 @@ function criar({ db, config, avisarFn = avisar }) {
   function podeTentar(req) { erros = erros.filter((t) => Date.now() - t < JANELA_SENHA); return erros.length < 25 || conhecido(req); }
   function errou(req) {
     erros.push(Date.now()); erros = erros.filter((t) => Date.now() - t < JANELA_SENHA);
-    if (erros.length >= 5 && Date.now() - avisadoEm > 3600_000) { avisadoEm = Date.now(); avisarFn(config.DATA_DIR, 'Tentativas de senha no painel', `${erros.length} senhas erradas em 15 minutos, a última de ${aparelho(req.headers['user-agent'])}, endereço ${ip(req)}. Se não foi você, a senha segurou. Troque-a se ela for simples ou usada em outro lugar.`); }
+    if (erros.length >= 5 && Date.now() - avisadoEm > 3600_000) { avisadoEm = Date.now(); avisarFn(config.DATA_DIR, `Tentativas de senha no ${onde}`, `${erros.length} senhas erradas em 15 minutos, a última de ${aparelho(req.headers['user-agent'])}, endereço ${ip(req)}. Se não foi você, a senha segurou. Troque-a se ela for simples ou usada em outro lugar.`); }
   }
   function entrou(req, res) {
     const agora = new Date().toISOString(); const t = lerCookie(req, COOKIE_APARELHO); const nome = aparelho(req.headers['user-agent']);
@@ -51,11 +51,11 @@ function criar({ db, config, avisarFn = avisar }) {
     const novo = crypto.randomBytes(24).toString('base64url');
     db.prepare('INSERT INTO aparelhos (hash, nome, criado, ultimo) VALUES (?,?,?,?)').run(sha(novo), nome, agora, agora);
     res.append('Set-Cookie', [`${COOKIE_APARELHO}=${novo}`, 'Path=/', 'HttpOnly', 'SameSite=Strict', 'Max-Age=31536000', ...(config.COOKIE_SECURE ? ['Secure'] : [])].join('; '));
-    avisarFn(config.DATA_DIR, 'Entrada no painel por um aparelho novo', `${nome}, endereço ${ip(req)}. Se não foi você: Central do servidor › Segurança › Sair de todos os aparelhos, e troque a senha.`, { abrir: '#seguranca' });
+    avisarFn(config.DATA_DIR, `Entrada no ${onde} por um aparelho novo`, `${nome}, endereço ${ip(req)}. Se não foi você: SERVIDOR_GEYSSON › Servidor › Segurança › Sair de todos os aparelhos, e troque a senha.`, { abrir: '#seguranca' });
     return true;
   }
   const situacao = () => ({ aparelhos: db.prepare('SELECT nome, criado, ultimo FROM aparelhos ORDER BY ultimo DESC LIMIT 20').all(), bloqueados: [...presos.values()].filter((v) => v > Date.now()).length, bloqueios: bloqueiosHoje, errosSenha: erros.filter((t) => Date.now() - t < JANELA_SENHA).length });
-  function sairDeTodos() { db.exec('DELETE FROM sessions'); db.exec('DELETE FROM aparelhos'); try { db.exec('DELETE FROM sessoes_equipe'); } catch { /* sem equipe */ } require('./eventos').emit('estado'); return { ok: true }; }
+  function sairDeTodos() { db.exec('DELETE FROM aparelhos'); for (const t of ['sessions', 'sessoes', 'sessoes_equipe']) try { db.exec(`DELETE FROM ${t}`); } catch { /* este site não tem essa tabela */ } require('./eventos').emit('estado'); return { ok: true }; }
   return { filtro, podeTentar, errou, entrou, situacao, sairDeTodos };
 }
 module.exports = { criar, ISCAS, aparelho };

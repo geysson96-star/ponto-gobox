@@ -35,7 +35,7 @@ test('o número pessoal só sai quando tudo passou, e depois não volta', () => 
   assert.throws(() => rn.salvar(d, { funcoes: { sacas: 'pessoal' } }), /já saiu/);
   st(d, 'pessoal', { conectado: false }); assert.equal(rn.situacao(d).conectado, true, 'não cobra mais o pessoal');
 });
-test('o Deck avisa quando um número em uso está fora e número incompleto não é aceito', () => {
+test('o painel avisa quando um número em uso está fora e número incompleto não é aceito', () => {
   const d = pasta(); assert.equal(rn.situacao(d), null); st(d, 'pessoal', { conectado: true });
   assert.equal(rn.situacao(d).conectado, true); rn.salvar(d, { funcoes: { sacas: 'servidor' } });
   assert.deepEqual([rn.situacao(d).conectado, rn.situacao(d).precisaQr], [false, true]);

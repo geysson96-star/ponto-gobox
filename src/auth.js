@@ -81,6 +81,7 @@ function destroySession(db, config, req, res) {
 }
 
 function isAuthenticated(db, req) {
+  if (require('./lados').doServidor(req)) return true; // pedido do site do servidor, de dentro do celular (já conferiu o login de lá)
   const token = parseCookies(req.headers.cookie)[COOKIE];
   if (!token) return false;
   const row = db.prepare('SELECT expires_at FROM sessions WHERE token_hash = ?').get(sha256(token));

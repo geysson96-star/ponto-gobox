@@ -1,5 +1,5 @@
 'use strict';
-// Tecla "Pedir ao Claude" do GoBox Deck: escreve ou fala um pedido, que vai para a fila
+// "Pedir ao Claude": escreve ou fala um pedido, que vai para a fila
 // lida pelo Claude (pelo canal de controle do S23). A resposta dele aparece na lista.
 (function () {
   const $ = (s) => document.querySelector(s);
@@ -47,7 +47,7 @@
       await api('/pedidos', { method: 'POST', body: { texto, origem } });
       $('#pedir-texto').value = ''; origem = 'texto';
       $('#pedir-aviso').textContent = 'Pedido enviado. O Claude recebe na fila e responde aqui.';
-      listar(); if (window.GoBoxDeck) window.GoBoxDeck.atualizar();
+      listar();
     } catch (e) { $('#pedir-aviso').textContent = e.message; }
     finally { $('#pedir-enviar').disabled = false; }
   });

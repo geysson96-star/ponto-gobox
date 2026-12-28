@@ -14,7 +14,7 @@ function rodar(cmd, args, ms = 4000) {
 }
 
 // O pm2 às vezes demora (celular ocupado). Se a leitura falhar, vale a última boa por até
-// 3 minutos, para o Deck não mostrar "caiu" à toa.
+// 3 minutos, para os widgets não mostrarem "caiu" à toa.
 let ultimaBoa = { em: 0, lista: [] };
 async function servicos() {
   const txt = await rodar('pm2', ['jlist'], 12000);

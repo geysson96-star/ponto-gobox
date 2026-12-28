@@ -105,12 +105,13 @@ if (window.top !== window.self) window.top.location.replace(location.pathname + 
 
   // ---------- Abas ----------
   // Abas que não estão no menu: aparecem destacadas em Configurações.
-  const MENU_DE = { site: 'ajustes', importacoes: 'ajustes', configuracoes: 'ajustes', acessos: 'ajustes', avisos: 'ajustes', manual: 'ajustes' };
+  const MENU_DE = { site: 'ajustes', importacoes: 'ajustes', configuracoes: 'ajustes', acessos: 'ajustes' };
   // Folha de pagamento e Notas fiscais são a mesma tela (contabilidade), abertas na parte certa.
   const PARTE_DE = { folha: 'cc', notas: 'nf' };
   // Páginas próprias que abrem dentro do painel, com o menu à vista (public/admin/topo.js cuida do outro lado).
-  const QUADROS = { contas: ['/admin/contas.html', 'Contas conectadas'], tecnico: ['/admin/tecnico.html', 'Técnico'], servidor: ['/admin/servidor.html', 'Servidor'], whatsapp: ['/admin/whatsapp.html', 'WhatsApp da empresa'], achadinhos: ['/admin/achadinhos.html', 'Achadinhos'],
-    lojas: ['/admin/lojas.html', 'Lojas Shopee'], celulares: ['/admin/celulares.html', 'Celulares da agência'], avisos: ['/admin/avisos.html', 'Avisos no celular'], manual: ['/admin/manual', 'Manual do dono'] };
+  const QUADROS = { contas: ['/admin/contas.html', 'Contas conectadas'], whatsapp: ['/admin/whatsapp.html', 'WhatsApp da empresa'], celulares: ['/admin/celulares.html', 'Celulares da agência'] };
+  // Estas ficam no site do servidor: /servidor leva para lá, já na tela certa.
+  const DO_SERVIDOR = ['servidor', 'tecnico', 'achadinhos', 'lojas', 'avisos', 'manual', 'assistente'];
   function abrirQuadro(aba, ancora) {
     const caixa = $('#aba-quadro'); const f = caixa.querySelector('iframe');
     if (f && f.dataset.aba === aba && !ancora) return;
@@ -134,6 +135,7 @@ if (window.top !== window.self) window.top.location.replace(location.pathname + 
   function trocarAba(alvo, { voltando = false } = {}) {
     let [aba, ...resto] = String(alvo || '').split('/'); let ancora = resto.join('/').replace(/[^\w=.-]/g, '');
     if (aba === 'contabilidade') aba = 'folha';
+    if (DO_SERVIDOR.includes(aba)) { if (voltando || !abaAtual) location.replace(`/servidor#${alvo}`); else location.href = `/servidor#${alvo}`; return; }
     if (!Object.hasOwn(QUADROS, aba) && !Object.hasOwn(PARTE_DE, aba) && (aba === 'quadro' || !document.getElementById(`aba-${aba}`))) { aba = 'inicio'; ancora = ''; }
     const quadro = Object.hasOwn(QUADROS, aba); const parte = PARTE_DE[aba]; const secao = quadro ? 'quadro' : parte ? 'contabilidade' : aba;
     const inteiro = aba + (ancora ? `/${ancora}` : ''); const mudou = inteiro !== abaAtual; abaAtual = inteiro;

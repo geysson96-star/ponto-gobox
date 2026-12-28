@@ -30,7 +30,7 @@ const topico = () => process.env.NTFY_TOPICO || lerEstado().topico || estado.top
 estado.alertas = estado.alertas || {};
 console.log(`[monitor] alertas no app ntfy, tópico: ${topico()}`);
 
-const PAINEL = process.env.SITE_FIXO ? `${process.env.SITE_FIXO.replace(/\/$/, '')}/admin/servidor.html` : '';
+const PAINEL = process.env.SERVIDOR_SITE ? `${process.env.SERVIDOR_SITE.replace(/\/$/, '')}/admin/servidor.html` : process.env.SITE_FIXO ? `${process.env.SITE_FIXO.replace(/\/$/, '')}/admin/servidor.html` : '';
 async function avisar(titulo, texto, prioridade = 'default', tags = '', abrir = '') {
   estado.historico = [...(estado.historico || []), { em: new Date().toISOString(), titulo, texto, ruim: tags === 'warning' }].slice(-40);
   gravarEstado(estado);

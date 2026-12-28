@@ -20,7 +20,7 @@ const SITES = [
   { id: 'correios', nome: 'Correios', url: 'https://correiosatende.correios.com.br/', hosts: ['correios.com.br'] }
 ];
 // Sugestão para um celular novo; o dono muda no painel.
-// Os aplicativos que o dono criou para a agência: instalam e atualizam sozinhos. (O GoBox Deck controla o servidor: fica de fora.)
+// Os aplicativos que o dono criou para a agência: instalam e atualizam sozinhos. (O dos widgets é do servidor: fica de fora.)
 const NOSSOS = { 'com.gobox.entregador': 'GoBox Entregador', 'com.rotainteligente.app': 'Rota Inteligente' };
 const APPS_PADRAO = ['com.gobox.entregador', 'com.rotainteligente.app', 'com.shopee.servicepoint', 'com.mercadoenvios.logistics', 'com.mercadoenvios.crowdsourcing', 'app.ponto', 'com.android.camera', 'com.google.android.dialer'];
 const DESLIGAR_PADRAO = ['com.miui.android.fashiongallery', 'com.google.android.youtube', 'com.netflix.mediaclient', 'com.zhiliaoapp.musically', 'com.snaptube.premium', 'com.google.android.videos', 'com.google.android.music', 'com.miui.videoplayer', 'com.miui.player', 'com.miui.fm',

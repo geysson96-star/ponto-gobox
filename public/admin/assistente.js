@@ -3,6 +3,8 @@
 (function () {
   const $ = (s) => document.querySelector(s);
   const historico = [];
+  let gobox = 'https://goboxtobias.com.br';
+  fetch('/admin/api/me', { credentials: 'same-origin' }).then((r) => r.json()).then((d) => { if (d.gobox) gobox = d.gobox; }).catch(() => {});
   let ocupado = false;
 
   async function api(caminho, opcoes = {}) {
@@ -23,8 +25,8 @@
     return d;
   }
   function estado(t) { $('#estado').textContent = t; }
-  function modo(m) { document.body.classList.remove('ouvindo', 'pensando', 'falando'); if (m) document.body.classList.add(m); if (window.GoBoxDeck) window.GoBoxDeck.modo(m); }
-  // Balão rápido em cima do Deck com o que o GoBox disse (some sozinho).
+  function modo(m) { document.body.classList.remove('ouvindo', 'pensando', 'falando'); if (m) document.body.classList.add(m); }
+  // Linha em cima do microfone: ouvindo, pensando ou um erro. A resposta fica na conversa.
   let ultimaT = null;
   function ultima(t) {
     const u = $('#ultima'); u.textContent = t || ''; clearTimeout(ultimaT);
@@ -41,7 +43,7 @@
     [/consulta|site/, '/', 'Abrindo a consulta'],
     [/hoje|resumo|servidor/, '/admin/servidor.html', 'Abrindo o resumo de hoje'],
     [/painel/, '/admin/', 'Abrindo o painel'],
-    [/deck|in[ií]cio|tela inicial/, '/admin/assistente.html', 'Abrindo o GoBox']
+    [/achadinho|oferta/, '/admin/achadinhos.html', 'Abrindo os Achadinhos']
   ];
   function navegar(texto) {
     // "abre as entregas", "mostra o faturamento" ou só "sacas" (até 3 palavras).
@@ -52,7 +54,8 @@
     const alvo = TELAS.find(([re]) => re.test(resto));
     if (!alvo) return false;
     ultima(alvo[2] + '…');
-    falar(alvo[2]).finally(() => { location.href = alvo[1]; });
+    // As telas da empresa abrem no painel da GoBox; as do servidor, aqui.
+    falar(alvo[2]).finally(() => { const a = document.createElement('a'); a.href = /^\/admin\/(#|$)/.test(alvo[1]) || alvo[1] === '/' ? gobox + alvo[1] : alvo[1]; document.body.append(a); a.click(); a.remove(); });
     return true;
   }
 
@@ -78,7 +81,6 @@
         await new Promise((ok, falhou) => {
           if (audioAtual) audioAtual.pause();
           audioAtual = new Audio(`/admin/api/assistente/audio/${encodeURIComponent(r.id)}`);
-          if (window.GoBoxDeck) window.GoBoxDeck.conectarAudio(audioAtual);
           modo('falando');
           audioAtual.onended = ok; audioAtual.onerror = falhou;
           audioAtual.play().catch(falhou);
@@ -128,7 +130,7 @@
       });
     } catch { /* sem saudação */ } finally { modo(null); }
   }
-  // Tecla GoBox do Deck: começa sempre do zero (para áudio, limpa estados presos), saúda e ouve.
+  // Tecla GoBox do widget: começa sempre do zero (para áudio, limpa estados presos), saúda e ouve.
   window.GoBoxFalar = async () => {
     if (ouvindo && window.GoBoxOuvido && window.GoBoxOuvido.ouvindo()) { window.GoBoxOuvido.parar(); return; } // segundo toque: terminei de falar
     if (ouvindo) { ouvindo = false; if (APP) try { window.GoBoxApp.parar(); } catch { /* */ } else if (rec) try { rec.stop(); } catch { /* */ } modo(null); ultima(''); return; }
@@ -148,7 +150,7 @@
       const solto = () => { ouvindo = false; $('#mic').classList.remove('ouvindo'); modo(null); };
       try {
         const t = await O.ouvir({
-          aoOuvir: (an) => { ouvindo = true; $('#mic').classList.add('ouvindo'); estado('Ouvindo…'); modo('ouvindo'); if (window.GoBoxDeck && window.GoBoxDeck.analisar) window.GoBoxDeck.analisar(an); ultima('Ouvindo…'); if (navigator.vibrate) navigator.vibrate(40); },
+          aoOuvir: (an) => { ouvindo = true; $('#mic').classList.add('ouvindo'); estado('Ouvindo…'); modo('ouvindo'); ultima('Ouvindo…'); if (navigator.vibrate) navigator.vibrate(40); },
           aoParar: () => { solto(); estado('Entendendo…'); modo('pensando'); ultima('…'); }
         });
         solto(); try { window.GoBoxApp.falando(false); } catch { /* app antigo */ }
@@ -254,7 +256,7 @@
       const r = await api('/assistente/perguntar', { method: 'POST', body: { pergunta: texto, historico } });
       espera.remove();
       msg('assistente', r.resposta, r.lembrados && r.lembrados.length ? `Guardei na memória: ${r.lembrados.join(' · ')}` : null);
-      ultima(r.resposta);
+      ultima('');
       historico.push({ de: 'voce', texto }, { de: 'assistente', texto: r.resposta });
       estado('Respondendo…');
       await falar(r.resposta);
@@ -284,7 +286,7 @@
   async function iniciar() {
     try {
       const d = await api('/assistente/memoria');
-      $('#login').hidden = true; $('#chat').hidden = false; if (window.GoBoxDeck) window.GoBoxDeck.atualizar();
+      $('#login').hidden = true; $('#chat').hidden = false;
       if (!d.configurado) { $('#aviso').textContent = 'Falta a chave do Gemini no servidor. No celular, rode: bash scripts/configurar-assistente-s23.sh'; $('#aviso').hidden = false; }
       if (APP) {
         const b = $('#alexa');
@@ -323,8 +325,12 @@
     await falar('Oi, Geysson! Eu sou o GoBox, seu assistente. Essa é a minha voz.');
     $('#falar').checked = antes; b.disabled = false; b.textContent = 'Ouvir';
   });
-  $('#mic').addEventListener('click', () => { if (alexa) { pararDeOuvir(); } ouvir(); });
-  $('#orbe').addEventListener('click', () => { if (falando) { if (audioAtual) audioAtual.pause(); if ('speechSynthesis' in window) speechSynthesis.cancel(); falando = false; modo(null); return; } if (alexa) { pararDeOuvir(); } ouvir(); });
+  // Um toque: ouve. Tocar enquanto ele fala faz parar.
+  $('#mic').addEventListener('click', () => {
+    if (falando) { if (audioAtual) audioAtual.pause(); if ('speechSynthesis' in window) speechSynthesis.cancel(); falando = false; modo(null); return; }
+    if (alexa) pararDeOuvir(); window.GoBoxFalar();
+  });
+  $('#abrir-pedir').addEventListener('click', () => window.GoBoxPedir && window.GoBoxPedir());
   $('#alexa').addEventListener('click', () => {
     if (APP) return;
     if (alexa) desligarAlexa();

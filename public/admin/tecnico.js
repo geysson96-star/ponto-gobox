@@ -62,7 +62,7 @@
     try { await api('/pedir', { texto: $('#texto').value, continuar: $('#pedir').dataset.continuar || undefined }); $('#texto').value = ''; delete $('#pedir').dataset.novo; await carregar(); } catch (er) { dizer(er.message); }
     b.disabled = false;
   });
-  $('#ligar').addEventListener('click', () => comSenha({ titulo: 'Ligar o Técnico', texto: 'Confirme a senha do painel.', botao: 'Ligar' }, (senha) => api('/ligar', { ligar: true, senha })));
+  $('#ligar').addEventListener('click', () => comSenha({ titulo: 'Ligar o Técnico', texto: 'Confirme a senha deste site.', botao: 'Ligar' }, (senha) => api('/ligar', { ligar: true, senha })));
   $('#desligar').addEventListener('click', async () => { try { desenhar(await api('/ligar', { ligar: false })); dizer('Técnico desligado.'); } catch (e) { dizer(e.message); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) carregar(); }); carregar();
 })();

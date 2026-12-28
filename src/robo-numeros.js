@@ -85,7 +85,7 @@ const temSessao = (dir, n) => Boolean((lerJson(path.join(dir, PASTAS[n].sessao),
 const emUso = (c, n) => (n === 'pessoal' ? c.pessoalAtivo : Object.values(c.funcoes).includes(n));
 // Quem responde os clientes agora: o escolhido no painel; se ele ainda não leu o QR, o pessoal segura.
 function quemAtende(dir) { const c = ler(dir); const n = c.funcoes.atendimento; return n !== 'pessoal' && !temSessao(dir, n) && c.pessoalAtivo ? 'pessoal' : n; }
-// Situação para o painel e o Deck: só cobra os números que fazem alguma coisa.
+// Situação para o painel e os widgets: só cobra os números que fazem alguma coisa.
 function situacao(dir) {
   const c = ler(dir);
   const st = NUMEROS.filter((n) => emUso(c, n)).map((n) => ({ ...status(dir, n), nome: n })); if (!st.length || !st.some((s) => s.em)) return null;

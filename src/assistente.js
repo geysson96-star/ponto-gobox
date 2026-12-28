@@ -281,7 +281,7 @@ async function falar({ texto: t, voz }, opcoes = {}) {
 // ---------- ouvido (Gemini) ----------
 // A tela grava a fala no próprio S23 e manda em WAV; volta só o texto. O áudio não fica guardado.
 async function transcrever(som, opcoes = {}) {
-  // O Deck manda WAV; o áudio de cliente vem do WhatsApp (ogg, às vezes m4a ou mp3).
+  // A página de voz manda WAV; o áudio de cliente vem do WhatsApp (ogg, às vezes m4a ou mp3).
   const tipo = opcoes.cliente ? (['audio/ogg', 'audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/wav'].includes(opcoes.tipo) ? opcoes.tipo : 'audio/ogg') : 'audio/wav';
   if (!Buffer.isBuffer(som) || som.length < (opcoes.cliente ? 400 : 2000) || (!opcoes.cliente && som.toString('latin1', 0, 4) !== 'RIFF')) throw Object.assign(new Error('Não chegou som. Tente de novo.'), { status: 400 });
   const chave = process.env.GEMINI_API_KEY; if (!chave) throw Object.assign(new Error('Sem chave do Gemini.'), { status: 503 });

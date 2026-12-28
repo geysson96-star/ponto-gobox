@@ -31,6 +31,7 @@ const TECLAS = {
 // ---------- liberação (confirmação da senha) ----------
 const liberados = new Map(); // hash da sessão -> validade
 const idSessao = (req) => {
+  if (req.headers['x-servidor-sessao'] && require('./lados').doServidor(req)) return `servidor:${req.headers['x-servidor-sessao']}`;
   const m = String(req.headers.cookie || '').match(new RegExp(`(?:^|;\\s*)${auth.COOKIE}=([^;]+)`));
   return m ? crypto.createHash('sha256').update(m[1]).digest('hex') : null;
 };

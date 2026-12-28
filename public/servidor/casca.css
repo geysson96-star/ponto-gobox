@@ -1,0 +1,38 @@
+/* SERVIDOR_GEYSSON, o site do servidor: mesma casa da GoBox, com o menu em azul para não confundir com o painel da empresa. */
+.sv .lateral, .sv .lateral .marca, .sv .lateral .rodape-menu { background: #001866; border-right-color: #001866; }
+.sv .sv-marca { margin-right: auto; display: inline-flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-size: 14px; letter-spacing: 0; white-space: nowrap; }
+.sv .sv-marca img { border-radius: 9px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .22); }
+.sv .item-menu { color: rgba(255, 255, 255, .84); }
+.sv .item-menu:hover { background: rgba(255, 255, 255, .1); }
+.sv .item-menu[aria-current="page"] { background: #fff; color: #001866; }
+.sv .menu-rotulo { color: rgba(255, 255, 255, .62); }
+.sv .rodape-menu { border-top-color: rgba(255, 255, 255, .18); display: flex; justify-content: space-between; gap: 8px; }
+.sv .rodape-menu .botao-texto { color: #fff; }
+.sv .botao-voltar, .sv .botao-menu { color: #fff; background: rgba(255, 255, 255, .12); border-color: transparent; }
+.sv .lateral :focus-visible { outline-color: #fff; }
+.sv-selo { border-radius: 18px; display: block; margin-bottom: 4px; }
+.sv-propria { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 18px; padding: 14px 18px; border-radius: 16px; background: #FFF4E0; color: #6B3A00; }
+.sv-propria[hidden] { display: none; }
+.sv-propria p { margin: 0; font-size: 14px; line-height: 1.45; }
+.sv-propria .botao-principal { flex: none; }
+body.quadro-cheio .sv-propria { display: none; }
+.sv-senha { width: min(440px, calc(100vw - 32px)); overflow-x: hidden; }
+.sv-senha form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.sv-senha h2, .sv-senha p { margin: 0; }
+.sv-senha h2 { font-size: 20px; overflow-wrap: anywhere; }
+.sv-senha .botao-principal, .sv-senha .botao-secundario { width: auto; min-width: 0; }
+.sv-senha label { display: grid; gap: 6px; font-size: 14px; font-weight: 500; }
+.sv-senha input:not(.sr-only) { height: 46px; width: 100%; min-width: 0; padding: 0 12px; border: 1px solid var(--borda); border-radius: 12px; font: inherit; font-size: 16px; }
+.sv-senha form > .sv-botoes { display: flex; flex-direction: row; gap: 10px; }
+.sv-teclas { margin-top: 20px; }
+#tc-lista { list-style: none; margin: 0; padding: 0; }
+#tc-lista li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 8px 18px; border-top: 1px solid var(--borda-clara); }
+#tc-lista .fora { color: var(--texto-suave); }
+.sv-mover { display: flex; align-items: center; gap: 4px; }
+.sv-mover button:not(.botao-texto) { width: 44px; height: 44px; border: 0; border-radius: 12px; background: var(--superficie); color: var(--azul); display: grid; place-items: center; cursor: pointer; }
+.sv-mover button:disabled { opacity: .35; cursor: default; }
+.sv-mover svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#tc-nova { display: grid; grid-template-columns: 1fr 1.4fr auto; gap: 10px; padding: 14px 18px; border-top: 1px solid var(--borda-clara); }
+#tc-msg { min-height: 1.4em; margin: 0; padding: 0 18px 14px; }
+#tc-nova input { min-width: 0; height: 46px; padding: 0 12px; border: 1px solid var(--borda); border-radius: 12px; font: inherit; font-size: 16px; }
+@media (max-width: 720px) { .sv-propria { flex-direction: column; align-items: stretch; } #tc-nova { grid-template-columns: 1fr; } .sv .lateral { border-bottom-color: #001866; } }

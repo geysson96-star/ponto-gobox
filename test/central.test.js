@@ -31,18 +31,22 @@ test('senhas: adicionar e tirar só as próprias; troca da senha do painel conta
   const p = senhas.listar(db, { dataDir: dir, agora: Date.parse('2026-12-27T12:00:00Z') }).itens.find((i) => i.id === 'painel'); assert.equal(p.situacao, 'ok'); assert.equal(p.trocadaEm, '2026-12-26T10:00:00.000Z');
 });
 
+// Os dois sites: cada um só mostra o que é seu, e todo destino existe em algum deles (src/lados.js).
 test('menu: toda aba do menu e todo destino das Configurações existem', () => {
-  const html = pub('admin/index.html'); const js = pub('admin/admin.js'); const central = pub('admin/central.js');
-  const quadros = [...js.match(/const QUADROS = \{([\s\S]*?)\};/)[1].matchAll(/([a-z]+): \['(\/admin\/[^']+)'/g)]; assert.ok(quadros.length >= 7);
-  const abas = new Set([...html.matchAll(/id="aba-([a-z-]+)"/g)].map((m) => m[1]).concat(quadros.map((q) => q[1]), 'folha', 'notas'));
-  for (const [, a] of html.matchAll(/class="item-menu" data-aba="([a-z-]+)"/g)) assert.ok(abas.has(a), `menu: ${a}`);
+  const html = pub('admin/index.html'); const js = pub('admin/admin.js'); const central = pub('admin/central.js'); const casca = pub('servidor/index.html'); const cjs = pub('servidor/casca.js'); const lados = require('../src/lados');
+  const telas = (t) => [...t.match(/const QUADROS = \{([\s\S]*?)\};/)[1].matchAll(/([a-z]+): \['(\/admin\/[^']+)'/g)].map((q) => q[1]); const secoes = (h) => [...h.matchAll(/id="aba-([a-z-]+)"/g)].map((m) => m[1]); const menu = (h) => [...new Set([...h.matchAll(/class="item-menu" data-aba="([a-z-]+)"/g)].map((m) => m[1]))];
+  const daGobox = new Set([...secoes(html), ...telas(js), 'folha', 'notas']); const doServidor = new Set([...secoes(casca), ...telas(cjs), 'senha']);
+  assert.ok(menu(html).length > 15 && menu(casca).length > 8); for (const a of menu(html)) assert.ok(daGobox.has(a), `menu: ${a}`); for (const a of menu(casca)) assert.ok(doServidor.has(a), `menu do servidor: ${a}`);
+  assert.deepEqual([...js.match(/const DO_SERVIDOR = \[([^\]]*)\]/)[1].matchAll(/'([a-z]+)'/g)].map((m) => m[1]).sort(), [...lados.TELAS_SERVIDOR].sort()); for (const a of lados.TELAS_SERVIDOR) { assert.ok(doServidor.has(a), a); assert.ok(!daGobox.has(a), `${a} é só do servidor`); }
   const site = fs.readFileSync(path.join(__dirname, '..', 'src', 'site.js'), 'utf8').match(/const ABAS_MENU = \[([^\]]*)\]/)[1];
-  assert.deepEqual([...site.matchAll(/'([a-z-]+)'/g)].map((m) => m[1]).sort(), [...new Set([...html.matchAll(/class="item-menu" data-aba="([a-z-]+)"/g)].map((m) => m[1]))].filter((a) => a !== 'ajustes').sort(), 'o que dá para esconder do menu é o que existe nele');
-  const destinos = [...central.matchAll(/', '(#[^']+)', '/g)].map((m) => m[1]); assert.ok(destinos.length > 20);
-  for (const d of [...destinos, ...senhas.GRUPOS.flatMap(([, l]) => l.map((i) => i.link || '#inicio'))]) { if (!d.startsWith('#')) { assert.match(d, /^https:\/\//); continue; } assert.ok(abas.has(d.slice(1).split('/')[0]), d); }
-  // cada parte citada (#aba/parte) existe na página certa
+  assert.deepEqual([...site.matchAll(/'([a-z-]+)'/g)].map((m) => m[1]).sort(), menu(html).filter((a) => a !== 'ajustes').sort(), 'o que dá para esconder do menu é o que existe nele');
+  const destinos = [...central.matchAll(/', '(#[^']+)', '/g)].map((m) => [m[1], 'empresa']); assert.ok(destinos.length > 18); destinos.push(...senhas.GRUPOS.flatMap(([, l, lado]) => { assert.ok(['empresa', 'servidor'].includes(lado)); return l.map((i) => [i.link || '#', lado]); }));
   const pagina = { servidor: 'admin/servidor.html', whatsapp: 'admin/whatsapp.html', celulares: 'admin/celulares.html' }; const contas = fs.readFileSync(path.join(__dirname, '..', 'src', 'contas.js'), 'utf8');
-  for (const d of destinos.concat(senhas.GRUPOS.flatMap(([, l]) => l.map((i) => i.link || '')))) { const [a, parte] = d.replace(/^#/, '').split('/'); if (!d.startsWith('#') || !parte || parte.startsWith('ver=')) continue; if (a === 'contas') { assert.ok(contas.includes(`linha('${parte}'`), d); continue; } assert.ok((pagina[a] ? pub(pagina[a]) : html).includes(`id="${parte}"`), d); }
+  for (const [d, lado] of destinos) {
+    if (d === '#') continue; if (!d.startsWith('#')) { assert.match(d, /^https:\/\//); continue; } const [a, parte] = d.slice(1).split('/');
+    assert.ok(daGobox.has(a) || doServidor.has(a), `${d} (${lado})`); if (!parte || parte.startsWith('ver=')) continue; // cada parte citada (#aba/parte) existe na página certa
+    if (a === 'contas') { assert.ok(contas.includes(`linha('${parte}'`), d); continue; } assert.ok((pagina[a] ? pub(pagina[a]) : html).includes(`id="${parte}"`), d);
+  }
 });
 
 test('páginas do painel: todas têm caminho de volta', () => {

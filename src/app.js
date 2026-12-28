@@ -27,17 +27,13 @@ const equipe = require('./equipe');
 
 function createApp({ config, db }) {
   const app = express();
+  const lados = require('./lados'); lados.iniciar(config.DATA_DIR);
   app.disable('x-powered-by');
   if (config.TRUST_PROXY) app.set('trust proxy', 1);
   app.use(require('./dominio').endereco); // http:// e www vão para o endereço oficial
   // Barra robôs de ataque e excesso de pedidos antes de qualquer outra coisa.
   const escudo = require('./escudo').criar({ db, config });
   app.use(escudo.filtro);
-  // Filmes e músicas (Jellyfin do S23) no mesmo endereço fixo do site: /filmes.
-  // Antes de tudo: o Jellyfin tem login e segurança próprios, e vídeo não deve ser recompactado.
-  const jellyfin = require('./proxy-jellyfin');
-  app.use('/filmes', jellyfin.http);
-  app.locals.proxyJellyfin = jellyfin;
   // Compacta páginas, estilos, scripts e respostas (chegam bem menores no celular).
   app.use(compression());
   // Diagnóstico: registra pedidos que demoraram mais de 1,5 s (só caminho, sem dados).
@@ -388,7 +384,7 @@ function createApp({ config, db }) {
       if (!req.query.code || !req.query.shop_id) return res.status(400).send('Autorização incompleta.');
       const l = await lojasShopee.concluirConexao(String(req.query.code), String(req.query.shop_id));
       res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'");
-      res.type('html').send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Loja conectada</title><body style="font-family:system-ui;padding:32px;text-align:center"><h1>✅ Loja conectada</h1><p>${String(l.nome).replace(/[<>&"]/g, '')} já aparece no GoBox Deck, em Lojas Shopee.</p><p><a id="v" href="http://127.0.0.1:3000/admin/lojas.html" style="display:inline-block;padding:14px 22px;border-radius:14px;background:#001866;color:#fff;text-decoration:none;font-weight:600">Voltar para as lojas</a></p><p style="color:#667">No computador, pode fechar esta página.</p></body>`);
+      res.type('html').send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Loja conectada</title><body style="font-family:system-ui;padding:32px;text-align:center"><h1>✅ Loja conectada</h1><p>${String(l.nome).replace(/[<>&"]/g, '')} já aparece no SERVIDOR_GEYSSON, em Lojas Shopee.</p><p><a id="v" href="http://127.0.0.1:3010/#lojas" style="display:inline-block;padding:14px 22px;border-radius:14px;background:#001866;color:#fff;text-decoration:none;font-weight:600">Voltar para as lojas</a></p><p style="color:#667">No computador, pode fechar esta página.</p></body>`);
     } catch (e) {
       console.error('[lojas-shopee] conectar', e.message);
       res.status(502).type('text').send('Não deu para conectar a loja: ' + e.message);
@@ -571,6 +567,12 @@ function createApp({ config, db }) {
   const admin = express.Router();
   admin.use(auth.sameOrigin);
   admin.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+  // O que é do servidor (S23, IA, Achadinhos, lojas, assistente) só atende o site do servidor. Ver src/lados.js.
+  admin.use((req, res, next) => {
+    if (!lados.separado() || !lados.API_SERVIDOR.test(req.path) || lados.doServidor(req)) return next();
+    if (req.method === 'GET' && req.path === '/servidor') { req.soEmpresa = true; return next(); } // o Início mostra portais e WhatsApp
+    return res.status(403).json({ erro: 'Isso agora fica no SERVIDOR_GEYSSON.', servidor: lados.endereco() });
+  });
   // Diário do assistente: cada alteração que deu certo no painel vira uma linha.
   admin.use((req, res, next) => (auth.isAuthenticated(db, req) ? assistente.middlewareDiario(db)(req, res, next) : next()));
 
@@ -662,14 +664,14 @@ function createApp({ config, db }) {
       entregadores: ent.contagem,
       faturamento: fin,
       notasParaEmitir: notas,
-      senhas: (() => { try { return { trocar: require('./senhas').listar(db, { dataDir: config.DATA_DIR }).resumo.trocar }; } catch { return null; } })(),
+      senhas: (() => { try { return { trocar: require('./senhas').listar(db, { dataDir: config.DATA_DIR, lado: lados.separado() ? 'empresa' : '' }).resumo.trocar }; } catch { return null; } })(),
       persistencia: req.app.locals.persistenciaAtiva === undefined ? null : req.app.locals.persistenciaAtiva
     });
   });
 
   // ---------- Servidor (celular S23): status para o painel do celular ----------
   admin.get('/servidor', requireAdmin, async (req, res) => {
-    const s = await require('./servidor').situacao();
+    const s = req.soEmpresa ? { servicos: [] } : await require('./servidor').situacao();
     s.fontes = allSourceStatus(db).map((f) => ({
       id: f.id, nome: f.name, situacao: f.state, ultima: f.lastSuccessAt,
       erro: f.lastImport && f.lastImport.status === 'falhou' ? f.lastImport.error_message : null
@@ -697,17 +699,23 @@ function createApp({ config, db }) {
     try { const r = require('./achadinhos').resumo(db); s.achadinhos = { ativo: r.config.ativo, hoje: r.postadosHoje, fila: Object.values(r.porLoja).reduce((t, l) => t + l.novas, 0), falhou: r.ultimos.length > 0 && !r.ultimos[0].ok }; } catch { s.achadinhos = null; }
     try { s.pedidosPendentes = require('./pedidos').listar(config.DATA_DIR).filter((p) => p.status === 'pendente' || p.status === 'fazendo').length; } catch { s.pedidosPendentes = 0; }
     s.whatsapp = roboNumeros.situacao(config.DATA_DIR);
-    res.json(s);
+    if (req.soEmpresa) return res.json({ servicos: [], fontes: s.fontes, motivos: s.motivos, sacas: s.sacas, whatsapp: s.whatsapp });
+    return res.json(s);
   });
 
   admin.get('/conferencia', requireAdmin, (req, res) => res.json(require('./conferencia').situacao(db)));
 
   // Manual do dono (só logado) e QR para reconectar o WhatsApp do robô.
-  app.get('/admin/manual', (req, res) => { res.set('Cache-Control', 'no-store'); if (!auth.isAuthenticated(db, req)) return res.redirect('/admin/#manual'); return res.sendFile(path.join(__dirname, 'manual-dono.html')); });
+  app.get('/admin/manual', (req, res) => { res.set('Cache-Control', 'no-store'); if (lados.separado()) return res.redirect(302, `${lados.endereco()}/admin/manual`); if (!auth.isAuthenticated(db, req)) return res.redirect('/admin/#manual'); return res.sendFile(path.join(__dirname, 'manual-dono.html')); });
+  // Telas do servidor abertas pelo endereço antigo (avisos, favoritos, widgets): vão para o site dele. O navegador leva junto o que vem depois do #.
+  app.get(['/servidor', '/admin/deck.html', ...lados.TELAS_SERVIDOR.map((t) => `/admin/${t}.html`)], (req, res, next) => {
+    if (!lados.separado()) return req.path === '/servidor' || req.path === '/admin/deck.html' ? res.redirect(302, '/admin/#inicio') : next();
+    return res.set('Cache-Control', 'no-store').redirect(302, `${lados.endereco()}${/\.html$/.test(req.path) && req.path !== '/admin/deck.html' ? req.path : '/'}`);
+  });
   // Aba Aplicativos: os apps da GoBox com versão, link e QR.
   admin.get('/aplicativos', requireAdmin, async (req, res) => {
     const base = (require('./servidor').enderecoPublico() || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
-    try { res.set('Cache-Control', 'no-store').json(await require('./aplicativos').lista({ base, publicDir, casa: require('node:os').homedir() })); } catch (e) { res.status(500).json({ erro: e.message }); }
+    try { res.set('Cache-Control', 'no-store').json(await require('./aplicativos').lista({ base, publicDir })); } catch (e) { res.status(500).json({ erro: e.message }); }
   });
   // Números do WhatsApp do robô: o do servidor e o pessoal, QR de cada um e quem faz o quê.
   admin.get('/whatsapp', requireAdmin, async (req, res) => {
@@ -752,22 +760,6 @@ function createApp({ config, db }) {
   app.locals.navegadorAoVivo = aoVivo.criar({ db });
   const respErro = (res, e) => res.status(e.status || 502).json({ erro: e.message || 'Não deu certo.' });
   admin.post('/servidor/acao', requireAdmin, async (req, res) => { try { res.json(await servidorAcoes.executar(String((req.body || {}).acao || ''))); } catch (e) { respErro(res, e); } });
-  // Técnico: a IA que cuida do servidor. Ligar, publicar e desfazer pedem a senha do painel de novo.
-  let tecnicoPronto = null; const tecnico = () => { tecnicoPronto = tecnicoPronto || require('./tecnico').criar({ db, dataDir: config.DATA_DIR, situacao: async () => { const s = await require('./servidor').situacao(); return { ...s, portais: allSourceStatus(db).map((f) => ({ nome: f.name, situacao: f.state, ultima: f.lastSuccessAt })) }; }, registros: servidorAcoes.registros, acoes: servidorAcoes.lista, acao: servidorAcoes.executar }); return tecnicoPronto; };
-  const tecRota = (fn, senha) => async (req, res) => {
-    res.set('Cache-Control', 'no-store');
-    try {
-      if (senha && !await auth.checkCredentials(config, config.ADMIN_USER, (req.body || {}).senha)) { escudo.errou(req); return res.status(403).json({ erro: 'A senha está errada.' }); }
-      return res.json(await fn(req));
-    } catch (e) { if (!e.status) console.error('[tecnico]', e); return res.status(e.status || 500).json({ erro: e.status ? e.message : 'Não deu certo agora.' }); }
-  };
-  admin.get('/tecnico', requireAdmin, tecRota(() => tecnico().painel()));
-  admin.post('/tecnico/ligar', requireAdmin, (req, res, next) => ((req.body || {}).ligar ? loginLimiter(req, res, next) : next()), (req, res) => tecRota(() => { const sim = Boolean((req.body || {}).ligar); console.log(`[segurança] Técnico ${sim ? 'ligado' : 'desligado'} pelo painel`); return tecnico().ligar(sim); }, Boolean((req.body || {}).ligar))(req, res));
-  admin.post('/tecnico/pedir', requireAdmin, rateLimit({ windowMs: 60 * 60_000, limit: 40, legacyHeaders: false, handler: (req, res) => res.status(429).json({ erro: 'Muitos pedidos seguidos. Espere um pouco.' }) }), tecRota(async (req) => ({ id: (await tecnico().pedir(req.body || {})).id })));
-  admin.post('/tecnico/parar', requireAdmin, tecRota(() => tecnico().parar()));
-  admin.post('/tecnico/:id/descartar', requireAdmin, tecRota((req) => tecnico().descartar(req.params.id)));
-  admin.post('/tecnico/:id/publicar', requireAdmin, loginLimiter, tecRota((req) => tecnico().publicar(req.params.id), true));
-  admin.post('/tecnico/:id/desfazer', requireAdmin, loginLimiter, tecRota((req) => tecnico().desfazer(req.params.id), true));
   admin.get('/servidor/registros/:nome', requireAdmin, (req, res) => { try { res.set('Cache-Control', 'no-store'); res.json(servidorAcoes.registros(String(req.params.nome))); } catch (e) { respErro(res, e); } });
   admin.get('/navegador', requireAdmin, async (req, res) => {
     res.set('Cache-Control', 'no-store');
@@ -775,19 +767,22 @@ function createApp({ config, db }) {
     try { res.json({ liberado: true, abas: await aoVivo.abas(), lugares: aoVivo.LUGARES.map(({ id, nome }) => ({ id, nome })) }); } catch { res.status(502).json({ erro: 'O navegador do S23 não respondeu. Toque em “Religar o navegador”.' }); }
   });
   admin.post('/navegador/liberar', requireAdmin, loginLimiter, async (req, res) => {
-    if (!await auth.checkCredentials(config, config.ADMIN_USER, (req.body || {}).senha)) { escudo.errou(req); return res.status(403).json({ erro: 'Senha incorreta.' }); }
+    // Vindo do site do servidor, a senha já foi conferida lá.
+    if (!lados.doServidor(req) && !await auth.checkCredentials(config, config.ADMIN_USER, (req.body || {}).senha)) { escudo.errou(req); return res.status(403).json({ erro: 'Senha incorreta.' }); }
     aoVivo.liberar(req); return res.json({ ok: true });
   });
 
   // Contas conectadas: tudo que tem login, com trocar, entrar e sair.
-  const listaContas = () => {
+  // Cada site mostra as contas do seu lado.
+  const listaContas = (req) => {
     const so = (f, p) => { try { return f(); } catch { return p; } };
     const marca = notebook.marcaDe(config); const nbs = so(() => notebook.listar(db, config).notebooks.filter((n) => n.autorizado && !n.igual && !n.pendente), []); const cel = so(() => celulares.listar(), { celulares: [] });
     const falta = [...(nbs.length ? ['notebook'] : []), ...(cel.marca !== marca ? ['celulares da agência'] : []), ...(contas.pontoAutomatico() || !config.PONTO_EMAIL ? [] : ['Ponto'])];
-    return { unificar: falta, grupos: contas.listar({ whatsapp: so(() => roboNumeros.painel(config.DATA_DIR), null), lojas: so(() => app.locals.lojasShopee.lojas(), []), equipe: so(() => equipe.situacao(db), null), openApi: so(() => require('./achadinhos').infoShopee(db), null) }) };
+    const servidor = lados.doServidor(req); const area = !lados.separado() ? null : servidor ? 'Meu servidor' : 'Empresa';
+    return { unificar: servidor ? [] : falta, grupos: contas.listar({ whatsapp: so(() => roboNumeros.painel(config.DATA_DIR), null), lojas: so(() => app.locals.lojasShopee.lojas(), []), equipe: so(() => equipe.situacao(db), null), openApi: so(() => require('./achadinhos').infoShopee(db), null) }).filter((g) => !area || g.area === area) };
   };
-  const contaRota = (fn) => async (req, res) => { res.set('Cache-Control', 'no-store'); try { const x = await fn(req.body || {}); return res.json({ ...listaContas(), ...(x || {}) }); } catch (e) { if (!e.status) console.error('[contas]', e.message); return res.status(e.status || 500).json({ erro: e.status ? e.message : 'Não deu certo agora. Nada mudou.' }); } };
-  admin.get('/contas', requireAdmin, (req, res) => { res.set('Cache-Control', 'no-store'); res.json(listaContas()); });
+  const contaRota = (fn) => async (req, res) => { res.set('Cache-Control', 'no-store'); try { const x = await fn(req.body || {}); return res.json({ ...listaContas(req), ...(x || {}) }); } catch (e) { if (!e.status) console.error('[contas]', e.message); return res.status(e.status || 500).json({ erro: e.status ? e.message : 'Não deu certo agora. Nada mudou.' }); } };
+  admin.get('/contas', requireAdmin, (req, res) => { res.set('Cache-Control', 'no-store'); res.json(listaContas(req)); });
   // Uma senha só: confirma a do painel e deixa notebook e celulares iguais; a do Ponto passa a ser só do servidor.
   admin.post('/contas/unificar', requireAdmin, loginLimiter, async (req, res) => {
     const { senha } = req.body || {}; res.set('Cache-Control', 'no-store');
@@ -795,7 +790,7 @@ function createApp({ config, db }) {
     const avisos = []; notebook.igualar(db, config, senha);
     if (!celulares.mesmaSenha(senha, notebook.marcaDe(config))) avisos.push('Os celulares e o notebook só aceitam senha de 8 ou mais letras sem acento, números e símbolos comuns. Troque a do painel e tente de novo.');
     if (config.PONTO_EMAIL && !contas.pontoAutomatico()) try { await contas.pontoSozinho(); } catch (e) { avisos.push(e.status ? `Ponto: ${e.message}` : 'O Ponto não respondeu agora. Tente de novo depois.'); }
-    return res.json({ ...listaContas(), avisos });
+    return res.json({ ...listaContas(req), avisos });
   });
   admin.post('/contas/portal-sair', requireAdmin, contaRota(async (b) => { await aoVivo.sair(String(b.id || '')); }));
   admin.post('/contas/ponto-senha', requireAdmin, loginLimiter, contaRota((b) => contas.senhaPonto(b)));
@@ -808,7 +803,7 @@ function createApp({ config, db }) {
   // Domínio próprio (src/dominio.js): ligar pede a senha do painel, porque guarda o código do túnel.
   const dominio = require('./dominio');
   if (process.env.NODE_ENV !== 'test') setInterval(() => dominio.vigiar().catch(() => {}), 5 * 60_000).unref();
-  const domRota = (fn, senha = true) => async (req, res) => { res.set('Cache-Control', 'no-store'); if (senha && !aoVivo.liberado(req)) return res.status(403).json({ erro: 'Confirme a senha do painel.', senha: true }); try { return res.json(await fn(req)); } catch (e) { return respErro(res, e); } };
+  const domRota = (fn, senha = true) => async (req, res) => { res.set('Cache-Control', 'no-store'); if (senha && !aoVivo.liberado(req)) return res.status(403).json({ erro: 'Confirme a sua senha.', senha: true }); try { return res.json(await fn(req)); } catch (e) { return respErro(res, e); } };
   admin.get('/dominio', requireAdmin, domRota(() => dominio.situacao(), false));
   admin.post('/dominio', requireAdmin, domRota((req) => dominio.ligar(req.body || {})));
   admin.post('/dominio/autorizar', requireAdmin, domRota(() => dominio.autorizar()));
@@ -822,7 +817,7 @@ function createApp({ config, db }) {
   admin.post('/seguranca/sair-de-todos', requireAdmin, (req, res) => { console.log('[segurança] saiu de todos os aparelhos, pelo painel'); res.json(escudo.sairDeTodos()); });
   admin.post('/seguranca/copiar', requireAdmin, (req, res) => { try { res.json({ copia: copias.copiar(db, config.DATA_DIR), copias: copias.lista(config.DATA_DIR) }); } catch (e) { res.status(500).json({ erro: `Não consegui copiar: ${e.message}.` }); } });
   admin.get('/seguranca/copia/:nome', requireAdmin, (req, res) => {
-    if (!aoVivo.liberado(req)) return res.status(403).json({ erro: 'Confirme a senha do painel antes de baixar.' });
+    if (!aoVivo.liberado(req)) return res.status(403).json({ erro: 'Confirme a sua senha antes de baixar.' });
     const arq = copias.caminho(config.DATA_DIR, String(req.params.nome)); if (!arq) return res.status(404).json({ erro: 'Cópia não encontrada.' });
     return res.set('Cache-Control', 'no-store').download(arq);
   });
@@ -887,12 +882,12 @@ function createApp({ config, db }) {
   admin.get('/midia/ir', requireAdmin, async (req, res) => {
     // Endereço fixo: /filmes no próprio site. Sem ele, cai no túnel do Jellyfin (muda a cada reinício).
     const m = await require('./servidor').midia().catch(() => null);
-    // No Deck do próprio S23, o app só abre endereços do aparelho.
+    // No próprio S23, o app dos widgets só abre endereços do aparelho.
     if (m && m.endereco) return res.redirect(/^(127\.0\.0\.1|localhost)$/.test(req.hostname) ? m.endereco.replace(/^http:\/\/[^/:]+/, 'http://127.0.0.1') : m.endereco);
     const u = linkMidia(); if (!u) return res.status(503).send('Servidor de filmes fora do ar.'); res.redirect(u);
   });
 
-  // Pedidos para o Claude (tecla do GoBox Deck)
+  // Pedidos para o Claude (tecla do widget)
   const pedidos = require('./pedidos');
   admin.get('/pedidos', requireAdmin, (req, res) => res.json({ pedidos: pedidos.listar(config.DATA_DIR).slice().reverse() }));
   admin.post('/pedidos', requireAdmin, (req, res) => {
@@ -1012,10 +1007,10 @@ function createApp({ config, db }) {
     try { equipe.preparar(db); res.json(await fn(req)); } catch (e) { res.status(e.status || 400).json({ erro: e.message }); }
   };
   // Checklist de senhas e acessos (só datas e anotações; nenhuma senha passa por aqui).
-  const senhas = require('./senhas'); const listaSenhas = () => senhas.listar(db, { dataDir: config.DATA_DIR });
-  const senhaRota = (f) => (req, res) => { try { res.set('Cache-Control', 'no-store'); f(req); res.json(listaSenhas()); } catch (e) { res.status(e.status || 500).json({ erro: e.message }); } };
+  const senhas = require('./senhas'); const ladoDe = (req) => (!lados.separado() ? '' : lados.doServidor(req) ? 'servidor' : 'empresa'); const listaSenhas = (req) => senhas.listar(db, { dataDir: config.DATA_DIR, lado: ladoDe(req) });
+  const senhaRota = (f) => (req, res) => { try { res.set('Cache-Control', 'no-store'); f(req); res.json(listaSenhas(req)); } catch (e) { res.status(e.status || 500).json({ erro: e.message }); } };
   admin.get('/senhas', requireAdmin, senhaRota(() => {}));
-  admin.post('/senhas', requireAdmin, senhaRota((req) => senhas.adicionar(db, req.body || {})));
+  admin.post('/senhas', requireAdmin, senhaRota((req) => senhas.adicionar(db, req.body || {}, ladoDe(req))));
   admin.put('/senhas/:id', requireAdmin, senhaRota((req) => senhas.marcar(db, String(req.params.id), req.body || {})));
   admin.post('/senhas/:id/voltar', requireAdmin, senhaRota((req) => senhas.voltar(db, String(req.params.id))));
   admin.delete('/senhas/:id', requireAdmin, senhaRota((req) => senhas.remover(db, String(req.params.id))));

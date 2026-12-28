@@ -12,6 +12,7 @@ const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const rodar = (cmd, args, o = {}) => new Promise((ok) => execFile(cmd, args, { timeout: 300_000, maxBuffer: 8e6, ...o }, (e, out, err) => ok({ ok: !e, saida: String(out || ''), erro: String(err || '') })));
 const diz = (t) => console.log(`${new Date().toISOString()} [${id}] ${t}`);
 const porta = Number(process.env.PORT) || 3000;
+const portaServidor = Number(process.env.SERVIDOR_PORTA) || 3010;
 const atualizar = process.env.TECNICO_ATUALIZAR || path.join(os.homedir(), 'atualizar.sh');
 
 async function programas() {
@@ -19,8 +20,12 @@ async function programas() {
   try { return Object.fromEntries(JSON.parse(r.saida.slice(r.saida.indexOf('['))).map((p) => [p.name, { online: p.pm2_env.status === 'online', voltas: p.pm2_env.restart_time }])); } catch { return null; }
 }
 async function responde() {
-  for (const c of ['/saude', '/', '/admin/']) { try { const r = await fetch(`http://127.0.0.1:${porta}${c}`, { redirect: 'manual', signal: AbortSignal.timeout(10_000) }); if (r.status >= 500) return false; await r.arrayBuffer(); } catch { return false; } } return true;
+  for (const c of ['/saude', '/', '/admin/']) { try { const r = await fetch(`http://127.0.0.1:${porta}${c}`, { redirect: 'manual', signal: AbortSignal.timeout(10_000) }); if (r.status >= 500) return false; await r.arrayBuffer(); } catch { return false; } }
+  // O SERVIDOR_GEYSSON também precisa ter voltado: é por ele que o dono conserta o resto.
+  if (comServidor) try { const r = await fetch(`http://127.0.0.1:${portaServidor}/saude`, { signal: AbortSignal.timeout(10_000) }); if (!r.ok) return false; } catch { return false; }
+  return true;
 }
+let comServidor = false;
 const versao = async () => (await rodar('git', ['rev-parse', 'HEAD'], { cwd: raiz })).saida.trim();
 const contem = async (v) => (await rodar('git', ['merge-base', '--is-ancestor', v, 'HEAD'], { cwd: raiz })).ok;
 
@@ -53,10 +58,10 @@ async function desfazer() {
   }
   return null;
 }
-async function avisar(titulo, texto, ok) { try { await require(path.join(raiz, 'src', 'avisar.js')).avisar(path.dirname(base), titulo, texto, { prioridade: ok ? 'default' : 'high', tags: ok ? 'white_check_mark' : 'warning', pagina: '/admin/#tecnico' }); } catch { /* aviso é extra */ } }
+async function avisar(titulo, texto, ok) { try { await require(path.join(raiz, 'src', 'avisar.js')).avisar(path.dirname(base), titulo, texto, { prioridade: ok ? 'default' : 'high', tags: ok ? 'white_check_mark' : 'warning', pagina: '/admin/tecnico.html' }); } catch { /* aviso é extra */ } }
 
 (async () => {
-  const antes = await programas(); diz(`aplicando ${commit.slice(0, 7)}`);
+  const antes = await programas(); comServidor = Boolean(antes && antes['servidor-site'] && antes['servidor-site'].online); diz(`aplicando ${commit.slice(0, 7)}`);
   const aplicou = await aplicar(commit); let r = aplicou ? await conferir(antes) : { ok: false, porque: 'a atualização não entrou no servidor' };
   if (r.ok) { r.texto = 'O site voltou bem.'; await avisar('Mudança publicada', 'O Técnico publicou a mudança e o servidor voltou bem.', true); }
   else {
