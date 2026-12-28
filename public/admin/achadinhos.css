@@ -29,3 +29,7 @@
 .ach-cfg #ach-cupons { width: 110px; }
 .ach-ultimos li { font-size: 13px; padding: 8px 10px; border-radius: 10px; background: #F9FAFB; }
 .ach-ultimos .erro { color: var(--erro); }
+
+#ach-cupons-buscar { margin: 10px 0; }
+.ach-meu { margin-top: 12px; }
+.ach-meu summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; color: #001866; }

@@ -1,8 +1,8 @@
 'use strict';
 // Cupons para os Achadinhos, sempre num produto com o link de afiliado do dono.
 // - Amazon: produtos da página "Cupons" (amazon.com.br/coupons), com o preço já com o cupom.
-// - Mercado Livre: cupons "Mais usados" (mercadolivre.com.br/cupons). Só entra o cupom que foi visto
-//   funcionando num produto: na lista da loja ("com Cupom") ou na página do produto.
+// - Mercado Livre: cupons "Mais usados" (mercadolivre.com.br/cupons). Só entra o cupom que apareceu
+//   ("com Cupom") na página do produto ou, nos cupons de loja, no próprio link de afiliado.
 // Nenhum cupom é ativado na conta: o robô só lê as páginas.
 const { doProduto } = require('./achadinhos-amazon');
 const { doCard } = require('./achadinhos-ml');
@@ -127,8 +127,7 @@ async function cuponsMl(p, { ignorar = () => false, limite = 10, paginasProduto 
   for (const c of bons.filter((x) => x.lista).slice(0, 4)) {
     await ir(c.lista); const prods = await p.evaluate(lerLista).catch(() => []);
     const x = prods.find((y) => y.preco >= Math.max(c.minimo, 20)); if (!x) { log(`sem produto: ${c.titulo}`); continue; }
-    await ir(x.url, 2500); const pg = await pagina(); const ok = Boolean(pg) && confere(c, pg.preco, pg.t); log(`${c.titulo} | ${x.titulo.slice(0, 50)} | lista ${x.preco} página ${pg && pg.preco} | ${ok}`);
-    achados.push([c, { ...x, preco: ok ? pg.preco : x.preco, conferido: ok }, { tag, urls: [x.url] }]);
+    achados.push([c, { ...x, conferido: true }, { tag, urls: [x.url] }, true]);
   }
   // 2. Cupons por marca ou categoria: procura na Central de afiliados e confere na página do produto.
   const porProcurar = bons.filter((x) => !x.lista).slice(0, 14);
@@ -161,7 +160,13 @@ async function cuponsMl(p, { ignorar = () => false, limite = 10, paginasProduto 
   }
   if (achados.length) await ir('https://www.mercadolivre.com.br/afiliados/hub', 1500);
   const cupons = [];
-  for (const [c, prod, corpo] of achados) { const link = await linkDe(p, corpo).catch(() => ''); if (/^https:\/\/meli\.la\//.test(link)) cupons.push(montarMl(c, prod, link, agora)); await p.waitForTimeout(700); }
+  const comLink = [];
+  for (const [c, prod, corpo, abrir] of achados) { const link = await linkDe(p, corpo).catch(() => ''); if (/^https:\/\/meli\.la\//.test(link)) comLink.push([c, prod, link, abrir]); await p.waitForTimeout(700); }
+  for (const [c, prod, link, abrir] of comLink) {
+    // O link de afiliado pode abrir o mesmo produto de outro vendedor, sem o cupom da loja: abre e confere.
+    if (abrir) { await ir(link); const t = await p.evaluate(() => document.body.innerText.split(/Ir para (o )?produto/i)[0]).catch(() => ''); const ok = confere(c, prod.preco, t); log(`${c.titulo} | ${prod.titulo.slice(0, 50)} | link ${ok ? 'confere' : 'sem o cupom'}`); if (!ok) continue; }
+    cupons.push(montarMl(c, prod, link, agora));
+  }
   return { vistos: porId.size, cupons };
 }
 
