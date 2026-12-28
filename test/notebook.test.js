@@ -1,0 +1,10 @@
+'use strict';
+const { test } = require('node:test'); const assert = require('node:assert/strict'); const crypto = require('node:crypto'); const { openDb } = require('../src/db'); const n = require('../src/notebook');
+test('notebook: a senha do dono viaja fechada, só ele abre, e o envelope some depois', () => {
+  const db = openDb(':memory:'); require('../src/equipe').preparar(db); const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }); const pub = publicKey.export({ type: 'spki', format: 'pem' });
+  assert.throws(() => n.sinal(db, { pub: 'x' })); assert.equal(n.sinal(db, { pub, nome: 'positivo<b>' }, 'Iago').ordem, null); const [x] = n.listar(db).notebooks; assert.equal(x.nome, 'positivob'); assert.equal(x.quem, 'Iago'); assert.ok(!('pub' in x));
+  assert.throws(() => n.trocar(db, x.id, { nova: 'curta', repetida: 'curta' })); assert.throws(() => n.trocar(db, x.id, { nova: 'Senha-Nova-1', repetida: 'outra' })); assert.throws(() => n.trocar(db, 'nada', { nova: 'Senha-Nova-1', repetida: 'Senha-Nova-1' }));
+  n.trocar(db, x.id, { nova: 'Senha-Nova-1', repetida: 'Senha-Nova-1' }); assert.ok(!db.prepare('SELECT json FROM financeiro WHERE chave = ?').get('notebooks').json.includes('Senha-Nova'));
+  const o = n.sinal(db, { pub, nome: 'positivo' }).ordem; const d = JSON.parse(crypto.privateDecrypt({ key: privateKey, padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, Buffer.from(o.caixa, 'base64'))); assert.deepEqual(d, { id: o.id, s: 'Senha-Nova-1' });
+  assert.equal(n.sinal(db, { pub, nome: 'positivo', feito: o.id, ok: true }).ordem, null); assert.ok(n.listar(db).notebooks[0].trocadaEm); assert.ok(!db.prepare('SELECT json FROM financeiro WHERE chave = ?').get('notebooks').json.includes('caixa')); db.close();
+});

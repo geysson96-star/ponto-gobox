@@ -355,7 +355,27 @@
     catch (e) { msgMs(e.message, true); }
     b.disabled = false;
   });
-  window.goboxAcessoEquipe = { abrir: carregarEq, fechar() {} };
+  // Senha do usuário "dono" do notebook com GoBox OS, trocada de longe.
+  let relogioNb = null;
+  const msgNb = (texto, erro) => { const m = $('#nb-msg'); m.textContent = texto; m.classList.toggle('erro', Boolean(erro)); };
+  const haNb = (iso) => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 5 ? 'ligado agora' : m < 60 ? `visto há ${m} min` : `visto em ${new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`; };
+  function desenharNb({ notebooks }) {
+    $('#nb-campos').hidden = !notebooks.length; const sel = $('#nb-form [name="nb-qual"]'); const antes = sel.value;
+    sel.replaceChildren(...notebooks.map((n) => { const o = document.createElement('option'); o.value = n.id; o.textContent = `${n.nome} (${n.codigo})`; return o; })); if (notebooks.some((n) => n.id === antes)) sel.value = antes;
+    $('#nb-estado').textContent = !notebooks.length ? 'O notebook ainda não apareceu. Ele entra aqui sozinho quando ligar com internet, receber a atualização 1.5 e alguém da equipe entrar.'
+      : notebooks.map((n) => `${n.nome} (${n.codigo}): ${haNb(n.visto)}, ${n.quem} usando. ${n.pendente ? 'Senha nova esperando o notebook, leva uns 2 minutos com ele ligado.' : n.falhou ? 'A última troca não entrou; tente de novo.' : n.trocadaEm ? `Senha trocada em ${new Date(n.trocadaEm).toLocaleString('pt-BR')}.` : ''}`).join(' ');
+    clearTimeout(relogioNb); if (!$('#nb-form').closest('.aba').hidden) relogioNb = setTimeout(carregarNb, 20000);
+  }
+  async function carregarNb() { try { desenharNb(await api('/notebooks')); } catch (e) { msgNb(e.message, true); } }
+  const verNb = (mostrar) => { for (const n of ['nb-nova', 'nb-repetida']) $(`#nb-form [name="${n}"]`).type = mostrar ? 'text' : 'password'; $('#nb-ver').textContent = mostrar ? 'Ocultar' : 'Mostrar'; };
+  $('#nb-ver')?.addEventListener('click', () => verNb($('#nb-form [name="nb-nova"]').type === 'password'));
+  $('#nb-form')?.addEventListener('submit', async (ev) => {
+    ev.preventDefault(); const f = ev.target; const b = f.querySelector('[type=submit]'); b.disabled = true; msgNb('Enviando…');
+    try { desenharNb(await api(`/notebooks/${f['nb-qual'].value}/senha`, { method: 'POST', body: { nova: f['nb-nova'].value, repetida: f['nb-repetida'].value } })); f['nb-nova'].value = ''; f['nb-repetida'].value = ''; verNb(false); msgNb('Enviada. Anote a senha: ela não aparece mais aqui.'); }
+    catch (e) { msgNb(e.message, true); }
+    b.disabled = false;
+  });
+  window.goboxAcessoEquipe = { abrir() { carregarNb(); return carregarEq(); }, fechar() { clearTimeout(relogioNb); } };
 
   window.addEventListener('gobox:painel', async () => {
     try { const { ajustes: a } = await api('/site'); aplicarMenu(a.menuOculto); } catch { /* menu completo */ }

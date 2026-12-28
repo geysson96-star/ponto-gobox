@@ -184,6 +184,8 @@ function criarRotas({ db, config, rastreio }) {
   r.get('/me', (req, res) => { const c = contaLogada(db, req); res.json({ autenticado: Boolean(c), nome: c ? c.nome : null }); });
 
   const exigir = (req, res, next) => (logado(db, req) ? next() : res.status(401).json({ erro: 'Sessão expirada. Entre novamente.' }));
+  // Notebook com GoBox OS (src/notebook.js): o próprio sistema dá sinal com a sessão de quem entrou nele.
+  r.post('/notebook', exigir, (req, res) => { try { res.json(require('./notebook').sinal(db, req.body || {}, contaLogada(db, req).nome)); } catch (e) { res.status(e.status || 500).json({ erro: e.status ? e.message : 'Erro no servidor.' }); } });
   const pacote = (p) => ({
     fonte: p.source, fonteNome: SOURCES[p.source] ? SOURCES[p.source].name : p.source, codigo: p.code,
     naAgencia: (p.situacao || (p.active ? 'na_agencia' : 'saiu')) === 'na_agencia',

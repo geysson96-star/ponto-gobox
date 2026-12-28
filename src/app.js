@@ -616,6 +616,14 @@ function createApp({ config, db }) {
     } catch (e) { return res.status(e.status || 500).json({ erro: e.status ? e.message : 'Não consegui trocar a senha agora.' }); }
   });
 
+  // Notebooks com GoBox OS: trocar de longe a senha do usuário "dono".
+  const nbRota = (fn) => (req, res) => { res.set('Cache-Control', 'no-store'); try { res.json(fn(req)); } catch (e) { res.status(e.status || 500).json({ erro: e.status ? e.message : 'Erro no servidor.' }); } };
+  const notebook = require('./notebook');
+  admin.post('/notebook', requireAdmin, nbRota((req) => notebook.sinal(db, req.body || {}, 'Administrador')));
+  admin.get('/notebooks', requireAdmin, nbRota(() => notebook.listar(db)));
+  admin.post('/notebooks/:id/senha', requireAdmin, nbRota((req) => notebook.trocar(db, req.params.id, req.body || {})));
+  admin.delete('/notebooks/:id', requireAdmin, nbRota((req) => notebook.excluir(db, req.params.id)));
+
   // ---------- Ponto (aba do painel) ----------
   // Entrega o acesso do Ponto GoBox só para quem já entrou no painel, para a aba
   // Ponto fazer o login no Firebase sozinha. Configurado no servidor (PONTO_EMAIL e PONTO_SENHA).

@@ -658,6 +658,18 @@
         </div>
         <p id="ms-msg" class="nota eq-msg" role="status"></p>
       </form>
+
+      <form id="nb-form" class="tabela-bloco eq-novo" novalidate autocomplete="off">
+        <div class="fin-titulo-bloco"><h2>Senha do “dono” no notebook</h2><span class="nota">A senha reserva, para entrar sem internet e instalar programas</span></div>
+        <p id="nb-estado" class="nota eq-msg"></p>
+        <div class="eq-novo-campos" id="nb-campos" hidden>
+          <label>Notebook<select name="nb-qual"></select></label>
+          <label>Senha nova <span class="nota">mínimo 8</span><span class="eq-senha-caixa"><input name="nb-nova" type="password" maxlength="72" autocomplete="new-password" data-lpignore="true" data-form-type="other"><button type="button" class="botao-texto" id="nb-ver">Mostrar</button></span></label>
+          <label>Repita a senha nova<input name="nb-repetida" type="password" maxlength="72" autocomplete="new-password" data-lpignore="true" data-form-type="other"></label>
+          <button type="submit" class="botao-principal botao-medio">Trocar no notebook</button>
+        </div>
+        <p id="nb-msg" class="nota eq-msg" role="status"></p>
+      </form>
     </section>
 
     <!-- Aba Importações -->
@@ -758,7 +770,7 @@
 <script src="/admin/relatorio-cliente.js?v=2" defer></script>
 <script src="/admin/entregas.js?v=20261223" defer></script>
 <script src="/admin/acessos.js?v=20261219b" defer></script>
-<script src="/admin/painel.js?v=20261227a" defer></script>
+<script src="/admin/painel.js?v=20261227b" defer></script>
 <script src="/admin/fretes.js?v=20261219b" defer></script>
 <script src="/admin/admin.js?v=20261227a" defer></script>
 </body>
