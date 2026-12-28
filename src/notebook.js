@@ -11,20 +11,32 @@ function gravar(db, l) { db.prepare('INSERT INTO financeiro (chave, json) VALUES
 const impressao = (pub) => crypto.createHash('sha256').update(pub.export({ type: 'spki', format: 'der' })).digest('hex').slice(0, 32);
 
 /** O notebook dá sinal (com a sessão de quem entrou nele) e recebe a troca pendente, se houver. */
-function sinal(db, b = {}, quem = '') {
+function sinal(db, b = {}, quem = '', confiavel = true) {
   let pub; try { pub = crypto.createPublicKey(String(b.pub || '').slice(0, 1200)); } catch { throw erro('Chave inválida.'); }
   if (pub.asymmetricKeyType !== 'rsa' || pub.asymmetricKeyDetails.modulusLength < 2048) throw erro('Chave inválida.');
   const id = impressao(pub); const l = ler(db); let n = l.find((x) => x.id === id);
-  if (!n) { if (l.length >= MAX) throw erro('Já há notebooks demais no painel.', 409); n = { id, pub: pub.export({ type: 'spki', format: 'pem' }), desde: agora() }; l.push(n); console.log(`[notebook] novo no painel: ${id.slice(0, 6)}`); }
-  n.nome = String(b.nome || 'Notebook').replace(/[^\p{L}\p{N} ._-]/gu, '').slice(0, 40) || 'Notebook'; n.versao = String(b.versao || '').replace(/[^\w.-]/g, '').slice(0, 12); n.quem = String(quem || '').slice(0, 40); n.visto = agora();
+  if (!n) { if (!confiavel) { const esp = l.filter((x) => x.autorizado === false); if (esp.length >= 3) l.splice(l.indexOf(esp[0]), 1); } if (l.length >= MAX) throw erro('Já há notebooks demais no painel.', 409); n = { id, pub: pub.export({ type: 'spki', format: 'pem' }), desde: agora(), autorizado: confiavel }; l.push(n); console.log(`[notebook] novo no painel: ${id.slice(0, 6)}`); }
+  if (confiavel) n.autorizado = true;
+  n.nome = String(b.nome || 'Notebook').replace(/[^\p{L}\p{N} ._-]/gu, '').slice(0, 40) || 'Notebook'; n.versao = String(b.versao || '').replace(/[^\w.-]/g, '').slice(0, 12); if (quem) n.quem = String(quem).slice(0, 40); n.visto = agora();
+  if (n.autorizado === false) { gravar(db, l); return { aguardando: true, ordem: null }; }
   if (n.pendente && b.feito === n.pendente.id) { if (b.ok === true) { n.trocadaEm = agora(); n.falhou = false; } else n.falhou = true; delete n.pendente; console.log(`[notebook] senha do dono ${n.falhou ? 'não entrou' : 'trocada'}: ${id.slice(0, 6)}`); }
   gravar(db, l); return { ordem: n.pendente ? { id: n.pendente.id, caixa: n.pendente.caixa } : null };
 }
+/** Sinal sem ninguém logado no site: vale a assinatura da chave do notebook. Só depois de autorizado no painel ele recebe
+ *  a troca de senha e a sessão da equipe (é ela que deixa o GoBox Equipe abrir direto, sem segundo login). */
+function sinalAssinado(db, config, { pub, dados, ass } = {}) {
+  let ok = false; try { ok = crypto.verify('sha256', Buffer.from(String(dados)), crypto.createPublicKey(String(pub || '').slice(0, 1200)), Buffer.from(String(ass || ''), 'base64')); } catch { ok = false; }
+  if (!ok) throw erro('Assinatura inválida.', 403); let d; try { d = JSON.parse(dados); } catch { throw erro('Pedido inválido.'); } if (!d || Math.abs(Date.now() / 1000 - Number(d.t)) > 3600) throw erro('Relógio do notebook errado.');
+  const r = sinal(db, { pub, nome: d.nome, versao: d.versao, feito: d.feito, ok: d.ok }, d.papel === 'dono' ? 'dono' : '', false);
+  if (!r.aguardando && d.papel === 'equipe') { try { const s = require('./equipe').sessaoDoCelular(db, config, `nb:${impressao(crypto.createPublicKey(pub))}`, d.atual); if (s.cookie) { const c = s.cookie.split(';')[0]; r.sessao = { cookie: c.slice(0, c.indexOf('=')), valor: c.slice(c.indexOf('=') + 1) }; } } catch { /* nenhum acesso da equipe ligado */ } }
+  return r;
+}
+function autorizar(db, id) { const l = ler(db); const n = l.find((x) => x.id === id); if (!n) throw erro('Notebook não encontrado.', 404); n.autorizado = true; gravar(db, l); return listar(db); }
 function trocar(db, id, { nova, repetida } = {}) {
   const s = String(nova || ''); if (s.length < 8) throw erro('A senha nova precisa ter pelo menos 8 caracteres.'); if (s.length > 72 || /[^\x20-\x7e]/.test(s)) throw erro('Use só letras sem acento, números e símbolos comuns.'); if (s !== String(repetida || '')) throw erro('As duas senhas novas não são iguais.');
-  const l = ler(db); const n = l.find((x) => x.id === id); if (!n) throw erro('Notebook não encontrado.', 404); const oid = crypto.randomBytes(8).toString('hex');
+  const l = ler(db); const n = l.find((x) => x.id === id); if (!n) throw erro('Notebook não encontrado.', 404); if (n.autorizado === false) throw erro('Autorize este notebook primeiro.', 409); const oid = crypto.randomBytes(8).toString('hex');
   n.pendente = { id: oid, em: agora(), caixa: crypto.publicEncrypt({ key: n.pub, padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, Buffer.from(JSON.stringify({ id: oid, s }))).toString('base64') }; n.falhou = false; gravar(db, l); return listar(db);
 }
-function excluir(db, id) { gravar(db, ler(db).filter((x) => x.id !== id)); return listar(db); }
-const listar = (db) => ({ notebooks: ler(db).map((n) => ({ id: n.id, codigo: n.id.slice(0, 6).toUpperCase(), nome: n.nome, versao: n.versao, quem: n.quem, visto: n.visto, desde: n.desde, pendente: Boolean(n.pendente), falhou: Boolean(n.falhou), trocadaEm: n.trocadaEm || null })) });
-module.exports = { sinal, trocar, excluir, listar };
+function excluir(db, id) { require('./equipe').sairCelular(db, `nb:${id}`); gravar(db, ler(db).filter((x) => x.id !== id)); return listar(db); }
+const listar = (db) => ({ notebooks: ler(db).map((n) => ({ id: n.id, codigo: n.id.slice(0, 6).toUpperCase(), nome: n.nome, versao: n.versao, quem: n.quem || '', autorizado: n.autorizado !== false, visto: n.visto, desde: n.desde, pendente: Boolean(n.pendente), falhou: Boolean(n.falhou), trocadaEm: n.trocadaEm || null })) });
+module.exports = { sinal, sinalAssinado, autorizar, trocar, excluir, listar };

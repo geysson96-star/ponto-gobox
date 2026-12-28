@@ -8,3 +8,10 @@ test('notebook: a senha do dono viaja fechada, só ele abre, e o envelope some d
   const o = n.sinal(db, { pub, nome: 'positivo' }).ordem; const d = JSON.parse(crypto.privateDecrypt({ key: privateKey, padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, Buffer.from(o.caixa, 'base64'))); assert.deepEqual(d, { id: o.id, s: 'Senha-Nova-1' });
   assert.equal(n.sinal(db, { pub, nome: 'positivo', feito: o.id, ok: true }).ordem, null); assert.ok(n.listar(db).notebooks[0].trocadaEm); assert.ok(!db.prepare('SELECT json FROM financeiro WHERE chave = ?').get('notebooks').json.includes('caixa')); db.close();
 });
+test('notebook: assinado, sem autorização não recebe nada; autorizado, recebe a sessão da equipe', async () => {
+  const db = openDb(':memory:'); const eq = require('../src/equipe'); eq.preparar(db); await eq.criarConta(db, {}, { nome: 'Agência', usuario: 'agencia', senha: 'teste123' }); const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }); const pub = publicKey.export({ type: 'spki', format: 'pem' });
+  const fala = (x = {}, t = Date.now() / 1000) => { const dados = JSON.stringify({ nome: 'positivo', versao: '1.7', papel: 'equipe', t, ...x }); return n.sinalAssinado(db, {}, { pub, dados, ass: crypto.sign('sha256', Buffer.from(dados), privateKey).toString('base64') }); };
+  assert.throws(() => n.sinalAssinado(db, {}, { pub, dados: '{}', ass: 'eA==' }), /Assinatura/); assert.throws(() => fala({}, 1), /Relógio/); const p = fala(); assert.ok(p.aguardando && !p.sessao); const id = n.listar(db).notebooks[0].id; assert.throws(() => n.trocar(db, id, { nova: 'Senha-Nova-1', repetida: 'Senha-Nova-1' }), /Autorize/);
+  n.autorizar(db, id); const s = fala().sessao; assert.ok(eq.logado(db, { headers: { cookie: `${s.cookie}=${s.valor}` } })); assert.ok(!fala({ atual: s.valor }).sessao); assert.ok(!fala({ papel: 'dono' }).sessao);
+  n.excluir(db, id); assert.ok(!eq.logado(db, { headers: { cookie: `${s.cookie}=${s.valor}` } })); assert.ok(fala().aguardando); db.close();
+});

@@ -716,3 +716,6 @@ a.item-menu { display: flex; align-items: center; gap: 12px; text-decoration: no
 .rc-lista li { display: grid; grid-template-columns: minmax(150px, 1.1fr) minmax(110px, .8fr) minmax(170px, 1.4fr); gap: 4px 14px; padding: 10px 0; border-bottom: 1px solid var(--borda); font-size: 14px; }
 .rc-lista code { font-size: 14px; } .rc-lista small { color: var(--texto-suave); font-size: 13px; }
 @media (max-width: 640px) { .rc-lista li { grid-template-columns: 1fr auto; } .rc-lista li > :last-child { grid-column: 1 / -1; } .rc form .botao-principal, .rc-acoes button { width: 100%; } }
+
+.nb-novo { margin: 0 20px 16px; padding: 14px 16px; border-radius: 16px; background: #FFF6E5; }
+.nb-novo p { margin: 0 0 10px; }

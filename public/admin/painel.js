@@ -359,11 +359,15 @@
   let relogioNb = null;
   const msgNb = (texto, erro) => { const m = $('#nb-msg'); m.textContent = texto; m.classList.toggle('erro', Boolean(erro)); };
   const haNb = (iso) => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 5 ? 'ligado agora' : m < 60 ? `visto há ${m} min` : `visto em ${new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`; };
-  function desenharNb({ notebooks }) {
+  function desenharNb({ notebooks: todos }) {
+    const notebooks = todos.filter((n) => n.autorizado); const novos = todos.filter((n) => !n.autorizado);
     $('#nb-campos').hidden = !notebooks.length; const sel = $('#nb-form [name="nb-qual"]'); const antes = sel.value;
     sel.replaceChildren(...notebooks.map((n) => { const o = document.createElement('option'); o.value = n.id; o.textContent = `${n.nome} (${n.codigo})`; return o; })); if (notebooks.some((n) => n.id === antes)) sel.value = antes;
-    $('#nb-estado').textContent = !notebooks.length ? 'O notebook ainda não apareceu. Ele entra aqui sozinho quando ligar com internet, receber a atualização 1.5 e alguém da equipe entrar.'
-      : notebooks.map((n) => `${n.nome} (${n.codigo}): ${haNb(n.visto)}, ${n.quem} usando. ${n.pendente ? 'Senha nova esperando o notebook, leva uns 2 minutos com ele ligado.' : n.falhou ? 'A última troca não entrou; tente de novo.' : n.trocadaEm ? `Senha trocada em ${new Date(n.trocadaEm).toLocaleString('pt-BR')}.` : ''}`).join(' ');
+    $('#nb-novos').replaceChildren(...novos.map((n) => { const d = document.createElement('div'); d.className = 'nb-novo'; const t = document.createElement('p'); t.textContent = `O notebook ${n.nome} (${n.codigo}) quer se ligar ao painel, ${haNb(n.visto)}. Autorize só se for o da agência.`;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'botao-principal botao-medio'; b.textContent = 'Autorizar'; b.addEventListener('click', async () => { b.disabled = true; try { desenharNb(await api(`/notebooks/${n.id}/autorizar`, { method: 'POST' })); msgNb('Autorizado. Em cerca de 1 minuto o GoBox Equipe dele abre sem pedir login.'); } catch (e) { b.disabled = false; msgNb(e.message, true); } });
+      d.append(t, b); return d; }));
+    $('#nb-estado').textContent = !todos.length ? 'O notebook ainda não apareceu. Ele entra aqui sozinho, uns 15 minutos depois de ligar com internet.'
+      : notebooks.map((n) => `${n.nome} (${n.codigo}), versão ${n.versao}: ${haNb(n.visto)}. ${n.pendente ? 'Senha nova esperando o notebook, leva uns 2 minutos com ele ligado.' : n.falhou ? 'A última troca não entrou; tente de novo.' : n.trocadaEm ? `Senha trocada em ${new Date(n.trocadaEm).toLocaleString('pt-BR')}.` : 'A senha do dono ainda não foi trocada por aqui.'}`).join(' ');
     clearTimeout(relogioNb); if (!$('#nb-form').closest('.aba').hidden) relogioNb = setTimeout(carregarNb, 20000);
   }
   async function carregarNb() { try { desenharNb(await api('/notebooks')); } catch (e) { msgNb(e.message, true); } }
