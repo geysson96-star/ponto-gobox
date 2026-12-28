@@ -29,12 +29,14 @@ mkdir -p "$PERFIL"
 # Limpa os service workers (só caches; logins e cookies ficam) para sempre carregar a extensão atual.
 rm -rf "$PERFIL/Default/Service Worker"
 # A primeira aba é a que fica na frente: a do Places é leve (a da Shopee gasta um núcleo só de ficar visível).
+# FedCm desligado: a caixinha "Entrar com o Google" do próprio navegador não aparece na tela ao vivo; sem ela, os sites usam a janela normal.
 exec chromium-browser \
   --no-sandbox \
   --user-data-dir="$PERFIL" \
   --load-extension="$EXT" \
   --no-first-run --no-default-browser-check \
   --disable-dev-shm-usage \
+  --disable-features=FedCm \
   --remote-debugging-address=127.0.0.1 --remote-debugging-port=9222 \
   --window-position=0,0 --window-size=1366,800 \
   --lang=pt-BR \

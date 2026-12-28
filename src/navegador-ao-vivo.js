@@ -7,6 +7,8 @@
 // Segurança: precisa estar logado no painel E confirmar a senha do painel (vale 30 min), porque
 // quem controla essa tela controla os portais logados. Só abre os portais da lista, nunca um endereço livre.
 const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
 const { WebSocketServer } = require('ws');
 const { PORTAIS } = require('./abas-portais');
 const auth = require('./auth');
@@ -15,6 +17,8 @@ const PORTA = Number(process.env.NAVEGADOR_PORTA || 9222);
 const LIBERADO_MS = 30 * 60_000;
 const OCIOSO_MS = 10 * 60_000;
 const EXTRAS = [
+  // Entrando uma vez aqui, os sites com "Entrar com o Google" só perguntam qual conta usar.
+  { id: 'google', nome: 'Conta Google', host: 'accounts.google.com', url: 'https://accounts.google.com/' },
   { id: 'loja', nome: 'Central da Shopee', host: 'seller.shopee.com.br', url: 'https://seller.shopee.com.br/portal/product/list/live/all' },
   { id: 'afiliado-shopee', nome: 'Afiliado Shopee', host: 'affiliate.shopee.com.br', url: 'https://affiliate.shopee.com.br/dashboard' },
   { id: 'afiliado-ml', nome: 'Afiliado Mercado Livre', host: 'www.mercadolivre.com.br', url: 'https://www.mercadolivre.com.br/afiliados/hub' },
@@ -31,15 +35,20 @@ const TECLAS = {
 };
 
 // ---------- liberação (confirmação da senha) ----------
-const liberados = new Map(); // hash da sessão -> validade
+// Fica num arquivo (só o hash da sessão e a validade): uma atualização do site não pede a senha de novo no meio do uso.
+const pastaDados = () => process.env.DATA_DIR || path.join(__dirname, '..', 'data');
+const arqLiberados = () => path.join(pastaDados(), 'navegador-liberado.json');
+let liberados = null; // hash da sessão -> validade
+function lerLiberados() { if (liberados) return liberados; let d = {}; try { d = JSON.parse(fs.readFileSync(arqLiberados(), 'utf8')); } catch { /* ainda não existe */ } liberados = new Map(Object.entries(d).filter(([, v]) => Number.isFinite(v) && v <= Date.now() + LIBERADO_MS)); return liberados; }
+function gravarLiberados() { try { fs.writeFileSync(arqLiberados(), JSON.stringify(Object.fromEntries(liberados)), { mode: 0o600 }); } catch { /* sem pasta: vale só na memória */ } }
 const idSessao = (req) => {
-  if (req.headers['x-servidor-sessao'] && require('./lados').doServidor(req)) return `servidor:${req.headers['x-servidor-sessao']}`;
+  if (req.headers['x-servidor-sessao'] && require('./lados').doServidor(req)) return crypto.createHash('sha256').update(`servidor:${req.headers['x-servidor-sessao']}`).digest('hex');
   const m = String(req.headers.cookie || '').match(new RegExp(`(?:^|;\\s*)${auth.COOKIE}=([^;]+)`));
   return m ? crypto.createHash('sha256').update(m[1]).digest('hex') : null;
 };
-function liberar(req, agora = Date.now()) { const id = idSessao(req); if (id) liberados.set(id, agora + LIBERADO_MS); }
+function liberar(req, agora = Date.now()) { const id = idSessao(req); if (id) { lerLiberados().set(id, agora + LIBERADO_MS); gravarLiberados(); } }
 function liberado(req, agora = Date.now()) {
-  for (const [k, v] of liberados) if (v < agora) liberados.delete(k);
+  for (const [k, v] of lerLiberados()) if (v < agora) liberados.delete(k);
   const id = idSessao(req); return Boolean(id && liberados.has(id));
 }
 
@@ -55,13 +64,19 @@ async function abas() {
   return (await http('/json/list')).filter((t) => t.type === 'page' && /^https?:/.test(t.url))
     .map((t) => ({ id: t.id, nome: nomeAba(t), endereco: semBusca(t.url).slice(0, 80), lugar: (LUGARES.find((p) => { try { return p.host === new URL(t.url).host; } catch { return false; } }) || {}).id || null, login: /login|auth|signin|account/i.test(t.url) }));
 }
+// Tela de login de cada lugar: sem isto, cada visita a um portal deslogado abria mais uma aba.
+const LOGIN_DE = {
+  correios: /^https:\/\/(auth|cas|login)\.correios\.com\.br\//i, shopee: /^https:\/\/accounts?\.[a-z.]*shopee\.com\.br\/(?!seller\/)/i,
+  loja: /^https:\/\/accounts?\.[a-z.]*shopee\.com\.br\/seller\//i, 'afiliado-shopee': /^https:\/\/shopee\.com\.br\/buyer\/login/i,
+  ml: /^https:\/\/([a-z]+\.)?mercadolivre\.com(\.br)?\/(jms|login)/i, sacas: /^https:\/\/([a-z]+\.)?mercadolivre\.com(\.br)?\/(jms|login)/i, 'afiliado-ml': /^https:\/\/([a-z]+\.)?mercadolivre\.com(\.br)?\/(jms|login)/i,
+  'afiliado-amazon': /^https:\/\/www\.amazon\.com\.br\/ap\/signin/i, google: /^https:\/\/(accounts|myaccount)\.google\.com\//i
+};
 async function abrirLugar(id) {
   const p = LUGARES.find((x) => x.id === id);
   if (!p) throw Object.assign(new Error('Lugar desconhecido.'), { status: 400 });
   const lista = await http('/json/list');
-  const loginDe = { correios: /(auth|cas)\.correios\.com\.br/, shopee: /accounts?\.[a-z.]*shopee\.com\.br/, ml: /mercadolivre\.com(\.br)?\/(jms|login)/, sacas: /mercadolivre\.com(\.br)?\/(jms|login)/ }[id];
-  const achada = lista.find((t) => t.type === 'page' && loginDe && loginDe.test(t.url))
-    || lista.find((t) => { try { return t.type === 'page' && new URL(t.url).host === p.host; } catch { return false; } });
+  const achada = lista.find((t) => { try { return t.type === 'page' && new URL(t.url).host === p.host; } catch { return false; } })
+    || lista.find((t) => t.type === 'page' && Object.hasOwn(LOGIN_DE, id) && LOGIN_DE[id].test(t.url));
   return achada ? achada.id : (await http(`/json/new?${encodeURIComponent(p.url)}`, 'PUT')).id;
 }
 
@@ -81,6 +96,9 @@ function medidas(area, celular) {
 const estreita = (area) => !area || !(Number(area.w) >= 700);
 function sessao(cliente) {
   let cdp = null; let seq = 0; const espera = new Map(); let quadro = null; let mandando = false; let vista = { w: 1366, h: 800 }; let ocioso; let atual = null; let area = null; let noCelular = false;
+  // Janelas: "Entrar com o Google" (Facebook, Apple…) abre uma janela separada, e o site fica esperando ela fechar.
+  // A tela passa para essa janela e, quando ela fecha, volta para a página que a abriu.
+  let nav = null; const maes = new Map(); let mae = null;
   const json = (o) => { if (cliente.readyState === 1) cliente.send(JSON.stringify(o)); };
   const cmd = (method, params = {}) => new Promise((ok) => {
     if (!cdp || cdp.readyState !== 1) return ok(null);
@@ -88,18 +106,43 @@ function sessao(cliente) {
     cdp.send(JSON.stringify({ id, method, params }));
   });
   const vivo = () => { clearTimeout(ocioso); ocioso = setTimeout(() => { json({ t: 'fim', motivo: 'Fechei por ficar 10 minutos sem uso.' }); cliente.close(); }, OCIOSO_MS); };
-  const fecharCdp = () => { if (cdp) { try { cdp.close(); } catch { /* já fechou */ } } cdp = null; espera.clear(); };
+  // Aba fechada não responde mais: libera quem estava esperando, senão a fila de comandos para.
+  const soltarEspera = () => { const l = [...espera.values()]; espera.clear(); for (const ok of l) ok(null); };
+  const fecharCdp = () => { if (cdp) { try { cdp.close(); } catch { /* já fechou */ } } cdp = null; soltarEspera(); };
   // Manda o quadro mais novo; se o iPhone estiver lento, descarta os antigos em vez de enfileirar.
   function entregar() {
     if (!quadro || mandando || cliente.readyState !== 1 || cliente.bufferedAmount > 400_000) return;
     mandando = true; const q = quadro; quadro = null;
     cliente.send(q, { binary: true }, () => { setTimeout(() => { mandando = false; entregar(); }, 180); });
   }
+  async function observar() {
+    if (nav && nav.readyState <= 1) return;
+    maes.clear(); const v = await http('/json/version'); const meu = new WebSocket(v.webSocketDebuggerUrl); nav = meu; let pronto = false;
+    await new Promise((ok) => {
+      const t = setTimeout(ok, 4000); meu.onerror = () => { clearTimeout(t); ok(); };
+      meu.onopen = () => meu.send(JSON.stringify({ id: 1, method: 'Target.setDiscoverTargets', params: { discover: true } }));
+      meu.onmessage = (m) => {
+        let d; try { d = JSON.parse(m.data); } catch { return; }
+        if (d.id === 1) { pronto = true; clearTimeout(t); ok(); return; }
+        const i = d.params && d.params.targetInfo;
+        if (d.method === 'Target.targetCreated' && i.type === 'page' && i.openerId) { maes.set(i.targetId, i.openerId); if (pronto && i.openerId === atual) seguir(i.targetId); }
+        if (d.method === 'Target.targetDestroyed') maes.delete(d.params.targetId);
+      };
+    });
+  }
+  const paginas = async () => (await http('/json/list')).filter((x) => x.type === 'page');
+  function seguir(id) {
+    fila = fila.then(async () => {
+      // A janela nasce vazia e só depois recebe o endereço: espera um pouco, para já abrir no tamanho certo.
+      for (let i = 0; i < 15; i += 1) { const j = (await paginas()).find((x) => x.id === id); if (!j && i > 2) return undefined; if (j && /^https?:/.test(j.url)) break; await new Promise((r) => setTimeout(r, 200)); }
+      return entrar(id);
+    }).catch((e) => json({ t: 'erro', msg: e.message }));
+  }
   async function entrar(abaId, celular) {
-    fecharCdp();
-    const t = (await http('/json/list')).find((x) => x.id === abaId && x.type === 'page');
+    fecharCdp(); await observar();
+    const lista = await paginas(); const t = lista.find((x) => x.id === abaId);
     if (!t) { json({ t: 'erro', msg: 'Essa aba foi fechada. Escolha outra.' }); return; }
-    atual = abaId;
+    atual = abaId; mae = lista.find((x) => x.id === maes.get(abaId)) || null; const daqui = mae;
     if (celular == null) celular = estreita(area) && /login|auth|signin|account/i.test(t.url); // login visto no celular: já abre no tamanho dele
     const meu = new WebSocket(t.webSocketDebuggerUrl); cdp = meu;
     meu.onmessage = (m) => {
@@ -112,11 +155,14 @@ function sessao(cliente) {
       if (d.method === 'Page.frameNavigated' && !d.params.frame.parentId) json({ t: 'pagina', endereco: semBusca(d.params.frame.url) });
       if (d.method === 'Page.javascriptDialogOpening') json({ t: 'dialogo', msg: String(d.params.message || '').slice(0, 300) });
     };
-    meu.onclose = () => { if (cdp === meu) json({ t: 'erro', msg: 'A aba fechou ou o navegador reiniciou.' }); };
+    meu.onclose = () => {
+      if (cdp !== meu) return; soltarEspera(); if (!daqui) { json({ t: 'erro', msg: 'A aba fechou ou o navegador reiniciou.' }); return; }
+      fila = fila.then(() => (cdp === meu ? entrar(daqui.id) : undefined)).catch((e) => json({ t: 'erro', msg: e.message }));
+    };
     await new Promise((ok, falha) => { meu.onopen = ok; meu.onerror = () => falha(new Error('Não consegui abrir a aba.')); });
     await cmd('Page.enable'); await cmd('Page.bringToFront');
     await modo(celular);
-    json({ t: 'aberta', id: abaId, nome: nomeAba(t), endereco: semBusca(t.url), celular: Boolean(celular) });
+    json({ t: 'aberta', id: abaId, nome: nomeAba(t), endereco: semBusca(t.url), celular: Boolean(celular), mae: mae ? nomeAba(mae) : null });
     await foto();
   }
   async function modo(celular) {
@@ -144,7 +190,11 @@ function sessao(cliente) {
     if (m.area && typeof m.area === 'object') area = { w: num(m.area.w, 4000), h: num(m.area.h, 4000) };
     fila = fila.then(async () => {
       if (m.t === 'aba') return entrar(String(m.id || ''), m.celular);
-      if (m.t === 'lugar') return entrar(await abrirLugar(String(m.id || '')), m.celular);
+      if (m.t === 'lugar') { // se a página está esperando uma janela de login, vai direto para ela
+        const id = await abrirLugar(String(m.id || '')); await observar(); const abertas = await paginas(); const janela = abertas.find((x) => maes.get(x.id) === id);
+        return entrar(janela ? janela.id : id, m.celular);
+      }
+      if (m.t === 'fecharJanela') return mae ? cmd('Page.close') : undefined;
       if (m.t === 'modo') { await modo(m.celular); return foto(); }
       if (m.t === 'area') { if (!cdp) return undefined; await modo(noCelular); return foto(); } // a janela mudou de tamanho ou o celular virou
       // Segurar e arrastar (barra de rolagem, seleção, peça de encaixe): quem arrasta é a pessoa; aqui só repassa.
@@ -167,19 +217,21 @@ function sessao(cliente) {
       if (m.t === 'tudo') return cmd('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 2, commands: ['selectAll'] });
       if (m.t === 'limpar') { await cmd('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 2, commands: ['selectAll'] }); return tecla('Backspace'); }
       if (m.t === 'recarregar') return cmd('Page.reload');
-      if (m.t === 'voltar') { const h = await cmd('Page.getNavigationHistory'); if (h && h.currentIndex > 0) await cmd('Page.navigateToHistoryEntry', { entryId: h.entries[h.currentIndex - 1].id }); return; }
+      if (m.t === 'voltar') { const h = await cmd('Page.getNavigationHistory'); if (h && h.currentIndex > 0) await cmd('Page.navigateToHistoryEntry', { entryId: h.entries[h.currentIndex - 1].id }); else if (mae) await cmd('Page.close'); return; }
       if (m.t === 'dialogo') return cmd('Page.handleJavaScriptDialog', { accept: Boolean(m.ok) });
       if (m.t === 'foto') return foto();
     }).catch((e) => json({ t: 'erro', msg: e.message }));
   });
-  cliente.on('close', () => { clearTimeout(ocioso); fecharCdp(); });
+  // Página parada não manda nada, e o caminho da internet derruba conexão muda em 100 s: este sinal mantém viva.
+  const sinal = setInterval(() => json({ t: 'oi' }), 30_000);
+  cliente.on('close', () => { clearTimeout(ocioso); clearInterval(sinal); fecharCdp(); if (nav) { try { nav.close(); } catch { /* já fechou */ } } });
   cliente.on('error', () => {});
   vivo();
   return { atual: () => atual };
 }
 
 // Avisa o vigia das abas (outro processo) para não trocar a aba da frente enquanto o dono usa.
-function emUso() { try { require('node:fs').writeFileSync(require('node:path').join(process.env.DATA_DIR || require('node:path').join(__dirname, '..', 'data'), 'navegador-em-uso'), ''); } catch { /* sem pasta */ } }
+function emUso() { try { fs.writeFileSync(path.join(pastaDados(), 'navegador-em-uso'), ''); } catch { /* sem pasta */ } }
 function criar({ db }) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 8192 });
   let ativos = 0;
@@ -221,4 +273,4 @@ async function sair(id) {
   } finally { c.close(); }
 }
 
-module.exports = { sair, criar, abas, liberar, liberado, medidas, LUGARES };
+module.exports = { sair, criar, sessao, abas, liberar, liberado, medidas, LUGARES };

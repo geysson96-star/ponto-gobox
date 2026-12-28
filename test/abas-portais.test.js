@@ -46,3 +46,8 @@ test('aba leve vai para a frente depois de 10 min sem uso; com alguém usando, n
   const m = {}; const am = { id: 'AM', url: 'https://www.amazon.com.br/deals', href: 'https://www.amazon.com.br/deals', respondeu: true }; decidir([...todas(), am], m, 1e12);
   assert.deepEqual(decidir([...todas(), am], m, 1e12 + 5 * 60_000).acoes, []); assert.deepEqual(decidir([...todas(), am], m, 1e12 + 11 * 60_000).acoes.map((a) => [a.tipo, a.id]), [['fechar', 'AM']]);
 });
+test('o login da Central do Vendedor não conta como login do SPX', () => {
+  const { decidir } = require('../src/abas-portais'); const a = (id, url) => ({ id, url, href: url, respondeu: true });
+  const d = decidir([a('1', 'https://sp.spx.shopee.com.br/order-management/drop-off'), a('2', 'https://accounts.shopee.com.br/seller/login?next=x')], {}, 1); assert.equal(d.situacao.shopee, 'ok');
+  assert.equal(decidir([a('1', 'https://accounts.shopee.com.br/authenticate/login')], {}, 1).situacao.shopee, 'login');
+});

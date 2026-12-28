@@ -13,10 +13,11 @@ const PORTAIS = [
   { id: 'sacas', nome: 'ML Envios', host: 'envios.mercadolivre.com.br', url: 'https://envios.mercadolivre.com.br/logistics/dist-ops/reports/inbound' },
   { id: 'correios', nome: 'Correios', host: 'correiosatende.correios.com.br', url: 'https://correiosatende.correios.com.br/app/' }
 ];
+// (O login em /seller/ é o da Central do Vendedor, não o do SPX.)
 // Telas de login: a aba existe, mas espera a pessoa entrar. Nunca recarregar nem abrir outra por cima.
 const LOGINS = [
   { id: 'correios', re: /^https:\/\/(auth|cas|login)\.correios\.com\.br\//i },
-  { id: 'shopee', re: /^https:\/\/(accounts?\.[a-z.]*shopee\.com\.br|sp\.spx\.shopee\.com\.br\/(login|account))/i },
+  { id: 'shopee', re: /^https:\/\/(accounts?\.[a-z.]*shopee\.com\.br\/(?!seller\/)|sp\.spx\.shopee\.com\.br\/(login|account))/i },
   { id: 'ml', re: /^https:\/\/([a-z]+\.)?mercadolivre\.com(\.br)?\/(jms|login|ap\/|gz\/checkpoint)/i }
 ];
 // Aba leve que fica na frente quando ninguém está usando o navegador: a página visível é desenhada o tempo

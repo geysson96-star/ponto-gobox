@@ -82,6 +82,7 @@ button.cartao:focus-visible, .acao:focus-visible, .botao:focus-visible, .vivo bu
 .vivo-topo select { min-width: 0; height: 44px; border-radius: 12px; border: 1px solid var(--borda); background: #fff; font: inherit; font-size: 16px; padding: 0 8px; color: var(--texto); }
 .vivo-btn { min-width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--borda); background: #fff; color: var(--azul); font: inherit; font-size: 14px; font-weight: 600; padding: 0 12px; display: grid; place-items: center; }
 .vivo-btn.forte { background: var(--azul); border-color: var(--azul); color: #fff; }
+.vivo-janela { display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px 14px; background: #EEF1FB; border-bottom: 1px solid var(--borda); font-size: 14px; line-height: 1.35; } .vivo-janela[hidden] { display: none; } .vivo-janela p { margin: 0; flex: 1; min-width: 0; } .vivo-janela .vivo-btn { height: 40px; white-space: nowrap; }
 .vivo-area { flex: 1; min-height: 0; overflow: auto; position: relative; background: #E9EBF2; -webkit-overflow-scrolling: touch; }
 .vivo-area canvas { display: block; width: 100%; height: 100%; object-fit: contain; object-position: top center; touch-action: none; user-select: none; -webkit-user-select: none; }
 .vivo.ampliado .vivo-area canvas, .vivo.digitando .vivo-area canvas { height: auto; touch-action: pan-x pan-y; } .vivo.ampliado.arrastando .vivo-area canvas { touch-action: none; }

@@ -5,13 +5,13 @@
 (function () {
   const $ = (s) => document.querySelector(s);
   const vivo = $('#vivo'); const tela = $('#vivo-tela'); const area = $('#vivo-area'); const ctx = tela.getContext('2d');
-  let ws = null; let vista = { w: 1366, h: 800 }; let celular = null; let zoom = 1; let pedido = null; let ultimoToque = 0; let fechando = false; let depois = null;
+  let ws = null; let vista = { w: 1366, h: 800 }; let celular = null; let zoom = 1; let pedido = null; let ultimoToque = 0; let fechando = false; let depois = null; let aberta = null; let tentativas = 0; let relogio = null;
   const msg = (t) => { $('#vivo-msg').textContent = t || ''; };
   // Mouse e teclado de verdade numa tela larga; o resto é tratado como celular.
   const mouse = window.matchMedia('(any-hover: hover) and (any-pointer: fine)'); const teclado = $('#vivo-teclado');
   const noComputador = () => mouse.matches && window.innerWidth >= 700;
   const jeito = () => { vivo.classList.toggle('pc', noComputador()); };
-  const manda = (o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); else msg('A conexão caiu. Escolha a aba de novo.'); };
+  const manda = (o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); else if (!relogio) { tentativas = 0; religar(); } };
   const api = async (url, corpo) => {
     const r = await fetch(url, corpo ? { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) } : { credentials: 'same-origin' });
     const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.erro || 'Não deu certo. Tente de novo.'); return d;
@@ -41,10 +41,10 @@
     jeito(); area.hidden = false; $('#vivo-base').hidden = false; medida = medir();
     primeira.celular = celular; primeira.area = medida;
     if (ws && ws.readyState === 1) { msg('Abrindo…'); manda(primeira); return; }
-    ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/admin/ao-vivo`);
+    const meu = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/admin/ao-vivo`);
     ws.binaryType = 'blob';
     ws.onopen = () => manda(primeira);
-    ws.onclose = () => { if (!fechando && !vivo.hidden && !$('#vivo-msg').textContent) msg('A conexão caiu. Escolha a aba de novo.'); };
+    ws.onclose = () => { if (ws === meu && !fechando && !vivo.hidden && !area.hidden) religar(); };
     ws.onmessage = async (m) => {
       if (typeof m.data !== 'string') {
         try { const b = await createImageBitmap(m.data); if (tela.width !== b.width || tela.height !== b.height) { tela.width = b.width; tela.height = b.height; } ctx.drawImage(b, 0, 0); if (b.close) b.close(); } catch { /* quadro perdido */ }
@@ -52,17 +52,27 @@
       }
       const d = JSON.parse(m.data);
       if (d.t === 'aberta') {
-        msg(''); pedido = null; if (noComputador()) teclado.focus({ preventScroll: true });
+        msg(''); pedido = null; aberta = d.id; tentativas = 0; $('#vivo-janela').hidden = !d.mae; if (d.mae) $('#vivo-janela b').textContent = d.mae; if (noComputador()) teclado.focus({ preventScroll: true });
         if (celular === null) $('[data-f=modo]').setAttribute('aria-pressed', String(d.celular));
         const o = [...$('#vivo-aba').options].find((x) => x.value === 'aba:' + d.id); if (o) o.selected = true; else { const n = new Option(d.nome, 'aba:' + d.id); $('#vivo-aba').firstChild.append(n); n.selected = true; }
       }
       if (d.t === 'tamanho') vista = { w: d.w, h: d.h };
       if (d.t === 'campo') { const t = $('#vivo-texto'); t.type = d.tipo === 'password' ? 'password' : 'text'; t.placeholder = d.tipo ? (d.tipo === 'password' ? 'Digite a senha aqui' : 'Digite aqui e toque em Digitar') : 'Toque num campo da tela e digite aqui'; vivo.classList.toggle('no-campo', Boolean(d.tipo)); }
       if (d.t === 'erro' || d.t === 'fim') msg(d.msg || d.motivo);
+      if (d.t === 'fim') fechando = true; // parou por falta de uso: só volta se a pessoa escolher a aba
       if (d.t === 'dialogo') { $('#vivo-dialogo p').textContent = d.msg; $('#vivo-dialogo').hidden = false; }
     };
   }
-  function fechar() { fechando = true; depois = null; $('#vivo-senha').hidden = true; if (ws) ws.close(); ws = null; vivo.hidden = true; document.body.classList.remove('com-vivo'); if (window.goboxCheio) window.goboxCheio(false); pedido = null; $('#vivo-texto').value = ''; teclado.value = ''; vivo.style.height = ''; vivo.style.top = ''; if (location.hash.startsWith('#ver=')) history.replaceState(null, '', location.pathname); document.dispatchEvent(new Event('gobox-atualizar')); }
+  // A conexão caiu (internet, tela do celular apagada, site atualizando): volta sozinha para a mesma aba.
+  function religar() {
+    clearTimeout(relogio); if (tentativas >= 10) { relogio = null; msg('Sem conexão com o servidor. Escolha a aba de novo.'); return; }
+    msg('Reconectando…'); tentativas += 1;
+    relogio = setTimeout(async () => {
+      relogio = null; if (fechando || vivo.hidden) return; let d; try { d = await api('/admin/api/navegador'); } catch { religar(); return; }
+      if (!d.liberado) { abrir(); return; } ligar(aberta && d.abas.some((a) => a.id === aberta) ? { t: 'aba', id: aberta } : deValor($('#vivo-aba').value));
+    }, Math.min(6000, 900 * tentativas));
+  }
+  function fechar() { fechando = true; clearTimeout(relogio); relogio = null; aberta = null; $('#vivo-janela').hidden = true; depois = null; $('#vivo-senha').hidden = true; if (ws) ws.close(); ws = null; vivo.hidden = true; document.body.classList.remove('com-vivo'); if (window.goboxCheio) window.goboxCheio(false); pedido = null; $('#vivo-texto').value = ''; teclado.value = ''; vivo.style.height = ''; vivo.style.top = ''; if (location.hash.startsWith('#ver=')) history.replaceState(null, '', location.pathname); document.dispatchEvent(new Event('gobox-atualizar')); }
 
   const aplicarZoom = () => { vivo.classList.toggle('ampliado', zoom > 1); tela.style.width = zoom > 1 ? `${zoom * 100}%` : ''; };
   // Onde o ponto da tela cai na página (a imagem fica inteira dentro da área, então pode haver uma beirada).
@@ -124,7 +134,8 @@
     if (f === 'zoom') { zoom = zoom >= 3 ? 1 : zoom + 1; b.textContent = zoom === 1 ? 'Zoom' : `Zoom ${zoom}×`; aplicarZoom(); }
     if (f === 'modo') { celular = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(celular)); manda({ t: 'modo', celular }); }
   }));
-  $('#vivo-aba').addEventListener('change', (e) => { zoom = 1; celular = null; aplicarZoom(); ligar(deValor(e.target.value)); });
+  $('#vivo-janela button').addEventListener('click', () => manda({ t: 'fecharJanela' }));
+  $('#vivo-aba').addEventListener('change', (e) => { fechando = false; tentativas = 0; clearTimeout(relogio); relogio = null; zoom = 1; celular = null; aplicarZoom(); ligar(deValor(e.target.value)); });
   $('#vivo-recarregar').addEventListener('click', () => { manda({ t: 'recarregar' }); if (noComputador()) teclado.focus({ preventScroll: true }); });
   $('#vivo-fechar').addEventListener('click', fechar);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !vivo.hidden && document.activeElement !== $('#vivo-texto') && document.activeElement !== teclado) fechar(); });
