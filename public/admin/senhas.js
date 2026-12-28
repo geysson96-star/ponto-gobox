@@ -27,6 +27,8 @@
         el('ul', { class: 'sn-itens' }, l.map((i) => el('li', {}, el('button', { type: 'button', onclick: () => { fila = [i.id]; pos = 0; mostrar(); } },
           el('span', {}, el('b', {}, i.nome), el('small', {}, [quando(i), i.nota].filter(Boolean).join(' · '))), el('em', { class: `sn-sit ${SIT[i.situacao][1]}` }, SIT[i.situacao][0]))))));
     }));
+    if (dados.retiradas.length) $('#sn-lista').append(el('details', { class: 'tabela-bloco sn-fora' }, el('summary', {}, `Retiradas (${dados.retiradas.length})`),
+      el('ul', {}, dados.retiradas.map((i) => el('li', {}, el('span', {}, i.nome), el('button', { type: 'button', class: 'botao-secundario botao-pequeno', onclick: async () => { try { await api(`/${i.id}/voltar`, 'POST'); desenhar(); } catch (e) { dizer(e.message); } } }, 'Colocar de volta'))))));
   }
   const ordemDe = (i) => (i.situacao === 'trocar' ? 0 : i.situacao === 'falta' ? (i.critica ? 1 : 2) : i.situacao === 'vencida' ? 3 : 4);
   function comecar() {
@@ -53,7 +55,7 @@
         i.motivo ? null : el('button', { type: 'button', class: 'botao-secundario', onclick: mandar('boa') }, 'Já está boa'),
         varias ? el('button', { type: 'button', class: 'botao-texto', onclick: () => { pos += 1; mostrar(); } }, 'Pular') : null,
         i.situacao === 'ok' && !varias ? el('button', { type: 'button', class: 'botao-texto', onclick: mandar('desfazer') }, 'Desmarcar') : null,
-        i.minha ? el('button', { type: 'button', class: 'botao-texto perigo', onclick: async () => { if (!confirm(`Tirar “${i.nome}” da lista?`)) return; try { await api(`/${i.id}`, 'DELETE'); fila = []; mostrar(); } catch (e) { erro.textContent = e.message; } } }, 'Tirar da lista') : null,
+        el('button', { type: 'button', class: 'botao-texto perigo', onclick: async () => { if (!confirm(`Tirar “${i.nome}” do sistema?\n\nSai desta lista, com o que foi anotado. A conta no site dela continua existindo: se quiser, apague por lá também.`)) return; try { const daVez = i.id; await api(`/${i.id}`, 'DELETE'); fila = fila.filter((x) => x !== daVez); mostrar(); desenhar(); } catch (e) { erro.textContent = e.message; } } }, 'Não uso mais'),
         el('button', { type: 'button', class: 'botao-texto', onclick: () => { j.close(); desenhar(); } }, 'Fechar'))].filter(Boolean));
     if (!j.open) j.showModal();
   }

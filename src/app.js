@@ -1001,6 +1001,7 @@ function createApp({ config, db }) {
   admin.get('/senhas', requireAdmin, senhaRota(() => {}));
   admin.post('/senhas', requireAdmin, senhaRota((req) => senhas.adicionar(db, req.body || {})));
   admin.put('/senhas/:id', requireAdmin, senhaRota((req) => senhas.marcar(db, String(req.params.id), req.body || {})));
+  admin.post('/senhas/:id/voltar', requireAdmin, senhaRota((req) => senhas.voltar(db, String(req.params.id))));
   admin.delete('/senhas/:id', requireAdmin, senhaRota((req) => senhas.remover(db, String(req.params.id))));
   admin.get('/equipe-acesso', requireAdmin, equipeRota(() => equipe.situacao(db)));
   admin.post('/equipe-acesso', requireAdmin, equipeRota((req) => equipe.criarConta(db, config, req.body || {})));

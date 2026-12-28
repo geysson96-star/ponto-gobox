@@ -56,10 +56,8 @@ const GRUPOS = [
   ]],
   ['Chaves que os sistemas usam sozinhos', [
     { id: 'firebase', nome: 'Chave do Firebase', para: 'O Ponto e a cópia dos dados usam.', passos: 'Peça ao Claude para trocar junto: a chave nova vai direto para o S23.' },
-    { id: 'evolution', nome: 'Robô antigo no computador (n8n e Evolution)', para: 'O S23 já faz o trabalho dele.', passos: 'Se não usa mais, desinstale do computador. Assim a chave antiga não serve para nada.' },
     { id: 'gemini', nome: 'Chave do Gemini', para: 'Assistente, respostas do robô e áudios.', link: '#contas/gemini', passos: 'Só troque se vazar.' },
-    { id: 'instagram-chave', nome: 'Chave do Instagram', para: 'Publica os posts e responde as mensagens.', link: '#contas/instagram', passos: 'Só troque se vazar.' },
-    { id: 'render', nome: 'Render (site antigo, suspenso)', para: 'Ainda guarda as chaves antigas do site.', link: 'https://dashboard.render.com', passos: 'Quando tiver certeza de que não vai usar, apague o serviço por lá.' }
+    { id: 'instagram-chave', nome: 'Chave do Instagram', para: 'Publica os posts e responde as mensagens.', link: '#contas/instagram', passos: 'Só troque se vazar.' }
   ]]
 ];
 const FIXOS = GRUPOS.flatMap(([grupo, l]) => l.map((i) => ({ ...i, grupo })));
@@ -69,7 +67,7 @@ const limpo = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f
 function ler(db) {
   db.exec('CREATE TABLE IF NOT EXISTS financeiro (chave TEXT PRIMARY KEY, json TEXT NOT NULL)');
   let s = {}; try { s = JSON.parse((db.prepare('SELECT json FROM financeiro WHERE chave = ?').get(CHAVE) || {}).json || '{}'); } catch { s = {}; }
-  return { itens: s.itens && typeof s.itens === 'object' ? s.itens : {}, meus: Array.isArray(s.meus) ? s.meus : [] };
+  return { itens: s.itens && typeof s.itens === 'object' ? s.itens : {}, meus: Array.isArray(s.meus) ? s.meus : [], fora: Array.isArray(s.fora) ? s.fora : [] };
 }
 function gravar(db, s) {
   db.prepare('INSERT INTO financeiro (chave, json) VALUES (?, ?) ON CONFLICT(chave) DO UPDATE SET json = excluded.json').run(CHAVE, JSON.stringify(s));
@@ -91,14 +89,14 @@ function situacaoDe(m, agora) {
 }
 function listar(db, { dataDir, agora = Date.now() } = {}) {
   const s = ler(db); const auto = automatico(db, dataDir);
-  const itens = [...FIXOS, ...s.meus.map((x) => ({ ...x, grupo: 'Outras que você adicionou', minha: true }))].map((i) => {
+  const itens = [...FIXOS.filter((i) => !s.fora.includes(i.id)), ...s.meus.map((x) => ({ ...x, grupo: 'Outras que você adicionou', minha: true }))].map((i) => {
     const m = { ...(s.itens[i.id] || {}) }; const a = auto[i.id] || {};
     if (a.trocadaEm && (!m.trocadaEm || a.trocadaEm > m.trocadaEm)) { m.trocadaEm = a.trocadaEm; delete m.motivo; }
     return { id: i.id, grupo: i.grupo, nome: i.nome, para: i.para || '', link: i.link || '', passos: i.passos || '', aceitaDuas: Boolean(i.duas), critica: Boolean(i.critica), minha: Boolean(i.minha),
       motivo: m.motivo || '', nota: a.nota || '', conferidaEm: m.conferidaEm || null, trocadaEm: m.trocadaEm || null, duas: Boolean(m.duas), guarda: m.guarda || '', quem: m.quem || '', situacao: situacaoDe(m, agora) };
   });
   const n = (x) => itens.filter((i) => i.situacao === x).length;
-  return { itens, resumo: { total: itens.length, ok: n('ok'), trocar: n('trocar'), falta: n('falta'), vencida: n('vencida'), semDuas: itens.filter((i) => i.aceitaDuas && !i.duas).length } };
+  return { itens, retiradas: FIXOS.filter((i) => s.fora.includes(i.id)).map(({ id, nome }) => ({ id, nome })), resumo: { total: itens.length, ok: n('ok'), trocar: n('trocar'), falta: n('falta'), vencida: n('vencida'), semDuas: itens.filter((i) => i.aceitaDuas && !i.duas).length } };
 }
 function marcar(db, id, corpo = {}, agora = Date.now()) {
   const s = ler(db); if (!FIXOS.some((i) => i.id === id) && !s.meus.some((i) => i.id === id)) throw erro('Não achei essa conta na lista.', 404);
@@ -117,6 +115,12 @@ function adicionar(db, { nome, link } = {}) {
   const l = limpo(link, 300); if (l && !/^https:\/\/[^\s"'<>]+$/.test(l)) throw erro('O link precisa começar com https://');
   s.meus.push({ id: `m-${crypto.randomBytes(5).toString('hex')}`, nome: n, link: l }); gravar(db, s);
 }
-function remover(db, id) { const s = ler(db); if (!s.meus.some((x) => x.id === id)) throw erro('Só dá para tirar as que você adicionou.', 404); s.meus = s.meus.filter((x) => x.id !== id); delete s.itens[id]; gravar(db, s); }
+// As que ele adicionou são apagadas. As do sistema saem da lista ("não uso mais"), com tudo que foi anotado, e dá para pôr de volta.
+function remover(db, id) {
+  const s = ler(db); const minha = s.meus.some((x) => x.id === id); if (!minha && !FIXOS.some((i) => i.id === id)) throw erro('Não achei essa conta na lista.', 404);
+  if (minha) s.meus = s.meus.filter((x) => x.id !== id); else if (!s.fora.includes(id)) s.fora.push(id);
+  delete s.itens[id]; gravar(db, s);
+}
+function voltar(db, id) { const s = ler(db); s.fora = s.fora.filter((x) => x !== id); gravar(db, s); }
 
-module.exports = { listar, marcar, pedirTroca, adicionar, remover, GRUPOS, MESES };
+module.exports = { listar, marcar, pedirTroca, adicionar, remover, voltar, GRUPOS, MESES };

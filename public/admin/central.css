@@ -96,3 +96,5 @@ body.quadro-cheio { overflow: hidden; }
 #contabilidade-frame { border-radius: 0; background: transparent; }
 
 .menu-rotulo { margin: 14px 12px 4px; font-size: 12px; font-weight: 600; color: var(--texto-suave); }
+
+.sn-fora { padding: 6px 20px; } .sn-fora summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; color: var(--azul); cursor: pointer; } .sn-fora ul { list-style: none; margin: 0 0 10px; padding: 0; } .sn-fora li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--borda-clara); font-size: 15px; }

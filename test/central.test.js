@@ -26,7 +26,7 @@ test('senhas: adicionar e tirar só as próprias; troca da senha do painel conta
   const db = openDb(':memory:'); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-'));
   assert.throws(() => senhas.adicionar(db, { nome: ' ' }), /Escreva o nome/); assert.throws(() => senhas.adicionar(db, { nome: 'x', link: 'javascript:alert(1)' }), /https/);
   senhas.adicionar(db, { nome: 'Wi-Fi do galpão' }); const m = senhas.listar(db).itens.find((i) => i.minha); assert.equal(m.nome, 'Wi-Fi do galpão');
-  senhas.remover(db, m.id); assert.ok(!senhas.listar(db).itens.some((i) => i.minha)); assert.throws(() => senhas.remover(db, 'github'), /Só dá para tirar/);
+  senhas.remover(db, m.id); assert.ok(!senhas.listar(db).itens.some((i) => i.minha)); senhas.marcar(db, 'tiktok', { acao: 'boa' }); const n = senhas.listar(db).resumo.total; senhas.remover(db, 'tiktok'); let l = senhas.listar(db); assert.equal(l.resumo.total, n - 1); assert.deepEqual(l.retiradas.map((x) => x.id), ['tiktok']); senhas.voltar(db, 'tiktok'); l = senhas.listar(db); assert.equal(l.resumo.total, n); assert.equal(l.itens.find((x) => x.id === 'tiktok').situacao, 'falta'); assert.throws(() => senhas.remover(db, 'nao-existe'), /Não achei/);
   fs.writeFileSync(path.join(dir, 'senha-painel.json'), JSON.stringify({ hash: 'x', em: '2026-12-26T10:00:00.000Z' }));
   const p = senhas.listar(db, { dataDir: dir, agora: Date.parse('2026-12-27T12:00:00Z') }).itens.find((i) => i.id === 'painel'); assert.equal(p.situacao, 'ok'); assert.equal(p.trocadaEm, '2026-12-26T10:00:00.000Z');
 });

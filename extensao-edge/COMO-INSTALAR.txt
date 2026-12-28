@@ -32,8 +32,7 @@ Sacas que chegam (aviso para os entregadores)
 - A extensão lê os envios de hoje (a caminho / recebido) e manda para o site.
   Quando você abre um envio e "Ver distribuição por zonas", ela também lê
   as sacas para entregar, as de Mercado Envios Extra e as zonas.
-- O aviso no grupo é ligado no painel (aba Sacas) e enviado pelo n8n
-  (veja a pasta n8n).
+- O aviso no grupo é ligado no painel (aba Sacas) e enviado pelo robô do S23.
 
 Shopee e o ponto "Admin"
 - Se o portal estiver no ponto "Admin", as listas ficam vazias. Com a opção
