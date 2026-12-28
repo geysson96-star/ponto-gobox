@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="/admin/tecnico.css?v=2">
 <link rel="stylesheet" href="/admin/cameras.css?v=3">
 <script src="/admin/topo.js?v=resp2"></script>
-<script src="/admin/cameras.js?v=3" defer></script>
+<script src="/admin/cameras.js?v=4" defer></script>
 </head>
 <body>
 <header class="topo"><h1>Monitoramento</h1><p>O vigia olha as fotos da câmera da frente e avisa quando uma entrega chega.</p></header>
@@ -36,7 +36,7 @@
   </section>
   <section id="telegram" hidden>
     <h2>Quem recebe os avisos</h2><p id="tg-quem"></p><ul id="tg-lista" class="tg-lista"></ul>
-    <div id="tg-espera" hidden><p><b>Falta um passo.</b> No Telegram que vai receber os avisos, abra o robô, toque em Iniciar e mande este código:</p><p class="cm-codigo" id="tg-codigo"></p><p id="tg-ate"></p></div>
+    <div id="tg-espera" hidden><p><b>Falta um passo.</b> No celular que vai receber os avisos, toque em “Abrir o robô neste celular” e depois em Iniciar. Se for em outro aparelho, abra o robô por lá e mande este código:</p><p class="cm-codigo" id="tg-codigo"></p><p id="tg-ate"></p></div>
     <div class="acoes"><button type="button" class="b forte" id="tg-somar">+ Adicionar quem recebe</button><button type="button" class="b" id="tg-teste">Mandar um teste</button><button type="button" class="b" id="tg-cancelar" hidden>Cancelar a troca</button><a class="b" id="tg-abrir" target="_blank" rel="noopener" hidden>Abrir o robô</a><button type="button" class="b" id="tg-trocar">Trocar o Telegram</button></div>
   </section>
 </main>
