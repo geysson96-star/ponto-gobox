@@ -11,9 +11,12 @@ pm2 save >/dev/null 2>&1 || true
 proot-distro login debian -- tar -czf - -C / var/lib/jellyfin 2>/dev/null > "$T/jellyfin-dados.tgz" || true
 cd "$HOME"
 # navegador e robô parados por ~2 min para o perfil dos portais e o login do WhatsApp saírem inteiros
+# das cópias diárias do banco vai só a mais nova: as outras são quase iguais e deixavam os dois parados por mais tempo
+VELHAS=(); for f in $(ls gobox-consulta/data/copias 2>/dev/null | sort | head -n -1); do VELHAS+=("--exclude=./gobox-consulta/data/copias/$f"); done
+trap 'pm2 start navegador robo >/dev/null 2>&1 || true' EXIT # aconteça o que acontecer, os dois voltam
 pm2 stop navegador robo >/dev/null 2>&1 || true; sleep 3
 set +e
-tar -czf "$T/home.tgz" --warning=no-file-changed --exclude='*.sock' --exclude='*/node_modules' --exclude='.npm' --exclude='.cache' --exclude='backup-tmp' \
+tar -czf "$T/home.tgz" --warning=no-file-changed --exclude='*.sock' --exclude='*/node_modules' --exclude='.npm' --exclude='.cache' --exclude='backup-tmp' "${VELHAS[@]}" \
   --exclude='gobox-consulta/.git/objects/pack/*.tmp' .
 st=$?; pm2 start navegador robo >/dev/null 2>&1; set -e
 [ $st -le 1 ] || { echo "ERRO no tar ($st)"; exit 1; }
