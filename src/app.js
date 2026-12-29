@@ -782,7 +782,7 @@ function createApp({ config, db }) {
 
   // Central do servidor: botões prontos, registros e navegador ao vivo.
   const servidorAcoes = require('./servidor-acoes'); const aoVivo = require('./navegador-ao-vivo');
-  app.locals.navegadorAoVivo = aoVivo.criar({ db });
+  app.locals.navegadorAoVivo = aoVivo.criar({ db, portais: portaisSenhas });
   const respErro = (res, e) => res.status(e.status || 502).json({ erro: e.message || 'Não deu certo.' });
   admin.post('/servidor/acao', requireAdmin, async (req, res) => { try { res.json(await servidorAcoes.executar(String((req.body || {}).acao || ''))); } catch (e) { respErro(res, e); } });
   admin.get('/servidor/registros/:nome', requireAdmin, (req, res) => { try { res.set('Cache-Control', 'no-store'); res.json(servidorAcoes.registros(String(req.params.nome))); } catch (e) { respErro(res, e); } });
@@ -817,9 +817,8 @@ function createApp({ config, db }) {
     if (config.PONTO_EMAIL && !contas.pontoAutomatico()) try { await contas.pontoSozinho(); } catch (e) { avisos.push(e.status ? `Ponto: ${e.message}` : 'O Ponto não respondeu agora. Tente de novo depois.'); }
     return res.json({ ...listaContas(req), avisos });
   });
-  admin.post('/contas/portal-sair', requireAdmin, contaRota(async (b) => { await aoVivo.sair(String(b.id || '')); }));
-  admin.post('/contas/portal-senha', requireAdmin, contaRota((b) => portaisSenhas.guardar(String(b.id || ''), b)));
-  admin.post('/contas/portal-esquecer', requireAdmin, contaRota((b) => portaisSenhas.apagar(String(b.id || ''))));
+  admin.post('/contas/portal-sair', requireAdmin, contaRota(async (b) => { await aoVivo.sair(String(b.id || '')); portaisSenhas.trocar(String(b.id || '')); }));
+  admin.post('/contas/portal-esquecer', requireAdmin, contaRota((b) => portaisSenhas.esquecer(String(b.id || ''))));
   admin.post('/contas/ponto-senha', requireAdmin, loginLimiter, contaRota((b) => contas.senhaPonto(b)));
   admin.post('/contas/ponto-conta', requireAdmin, loginLimiter, contaRota((b) => contas.contaPonto(b)));
   admin.post('/contas/gemini', requireAdmin, contaRota((b) => contas.chaveGemini(b)));

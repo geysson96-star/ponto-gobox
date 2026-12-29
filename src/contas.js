@@ -75,7 +75,8 @@ function criar({ config, pontoAcesso = null, instagram = null, portais = null, f
     const z = whatsapp; const fone = (n, c, usar = true) => (!usar ? ['', 'Não usado'] : c ? ['ok', 'Conectado'] : ['falta', 'Desconectado']);
     const linha = (id, nome, para, [estado, texto], conta, botoes, extra = {}) => ({ id, nome, para, estado, texto, conta: conta || '', botoes, ...extra });
     const portal = (id) => { const p = PORTAIS[id]; const s = p.monitor && mon[p.monitor]; const st = { ok: ['ok', 'Aberto'], login: ['falta', 'Pede login'], sem_internet: ['falta', 'Sem internet'], sem_resposta: ['', 'Sem resposta'], fechada: ['', 'Fechado'] }[s] || ['', 'Abra para conferir'];
-      return linha(id, p.nome, p.para, st, '', [{ t: 'Entrar ou ver', ver: id }, { t: 'Trocar de conta', portal: id, aviso: p.aviso }, { t: 'Sair', portal: id, so: 'sair', aviso: p.aviso }]); };
+      const ap = portais && ['shopee', 'correios'].includes(id) ? portais.resumo(id) : null;
+      return linha(id, p.nome, p.para, st, ap ? ap.texto : '', [{ t: 'Entrar ou ver', ver: id }, { t: 'Trocar de conta', portal: id, aviso: p.aviso }, { t: 'Sair', portal: id, so: 'sair', aviso: p.aviso }, ...(ap && ap.tem ? [{ t: 'Esquecer nos aparelhos', acao: 'portal-esquecer', id, aviso: 'Quem já está conectado continua. Quando o login cair, será preciso digitar a senha no aparelho.' }] : [])]); };
     const ig = instagram ? instagram.situacao() : { configurado: false };
     return [
       ['Empresa', 'WhatsApp', z ? [
@@ -85,10 +86,7 @@ function criar({ config, pontoAcesso = null, instagram = null, portais = null, f
         linha('zap-funcoes', 'Funções de cada número', 'Qual número manda cada mensagem', ['', ''], '', [{ t: 'Escolher', ir: '#whatsapp/funcoes' }]),
         linha('zap-site', 'Botão de WhatsApp do site', 'O número que o cliente chama', ['', ''], '', [{ t: 'Trocar o número', ir: '#site' }])
       ] : []],
-      ['Empresa', 'Portais da agência', ['shopee', 'ml', 'correios'].map(portal)],
-      ['Empresa', 'Login automático dos aparelhos', portais ? portais.listar().map((p) => linha(`senha-${p.id}`, p.nome, p.para, p.estado, p.conta, [
-        { t: p.tem ? 'Trocar o login' : 'Guardar o login', form: 'portal-senha', id: p.id },
-        ...(p.tem ? [{ t: 'Apagar', acao: 'portal-esquecer', id: p.id, aviso: 'Quem já está conectado continua. Quando o login cair, será preciso digitar a senha no aparelho.' }] : [])])) : [], 'Guarde o usuário e a senha de cada portal, uma vez só. Quando um celular ou o notebook da agência pedir login, ele pergunta qual usar e preenche; depois lembra sozinho.'],
+      ['Empresa', 'Portais da agência', ['shopee', 'ml', 'correios'].map(portal), portais ? 'Entre uma vez aqui. O login dos Correios e o da Shopee SPX ficam salvos, cifrados, e os aparelhos da agência usam quando o deles cair (o da Shopee, só no notebook). Quem entra pelo Google não tem senha para salvar.' : ''],
       ['Empresa', 'Logins da GoBox', [
         linha('painel', 'Painel, notebook e celulares', 'O seu acesso de administrador, com uma senha só', ['ok', ''], 'adm', [{ t: 'Trocar a senha', ir: '#acesso-equipe/ms-form' }]),
         linha('equipe', 'Equipe', 'Notebook e GoBox Equipe', equipe && equipe.total ? ['ok', `${equipe.ativos} ${equipe.ativos === 1 ? 'ligado' : 'ligados'}`] : ['falta', 'Nenhum login'], equipe ? equipe.contas.map((c) => c.usuario).join(', ') : '', [{ t: 'Trocar, criar ou apagar', ir: '#acesso-equipe' }]),

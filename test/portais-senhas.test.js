@@ -28,3 +28,8 @@ test('senhas dos portais: os Correios têm dois logins, e cada um conta a sua hi
   p.contar('correios', 'Azul', { k: 'correios2', falhou: l[1].em }); const est = (id) => p.listar().find((x) => x.id === id).estado[1]; assert.deepEqual([est('correios'), est('correios2')], ['Guardada', 'Confira a senha']); p.contar('correios', 'Azul', { k: 'shopee', entrou: l[0].em }); assert.match(p.listar()[0].conta, /entrou em Azul/);
   p.apagar('correios'); assert.deepEqual(p.entregar('correios', 'Azul').logins.map((x) => x.k), ['correios2']); assert.ok(!JSON.stringify(p.listar()).includes('segundo'));
 });
+test('login do painel da GoBox não vale como login de portal nem vai para os aparelhos', () => {
+  const { config, p } = novo(); p.guardar('correios', { usuario: 'Adm', senha: 'x1' }); const q = criar({ config: { ...config, ADMIN_USER: 'adm' } });
+  assert.deepEqual(q.entregar('correios', 'Azul'), { nada: true }); const l = q.listar()[0]; assert.equal(l.estado[1], 'Login errado'); assert.match(l.conta, /painel da GoBox/); assert.throws(() => q.guardar('correios2', { usuario: ' ADM ', senha: 'x' }), /dos Correios/);
+  q.guardar('correios', { usuario: 'agencia', senha: 'y' }); assert.equal(q.listar()[0].estado[1], 'Guardada'); assert.equal(q.entregar('correios', 'Azul').logins.length, 1);
+});

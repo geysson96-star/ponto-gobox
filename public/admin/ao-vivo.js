@@ -59,6 +59,7 @@
       if (d.t === 'tamanho') vista = { w: d.w, h: d.h };
       if (d.t === 'campo') { const t = $('#vivo-texto'); t.type = d.tipo === 'password' ? 'password' : 'text'; t.placeholder = d.tipo ? (d.tipo === 'password' ? 'Digite a senha aqui' : 'Digite aqui e toque em Digitar') : 'Toque num campo da tela e digite aqui'; vivo.classList.toggle('no-campo', Boolean(d.tipo)); }
       if (d.t === 'erro' || d.t === 'fim') msg(d.msg || d.motivo);
+      if (d.t === 'salvo') msg(d.msg);
       if (d.t === 'fim') fechando = true; // parou por falta de uso: só volta se a pessoa escolher a aba
       if (d.t === 'pronto') { fechando = true; msg(d.msg); setTimeout(() => { if (!vivo.hidden) fechar(); }, 1500); }
       if (d.t === 'dialogo') { $('#vivo-dialogo p').textContent = d.msg; $('#vivo-dialogo').hidden = false; }
