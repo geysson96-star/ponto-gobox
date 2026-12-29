@@ -86,9 +86,9 @@ function criar({ config, pontoAcesso = null, instagram = null, portais = null, f
         linha('zap-site', 'Botão de WhatsApp do site', 'O número que o cliente chama', ['', ''], '', [{ t: 'Trocar o número', ir: '#site' }])
       ] : []],
       ['Empresa', 'Portais da agência', ['shopee', 'ml', 'correios'].map(portal)],
-      ['Empresa', 'Senhas para os aparelhos', portais ? portais.listar().map((p) => linha(`senha-${p.id}`, p.nome, p.para, p.estado, p.conta, [
-        { t: p.tem ? 'Trocar a senha' : 'Guardar a senha', form: 'portal-senha', id: p.id },
-        ...(p.tem ? [{ t: 'Apagar', acao: 'portal-esquecer', id: p.id, aviso: 'Quem já está conectado continua. Quando o login cair, será preciso digitar a senha no aparelho.' }] : [])])) : [], 'Digite uma vez. Quando o login cair em um celular ou no notebook da agência, ele puxa daqui. Quem já está conectado não sai.'],
+      ['Empresa', 'Login automático dos aparelhos', portais ? portais.listar().map((p) => linha(`senha-${p.id}`, p.nome, p.para, p.estado, p.conta, [
+        { t: p.tem ? 'Trocar o login' : 'Guardar o login', form: 'portal-senha', id: p.id },
+        ...(p.tem ? [{ t: 'Apagar', acao: 'portal-esquecer', id: p.id, aviso: 'Quem já está conectado continua. Quando o login cair, será preciso digitar a senha no aparelho.' }] : [])])) : [], 'Guarde o usuário e a senha de cada portal, uma vez só. Quando um celular ou o notebook da agência pedir login, eles já vêm preenchidos.'],
       ['Empresa', 'Logins da GoBox', [
         linha('painel', 'Painel, notebook e celulares', 'O seu acesso de administrador, com uma senha só', ['ok', ''], 'adm', [{ t: 'Trocar a senha', ir: '#acesso-equipe/ms-form' }]),
         linha('equipe', 'Equipe', 'Notebook e GoBox Equipe', equipe && equipe.total ? ['ok', `${equipe.ativos} ${equipe.ativos === 1 ? 'ligado' : 'ligados'}`] : ['falta', 'Nenhum login'], equipe ? equipe.contas.map((c) => c.usuario).join(', ') : '', [{ t: 'Trocar, criar ou apagar', ir: '#acesso-equipe' }]),

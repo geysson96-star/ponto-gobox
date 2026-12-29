@@ -11,8 +11,8 @@ const crypto = require('node:crypto');
 const erro = (m, status = 400) => Object.assign(new Error(m), { status });
 const PORTAIS = {
   correios: { nome: 'Correios', onde: 'Celulares e notebook' },
-  shopee: { nome: 'Shopee SPX', onde: 'Notebook. No aplicativo dos celulares ainda não' },
-  ml: { nome: 'Mercado Livre', onde: 'Notebook. Se você entra com o Google, deixe sem senha' }
+  shopee: { nome: 'Shopee SPX', onde: 'Só no notebook, por enquanto' },
+  ml: { nome: 'Mercado Livre', onde: 'Só no notebook. Se você entra com o Google, deixe sem login' }
 };
 const curto = (v) => String(v || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 40);
 const mascara = (u) => (/@/.test(u) ? u.replace(/^(.{2}).*(@.*)$/, '$1•••$2') : `${u.slice(0, 2)}•••${u.length > 5 ? u.slice(-2) : ''}`);
@@ -52,7 +52,7 @@ function criar({ config = {}, agora = () => Date.now() } = {}) {
     const d = ler();
     return Object.entries(PORTAIS).map(([id, p]) => {
       const g = d[id]; const abre = Boolean(g && abrir(id, g.caixa));
-      const estado = !g ? ['', 'Sem senha'] : !abre ? ['falta', 'Digite de novo'] : g.falhou ? ['falta', 'Confira a senha'] : ['ok', 'Guardada'];
+      const estado = !g ? ['', 'Sem login'] : !abre ? ['falta', 'Digite de novo'] : g.falhou ? ['falta', 'Confira a senha'] : ['ok', 'Guardada'];
       const uso = !abre ? '' : g.falhou ? `não entrou em ${g.falhou.quem}, ${hora(g.falhou.em)}` : g.entrou ? `entrou em ${g.entrou.quem}, ${hora(g.entrou.em)}` : '';
       return { id, nome: p.nome, para: p.onde, estado, conta: abre ? [g.conta, uso].filter(Boolean).join(' · ') : '', tem: Boolean(g) };
     });
