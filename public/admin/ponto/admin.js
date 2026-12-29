@@ -139,7 +139,7 @@ function renderShell() {
     </div>
   </header>
   <nav class="tabs" role="tablist">
-    ${[["agora", "Agora"], ["relatorio", "Relatório"], ["escala", "Escala"], ["equipe", "Equipe"], ["acessos", "Acessos"]].map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${l}</button>`).join("")}
+    ${[["agora", "Agora"], ["relatorio", "Relatório"], ["escala", "Escala"], ["equipe", "Equipe"]].map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${l}</button>`).join("")}
   </nav>
   <section id="tab-agora">
     <div class="kpis" id="kpis"></div>
@@ -178,24 +178,6 @@ function renderShell() {
     <div class="toolbar"><span class="muted" id="eq-count"></span><span style="flex:1"></span><button class="btn primary" data-act="emp-new">Adicionar funcionário</button></div>
     <div class="cards" id="eq-list"></div>
   </section>
-  <section id="tab-acessos" hidden>
-    <div class="apk"><img src="icon-192.png" alt="">
-      <div class="txt"><b>App do celular (Android)</b><div class="muted">Baixe no celular da agência, instale e entre com um acesso do celular criado abaixo.</div></div>
-      <a class="btn primary" href="https://geysson96-star.github.io/ponto-gobox/ponto-gobox.apk" target="_blank" rel="noopener">Baixar APK</a></div>
-    <div class="toolbar"><span class="muted">Quem pode entrar no sistema</span><span style="flex:1"></span>
-      <button class="btn" data-act="u-new" data-role="admin">Adicionar administrador</button>
-      <button class="btn primary" data-act="u-new" data-role="terminal">Criar acesso do celular</button></div>
-    <div class="panel"><div class="table-wrap" id="u-list"></div></div>
-    <div class="howto">
-      <h3>Como preparar o celular da agência</h3>
-      <ol>
-        <li>Clique em <b>Criar acesso do celular</b> e defina um e-mail e uma senha só para o celular.</li>
-        <li>No celular, abra este painel no navegador, toque em <b>Baixar APK</b> e instale. O Android pode pedir para permitir a instalação desse arquivo.</li>
-        <li>Abra o app <b>Ponto GoBox</b> e entre com o acesso do celular. Isso é feito uma vez só.</li>
-        <li>Passe a cada funcionário o código dele (aba Equipe). Para desconectar o celular, segure o logo por 3 segundos.</li>
-      </ol>
-    </div>
-  </section>
 </main>`;
   ["r-de", "r-ate", "r-fid"].forEach(id => $("#" + id).addEventListener("change", loadRep));
   showTab(); tick();
@@ -207,19 +189,18 @@ function startData() {
   }, e => toast(errMsg(e), true)));
   S.unsub.push(onSnapshot(doc(db, "config", "geral"), s => { S.cfg = s.exists() ? s.data() : {}; setRodizio(S.cfg.rodizio); setSemanaA(S.cfg.semanaA); refresh(); }, () => {}));
   S.unsub.push(onSnapshot(collection(db, "usuarios"), snap => {
-    const o = {}; snap.forEach(d => { o[d.id] = { id: d.id, ...d.data() }; }); S.users = o; if (S.tab === "acessos") renderAcessos();
+    const o = {}; snap.forEach(d => { o[d.id] = { id: d.id, ...d.data() }; }); S.users = o; renderAcessos();
   }, () => {}));
 }
 function showTab() {
   document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === S.tab)));
-  ["agora", "relatorio", "escala", "equipe", "acessos"].forEach(t => $("#tab-" + t).hidden = S.tab !== t);
+  ["agora", "relatorio", "escala", "equipe"].forEach(t => $("#tab-" + t).hidden = S.tab !== t);
   refresh();
 }
 function refresh() {
   if (!$("#tab-agora")) return;
   if (S.tab === "agora") renderAgora();
   if (S.tab === "equipe") renderEquipe();
-  if (S.tab === "acessos") renderAcessos();
   if (S.tab === "escala") renderEscala();
   if (S.tab === "relatorio") { fillRepSelect(); if (S.rep.data) renderRep(); }
 }
@@ -456,25 +437,22 @@ async function empDelete(fid, btn) {
 }
 
 /* ---------- Acessos (logins) ---------- */
+// Fica no fim das Configurações. Os celulares da agência entram sozinhos pelo GoBox Celular; aqui só se vê e se tira.
 function renderAcessos() {
+  const box = $("#u-list"); if (!box) return;
   const list = Object.values(S.users).sort((a, b) => (a.role || "").localeCompare(b.role || "") || (a.email || "").localeCompare(b.email || ""));
-  $("#u-list").innerHTML = `<table><thead><tr><th>Acesso</th><th>Tipo</th><th class="hide-sm">Criado em</th><th></th></tr></thead><tbody>${list.map(u => `<tr>
-    <td class="who"><div class="nm">${esc(u.nome || u.email)}</div><div class="cg">${esc(u.email || "")}</div></td>
-    <td><span class="role ${esc(u.role)}">${u.role === "admin" ? "Administrador" : "Celular"}</span></td>
-    <td class="hide-sm muted num">${u.criado ? new Date(u.criado).toLocaleDateString("pt-BR") : "—"}</td>
-    <td class="r">${u.id === S.me.uid ? `<span class="muted">Você</span>` : `<button class="btn sm danger" data-act="u-del" data-uid="${esc(u.id)}">Remover acesso</button>`}</td></tr>`).join("")}</tbody></table>`;
-  cartoes($("#u-list"));
+  box.innerHTML = list.map(u => `<li><div><b>${esc(u.nome || u.email)}</b><small>${u.role === "admin" ? "Administrador" : "Celular"} · ${esc(u.email || "")}</small></div>${u.id === S.me.uid ? `<span class="muted">Você</span>` : `<button type="button" class="btn sm danger" data-act="u-del" data-uid="${esc(u.id)}" aria-label="Remover o acesso de ${esc(u.nome || u.email)}">Remover</button>`}</li>`).join("");
 }
-function userForm(role) {
-  openModal(`<h2>${role === "admin" ? "Adicionar administrador" : "Criar acesso do celular"}</h2>
-    <p class="muted" style="margin:0">${role === "admin" ? "Essa pessoa vai poder ver tudo, cadastrar funcionários e ajustar registros pelo computador." : "Use esse e-mail e senha uma vez para conectar o app no celular da agência. Pode ser um e-mail como ponto@gobox.com.br, não precisa existir caixa de entrada."}</p>
-    <label class="field">Nome<input id="u-nome" maxlength="60" value="${role === "admin" ? "" : "Celular da agência"}"></label>
+function userForm() {
+  openModal(`<h2>Adicionar administrador</h2>
+    <p class="muted" style="margin:0">Essa pessoa vai poder ver tudo, cadastrar funcionários e ajustar registros pelo computador.</p>
+    <label class="field">Nome<input id="u-nome" maxlength="60"></label>
     <label class="field">E-mail<input id="u-email" type="email" autocomplete="off"></label>
     <label class="field">Senha (mínimo 6 caracteres)<input id="u-senha" type="text" autocomplete="new-password"></label>
     <div class="form-err" id="u-err" role="alert"></div>
-    <div class="foot"><button class="btn" data-act="modal-close">Cancelar</button><button class="btn primary" data-act="u-save" data-role="${role}">Criar acesso</button></div>`);
+    <div class="foot"><button class="btn" data-act="modal-close">Cancelar</button><button class="btn primary" data-act="u-save">Criar acesso</button></div>`);
 }
-async function userSave(role, btn) {
+async function userSave(btn) {
   const nome = $("#u-nome").value.trim(), email = $("#u-email").value.trim(), senha = $("#u-senha").value;
   const err = $("#u-err");
   if (!email) return err.textContent = "Informe o e-mail.";
@@ -490,8 +468,8 @@ async function userSave(role, btn) {
       catch { btn.disabled = false; err.innerHTML = `Este e-mail já foi usado num acesso anterior. Digite a <b>mesma senha</b> que ele tinha para reativá-lo, ou use outro e-mail.`; return; }
       if (S.users[uid]) { btn.disabled = false; err.textContent = "Este e-mail já tem um acesso ativo na lista."; return; }
     }
-    await setDoc(doc(db, "usuarios", uid), { role, email, nome, criado: Date.now() });
-    closeModal(); toast(reativado ? "Acesso reativado com o mesmo e-mail." : role === "admin" ? "Administrador criado" : "Acesso do celular criado. Use esse e-mail e senha no app.");
+    await setDoc(doc(db, "usuarios", uid), { role: "admin", email, nome, criado: Date.now() });
+    closeModal(); toast(reativado ? "Acesso reativado com o mesmo e-mail." : "Administrador criado");
   } catch (e) { btn.disabled = false; err.textContent = errMsg(e); }
 }
 function userDelForm(uid) {
@@ -531,8 +509,12 @@ function cfgForm() {
       <p class="muted" style="margin:0;font-size:13px">O dia fica como “Ajustado” e você recebe um aviso. Se a pessoa ainda estiver trabalhando, ela bate a saída normalmente antes desse prazo.</p></fieldset>
     <fieldset class="cfg-bloco"><legend>Horário de pico da loja</legend>
       <div class="esc-hora"><label class="field">Das<input type="time" id="c-pi" value="${pico().ini}"></label><label class="field">Às<input type="time" id="c-pf" value="${pico().fim}"></label><label class="field">Mínimo de pessoas<input type="number" id="c-pm" min="0" max="20" value="${pico().min}"></label></div></fieldset>
+    <fieldset class="cfg-bloco"><legend>Quem pode entrar no ponto</legend>
+      <ul class="acessos" id="u-list"></ul>
+      <button type="button" class="btn sm" data-act="u-new">Adicionar administrador</button></fieldset>
     <div class="form-err" id="c-err" role="alert"></div>
     <div class="foot"><button class="btn" data-act="modal-close">Cancelar</button><button class="btn primary" data-act="cfg-save">Salvar</button></div>`);
+  renderAcessos();
 }
 async function cfgSave(btn) {
   const nome = $("#c-nome").value.trim(), t = parseInt($("#c-tol").value, 10);
@@ -948,8 +930,8 @@ document.addEventListener("click", async ev => {
     case "emp-off": el.disabled = true; try { const b = writeBatch(db); b.update(empRef(fid), { ativo: false }); tirarDoRodizio(b, fid); await b.commit(); closeModal(); toast("Funcionário desativado. O histórico continua guardado."); } catch (x) { el.disabled = false; toast(errMsg(x), true); } break;
     case "emp-del-ok": empDelete(fid, el); break;
     case "emp-hist": S.tab = "relatorio"; showTab(); $("#r-fid").value = fid; S.rep.open[fid] = true; loadRep(); break;
-    case "u-new": userForm(el.dataset.role); break;
-    case "u-save": userSave(el.dataset.role, el); break;
+    case "u-new": userForm(); break;
+    case "u-save": userSave(el); break;
     case "u-del": userDelForm(el.dataset.uid); break;
     case "u-del-ok": userDelete(el.dataset.uid, el.dataset.modo === "com", el); break;
     case "rep-toggle": S.rep.open[fid] = !S.rep.open[fid]; renderRep(); break;

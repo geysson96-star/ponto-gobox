@@ -168,9 +168,6 @@ tr.detail>td{padding:0;background:var(--bg)}
 .daypick span{display:inline-block;min-width:46px;text-align:center;padding:7px 8px;border:1px solid var(--line);border-radius:8px;color:var(--muted);font-weight:600}
 .daypick input:checked+span{background:var(--navy);border-color:var(--navy);color:#fff}
 .daypick input:focus-visible+span{outline:3px solid var(--red);outline-offset:2px}
-.howto{background:var(--sunk);border-left:4px solid var(--red);border-radius:14px;padding:16px 18px;display:grid;gap:8px;margin-top:18px}
-.howto h3{font-size:19px}
-.howto ol{margin:0;padding-left:20px;display:grid;gap:4px}
 
 /* modal + toast */
 .overlay{position:fixed;inset:0;background:rgba(10,18,15,.45);display:grid;place-items:center;padding:16px;z-index:50}
@@ -286,7 +283,6 @@ table.esc td.r,table.esc th.r{padding:0 8px}
   .kpi{padding:10px 12px}.kpi .v{font-size:26px}.kpi .l{font-size:11.5px;letter-spacing:.04em}
   .toolbar .btn{min-height:44px}.toolbar>span[style]{display:none}
   .toolbar{align-items:center}
-  #tab-acessos .toolbar .btn,#tab-acessos .toolbar .muted{flex:1 1 100%}
   .rep-barra{display:grid;grid-template-columns:1fr 1fr;align-items:end}.rep-barra .field input,.rep-barra .field select{width:100%;min-width:0;min-height:44px;font-size:16px}
   .rep-barra .r-quem,.rep-barra .primary{grid-column:1/-1;max-width:none}
   .esc-barra{display:grid;grid-template-columns:44px 1fr 1fr 44px}.esc-barra h2{min-width:0!important;grid-column:2/4}.esc-barra [data-act=rod-open]{grid-column:1/3}.esc-barra [data-act=sem-open]{grid-column:3/5}
@@ -322,3 +318,9 @@ table.esc td.r,table.esc th.r{padding:0 8px}
 }
 .tabs{overflow-y:hidden;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
 .dialog>*,.cfg-bloco{min-width:0}@media (max-width:700px){.cfg-bloco{padding:12px 10px}.cfg-bloco .field input{width:100%;min-width:0}.cfg-bloco .esc-hora .field:last-child{grid-column:1/-1}}
+.acessos{list-style:none;margin:0 0 12px;padding:0}
+.acessos li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.acessos div{min-width:0}
+.acessos b,.acessos small{display:block;overflow-wrap:anywhere}
+.acessos small{font-size:13px;color:var(--muted)}
+.acessos .btn,.acessos .muted{flex:none}
