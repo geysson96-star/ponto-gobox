@@ -1094,11 +1094,12 @@ function createApp({ config, db }) {
       const mes = String(req.params.mes);
       if (fn) fn(mes, req);
       const r = financeiro.resumo(db, mes);
-      res.json({ ...custos.doMes(db, mes), faturamento: r.total, emAndamento: mes === r.mesAtual });
+      res.json({ ...custos.doMes(db, mes, r.total), faturamento: r.total, emAndamento: mes === r.mesAtual });
     } catch (e) { res.status(400).json({ erro: e.message }); }
   };
   admin.get('/financeiro/:mes/custos', requireAdmin, rotaCustos());
   admin.post('/financeiro/:mes/custos', requireAdmin, rotaCustos((mes, req) => custos.criar(db, mes, req.body || {})));
+  admin.put('/financeiro/:mes/custos/imposto', requireAdmin, rotaCustos((mes, req) => custos.salvarImposto(db, mes, (req.body || {}).pct)));
   admin.put('/financeiro/:mes/custos/:id', requireAdmin, rotaCustos((mes, req) => custos.editar(db, mes, String(req.params.id), req.body || {})));
   admin.delete('/financeiro/:mes/custos/:id', requireAdmin, rotaCustos((mes, req) => custos.tirar(db, mes, String(req.params.id))));
   admin.put('/financeiro/:mes/medalha', requireAdmin, (req, res) => {

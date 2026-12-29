@@ -84,7 +84,24 @@ function folha(db, mes) {
   return { valor: centavos(Math.max(0, valor)), pessoas };
 }
 
-function doMes(db, mes) {
+// Imposto sobre o faturamento. Enquanto o dono não informa a porcentagem, vale 6%, a menor do
+// Simples para serviços, sempre mostrada como estimativa. Uma porcentagem nova vale do mês em diante;
+// a primeira informada vale também para os meses anteriores.
+const IMPOSTO = 'custos:imposto';
+const IMPOSTO_ESTIMADO = 6;
+function porcentagem(db, mes) {
+  const l = ler(db, IMPOSTO, []).sort((a, b) => a.de.localeCompare(b.de));
+  const x = l.filter((i) => i.de <= mes).pop() || l[0];
+  return x ? { pct: x.pct, estimado: false } : { pct: IMPOSTO_ESTIMADO, estimado: true };
+}
+function salvarImposto(db, mes, pct) {
+  validarMes(mes);
+  const n = Number(pct);
+  if (pct === '' || pct === null || !Number.isFinite(n) || n < 0 || n > 60) throw new Error('Escreva a porcentagem do imposto, de 0 a 60.');
+  gravar(db, IMPOSTO, [...ler(db, IMPOSTO, []).filter((i) => i.de !== mes), { de: mes, pct: Math.round(n * 100) / 100 }]);
+}
+
+function doMes(db, mes, faturamento = 0) {
   validarMes(mes);
   let app = { entregues: 0, valor: 0 }; let ml = { entregues: 0, valor: 0 };
   try { app = require('./entregas').totalMes(db, mes); } catch { /* sem registros */ }
@@ -95,7 +112,9 @@ function doMes(db, mes) {
     .map((c) => ({ id: c.id, nome: c.nome, valor: c.valor, repete: c.ate !== c.de }))
     .sort((a, b) => b.valor - a.valor);
   const outros = centavos(itens.reduce((s, c) => s + c.valor, 0));
-  return { mes, entregadores, funcionarios, itens, outros, total: centavos(entregadores.valor + funcionarios.valor + outros) };
+  const p = porcentagem(db, mes);
+  const imposto = { ...p, valor: centavos(faturamento * p.pct / 100) };
+  return { mes, entregadores, funcionarios, imposto, itens, outros, total: centavos(entregadores.valor + funcionarios.valor + imposto.valor + outros) };
 }
 
-module.exports = { criar, editar, tirar, doMes, folha };
+module.exports = { salvarImposto, criar, editar, tirar, doMes, folha };

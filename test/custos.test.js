@@ -31,3 +31,14 @@ test('Custos: folha e custos fixos entram no mês; mudar ou tirar não mexe no p
   assert.throws(() => custos.criar(db, '2026-12', { nome: 'x', valor: -1 }), /valor/);
   assert.throws(() => custos.tirar(db, '2026-12', 'nada'), /não encontrado/);
 });
+
+test('Custos: imposto sobre o faturamento, com estimativa até o dono informar a porcentagem', () => {
+  const db = openDb(':memory:');
+  assert.deepEqual(custos.doMes(db, '2026-11', 1000).imposto, { pct: 6, estimado: true, valor: 60 });
+  custos.salvarImposto(db, '2026-12', 7.5);
+  assert.deepEqual(custos.doMes(db, '2026-11', 1000).imposto, { pct: 7.5, estimado: false, valor: 75 });
+  custos.salvarImposto(db, '2027-01', 8);
+  assert.equal(custos.doMes(db, '2026-12', 1000).total, 75);
+  assert.equal(custos.doMes(db, '2027-02', 1000).imposto.valor, 80);
+  assert.throws(() => custos.salvarImposto(db, '2027-01', 'x'), /porcentagem/);
+});

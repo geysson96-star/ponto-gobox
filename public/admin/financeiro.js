@@ -600,6 +600,14 @@
     if (!c) f.classList.add('cst-novo');
     return f;
   }
+  const pctBr = (v) => String(v).replace('.', ',');
+  function formImposto(i) {
+    const p = el('input', { id: 'cst-pct', type: 'text', inputmode: 'decimal', required: true, value: pctBr(i.pct) });
+    return el('form', { class: 'cst-form cst-imposto', onsubmit: (ev) => { ev.preventDefault(); mudarCusto('/imposto', 'PUT', { pct: Number(p.value.replace('%', '').trim().replace(',', '.')) }); } },
+      el('label', { for: 'cst-pct' }, 'Imposto sobre o faturamento (%)'), p,
+      el('button', { type: 'submit', class: 'botao-secundario' }, 'Salvar'),
+      el('button', { type: 'button', class: 'cst-link', onclick: () => { editandoCusto = null; desenharCustos(); } }, 'Cancelar'));
+  }
   function desenharCustos() {
     const b = $('#fin-custos-botao'); const caixa = $('#fin-custos');
     b.setAttribute('aria-pressed', String(semCustos));
@@ -617,6 +625,9 @@
       el('ul', { class: 'cst-lista' },
         linhaC('Entregadores', `${num(c.entregadores.entregas)} entregas${c.emAndamento ? ' até agora' : ''}`, c.entregadores.valor),
         linhaC('Funcionários', c.funcionarios.pessoas ? `${num(c.funcionarios.pessoas)} salários da Contabilidade, com horas extras lançadas` : 'cadastre os salários na Contabilidade', c.funcionarios.valor),
+        editandoCusto === 'imposto' ? el('li', { class: 'cst-editando' }, formImposto(c.imposto))
+          : linhaC('Imposto', `${pctBr(c.imposto.pct)}% do faturamento${c.imposto.estimado ? ', estimativa: confirme com a contadora' : ''}`, c.imposto.valor, [
+            el('button', { type: 'button', class: 'cst-link', 'aria-label': 'Editar a porcentagem do imposto', onclick: () => { editandoCusto = 'imposto'; desenharCustos(); document.querySelector('#fin-custos .cst-editando input')?.focus(); } }, 'Editar')]),
         c.itens.map((i) => (editandoCusto === i.id ? el('li', { class: 'cst-editando' }, formCusto(i))
           : linhaC(i.nome, i.repete ? 'todo mês' : 'só neste mês', i.valor, [
             el('button', { type: 'button', class: 'cst-link', 'aria-label': `Editar ${i.nome}`, onclick: () => { editandoCusto = i.id; desenharCustos(); } }, 'Editar'),

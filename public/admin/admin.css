@@ -749,3 +749,4 @@ a.item-menu { display: flex; align-items: center; gap: 12px; text-decoration: no
   .cst-acoes { grid-column: 1 / -1; justify-content: flex-start; margin-left: -8px; }
   .cst-acoes:empty { display: none; }
 }
+.cst-form.cst-imposto input { flex: 0 0 90px; } .cst-imposto label { font-size: 14px; }

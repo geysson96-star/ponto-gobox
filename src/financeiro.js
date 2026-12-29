@@ -653,10 +653,10 @@ function analise(db, agora = Date.now()) {
     const notas = ler(db, 'contab:notas', []).filter((n) => String(n.ref || '').startsWith(m.mes)).reduce((t, n) => t + (Number(n.valor) || 0), 0);
     m.incompleto = !m.emAndamento && notas > m.total * 1.5;
     try {
-      const c = custos.doMes(db, m.mes);
+      const c = custos.doMes(db, m.mes, m.total);
       m.custos = c.total;
-      // Projeção: os entregadores crescem com o movimento; o resto já é o mês inteiro.
-      m.custosProjecao = m.projecao ? centavos(c.total + (m.total ? c.entregadores.valor * (m.projecao / m.total - 1) : 0)) : null;
+      // Projeção: entregadores e imposto crescem com o movimento; o resto já é o mês inteiro.
+      m.custosProjecao = m.projecao ? centavos(c.total + (m.total ? (c.entregadores.valor + c.imposto.valor) * (m.projecao / m.total - 1) : 0)) : null;
     } catch { m.custos = 0; m.custosProjecao = null; }
   }
   return { mesAtual: atual, semana, meses, melhorDia, piorDia, melhorMes, piorMes, mudancas, participacao, geradoEm: new Date(agora).toISOString() };
