@@ -1,4 +1,5 @@
 'use strict';
+if (!Object.hasOwn) Object.hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k); // navegador interno de Android antigo: sem isto o painel voltava para o login
 // Aberto por engano dentro de um quadro (ex.: a sessão venceu numa tela embutida): volta para a janela inteira.
 if (window.top !== window.self) window.top.location.replace(location.pathname + location.hash);
 (function () {
@@ -82,13 +83,16 @@ if (window.top !== window.self) window.top.location.replace(location.pathname + 
     window.dispatchEvent(new Event('gobox:painel'));
   }
 
+  // Aplicativo do administrador (Android) ou ícone na tela de início (iPhone e Android): entra uma vez e fica conectado.
+  const NO_APP = /GoBoxADM\//.test(navigator.userAgent) || navigator.standalone === true || (/Android/.test(navigator.userAgent) && matchMedia('(display-mode: standalone)').matches);
+  if (NO_APP) { const m = $('.item-menu[data-aba="aplicativos"]'); if (m) m.remove(); const s = $('#aba-aplicativos'); if (s) s.remove(); } // baixar aplicativo é coisa do navegador e do computador
   $('#form-login').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     $('#erro-login').textContent = '';
     const botao = ev.submitter || $('#form-login button[type="submit"]');
     botao.disabled = true;
     try {
-      await api('/login', { method: 'POST', body: { usuario: $('#usuario').value, senha: $('#senha').value } });
+      await api('/login', { method: 'POST', body: { usuario: $('#usuario').value, senha: $('#senha').value, noApp: NO_APP } });
       $('#senha').value = '';
       mostrarPainel();
     } catch (e) {

@@ -50,6 +50,8 @@
       ['Cloudflare', 'O caminho entre a internet e o S23', 'https://dash.cloudflare.com', 'dominio tunel']
     ]]
   ];
+  // No aplicativo do administrador não existe a aba Aplicativos (admin.js tira): some daqui e da busca também.
+  window.addEventListener('load', () => { if (!document.getElementById('aba-aplicativos')) for (const g of GRUPOS) g[1] = g[1].filter((i) => i[2] !== '#aplicativos'); });
   const simples = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   function achar(q) {
     const palavras = simples(q).split(/\s+/).filter((p) => p.length > 1 && !['de', 'do', 'da', 'os', 'as', 'um', 'uma', 'no', 'na', 'em', 'para', 'quero', 'como'].includes(p));

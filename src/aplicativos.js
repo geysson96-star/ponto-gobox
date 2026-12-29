@@ -49,6 +49,8 @@ async function lista({ base, publicDir, buscar }) {
       nota: 'Depois de instalar, digite o código que aparece em Rastreamento › Aparelhos.' },
     ...(rota ? [{ id: 'rota', nome: 'GoBox Rota Inteligente', icone: '/assets/icone-rota.png', texto: 'Lê o manifesto ou os prints das entregas e organiza a melhor rota no mapa.', onde: 'Celular dos entregadores', versao: rota.nome, baixar: rota.apk, link: `${base}/rota-inteligente/`,
       nota: 'As próximas versões avisam dentro do próprio aplicativo.' }] : []),
+    { id: 'adm', nome: 'GoBox ADM', icone: '/assets/apps/adm-1.webp', texto: 'O painel completo, só para o administrador. Entra uma vez com o seu login e fica conectado.', onde: 'Seu celular', versao: doArquivo(path.join(publicDir, 'app', 'GoBox-ADM.apk')), baixar: '/app/GoBox-ADM.apk', link: `${base}/app/adm.html`,
+      nota: 'Instale só no seu celular. No iPhone, abra o link no Safari e siga os passos.' },
     { id: 'celular', nome: 'GoBox Celular', icone: '/assets/apps/celular-2.webp', texto: 'Vira a tela inicial dos celulares da agência, só com os aplicativos liberados.', onde: 'Celulares da agência', versao: doArquivo(path.join(publicDir, 'app', 'GoBox-Celular.apk')), baixar: '/app/GoBox-Celular.apk', link: `${base}/app/GoBox-Celular.apk`,
       nota: 'Escolha os aplicativos e gere o código em Celulares da agência.' }
   ];
