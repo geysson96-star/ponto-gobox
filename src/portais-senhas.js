@@ -10,7 +10,9 @@ const crypto = require('node:crypto');
 
 const erro = (m, status = 400) => Object.assign(new Error(m), { status });
 const PORTAIS = {
-  correios: { nome: 'Correios', onde: 'Celulares e notebook' },
+  // Os Correios pedem dois logins, um depois do outro. O aparelho pergunta qual é de cada tela e lembra.
+  correios: { nome: 'Correios · 1º login', curto: '1º login', onde: 'Celulares e notebook' },
+  correios2: { nome: 'Correios · 2º login', curto: '2º login', onde: 'Celulares e notebook', de: 'correios' },
   shopee: { nome: 'Shopee SPX', onde: 'Só no notebook, por enquanto' },
   ml: { nome: 'Mercado Livre', onde: 'Só no notebook. Se você entra com o Google, deixe sem login' }
 };
@@ -37,14 +39,17 @@ function criar({ config = {}, agora = () => Date.now() } = {}) {
     const d = ler(); d[id] = { caixa: fechar(id, { u, s }), conta: mascara(u), em: Math.max(agora(), ((d[id] || {}).em || 0) + 1) }; gravar(d);
   }
   function apagar(id) { conhecido(id); const d = ler(); delete d[id]; gravar(d); }
+  /** Os logins de um portal: ele mesmo e os que vêm depois dele. */
+  const doPortal = (id) => Object.keys(PORTAIS).filter((x) => x === id || PORTAIS[x].de === id);
   /** Para um aparelho já reconhecido. `nada` = não há senha guardada (o aparelho esquece a que recebeu antes). */
   function entregar(id, quem) {
-    conhecido(id); const d = ler(); const p = d[id]; const x = p && abrir(id, p.caixa); if (!x) return { nada: true };
-    p.pediu = { quem: curto(quem), em: agora() }; gravar(d); console.log(`[portais] ${id}: senha entregue a ${curto(quem)}`); return { u: x.u, s: x.s, em: p.em };
+    conhecido(id); const d = ler(); const logins = [];
+    for (const k of doPortal(id)) { const p = d[k]; const x = p && abrir(k, p.caixa); if (!x) continue; p.pediu = { quem: curto(quem), em: agora() }; logins.push({ k, nome: PORTAIS[k].curto || PORTAIS[k].nome, u: x.u, s: x.s, em: p.em }); }
+    if (!logins.length) return { nada: true }; gravar(d); console.log(`[portais] ${id}: login entregue a ${curto(quem)}`); return { logins };
   }
   /** O aparelho conta se entrou. Vale só para a senha de agora, não para uma antiga. */
-  function contar(id, quem, { entrou, falhou } = {}) {
-    conhecido(id); const d = ler(); const p = d[id]; const em = Number(entrou || falhou); if (!p || p.em !== em) return;
+  function contar(id, quem, { k, entrou, falhou } = {}) {
+    conhecido(id); if (k && doPortal(id).includes(String(k))) id = String(k); const d = ler(); const p = d[id]; const em = Number(entrou || falhou); if (!p || p.em !== em) return;
     if (entrou) { p.entrou = { quem: curto(quem), em: agora() }; delete p.falhou; } else p.falhou = { quem: curto(quem), em: agora() }; gravar(d);
   }
   const hora = (t) => new Date(t).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ' às');
