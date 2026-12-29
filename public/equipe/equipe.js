@@ -46,6 +46,12 @@
   });
   $('#sair').addEventListener('click', async () => { await api('/logout', { method: 'POST' }).catch(() => {}); mostrarLogin(); });
 
+  // ---------- escanear e devolver (para-devolver.js) ----------
+  let esc = null; let dev = null;
+  const escaner = () => esc || (esc = window.ParaDevolver.escaner({ raiz: $('#esc-raiz'), base: '/equipe/api' }));
+  const lista = () => dev || (dev = window.ParaDevolver.lista({ raiz: $('#devolver-raiz'), base: '/equipe/api' }));
+  $('#esc-ver-lista').addEventListener('click', () => trocarTela('devolver'));
+
   // ---------- telas ----------
   let timer = null;
   function trocarTela(t) {
@@ -57,6 +63,7 @@
     if (t === 'inicio') { carregarInicio(); focar('#codigo-rapido'); timer = setInterval(() => { if (!document.hidden) carregarInicio(); }, 60_000); }
     if (t === 'localizar') { carregarLocalizar(); focar('#codigo-localizar'); timer = setInterval(() => { if (!document.hidden) carregarLocalizar(); }, 60_000); }
     if (t === 'agencia') carregarAgencia();
+    if (window.ParaDevolver) { if (t === 'devolver') lista().abrir(); if (t === 'escanear') escaner().abrir(); else if (esc) esc.fechar(); }
     // O mapa só fica ligado enquanto a pessoa olha.
     const mapa = $('#mapa-frame'); document.body.classList.toggle('no-mapa', t === 'entregadores');
     if (t === 'entregadores') { if (!mapa.getAttribute('src')) mapa.setAttribute('src', '/equipe/entregadores/'); } else if (mapa.getAttribute('src')) { mapa.removeAttribute('src'); try { mapa.contentWindow.location.replace('about:blank'); } catch { /* já saiu */ } }
@@ -137,11 +144,12 @@
   });
 
   // ---------- bipar com a câmera (só dentro do app GoBox Celular) ----------
+  // Em Pendências o botão bipa um pacote achado; nas outras telas abre o "Escanear".
   const app = window.GoBoxApp;
-  if (app && app.bipar) {
+  if (toque) {
     $('#bipar').hidden = false;
-    $('#bipar').addEventListener('click', () => app.bipar($('#tela-localizar').hidden ? 'Aponte para o código do pacote' : 'Bipe o pacote que você achou'));
-    window.gbxBipou = (codigo) => { const achar = !$('#tela-localizar').hidden; if (!achar && $('#tela-inicio').hidden) trocarTela('inicio'); $(achar ? '#codigo-localizar' : '#codigo-rapido').value = codigo; $(achar ? '#form-localizar' : '#form-rapido').requestSubmit(); window.scrollTo({ top: 0 }); };
+    $('#bipar').addEventListener('click', () => { if (app && app.bipar && !$('#tela-localizar').hidden) app.bipar('Bipe o pacote que você achou'); else trocarTela('escanear'); });
+    window.gbxBipou = (codigo) => { if ($('#tela-localizar').hidden) return; $('#codigo-localizar').value = codigo; $('#form-localizar').requestSubmit(); };
   }
 
   // ---------- na agência ----------
@@ -251,7 +259,7 @@
     const h = new Date().getHours();
     $('#saudacao').textContent = `${h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'}${$('#quem').textContent ? `, ${$('#quem').textContent}` : ''}`;
     try {
-      const [p, s, l, m] = await Promise.all([api('/pacotes'), api('/sacas'), api('/localizar'), api('/rastreio/resumo').catch(() => null)]);
+      const [p, s, l, m, g] = await Promise.all([api('/pacotes'), api('/sacas'), api('/localizar'), api('/rastreio/resumo').catch(() => null), api('/guardados').catch(() => null)]);
       marcarBadge(s); marcarLocBadge(l);
       const pf = p.porFonte || {};
       const del = s.envios.reduce((t, e) => t + (e.delivery ? e.delivery.sacas : 0), 0);
@@ -263,6 +271,7 @@
       $('#resumo').replaceChildren(
         card('agencia', 'Pacotes na agência', num(p.total), [`Shopee ${num(pf.shopee)} · ML ${num(pf.ml)} · Correios ${num(pf.correios)}`]),
         card('localizar', 'Pacotes com pendência', l.faltam ? num(l.faltam) : 'Nenhum', [l.faltam ? l.grupos.filter((g) => g.faltam).map((g) => `${g.titulo} ${num(g.faltam)}`).join(' · ') : 'Tudo em dia'], l.faltam > 0),
+        ...(g ? [card('devolver', 'Para devolver', g.total ? num(g.total) : 'Nenhum', [g.total ? `${num(g.clientes)} ${g.clientes === 1 ? 'cliente' : 'clientes'}` : 'Escaneie os pacotes parados'])] : []),
         card('sacas', 'Sacas Delivery hoje', num(del), [`${num(nex)} sacas Next · ${chegaram} de ${s.envios.length} ${s.envios.length === 1 ? 'envio chegou' : 'envios chegaram'}`]),
         ...(m ? [card('entregadores', 'Entregadores', m.emRota ? `${num(m.emRota)} em rota` : m.comRota ? `${num(m.comRota)} com rota` : 'Lançar rota', [m.comRota ? `${num(m.entregues)} entregues · ${num(m.pendentes)} faltam` : 'Rastreamento do dia', m.alertas ? `${num(m.alertas)} ${m.alertas === 1 ? 'alerta' : 'alertas'} agora` : ''].filter(Boolean), m.alertas > 0)] : []),
         el('a', { class: 'eq-card eq-so-celular', href: '/frete' }, el('span', { class: 'eq-card-tit' }, 'Cotar frete'), el('b', {}, 'Abrir')),

@@ -161,7 +161,7 @@ if (window.top !== window.self) window.top.location.replace(location.pathname + 
     if (aba === 'pacotes') { carregarPacotes(); if (window.goboxRelatorioPacotes) window.goboxRelatorioPacotes.abrir(); }
     if (aba === 'importacoes') carregarImportacoes();
     if (aba === 'configuracoes') carregarConfiguracoes();
-    for (const [nome, mod] of [['financeiro', 'goboxFinanceiro'], ['sacas', 'goboxSacas'], ['atencao', 'goboxAtencao'], ['acessos', 'goboxAcessos'], ['fretes', 'goboxFretes'],
+    for (const [nome, mod] of [['financeiro', 'goboxFinanceiro'], ['sacas', 'goboxSacas'], ['atencao', 'goboxAtencao'], ['devolver', 'goboxDevolver'], ['acessos', 'goboxAcessos'], ['fretes', 'goboxFretes'],
       ['inicio', 'goboxInicio'], ['motoboys', 'goboxEntregadores'], ['entregas', 'goboxEntregas'], ['site', 'goboxSite'], ['acesso-equipe', 'goboxAcessoEquipe'], ['aplicativos', 'goboxAplicativos'], ['ajustes', 'goboxAjustes'], ['senhas', 'goboxSenhas']]) {
       if (window[mod]) window[mod][aba === nome ? 'abrir' : 'fechar']();
     }

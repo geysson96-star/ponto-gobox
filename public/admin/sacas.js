@@ -125,11 +125,11 @@
       return;
     }
     desenharConfig(d.config);
-    $('#sac-leitura').textContent = d.ultimaLeitura ? `Última leitura da extensão: ${quando(d.ultimaLeitura)}` : 'A extensão ainda não leu a tela de sacas.';
+    $('#sac-leitura').textContent = d.ultimaLeitura ? `Última leitura do Mercado Livre: ${quando(d.ultimaLeitura)}` : 'Ainda não li a tela de sacas do Mercado Livre.';
     const hoje = d.envios.filter((e) => e.hoje);
     $('#sac-envios').replaceChildren(...(hoje.length
       ? hoje.map(cartaoEnvio)
-      : [el('p', { class: 'sac-vazio' }, 'Nenhum envio hoje ainda.')]));
+      : [el('p', { class: 'sac-vazio' }, 'Nenhum envio de sacas hoje. Assim que o Mercado Livre lançar, aparece aqui.')]));
     $('#sac-avisos').replaceChildren(...(d.avisos.length
       ? d.avisos.map(linhaAviso)
       : [el('li', { class: 'sac-vazio' }, 'Nenhum aviso ainda.')]));

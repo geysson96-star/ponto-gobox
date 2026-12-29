@@ -250,7 +250,7 @@
     guardar(e);
 
     const envios = [...Object.values(e.envios).filter((x) => x.status), ...(e.semNumero || [])];
-    if (!envios.length) return;
+    if (!envios.length && !api) return; // sem envio hoje, mas a leitura deu certo: avisa o site que está viva
     const assinatura = JSON.stringify(envios);
     // Manda quando algo mudou, ou a cada 5 min para o site saber que a leitura está viva.
     if (!forcar && assinatura === ultimoEnviado && Date.now() - ultimoEnvioEm < 5 * 60_000) return;

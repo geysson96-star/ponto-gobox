@@ -6,7 +6,7 @@ const eventos = require('./eventos');
 const fechados = require('./dias-fechados');
 
 const CHAVE = 'site:ajustes';
-const ABAS_MENU = ['inicio', 'atencao', 'pacotes', 'sacas', 'entregas', 'monitoramento', 'motoboys', 'financeiro', 'folha', 'notas', 'fretes', 'ponto', 'acesso-equipe', 'celulares', 'aplicativos', 'whatsapp', 'contas', 'senhas']; // as mesmas do menu do painel, menos Configurações
+const ABAS_MENU = ['inicio', 'atencao', 'pacotes', 'devolver', 'sacas', 'entregas', 'monitoramento', 'motoboys', 'financeiro', 'folha', 'notas', 'fretes', 'ponto', 'acesso-equipe', 'celulares', 'aplicativos', 'whatsapp', 'contas', 'senhas']; // as mesmas do menu do painel, menos Configurações
 // Nome antigo: "Folha e notas fiscais" virou dois itens.
 const trocaAntiga = (l) => l.flatMap((x) => (x === 'contabilidade' ? ['folha', 'notas'] : [x]));
 

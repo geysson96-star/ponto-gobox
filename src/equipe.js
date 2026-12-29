@@ -330,6 +330,8 @@ function criarRotas({ db, config, rastreio }) {
   const dvRota = (fn) => (req, res) => { try { res.json(fn(req)); } catch (e) { if (!e.status) console.error('[devolução]', e.message); res.status(e.status || 500).json({ erro: e.status ? e.message : 'Não consegui registrar agora. Tente de novo.' }); } };
   r.get('/devolucao', exigirQuem, dvRota((req) => ({ quem: req.quem, ml: require('./ponte-ml').ligadaPara(db, 'equipe'), motoristas: dv.motoristas(db) })));
   r.get('/devolucao/motorista', exigirQuem, dvRota((req) => ({ ...dv.doMotorista(db, String(req.query.nome || '')), ml: require('./ponte-ml').ligadaPara(db, 'equipe') ? require('./ponte-ml').situacao(String(req.query.nome || '')) : null })));
+  // Escanear pacote e lista para devolver aos clientes.
+  require('./guardados').rotas(r, { db, exigir: exigirQuem, quem: (req) => req.quem });
   // Ponte com o leitor do Mercado Livre (src/ponte-ml.js), quando o dono ligou.
   const ponte = require('./ponte-ml'); const usaPonte = () => ponte.ligadaPara(db, 'equipe');
   const comMl = (d) => ({ ...d, ml: usaPonte() ? ponte.situacao(d.motorista) : null });

@@ -646,6 +646,16 @@ function analise(db, agora = Date.now()) {
   const participacao = { shopee: 0, ml: 0, correios: 0 };
   for (const m of meses) for (const k of Object.keys(participacao)) participacao[k] += m.empresas[k] || 0;
   for (const k of Object.keys(participacao)) participacao[k] = centavos(participacao[k]);
+  // Custos de cada mês, para o botão "Tirar meus custos".
+  const custos = require('./custos');
+  for (const m of meses) {
+    try {
+      const c = custos.doMes(db, m.mes);
+      m.custos = c.total;
+      // Projeção: os entregadores crescem com o movimento; o resto já é o mês inteiro.
+      m.custosProjecao = m.projecao ? centavos(c.total + (m.total ? c.entregadores.valor * (m.projecao / m.total - 1) : 0)) : null;
+    } catch { m.custos = 0; m.custosProjecao = null; }
+  }
   return { mesAtual: atual, semana, meses, melhorDia, piorDia, melhorMes, piorMes, mudancas, participacao, geradoEm: new Date(agora).toISOString() };
 }
 

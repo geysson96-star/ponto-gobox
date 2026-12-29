@@ -16,6 +16,7 @@ const {
 const extensao = require('./extensao');
 const auth = require('./auth');
 const financeiro = require('./financeiro');
+const custos = require('./custos');
 const contabilidade = require('./contabilidade');
 const sacas = require('./sacas');
 const fretes = require('./fretes');
@@ -1088,6 +1089,18 @@ function createApp({ config, db }) {
   admin.get('/financeiro/analise', requireAdmin, (req, res) => {
     try { res.json(financeiro.analise(db)); } catch (e) { res.status(400).json({ erro: e.message }); }
   });
+  const rotaCustos = (fn) => (req, res) => {
+    try {
+      const mes = String(req.params.mes);
+      if (fn) fn(mes, req);
+      const r = financeiro.resumo(db, mes);
+      res.json({ ...custos.doMes(db, mes), faturamento: r.total, emAndamento: mes === r.mesAtual });
+    } catch (e) { res.status(400).json({ erro: e.message }); }
+  };
+  admin.get('/financeiro/:mes/custos', requireAdmin, rotaCustos());
+  admin.post('/financeiro/:mes/custos', requireAdmin, rotaCustos((mes, req) => custos.criar(db, mes, req.body || {})));
+  admin.put('/financeiro/:mes/custos/:id', requireAdmin, rotaCustos((mes, req) => custos.editar(db, mes, String(req.params.id), req.body || {})));
+  admin.delete('/financeiro/:mes/custos/:id', requireAdmin, rotaCustos((mes, req) => custos.tirar(db, mes, String(req.params.id))));
   admin.put('/financeiro/:mes/medalha', requireAdmin, (req, res) => {
     try {
       financeiro.resumo(db, req.params.mes);
@@ -1200,6 +1213,7 @@ function createApp({ config, db }) {
   });
   // Pacotes de um cliente (loja) num período, ou pelos códigos, na tela e em PDF para mandar a ele.
   const clientes = require('./clientes');
+  require('./guardados').rotas(admin, { db, exigir: requireAdmin, quem: () => 'Administrador' });
   admin.get('/clientes', requireAdmin, (req, res) => res.json({ lojas: clientes.lojas(db, String(req.query.q || '').slice(0, 80)) }));
   admin.post('/clientes/relatorio', requireAdmin, express.json({ limit: '64kb' }), async (req, res) => {
     try {

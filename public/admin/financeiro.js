@@ -106,7 +106,7 @@
       sel.append(el('option', { value: v }, nomeMes(v)));
     }
     sel.value = atual;
-    sel.addEventListener('change', () => { mes = sel.value; dados = null; atualizarTudo(); });
+    sel.addEventListener('change', () => { mes = sel.value; dados = null; custosMes = null; editandoCusto = null; atualizarTudo(); });
   }
 
   function qtd(fonte, item, quinzena) {
@@ -534,11 +534,17 @@
     const a = dadosAn;
     const nomeMesLongo = (m) => nomeMes(m).toLowerCase();
     const mesAt = a.meses.find((m) => m.emAndamento);
+    // Com os custos descontados, os meses mostram o que sobra.
+    const liq = (m) => (semCustos ? m.total - (m.custos || 0) : m.total);
+    const liqProj = (m) => (m.projecao && semCustos ? m.projecao - (m.custosProjecao || 0) : m.projecao);
+    const fechados = a.meses.filter((m) => !m.emAndamento);
+    const melhorMes = fechados.reduce((x, m) => (!x || liq(m) > liq(x) ? m : x), null);
+    $('#an-meses-titulo').textContent = semCustos ? 'O que sobrou em cada mês' : 'Faturamento por mês';
     $('#an-destaques').replaceChildren(
       card('Melhor dia da semana', a.melhorDia ? a.melhorDia.nome : '—', a.melhorDia ? `média de ${val(a.melhorDia.media)} por dia` : 'ainda sem dados'),
       card('Dia mais fraco', a.piorDia ? a.piorDia.nome : '—', a.piorDia ? `média de ${val(a.piorDia.media)} por dia` : ''),
-      card('Melhor mês', a.melhorMes ? mesCurto(a.melhorMes.mes) : '—', a.melhorMes ? val(a.melhorMes.total) : 'precisa de um mês fechado'),
-      card('Este mês deve fechar em', mesAt && mesAt.projecao ? val(mesAt.projecao) : '—', mesAt ? `até agora ${val(mesAt.total)} · média ${val(mesAt.mediaDia)}/dia` : ''));
+      card('Melhor mês', melhorMes ? mesCurto(melhorMes.mes) : '—', melhorMes ? `${semCustos ? 'sobrou ' : ''}${saldo(liq(melhorMes))}` : 'precisa de um mês fechado'),
+      card(semCustos ? 'Este mês deve sobrar' : 'Este mês deve fechar em', mesAt && mesAt.projecao ? saldo(liqProj(mesAt)) : '—', mesAt ? (semCustos ? `até agora ${saldo(liq(mesAt))}, já sem os custos do mês inteiro` : `até agora ${val(mesAt.total)} · média ${val(mesAt.mediaDia)}/dia`) : ''));
     const p = a.participacao; const partes = [['shopee', p.shopee], ['ml', p.ml], ['correios', p.correios]];
     $('#an-rosca').replaceChildren(el('div', { class: 'fin-rosca' }, ...rosca(partes, '12 meses')));
     $('#an-rosca').setAttribute('aria-label', `Participação nos últimos 12 meses: ${partes.map(([k, v]) => `${NOME[k]} ${pct(v, p.shopee + p.ml + p.correios)}`).join(', ')}`);
@@ -546,9 +552,9 @@
     $('#an-semana').replaceChildren(barras(sem, { largura: 380, altura: 200, destaque: a.melhorDia ? a.melhorDia.dia : null }));
     $('#an-semana').setAttribute('aria-label', `Média por dia da semana. Melhor: ${a.melhorDia ? a.melhorDia.nome : 'sem dados'}`);
     $('#an-semana-nota').textContent = `${a.semana.reduce((s, w) => s + w.dias, 0)} dias com movimento`;
-    const ms = a.meses.map((m) => ({ chave: m.mes, valor: m.total, projecao: m.projecao, rotulo: mesCurto(m.mes), dica: `${nomeMes(m.mes)}: ${oculto ? 'R$ ••••' : brl(m.total)}${m.projecao ? ` · projeção ${oculto ? 'R$ ••••' : brl(m.projecao)}` : ''}` }));
-    $('#an-meses').replaceChildren(ms.length ? barras(ms, { altura: 210, destaque: a.melhorMes ? a.melhorMes.mes : null, projecao: true }) : el('p', { class: 'nota' }, 'Ainda sem meses registrados.'));
-    $('#an-meses').setAttribute('aria-label', 'Faturamento dos últimos 12 meses');
+    const ms = a.meses.map((m) => ({ chave: m.mes, valor: Math.max(0, liq(m)), projecao: liqProj(m), rotulo: mesCurto(m.mes), dica: `${nomeMes(m.mes)}: ${saldo(liq(m))}${m.projecao ? ` · projeção ${saldo(liqProj(m))}` : ''}` }));
+    $('#an-meses').replaceChildren(ms.length ? barras(ms, { altura: 210, destaque: melhorMes ? melhorMes.mes : null, projecao: true }) : el('p', { class: 'nota' }, 'Ainda sem meses registrados.'));
+    $('#an-meses').setAttribute('aria-label', semCustos ? 'O que sobrou nos últimos 12 meses' : 'Faturamento dos últimos 12 meses');
     if (a.mudancas.length) {
       const m0 = a.mudancas[0];
       $('#an-mudou-nota').textContent = `${mesCurto(m0.mes)} contra ${mesCurto(m0.mesAnterior)}`;
@@ -557,14 +563,78 @@
         el('span', { class: 'nota' }, `de ${val(m.de)} para ${val(m.para)}`)))));
     } else { $('#an-mudou-nota').textContent = ''; $('#an-mudou').replaceChildren(el('p', { class: 'nota' }, 'Aparece quando houver dois meses fechados para comparar.')); }
     $('#an-tabela').replaceChildren(
-      el('thead', {}, el('tr', {}, ['Mês', 'Shopee', 'Mercado Livre', 'Correios', 'Total', 'Média/dia'].map((h) => el('th', { scope: 'col' }, h)))),
+      el('thead', {}, el('tr', {}, ['Mês', 'Shopee', 'Mercado Livre', 'Correios', 'Total', ...(semCustos ? ['Custos', 'Sobra'] : []), 'Média/dia'].map((h) => el('th', { scope: 'col' }, h)))),
       el('tbody', {}, a.meses.slice().reverse().map((m) => el('tr', {}, el('th', { scope: 'row' }, nomeMesLongo(m.mes), m.emAndamento ? el('small', {}, ' em andamento') : null),
-        el('td', {}, val(m.empresas.shopee)), el('td', {}, val(m.empresas.ml)), el('td', {}, val(m.empresas.correios)), el('td', { class: 'dia-total' }, val(m.total)), el('td', {}, val(m.mediaDia))))));
+        el('td', {}, val(m.empresas.shopee)), el('td', {}, val(m.empresas.ml)), el('td', {}, val(m.empresas.correios)), el('td', { class: 'dia-total' }, val(m.total)), ...(semCustos ? [el('td', {}, val(m.custos || 0)), el('td', { class: 'dia-total' }, saldo(liq(m)))] : []), el('td', {}, val(m.mediaDia))))));
   }
   async function carregarAnalise() {
     try { dadosAn = await api('/financeiro/analise'); desenharAnalise(); }
     catch (e) { $('#an-destaques').replaceChildren(el('p', { class: 'nota erro' }, e.message)); }
   }
+
+  // ---------- Tirar meus custos ----------
+  // Ligado, mostra o que sobra depois dos entregadores, da folha e dos custos fixos. Fica salvo neste navegador.
+  let semCustos = false;
+  try { semCustos = localStorage.getItem('gobox-fin-custos') === '1'; } catch { /* sem armazenamento */ }
+  let custosMes = null;
+  let editandoCusto = null;
+  const saldo = (v) => (v < 0 && !oculto ? `− ${brl(-v)}` : val(v));
+  const doCampo = (t) => { const s = String(t).replace(/[^\d.,]/g, ''); return Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s); };
+  async function mudarCusto(caminho, method, body) {
+    try { custosMes = await api(`/financeiro/${custosMes.mes}/custos${caminho}`, { method, body }); editandoCusto = null; desenharCustos(); if (vista === 'analise') await carregarAnalise(); return true; }
+    catch (e) { window.alert(e.message); return false; }
+  }
+  function formCusto(c) {
+    const nome = el('input', { type: 'text', maxlength: '60', required: true, placeholder: 'Ex.: aluguel', value: c ? c.nome : '', 'aria-label': 'Nome do custo' });
+    const valor = el('input', { type: 'text', inputmode: 'decimal', required: true, placeholder: 'R$ 0,00', value: c ? String(c.valor.toFixed(2)).replace('.', ',') : '', 'aria-label': 'Valor por mês' });
+    const repete = c ? null : el('select', { 'aria-label': 'Repetição' }, el('option', { value: '1' }, 'Todo mês'), el('option', { value: '0' }, 'Só neste mês'));
+    const f = el('form', { class: 'cst-form', onsubmit: async (ev) => {
+      ev.preventDefault();
+      const corpo = { nome: nome.value, valor: doCampo(valor.value) };
+      if (c) await mudarCusto(`/${c.id}`, 'PUT', corpo);
+      else if (await mudarCusto('', 'POST', { ...corpo, repete: repete.value === '1' })) document.querySelector('#fin-custos .cst-novo input')?.focus();
+    } }, nome, valor, repete,
+    el('button', { type: 'submit', class: 'botao-secundario' }, c ? 'Salvar' : 'Adicionar custo'),
+    c ? el('button', { type: 'button', class: 'cst-link', onclick: () => { editandoCusto = null; desenharCustos(); } }, 'Cancelar') : null);
+    if (!c) f.classList.add('cst-novo');
+    return f;
+  }
+  function desenharCustos() {
+    const b = $('#fin-custos-botao'); const caixa = $('#fin-custos');
+    b.setAttribute('aria-pressed', String(semCustos));
+    b.textContent = semCustos ? 'Custos descontados' : 'Tirar meus custos';
+    caixa.hidden = !semCustos || !custosMes;
+    $('#fin-liquido').hidden = semCustos;
+    if (caixa.hidden) return;
+    const c = custosMes; const sobra = c.faturamento - c.total;
+    const linhaC = (nome, detalhe, v, acoes) => el('li', {}, el('span', {}, nome, detalhe ? el('small', {}, detalhe) : null), el('b', {}, val(v)), el('span', { class: 'cst-acoes' }, acoes || []));
+    caixa.replaceChildren(
+      el('div', { class: 'cst-topo' },
+        el('div', { class: 'cst-num' }, el('span', {}, 'Faturamento'), el('b', {}, val(c.faturamento))),
+        el('div', { class: 'cst-num' }, el('span', {}, 'Custos do mês'), el('b', { class: 'menos' }, `− ${val(c.total)}`)),
+        el('div', { class: 'cst-num cst-sobra' }, el('span', {}, sobra < 0 ? 'Falta para cobrir os custos' : 'Sobra para você'), el('b', { class: sobra < 0 ? 'menos' : '' }, val(Math.abs(sobra))))),
+      el('ul', { class: 'cst-lista' },
+        linhaC('Entregadores', `${num(c.entregadores.entregas)} entregas${c.emAndamento ? ' até agora' : ''}`, c.entregadores.valor),
+        linhaC('Funcionários', c.funcionarios.pessoas ? `${num(c.funcionarios.pessoas)} salários da Contabilidade, com horas extras lançadas` : 'cadastre os salários na Contabilidade', c.funcionarios.valor),
+        c.itens.map((i) => (editandoCusto === i.id ? el('li', { class: 'cst-editando' }, formCusto(i))
+          : linhaC(i.nome, i.repete ? 'todo mês' : 'só neste mês', i.valor, [
+            el('button', { type: 'button', class: 'cst-link', 'aria-label': `Editar ${i.nome}`, onclick: () => { editandoCusto = i.id; desenharCustos(); } }, 'Editar'),
+            el('button', { type: 'button', class: 'cst-link', 'aria-label': `Tirar ${i.nome}`, onclick: () => { if (window.confirm(`Tirar "${i.nome}" de ${nomeMes(c.mes).toLowerCase()} em diante?`)) mudarCusto(`/${i.id}`, 'DELETE'); } }, 'Tirar')])))),
+      formCusto(null));
+  }
+  async function carregarCustos() {
+    if (semCustos && !(editandoCusto || $('#fin-custos').contains(document.activeElement))) {
+      try { custosMes = await api(`/financeiro/${mes || dados.mesAtual}/custos`); } catch { /* tenta de novo na próxima leitura */ }
+    }
+    desenharCustos();
+  }
+  $('#fin-custos-botao').addEventListener('click', async () => {
+    semCustos = !semCustos; editandoCusto = null;
+    try { localStorage.setItem('gobox-fin-custos', semCustos ? '1' : '0'); } catch { /* sem armazenamento */ }
+    if (!dados) await carregar();
+    await carregarCustos();
+    if (dadosAn) desenharAnalise();
+  });
 
   function trocarVista(v) {
     vista = v;
@@ -587,6 +657,7 @@
     } else {
       await carregar();
     }
+    await carregarCustos();
   }
   for (const b of document.querySelectorAll('[data-fin-vista]')) b.addEventListener('click', () => trocarVista(b.dataset.finVista));
 
@@ -597,6 +668,7 @@
     if (dados) { editando = false; desenhar(); }
     if (dadosDias) desenharDias();
     if (dadosAn) desenharAnalise();
+    desenharCustos();
   });
   atualizarOlho();
 

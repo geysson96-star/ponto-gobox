@@ -9,7 +9,8 @@
 <link rel="apple-touch-icon" href="/assets/icone-equipe.png">
 <link rel="stylesheet" href="/base.css">
 <link rel="stylesheet" href="/admin/admin.css?v=resp1">
-<link rel="stylesheet" href="/equipe/equipe.css?v=8">
+<link rel="stylesheet" href="/equipe/equipe.css?v=9">
+<link rel="stylesheet" href="/para-devolver.css?v=1">
 </head>
 <body class="admin">
 
@@ -41,7 +42,7 @@
   <nav class="eq-nav" aria-label="Funções da agência">
     <button type="button" data-tela="inicio" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Início</span></button>
     <button type="button" data-tela="localizar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 8l2.500-4h11L20 8M12 11v3.500M12 17v.4"/></svg><span>Pendências</span><b class="eq-badge" id="badge-localizar" hidden></b></button>
-    <button type="button" id="bipar" class="eq-bipar" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8.5v7M12 8.5v7M16 8.5v7"/></svg><span>Bipar</span></button>
+    <button type="button" id="bipar" class="eq-bipar" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8.5v7M12 8.5v7M16 8.5v7"/></svg><span>Escanear</span></button>
     <button type="button" data-tela="sacas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2"/></svg><span>Sacas<i> de hoje</i></span><b class="eq-badge" id="badge-sacas" hidden></b></button>
     <button type="button" data-tela="entregadores"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.500 19a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM18.500 19a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM8 16.500h5l3-7h-3M16 9.500l2.500 4.500M5 10h5"/></svg><span><i>Entregadores</i><em>Rotas</em></span><b class="eq-badge" id="badge-entregadores" hidden></b></button>
     <button type="button" data-tela="agencia" class="eq-so-pc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10"/></svg><span>Na agência</span></button>
@@ -71,6 +72,17 @@
       <div id="loc-lista" class="eq-loc"></div>
     </section>
 
+    <section id="tela-escanear" class="eq-tela" hidden>
+      <div class="eq-titulo-linha"><h1>Escanear pacote</h1><button type="button" class="botao-texto" id="esc-ver-lista">Ver lista para devolver</button></div>
+      <div id="esc-raiz"></div>
+    </section>
+
+    <section id="tela-devolver" class="eq-tela" hidden>
+      <div class="eq-titulo-linha"><h1>Para devolver</h1></div>
+      <p class="nota">Pacotes parados que voltam para o cliente. Escaneie pelo celular para colocar mais.</p>
+      <div id="devolver-raiz"></div>
+    </section>
+
     <section id="tela-sacas" class="eq-tela" hidden>
       <div class="eq-titulo-linha"><h1>Sacas do Mercado Livre hoje</h1><span class="nota" id="sacas-nota"></span></div>
       <p class="eq-aviso" id="sacas-desligado" hidden>O envio de mensagens para os grupos está desligado pelo administrador. As mensagens não saem até ele ligar.</p>
@@ -92,6 +104,8 @@
   </main>
 </div>
 
-<script src="/equipe/equipe.js?v=7" defer></script>
+<script src="/leitor-qr.js?v=3" defer></script>
+<script src="/para-devolver.js?v=1" defer></script>
+<script src="/equipe/equipe.js?v=8" defer></script>
 </body>
 </html>

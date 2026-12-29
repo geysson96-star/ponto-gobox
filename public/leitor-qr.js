@@ -51,7 +51,7 @@
   }
 
   // criar({ video, aoLer }) → { abrir, fechar, luz, aberta }
-  function criar({ video, aoLer }) {
+  function criar({ video, aoLer, nitida = false }) {
     let stream = null; let vivo = false; let q = null; let det = null; let zx = null; const vistos = new Map();
     // O mesmo pacote lido de novo (pelo QR e depois pelo código de barras) não conta duas vezes.
     const emitir = (v) => { const t = String(v || '').trim(); if (!t) return; const k = envio(t) || t; const ant = vistos.get(k); vistos.set(k, Date.now()); if (vistos.size > 200) vistos.clear(); if (ant && Date.now() - ant < 4000) return; aoLer(t); };
@@ -59,7 +59,7 @@
       prepararSom(); // o iPhone só libera o som dentro do toque
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Este navegador não abre a câmera. Digite o número do pacote.');
       det = await detector(); if (!det) { try { zx = await zxing(); } catch { q = await jsqr(); } }
-      try { stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } }); }
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: nitida ? 1920 : 1280 }, height: { ideal: nitida ? 1080 : 720 } } }); }
       catch (e) { throw new Error(e && e.name === 'NotAllowedError' ? 'A câmera está bloqueada para este site. Libere nas configurações do navegador e tente de novo.' : 'Não consegui abrir a câmera. Feche outro app que esteja usando a câmera ou digite o número.'); }
       video.setAttribute('playsinline', ''); video.muted = true; video.srcObject = stream; await video.play(); vivo = true;
       (async function passo() {

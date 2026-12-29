@@ -79,8 +79,8 @@
         if (f.pendentes) itens.push(['alerta', `${f.nome}: importação aguardando sua confirmação`, 'Revisar', 'importacoes']);
       }
       if (d.entregadores.pendente) itens.push(['alerta', `${d.entregadores.pendente} cadastro(s) de entregador aguardando aceite`, 'Entregadores', 'motoboys']);
-      if (d.sacas.falhas) itens.push(['perigo', `${d.sacas.falhas} aviso(s) de sacas falharam no envio`, 'Controle de sacas', 'sacas']);
-      if (d.sacas.envios) itens.push(['ok', `${d.sacas.envios} envio(s) de sacas hoje${d.sacas.envioLigado ? '' : ' (aviso em modo teste)'}`, 'Controle de sacas', 'sacas']);
+      if (d.sacas.falhas) itens.push(['perigo', `${d.sacas.falhas} aviso(s) de sacas falharam no envio`, 'Avisos nos grupos', 'sacas']);
+      if (d.sacas.envios) itens.push(['ok', `${d.sacas.envios} envio(s) de sacas hoje${d.sacas.envioLigado ? '' : ' (aviso em modo teste)'}`, 'Avisos nos grupos', 'sacas']);
       const art = { Correios: 'dos', Shopee: 'da' };
       for (const e of d.notasParaEmitir) itens.push(['alerta', `Nota fiscal ${art[e] || 'do'} ${e} pronta para emitir`, 'Notas fiscais', 'notas']);
       if (d.persistencia === false) itens.push(['perigo', 'Cópia de segurança no Firebase desligada: os dados se perdem se o servidor reiniciar', 'Integrações', 'configuracoes']);
@@ -280,7 +280,7 @@
   });
   window.goboxSite = { abrir: carregarSite, fechar() {} };
 
-  // Abrir a aba Controle de sacas marca as falhas como vistas.
+  // Abrir a aba Avisos nos grupos marca as falhas como vistas.
   document.querySelector('.item-menu[data-aba="sacas"]')?.addEventListener('click', async () => {
     contador('sacas', 0);
     try { const d = await api('/visao-geral'); if (d.sacas.ultimaFalha) localStorage.setItem('gobox-sacas-visto', d.sacas.ultimaFalha); } catch { /* ignora */ }
