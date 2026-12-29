@@ -106,7 +106,7 @@
       sel.append(el('option', { value: v }, nomeMes(v)));
     }
     sel.value = atual;
-    sel.addEventListener('change', () => { mes = sel.value; dados = null; custosMes = null; editandoCusto = null; atualizarTudo(); });
+    sel.addEventListener('change', () => { mes = sel.value; dados = null; custosMes = null; custosAno = null; editandoCusto = null; tirandoCusto = null; atualizarTudo(); });
   }
 
   function qtd(fonte, item, quinzena) {
@@ -392,12 +392,15 @@
     const media = comMov.length ? somaMes / comMov.length : 0;
     const melhor = comMov.reduce((m, l) => (!m || valorDia(l) > valorDia(m) ? l : m), null);
     const nomeFiltro = filtroDia === 'todas' ? '' : ` · ${NOME[filtroDia]}`;
+    // Com os custos descontados, cada dia mostra também o que custou e o que sobrou.
+    const liquido = custoNoDia(); const custoL = (l) => custoDoDia(l.total).total; const sobraL = (l) => l.total - custoL(l);
+    const somaCusto = liquido ? dias.reduce((s, l) => s + custoL(l), 0) : 0; const somaSobra = somaMes - somaCusto;
     const variacao = ref && media ? Math.round(((valorDia(ref) - media) / media) * 100) : null;
     $('#dia-metricas').replaceChildren(
       metrica(`Ganho hoje${nomeFiltro}`, ref ? val(valorDia(ref)) : '—', ref ? `${num(entraramDia(ref))} pacotes${variacao !== null ? ` · ${variacao >= 0 ? '+' : ''}${variacao}% vs. média` : ''}` : 'mês encerrado'),
-      metrica('Acumulado no mês', val(somaMes), `${num(dias.reduce((s, l) => s + entraramDia(l), 0))} pacotes entraram`),
-      metrica('Média por dia', val(media), `${comMov.length} dias com movimento`),
-      metrica('Melhor dia', melhor ? val(valorDia(melhor)) : '—', melhor ? nomeDia(d.mes, melhor.dia) : ''));
+      metrica('Acumulado no mês', val(somaMes), liquido ? `sobra ${saldo(somaSobra)} depois dos custos` : `${num(dias.reduce((s, l) => s + entraramDia(l), 0))} pacotes entraram`),
+      metrica('Média por dia', val(media), liquido ? `sobra ${saldo(somaSobra / dias.length)} por dia` : `${comMov.length} dias com movimento`),
+      metrica('Melhor dia', melhor ? val(valorDia(melhor)) : '—', melhor ? `${nomeDia(d.mes, melhor.dia)}${liquido ? ` · sobrou ${saldo(sobraL(melhor))}` : ''}` : ''));
 
     // ---------- gráfico ----------
     const W = 760; const H = 260; const esq = 56; const dir = 8; const topo = 16; const base = H - 26;
@@ -440,6 +443,7 @@
         const linhas = [el('strong', {}, `${nomeDia(d.mes, l.dia)}${d.hoje === l.dia ? ' · hoje' : ''}`), el('b', {}, fmtG(valorG(l)))];
         if (filtroDia === 'todas') for (const k of EMPRESAS_DIA) linhas.push(el('span', {}, el('i', { class: `fin-ponto ${k}` }), `${NOME[k]} ${fmtG(parte(l, k))}`));
         linhas.push(el('small', {}, medida === 'pacotes' ? `ganho ${val(valorDia(l))}` : `${num(entraramDia(l))} pacotes entraram`));
+        if (liquido && medida === 'ganho') linhas.push(el('small', {}, `custo ${val(custoL(l))} · sobra ${saldo(sobraL(l))}`));
         dica.replaceChildren(...linhas);
         dica.hidden = false;
         const caixa = $('#dia-grafico').getBoundingClientRect();
@@ -473,18 +477,21 @@
     $('#dia-cabeca').replaceChildren(el('tr', {}, el('th', { scope: 'col' }, 'Dia'), el('th', { scope: 'col' }, 'Entraram'),
       todas ? el('th', { scope: 'col' }, 'Saíram') : null,
       ...(todas ? EMPRESAS_DIA.map((k) => el('th', { scope: 'col' }, NOME[k])) : []),
-      el('th', { scope: 'col' }, todas ? 'Total do dia' : `Ganho · ${NOME[filtroDia]}`)));
+      el('th', { scope: 'col' }, todas ? 'Total do dia' : `Ganho · ${NOME[filtroDia]}`),
+      ...(liquido ? [el('th', { scope: 'col' }, 'Custo'), el('th', { scope: 'col' }, 'Sobra')] : [])));
     const linhas = dias.slice().reverse().filter((l) => valorDia(l) > 0 || entraramDia(l) > 0 || d.hoje === l.dia).map((l) => el('tr', { 'data-dia': l.dia, class: d.hoje === l.dia ? 'dia-hoje' : null },
       el('th', { scope: 'row' }, nomeDia(d.mes, l.dia), d.hoje === l.dia ? el('small', {}, ' hoje') : null),
       el('td', {}, num(entraramDia(l))),
       todas ? el('td', {}, num(l.sairam)) : null,
       ...(todas ? EMPRESAS_DIA.map((k) => el('td', {}, val(l.ganho[k] || 0))) : []),
-      el('td', { class: 'dia-total' }, val(valorDia(l)))));
+      el('td', { class: 'dia-total' }, val(valorDia(l))),
+      ...(liquido ? [el('td', {}, val(custoL(l))), el('td', { class: `dia-total${sobraL(l) < 0 ? ' cst-neg' : ''}` }, saldo(sobraL(l)))] : [])));
     $('#dia-linhas').replaceChildren(...linhas, el('tr', { class: 'dia-soma' },
       el('th', { scope: 'row' }, 'Mês'), el('td', {}, num(dias.reduce((s, l) => s + entraramDia(l), 0))),
       todas ? el('td', {}, num(d.resumo.sairam)) : null,
       ...(todas ? EMPRESAS_DIA.map((k) => el('td', {}, val(dias.reduce((s, l) => s + (l.ganho[k] || 0), 0)))) : []),
-      el('td', { class: 'dia-total' }, val(somaMes))));
+      el('td', { class: 'dia-total' }, val(somaMes)),
+      ...(liquido ? [el('td', {}, val(somaCusto)), el('td', { class: 'dia-total' }, saldo(somaSobra))] : [])));
     $('#dia-nota').textContent = 'Só os dias com movimento. Toque numa barra para ver o dia.';
   }
   function marcarDia(dia) {
@@ -578,23 +585,24 @@
   let semCustos = false;
   try { semCustos = localStorage.getItem('gobox-fin-custos') === '1'; } catch { /* sem armazenamento */ }
   let custosMes = null;
-  let editandoCusto = null;
+  let editandoCusto = null; let tirandoCusto = null; let custosAno = null; let detalhes = false;
   const saldo = (v) => (v < 0 && !oculto ? `− ${brl(-v)}` : val(v));
   const doCampo = (t) => { const s = String(t).replace(/[^\d.,]/g, ''); return Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s); };
   async function mudarCusto(caminho, method, body) {
-    try { custosMes = await api(`/financeiro/${custosMes.mes}/custos${caminho}`, { method, body }); editandoCusto = null; desenharCustos(); if (vista === 'analise') await carregarAnalise(); return true; }
+    try { custosMes = await api(`/financeiro/${custosMes.mes}/custos${caminho}`, { method, body }); editandoCusto = null; tirandoCusto = null; desenharCustos(); if (vista === 'dias' && dadosDias) desenharDias(); return true; }
     catch (e) { window.alert(e.message); return false; }
   }
   function formCusto(c) {
     const nome = el('input', { type: 'text', maxlength: '60', required: true, placeholder: 'Ex.: aluguel', value: c ? c.nome : '', 'aria-label': 'Nome do custo' });
     const valor = el('input', { type: 'text', inputmode: 'decimal', required: true, placeholder: 'R$ 0,00', value: c ? String(c.valor.toFixed(2)).replace('.', ',') : '', 'aria-label': 'Valor por mês' });
+    const quando = c && c.repete ? el('select', { 'aria-label': 'Vale para' }, el('option', { value: '0' }, 'Em todos os meses'), el('option', { value: '1' }, 'Deste mês em diante')) : null;
     const repete = c ? null : el('select', { 'aria-label': 'Repetição' }, el('option', { value: '1' }, 'Todo mês'), el('option', { value: '0' }, 'Só neste mês'));
     const f = el('form', { class: 'cst-form', onsubmit: async (ev) => {
       ev.preventDefault();
       const corpo = { nome: nome.value, valor: doCampo(valor.value) };
-      if (c) await mudarCusto(`/${c.id}`, 'PUT', corpo);
+      if (c) await mudarCusto(`/${c.id}`, 'PUT', { ...corpo, adiante: Boolean(quando && quando.value === '1') });
       else if (await mudarCusto('', 'POST', { ...corpo, repete: repete.value === '1' })) document.querySelector('#fin-custos .cst-novo input')?.focus();
-    } }, nome, valor, repete,
+    } }, nome, valor, repete, quando,
     el('button', { type: 'submit', class: 'botao-secundario' }, c ? 'Salvar' : 'Adicionar custo'),
     c ? el('button', { type: 'button', class: 'cst-link', onclick: () => { editandoCusto = null; desenharCustos(); } }, 'Cancelar') : null);
     if (!c) f.classList.add('cst-novo');
@@ -608,40 +616,84 @@
       el('button', { type: 'submit', class: 'botao-secundario' }, 'Salvar'),
       el('button', { type: 'button', class: 'cst-link', onclick: () => { editandoCusto = null; desenharCustos(); } }, 'Cancelar'));
   }
+  // O custo de um dia: folha e custos fixos divididos pelos dias do mês, entregadores pelos dias que já passaram, e o imposto do que entrou no dia.
+  function custoDoDia(ganho) {
+    const c = custosMes; const dias = dadosDias.ultimoDia; const corridos = dadosDias.hoje || dias;
+    const v = { entregadores: c.entregadores.valor / corridos, funcionarios: c.funcionarios.valor / dias, imposto: ganho * c.imposto.pct / 100, itens: c.itens.map((i) => i.valor / dias) };
+    v.total = v.entregadores + v.funcionarios + v.imposto + v.itens.reduce((t, x) => t + x, 0);
+    return v;
+  }
+  const custoNoDia = () => semCustos && filtroDia === 'todas' && custosMes && dadosDias && custosMes.mes === dadosDias.mes;
+  // O mesmo quadro mostra o dia, o mês ou o ano, conforme a aba.
+  function periodoCustos() {
+    if (vista === 'analise') {
+      const a = custosAno; if (!a) return null;
+      const nomes = a.meses.map((m) => MESES[Number(m.slice(5)) - 1]);
+      const quais = nomes.length > 2 ? `de ${nomes[0]} a ${nomes[nomes.length - 1]}` : nomes.join(' e ');
+      return { c: a, rot: [`Faturamento de ${a.ano}`, 'Custo do ano', 'Sobra no ano'], falta: 'Falta para cobrir o ano', faturamento: a.faturamento, total: a.total, ent: a.entregadores.valor, fun: a.funcionarios.valor, imp: a.imposto.valor, itens: a.itens.map((i) => i.valor), nota: `Soma ${quais}, os meses com o faturamento completo no sistema. Para mudar um custo, use a aba Mês.` };
+    }
+    const c = custosMes; if (!c) return null;
+    if (vista === 'dias') {
+      if (!dadosDias || dadosDias.mes !== c.mes) return null;
+      const hoje = dadosDias.hoje; const ganho = hoje ? dadosDias.dias[hoje - 1].total : c.faturamento / dadosDias.ultimoDia; const v = custoDoDia(ganho);
+      return { c, dia: true, rot: hoje ? ['Faturamento de hoje', 'Custo do dia', 'Sobra hoje'] : ['Faturamento por dia, em média', 'Custo por dia', 'Sobra por dia'], falta: hoje ? 'Falta para cobrir o dia' : 'Falta por dia', faturamento: ganho, total: v.total, ent: v.entregadores, fun: v.funcionarios, imp: v.imposto, itens: v.itens, nota: `Os custos do mês divididos por ${dadosDias.ultimoDia} dias.` };
+    }
+    return { c, rot: ['Faturamento', 'Custo do mês', 'Sobra no mês'], falta: 'Falta para cobrir o mês', faturamento: c.faturamento, total: c.total, ent: c.entregadores.valor, fun: c.funcionarios.valor, imp: c.imposto.valor, itens: c.itens.map((i) => i.valor), nota: null };
+  }
   function desenharCustos() {
     const b = $('#fin-custos-botao'); const caixa = $('#fin-custos');
     b.setAttribute('aria-pressed', String(semCustos));
     b.textContent = semCustos ? 'Custos descontados' : 'Tirar meus custos';
-    caixa.hidden = !semCustos || !custosMes;
     $('#fin-liquido').hidden = semCustos;
-    if (caixa.hidden) return;
-    const c = custosMes; const sobra = c.faturamento - c.total;
+    const p = semCustos ? periodoCustos() : null;
+    caixa.hidden = !p;
+    if (!p) return;
+    const c = p.c; const ano = vista === 'analise'; const sobra = p.faturamento - p.total;
     const linhaC = (nome, detalhe, v, acoes) => el('li', {}, el('span', {}, nome, detalhe ? el('small', {}, detalhe) : null), el('b', {}, val(v)), el('span', { class: 'cst-acoes' }, acoes || []));
+    const noMes = (v) => (p.dia ? `${val(v)} no mês` : null);
+    const junta = (...x) => x.filter(Boolean).join(' · ');
+    const link = (rotulo, aria, fn, ruim) => el('button', { type: 'button', class: `cst-link${ruim ? ' ruim' : ''}`, 'aria-label': aria, onclick: fn }, rotulo);
+    const linhaTirar = (i) => el('li', { class: 'cst-editando' }, el('div', { class: 'cst-form' }, el('span', {}, `Tirar "${i.nome}":`),
+      el('button', { type: 'button', class: 'botao-secundario', onclick: () => mudarCusto(`/${i.id}`, 'DELETE') }, i.repete ? 'De todos os meses' : 'Tirar'),
+      i.repete ? el('button', { type: 'button', class: 'botao-secundario', onclick: () => mudarCusto(`/${i.id}?adiante=1`, 'DELETE') }, `De ${nomeMes(c.mes).toLowerCase()} em diante`) : null,
+      link('Cancelar', 'Cancelar', () => { tirandoCusto = null; desenharCustos(); })));
     caixa.replaceChildren(
       el('div', { class: 'cst-topo' },
-        el('div', { class: 'cst-num' }, el('span', {}, 'Faturamento'), el('b', {}, val(c.faturamento))),
-        el('div', { class: 'cst-num' }, el('span', {}, 'Custos do mês'), el('b', { class: 'menos' }, `− ${val(c.total)}`)),
-        el('div', { class: 'cst-num cst-sobra' }, el('span', {}, sobra < 0 ? 'Falta para cobrir os custos' : 'Sobra para você'), el('b', { class: sobra < 0 ? 'menos' : '' }, val(Math.abs(sobra))))),
-      el('ul', { class: 'cst-lista' },
-        linhaC('Entregadores', `${num(c.entregadores.entregas)} entregas${c.emAndamento ? ' até agora' : ''}`, c.entregadores.valor),
-        linhaC('Funcionários', c.funcionarios.pessoas ? `${num(c.funcionarios.pessoas)} salários da Contabilidade, com horas extras lançadas` : 'cadastre os salários na Contabilidade', c.funcionarios.valor),
-        editandoCusto === 'imposto' ? el('li', { class: 'cst-editando' }, formImposto(c.imposto))
-          : linhaC('Imposto', `${pctBr(c.imposto.pct)}% do faturamento${c.imposto.estimado ? ', estimativa: confirme com a contadora' : ''}`, c.imposto.valor, [
-            el('button', { type: 'button', class: 'cst-link', 'aria-label': 'Editar a porcentagem do imposto', onclick: () => { editandoCusto = 'imposto'; desenharCustos(); document.querySelector('#fin-custos .cst-editando input')?.focus(); } }, 'Editar')]),
-        c.itens.map((i) => (editandoCusto === i.id ? el('li', { class: 'cst-editando' }, formCusto(i))
-          : linhaC(i.nome, i.repete ? 'todo mês' : 'só neste mês', i.valor, [
-            el('button', { type: 'button', class: 'cst-link', 'aria-label': `Editar ${i.nome}`, onclick: () => { editandoCusto = i.id; desenharCustos(); } }, 'Editar'),
-            el('button', { type: 'button', class: 'cst-link', 'aria-label': `Tirar ${i.nome}`, onclick: () => { if (window.confirm(`Tirar "${i.nome}" de ${nomeMes(c.mes).toLowerCase()} em diante?`)) mudarCusto(`/${i.id}`, 'DELETE'); } }, 'Tirar')])))),
-      formCusto(null));
+        el('div', { class: 'cst-num' }, el('span', {}, p.rot[0]), el('b', {}, val(p.faturamento))),
+        el('div', { class: 'cst-num' }, el('span', {}, p.rot[1]), el('b', { class: 'menos' }, `− ${val(p.total)}`)),
+        el('div', { class: 'cst-num cst-sobra' }, el('span', {}, sobra < 0 ? p.falta : p.rot[2]), el('b', { class: sobra < 0 ? 'menos' : '' }, val(Math.abs(sobra)))),
+        el('button', { type: 'button', class: 'cst-seta', 'aria-expanded': String(detalhes), 'aria-controls': 'cst-detalhes', onclick: () => { detalhes = !detalhes; editandoCusto = null; tirandoCusto = null; desenharCustos(); document.querySelector('.cst-seta').focus(); } },
+          detalhes ? 'Ocultar custos' : 'Ver custos', svgNovoSeta())),
+      el('div', { id: 'cst-detalhes', hidden: !detalhes }, detalhes ? [
+        p.nota ? el('p', { class: 'nota cst-nota' }, p.nota) : null,
+        el('ul', { class: 'cst-lista' },
+          linhaC('Entregadores', junta(`${num(c.entregadores.entregas)} entregas${c.emAndamento ? ' até agora' : ''}`, noMes(c.entregadores.valor)), p.ent),
+          linhaC('Funcionários', c.funcionarios.pessoas ? junta(`${num(c.funcionarios.pessoas)} salários da Contabilidade`, noMes(c.funcionarios.valor)) : 'cadastre os salários na Contabilidade', p.fun),
+          editandoCusto === 'imposto' ? el('li', { class: 'cst-editando' }, formImposto(c.imposto))
+            : linhaC('Imposto', junta(ano ? 'sobre o faturamento' : `${pctBr(c.imposto.pct)}% do faturamento`, c.imposto.estimado ? 'estimativa, confirme com a contadora' : null), p.imp, ano ? [] : [
+              link('Editar', 'Editar a porcentagem do imposto', () => { editandoCusto = 'imposto'; desenharCustos(); document.querySelector('#fin-custos .cst-editando input')?.focus(); })]),
+          c.itens.map((i, k) => (editandoCusto === i.id && !ano ? el('li', { class: 'cst-editando' }, formCusto(i)) : tirandoCusto === i.id && !ano ? linhaTirar(i)
+            : linhaC(i.nome, ano ? null : junta(i.repete ? 'todo mês' : 'só neste mês', noMes(i.valor)), p.itens[k], ano ? [] : [
+              link('Editar', `Editar ${i.nome}`, () => { editandoCusto = i.id; tirandoCusto = null; desenharCustos(); }),
+              link('Tirar', `Tirar ${i.nome}`, () => { tirandoCusto = i.id; editandoCusto = null; desenharCustos(); })])))),
+        ano ? null : formCusto(null)] : []));
   }
+  function svgNovoSeta() { const s = svgNovo('svg', { viewBox: '0 0 24 24', width: 20, height: 20, 'aria-hidden': 'true' }); s.append(svgNovo('path', { d: 'M6 9l6 6 6-6', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })); return s; }
   async function carregarCustos() {
-    if (semCustos && !(editandoCusto || $('#fin-custos').contains(document.activeElement))) {
-      try { custosMes = await api(`/financeiro/${mes || dados.mesAtual}/custos`); } catch { /* tenta de novo na próxima leitura */ }
+    const digitando = document.activeElement && $('#fin-custos').contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName);
+    if (semCustos && (editandoCusto || tirandoCusto || digitando)) return;
+    if (semCustos) {
+      try {
+        const m = mes || dados.mesAtual;
+        if (vista === 'analise') custosAno = await api(`/financeiro/custos-ano?ano=${m.slice(0, 4)}`);
+        else custosMes = await api(`/financeiro/${m}/custos`);
+      } catch { /* tenta de novo na próxima leitura */ }
     }
     desenharCustos();
+    if (vista === 'dias' && dadosDias) desenharDias();
   }
   $('#fin-custos-botao').addEventListener('click', async () => {
-    semCustos = !semCustos; editandoCusto = null;
+    semCustos = !semCustos; editandoCusto = null; tirandoCusto = null;
     try { localStorage.setItem('gobox-fin-custos', semCustos ? '1' : '0'); } catch { /* sem armazenamento */ }
     if (!dados) await carregar();
     await carregarCustos();
@@ -649,7 +701,7 @@
   });
 
   function trocarVista(v) {
-    vista = v;
+    vista = v; editandoCusto = null; tirandoCusto = null; desenharCustos();
     for (const b of document.querySelectorAll('[data-fin-vista]')) {
       if (b.dataset.finVista === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     }

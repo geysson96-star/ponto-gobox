@@ -108,9 +108,16 @@
     for (const e of EMP) if (porEmp[e.id].pacotes) dest.push(`${e.nome}: ${num(porEmp[e.id].pacotes)} pacotes, média de ${brl(porEmp[e.id].valor / porEmp[e.id].pacotes)} por pacote.`);
     if (andamento) dest.push(`${nomeMes(andamento.mes)[0].toUpperCase() + nomeMes(andamento.mes).slice(1)} ainda está em andamento: ${brl(andamento.total)} e ${num(andamento.pacotes)} pacotes até agora.`);
 
+    // Custos (entregadores, folha, imposto e custos fixos): só dos meses com o faturamento completo.
+    const comCusto = comDados.filter((m) => m.custos !== null && m.custos !== undefined);
+    const custoAno = comCusto.reduce((s, m) => s + m.custos, 0); const fatAno = comCusto.reduce((s, m) => s + m.total, 0);
+    const din = (v) => (v < 0 ? `− ${brl(-v)}` : brl(v));
+    const cel = (m) => (m.custos === null || m.custos === undefined ? '<td>—</td><td>—</td>' : `<td>${brl(m.custos)}</td><td><b>${din(m.total - m.custos)}</b></td>`);
+    const quais = comCusto.map((m) => nomeMes(m.mes)); const quaisTxt = quais.length > 2 ? `de ${quais[0]} a ${quais[quais.length - 1]}` : quais.join(' e ');
+
     const linhas = d.meses.map((m) => m.semDados
-      ? `<tr class="vazio"><td>${MESES_LONGO[Number(m.mes.slice(5)) - 1]}</td><td colspan="7">sem registro</td></tr>`
-      : `<tr><td>${nomeMes(m.mes)}${m.emAndamento ? ' *' : ''}</td>${EMP.map((e) => `<td>${num(m[e.id].pacotes)}</td><td>${brl(m[e.id].valor)}</td>`).join('')}<td><b>${brl(m.total)}</b></td></tr>`).join('');
+      ? `<tr class="vazio"><td>${MESES_LONGO[Number(m.mes.slice(5)) - 1]}</td><td colspan="9">sem registro</td></tr>`
+      : `<tr><td>${nomeMes(m.mes)}${m.emAndamento ? ' *' : ''}</td>${EMP.map((e) => `<td>${num(m[e.id].pacotes)}</td><td>${brl(m[e.id].valor)}</td>`).join('')}<td><b>${brl(m.total)}</b></td>${cel(m)}</tr>`).join('');
 
     folha.innerHTML = `
       <header class="cab">
@@ -124,6 +131,11 @@
         <div class="kpi"><small>Média por pacote</small><b>${brl(tot.pacotes ? tot.valor / tot.pacotes : 0)}</b><span>faturamento ÷ pacotes</span></div>
         <div class="kpi"><small>Média por mês</small><b>${brl(mediaMes)}</b><span>${fechados.length ? 'meses fechados' : 'até agora'}</span></div>
       </section>
+      ${comCusto.length ? `<section class="kpis bloco">
+        <div class="kpi"><small>Custo do ano</small><b>${brl(custoAno)}</b><span>${esc(quaisTxt)}</span></div>
+        <div class="kpi"><small>Sobra no ano</small><b>${din(fatAno - custoAno)}</b><span>de ${brl(fatAno)} faturados</span></div>
+        <div class="kpi"><small>Sobra por mês</small><b>${din((fatAno - custoAno) / comCusto.length)}</b><span>em média</span></div>
+      </section>` : ''}
       <section class="bloco"><h2>Faturamento por mês</h2><p class="sub">Quanto a GoBox ganhou de cada empresa, mês a mês.</p>${legenda()}<div id="g-valor"></div></section>
       <section class="bloco"><h2>Pacotes por mês</h2><p class="sub">Pacotes que contam para o pagamento de cada empresa.</p>${legenda()}<div id="g-pacotes"></div></section>
       <section class="dois bloco">
@@ -132,10 +144,10 @@
       </section>
       <section class="bloco quebra-tabela"><h2>Mês a mês</h2>
         <div class="tabela-rolagem"><table>
-          <thead><tr><th></th>${EMP.map((e) => `<th class="grupo" colspan="2">${e.nome}</th>`).join('')}<th></th></tr>
-          <tr><th>Mês</th>${EMP.map(() => '<th>Pacotes</th><th>Valor</th>').join('')}<th>Total</th></tr></thead>
+          <thead><tr><th></th>${EMP.map((e) => `<th class="grupo" colspan="2">${e.nome}</th>`).join('')}<th></th><th></th><th></th></tr>
+          <tr><th>Mês</th>${EMP.map(() => '<th>Pacotes</th><th>Valor</th>').join('')}<th>Total</th><th>Custo</th><th>Sobra</th></tr></thead>
           <tbody>${linhas}
-          <tr class="tot"><td>Total</td>${EMP.map((e) => `<td>${num(porEmp[e.id].pacotes)}</td><td>${brl(porEmp[e.id].valor)}</td>`).join('')}<td>${brl(tot.valor)}</td></tr></tbody>
+          <tr class="tot"><td>Total</td>${EMP.map((e) => `<td>${num(porEmp[e.id].pacotes)}</td><td>${brl(porEmp[e.id].valor)}</td>`).join('')}<td>${brl(tot.valor)}</td><td>${brl(custoAno)}</td><td>${din(fatAno - custoAno)}</td></tr></tbody>
         </table></div>
       </section>
       <footer class="rodape"><span>GoBox · Tobias Barreto/SE</span><span>${(window.GoBoxEndereco || location.host).replace(/^https?:\/\//, '')}</span></footer>`;

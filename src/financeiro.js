@@ -466,6 +466,12 @@ function registrarFechamento(db, r) {
   }
   return linha;
 }
+// As notas emitidas somam bem mais que o apurado: o sistema não pegou o mês inteiro e a conta dos custos sairia errada.
+function mesIncompleto(db, m) {
+  if (m.emAndamento) return false;
+  const notas = ler(db, 'contab:notas', []).filter((n) => String(n.ref || '').startsWith(m.mes)).reduce((t, n) => t + (Number(n.valor) || 0), 0);
+  return notas > m.total * 1.5;
+}
 function relatorioAno(db, ano = Number(mesAtual().slice(0, 4))) {
   ano = Number(ano);
   if (!Number.isInteger(ano) || ano < 2020 || ano > 2100) throw new Error('Ano inválido.');
@@ -480,6 +486,8 @@ function relatorioAno(db, ano = Number(mesAtual().slice(0, 4))) {
     if (salvo && (!linha || salvo.pacotes > linha.pacotes)) linha = salvo;
     meses.push(linha && linha.pacotes ? { ...linha, emAndamento: mes === atual } : { mes, semDados: true });
   }
+  const custos = require('./custos');
+  for (const m of meses) if (!m.semDados) { m.incompleto = mesIncompleto(db, m); m.custos = m.incompleto ? null : custos.doMes(db, m.mes, m.total).total; }
   return { ano, mesAtual: atual, geradoEm: new Date().toISOString(), meses };
 }
 
@@ -649,9 +657,7 @@ function analise(db, agora = Date.now()) {
   // Custos de cada mês, para o botão "Tirar meus custos".
   const custos = require('./custos');
   for (const m of meses) {
-    // As notas emitidas somam bem mais que o apurado: o sistema não pegou o mês inteiro e a conta sairia errada.
-    const notas = ler(db, 'contab:notas', []).filter((n) => String(n.ref || '').startsWith(m.mes)).reduce((t, n) => t + (Number(n.valor) || 0), 0);
-    m.incompleto = !m.emAndamento && notas > m.total * 1.5;
+    m.incompleto = mesIncompleto(db, m);
     try {
       const c = custos.doMes(db, m.mes, m.total);
       m.custos = c.total;

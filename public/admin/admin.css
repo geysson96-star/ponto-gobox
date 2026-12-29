@@ -750,3 +750,9 @@ a.item-menu { display: flex; align-items: center; gap: 12px; text-decoration: no
   .cst-acoes:empty { display: none; }
 }
 .cst-form.cst-imposto input { flex: 0 0 90px; } .cst-imposto label { font-size: 14px; }
+.fin-custos .cst-topo { align-items: center; padding-bottom: 0; border-bottom: 0; }
+.cst-seta { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: none; color: var(--azul); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.cst-seta:hover { background: var(--superficie); } .cst-seta svg { transition: transform .2s; } .cst-seta[aria-expanded="true"] svg { transform: rotate(180deg); }
+#cst-detalhes:not([hidden]) { margin-top: 14px; border-top: 1px solid var(--borda-clara); } .cst-nota { margin: 12px 0 2px; }
+.cst-neg { color: var(--erro-texto); }
+@media (max-width: 640px) { .cst-seta { margin-left: -12px; } }

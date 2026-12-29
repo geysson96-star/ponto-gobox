@@ -70,3 +70,4 @@ th.grupo { text-align: center; border-bottom: 0; padding-bottom: 0; }
 
 tr.pico td { font-weight: 700; background: #fff4e5; }
 .barra { display: inline-block; height: 10px; min-width: 2px; border-radius: 3px; background: #001866; vertical-align: middle; }
+.quebra-tabela table { font-size: 10px; } .quebra-tabela th, .quebra-tabela td { padding-left: 3px; padding-right: 3px; }
