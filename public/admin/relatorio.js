@@ -117,7 +117,7 @@
 
     const linhas = d.meses.map((m) => m.semDados
       ? `<tr class="vazio"><td>${MESES_LONGO[Number(m.mes.slice(5)) - 1]}</td><td colspan="9">sem registro</td></tr>`
-      : `<tr><td>${nomeMes(m.mes)}${m.emAndamento ? ' *' : ''}</td>${EMP.map((e) => `<td>${num(m[e.id].pacotes)}</td><td>${brl(m[e.id].valor)}</td>`).join('')}<td><b>${brl(m.total)}</b></td>${cel(m)}</tr>`).join('');
+      : `<tr${!m.emAndamento && m.custos != null && m.total < m.custos ? ' class="negativo"' : ''}><td>${nomeMes(m.mes)}${m.emAndamento ? ' *' : ''}</td>${EMP.map((e) => `<td>${num(m[e.id].pacotes)}</td><td>${brl(m[e.id].valor)}</td>`).join('')}<td><b>${brl(m.total)}</b></td>${cel(m)}</tr>`).join('');
 
     folha.innerHTML = `
       <header class="cab">

@@ -479,20 +479,20 @@
       ...(todas ? EMPRESAS_DIA.map((k) => el('th', { scope: 'col' }, NOME[k])) : []),
       el('th', { scope: 'col' }, todas ? 'Total do dia' : `Ganho · ${NOME[filtroDia]}`),
       ...(liquido ? [el('th', { scope: 'col' }, 'Custo'), el('th', { scope: 'col' }, 'Sobra')] : [])));
-    const linhas = dias.slice().reverse().filter((l) => valorDia(l) > 0 || entraramDia(l) > 0 || d.hoje === l.dia).map((l) => el('tr', { 'data-dia': l.dia, class: d.hoje === l.dia ? 'dia-hoje' : null },
+    const linhas = dias.slice().reverse().filter((l) => valorDia(l) > 0 || entraramDia(l) > 0 || d.hoje === l.dia).map((l) => el('tr', { 'data-dia': l.dia, class: d.hoje === l.dia ? 'dia-hoje' : liquido && sobraL(l) < 0 ? 'fin-negativo' : null },
       el('th', { scope: 'row' }, nomeDia(d.mes, l.dia), d.hoje === l.dia ? el('small', {}, ' hoje') : null),
       el('td', {}, num(entraramDia(l))),
       todas ? el('td', {}, num(l.sairam)) : null,
       ...(todas ? EMPRESAS_DIA.map((k) => el('td', {}, val(l.ganho[k] || 0))) : []),
       el('td', { class: 'dia-total' }, val(valorDia(l))),
       ...(liquido ? [el('td', {}, val(custoL(l))), el('td', { class: `dia-total${sobraL(l) < 0 ? ' cst-neg' : ''}` }, saldo(sobraL(l)))] : [])));
-    $('#dia-linhas').replaceChildren(...linhas, el('tr', { class: 'dia-soma' },
+    $('#dia-linhas').replaceChildren(...linhas, el('tr', { class: `dia-soma${liquido && !d.hoje && somaSobra < 0 ? ' fin-negativo' : ''}` },
       el('th', { scope: 'row' }, 'Mês'), el('td', {}, num(dias.reduce((s, l) => s + entraramDia(l), 0))),
       todas ? el('td', {}, num(d.resumo.sairam)) : null,
       ...(todas ? EMPRESAS_DIA.map((k) => el('td', {}, val(dias.reduce((s, l) => s + (l.ganho[k] || 0), 0)))) : []),
       el('td', { class: 'dia-total' }, val(somaMes)),
       ...(liquido ? [el('td', {}, val(somaCusto)), el('td', { class: 'dia-total' }, saldo(somaSobra))] : [])));
-    $('#dia-nota').textContent = 'Só os dias com movimento. Toque numa barra para ver o dia.';
+    $('#dia-nota').textContent = `Só os dias com movimento. ${liquido ? 'Em vermelho, os que fecharam no negativo.' : 'Toque numa barra para ver o dia.'}`;
   }
   function marcarDia(dia) {
     for (const tr of document.querySelectorAll('#dia-linhas tr')) tr.classList.toggle('dia-marcado', tr.dataset.dia === String(dia));
@@ -572,7 +572,7 @@
     } else { $('#an-mudou-nota').textContent = ''; $('#an-mudou').replaceChildren(el('p', { class: 'nota' }, 'Aparece quando houver dois meses fechados para comparar.')); }
     $('#an-tabela').replaceChildren(
       el('thead', {}, el('tr', {}, ['Mês', 'Shopee', 'Mercado Livre', 'Correios', 'Total', ...(semCustos ? ['Custos', 'Sobra'] : []), 'Média/dia'].map((h) => el('th', { scope: 'col' }, h)))),
-      el('tbody', {}, meses.slice().reverse().map((m) => el('tr', {}, el('th', { scope: 'row' }, nomeMesLongo(m.mes), m.emAndamento ? el('small', {}, ' em andamento') : null),
+      el('tbody', {}, meses.slice().reverse().map((m) => el('tr', { class: semCustos && !m.emAndamento && liq(m) < 0 ? 'fin-negativo' : null }, el('th', { scope: 'row' }, nomeMesLongo(m.mes), m.emAndamento ? el('small', {}, ' em andamento') : null),
         el('td', {}, val(m.empresas.shopee)), el('td', {}, val(m.empresas.ml)), el('td', {}, val(m.empresas.correios)), el('td', { class: 'dia-total' }, val(m.total)), ...(semCustos ? [el('td', {}, val(m.custos || 0)), el('td', { class: 'dia-total' }, saldo(liq(m)))] : []), el('td', {}, val(m.mediaDia))))));
   }
   async function carregarAnalise() {
@@ -649,6 +649,7 @@
     caixa.hidden = !p;
     if (!p) return;
     const c = p.c; const ano = vista === 'analise'; const sobra = p.faturamento - p.total;
+    caixa.classList.toggle('fin-negativo', sobra < 0 && !ano && !c.emAndamento);
     const linhaC = (nome, detalhe, v, acoes) => el('li', {}, el('span', {}, nome, detalhe ? el('small', {}, detalhe) : null), el('b', {}, val(v)), el('span', { class: 'cst-acoes' }, acoes || []));
     const noMes = (v) => (p.dia ? `${val(v)} no mês` : null);
     const junta = (...x) => x.filter(Boolean).join(' · ');

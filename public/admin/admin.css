@@ -756,3 +756,6 @@ a.item-menu { display: flex; align-items: center; gap: 12px; text-decoration: no
 #cst-detalhes:not([hidden]) { margin-top: 14px; border-top: 1px solid var(--borda-clara); } .cst-nota { margin: 12px 0 2px; }
 .cst-neg { color: var(--erro-texto); }
 @media (max-width: 640px) { .cst-seta { margin-left: -12px; } }
+/* Dia ou mês que fechou no negativo: a linha inteira em vermelho */
+.dia-tabela tr.fin-negativo > * { background: #FDE0DE; color: #9B1C15; border-bottom-color: #F3BDB9; }
+.fin-custos.fin-negativo { background: #FDE0DE; border-color: #F3BDB9; }
