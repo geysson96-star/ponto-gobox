@@ -34,7 +34,7 @@ function criar({ config = {}, agora = () => Date.now() } = {}) {
   const conhecido = (id) => { if (!Object.hasOwn(PORTAIS, String(id))) throw erro('Portal desconhecido.', 404); return String(id); };
 
   // O login do painel da GoBox não abre portal nenhum e não pode ir parar nos aparelhos da equipe.
-  const daGobox = (u) => { const a = String(config.ADMIN_USER || '').trim().toLowerCase(); return Boolean(a) && String(u).trim().toLowerCase() === a; };
+  const daGobox = (u) => /^(adm|dono)$/i.test(String(u).trim()) || require('./auth').ehAdministrador(config, u);
   function guardar(id, { usuario, senha } = {}) {
     conhecido(id); const u = String(usuario || '').trim(); const s = String(senha || '');
     if (!u || !s) throw erro('Digite o usuário e a senha.'); if (u.length > 190 || s.length > 190 || /[\u0000-\u001f\u007f]/.test(u + s)) throw erro('Confira o usuário e a senha: há algum caractere estranho.');
