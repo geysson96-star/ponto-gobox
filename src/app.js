@@ -599,7 +599,7 @@ function createApp({ config, db }) {
     if (!escudo.podeTentar(req)) return res.status(429).json({ erro: 'O painel está recebendo muitas tentativas de senha. Entre por um aparelho que você já usou, ou espere 15 minutos.' });
     const ok = await auth.checkCredentials(config, usuario, senha);
     if (!ok) { escudo.errou(req); return res.status(401).json({ erro: 'Usuário ou senha incorretos.' }); }
-    auth.createSession(db, config, res);
+    auth.createSession(db, config, res, (req.body || {}).noApp === true);
     escudo.entrou(req, res);
     try { require('./notebook').igualar(db, config, senha); } catch (e) { console.error('[notebook]', e.message); } try { celulares.mesmaSenha(senha, require('./notebook').marcaDe(config)); } catch (e) { console.error('[celulares]', e.message); }
     return res.json({ ok: true });
@@ -610,7 +610,7 @@ function createApp({ config, db }) {
     res.json({ ok: true });
   });
 
-  admin.get('/me', (req, res) => res.json({ autenticado: auth.isAuthenticated(db, req) }));
+  admin.get('/me', (req, res) => { const autenticado = auth.isAuthenticated(db, req); if (autenticado) auth.renovar(db, config, req, res); res.json({ autenticado }); });
 
   const requireAdmin = auth.requireAdmin(db);
 

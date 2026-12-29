@@ -64,14 +64,25 @@ function cookieAttrs(config, maxAgeSeconds) {
   return attrs.join('; ');
 }
 
-function createSession(db, config, res) {
+const DIAS_APP = 60; // no aplicativo do administrador o login fica: renova a cada uso e só cai com 60 dias parado, ao sair ou ao trocar a senha
+function createSession(db, config, res, noApp = false) {
+  const horas = noApp ? DIAS_APP * 24 : config.SESSION_HOURS;
   const token = crypto.randomBytes(32).toString('base64url');
   const created = nowIso();
-  const expires = new Date(Date.now() + config.SESSION_HOURS * 3600 * 1000).toISOString();
+  const expires = new Date(Date.now() + horas * 3600 * 1000).toISOString();
   db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(created);
   db.prepare('INSERT INTO sessions (token_hash, created_at, expires_at) VALUES (?, ?, ?)').run(sha256(token), created, expires);
   require('./eventos').emit('estado');
-  res.setHeader('Set-Cookie', `${COOKIE}=${token}; ${cookieAttrs(config, config.SESSION_HOURS * 3600)}`);
+  res.setHeader('Set-Cookie', `${COOKIE}=${token}; ${cookieAttrs(config, horas * 3600)}`);
+}
+
+// Só renova a sessão que já nasceu longa (a do aplicativo); a do navegador continua vencendo na hora dela.
+function renovar(db, config, req, res) {
+  const token = parseCookies(req.headers.cookie)[COOKIE]; if (!token) return;
+  const r = db.prepare('SELECT expires_at FROM sessions WHERE token_hash = ?').get(sha256(token)); const falta = r ? Date.parse(r.expires_at) - Date.now() : 0;
+  if (falta <= config.SESSION_HOURS * 3600_000 || falta > (DIAS_APP - 1) * 86_400_000) return;
+  db.prepare('UPDATE sessions SET expires_at = ? WHERE token_hash = ?').run(new Date(Date.now() + DIAS_APP * 86_400_000).toISOString(), sha256(token));
+  res.setHeader('Set-Cookie', `${COOKIE}=${token}; ${cookieAttrs(config, DIAS_APP * 86_400)}`);
 }
 
 function destroySession(db, config, req, res) {
@@ -113,5 +124,5 @@ function sameOrigin(req, res, next) {
 }
 
 module.exports = {
-  checkCredentials, ehAdministrador, PADRAO, createSession, destroySession, isAuthenticated, requireAdmin, sameOrigin, COOKIE
+  checkCredentials, ehAdministrador, PADRAO, createSession, renovar, destroySession, isAuthenticated, requireAdmin, sameOrigin, COOKIE
 };
