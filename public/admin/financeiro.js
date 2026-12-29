@@ -537,7 +537,8 @@
     // Com os custos descontados, os meses mostram o que sobra.
     const liq = (m) => (semCustos ? m.total - (m.custos || 0) : m.total);
     const liqProj = (m) => (m.projecao && semCustos ? m.projecao - (m.custosProjecao || 0) : m.projecao);
-    const fechados = a.meses.filter((m) => !m.emAndamento);
+    const meses = semCustos ? a.meses.filter((m) => !m.incompleto) : a.meses;
+    const fechados = meses.filter((m) => !m.emAndamento);
     const melhorMes = fechados.reduce((x, m) => (!x || liq(m) > liq(x) ? m : x), null);
     $('#an-meses-titulo').textContent = semCustos ? 'O que sobrou em cada mês' : 'Faturamento por mês';
     $('#an-destaques').replaceChildren(
@@ -552,7 +553,7 @@
     $('#an-semana').replaceChildren(barras(sem, { largura: 380, altura: 200, destaque: a.melhorDia ? a.melhorDia.dia : null }));
     $('#an-semana').setAttribute('aria-label', `Média por dia da semana. Melhor: ${a.melhorDia ? a.melhorDia.nome : 'sem dados'}`);
     $('#an-semana-nota').textContent = `${a.semana.reduce((s, w) => s + w.dias, 0)} dias com movimento`;
-    const ms = a.meses.map((m) => ({ chave: m.mes, valor: Math.max(0, liq(m)), projecao: liqProj(m), rotulo: mesCurto(m.mes), dica: `${nomeMes(m.mes)}: ${saldo(liq(m))}${m.projecao ? ` · projeção ${saldo(liqProj(m))}` : ''}` }));
+    const ms = meses.map((m) => ({ chave: m.mes, valor: Math.max(0, liq(m)), projecao: liqProj(m), rotulo: mesCurto(m.mes), dica: `${nomeMes(m.mes)}: ${saldo(liq(m))}${m.projecao ? ` · projeção ${saldo(liqProj(m))}` : ''}` }));
     $('#an-meses').replaceChildren(ms.length ? barras(ms, { altura: 210, destaque: melhorMes ? melhorMes.mes : null, projecao: true }) : el('p', { class: 'nota' }, 'Ainda sem meses registrados.'));
     $('#an-meses').setAttribute('aria-label', semCustos ? 'O que sobrou nos últimos 12 meses' : 'Faturamento dos últimos 12 meses');
     if (a.mudancas.length) {
@@ -564,7 +565,7 @@
     } else { $('#an-mudou-nota').textContent = ''; $('#an-mudou').replaceChildren(el('p', { class: 'nota' }, 'Aparece quando houver dois meses fechados para comparar.')); }
     $('#an-tabela').replaceChildren(
       el('thead', {}, el('tr', {}, ['Mês', 'Shopee', 'Mercado Livre', 'Correios', 'Total', ...(semCustos ? ['Custos', 'Sobra'] : []), 'Média/dia'].map((h) => el('th', { scope: 'col' }, h)))),
-      el('tbody', {}, a.meses.slice().reverse().map((m) => el('tr', {}, el('th', { scope: 'row' }, nomeMesLongo(m.mes), m.emAndamento ? el('small', {}, ' em andamento') : null),
+      el('tbody', {}, meses.slice().reverse().map((m) => el('tr', {}, el('th', { scope: 'row' }, nomeMesLongo(m.mes), m.emAndamento ? el('small', {}, ' em andamento') : null),
         el('td', {}, val(m.empresas.shopee)), el('td', {}, val(m.empresas.ml)), el('td', {}, val(m.empresas.correios)), el('td', { class: 'dia-total' }, val(m.total)), ...(semCustos ? [el('td', {}, val(m.custos || 0)), el('td', { class: 'dia-total' }, saldo(liq(m)))] : []), el('td', {}, val(m.mediaDia))))));
   }
   async function carregarAnalise() {
