@@ -649,8 +649,9 @@ function analise(db, agora = Date.now()) {
   // Custos de cada mês, para o botão "Tirar meus custos".
   const custos = require('./custos');
   for (const m of meses) {
-    // Mês em que o sistema só pegou alguns dias: o faturamento está incompleto e a conta sairia errada.
-    m.incompleto = !m.emAndamento && m.diasComMovimento > 0 && m.diasComMovimento < 15;
+    // As notas emitidas somam bem mais que o apurado: o sistema não pegou o mês inteiro e a conta sairia errada.
+    const notas = ler(db, 'contab:notas', []).filter((n) => String(n.ref || '').startsWith(m.mes)).reduce((t, n) => t + (Number(n.valor) || 0), 0);
+    m.incompleto = !m.emAndamento && notas > m.total * 1.5;
     try {
       const c = custos.doMes(db, m.mes);
       m.custos = c.total;
