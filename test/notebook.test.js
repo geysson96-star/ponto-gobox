@@ -21,3 +21,14 @@ test('notebook: assinado, sem autorização não recebe nada; autorizado, recebe
   n.autorizar(db, id); const s = fala().sessao; assert.ok(eq.logado(db, { headers: { cookie: `${s.cookie}=${s.valor}` } })); assert.ok(!fala({ atual: s.valor }).sessao); assert.ok(!fala({ papel: 'dono' }).sessao);
   n.excluir(db, id); assert.ok(!eq.logado(db, { headers: { cookie: `${s.cookie}=${s.valor}` } })); assert.ok(fala().aguardando); db.close();
 });
+test('notebook: etiqueta de teste pedida no painel imprime uma vez só, e o pedido velho não vale', () => {
+  const db = openDb(':memory:'); require('../src/equipe').preparar(db); const { publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }); const pub = publicKey.export({ type: 'spki', format: 'pem' });
+  n.sinal(db, { pub, versao: '2.3' }, 'x'); const id = n.listar(db).notebooks[0].id; assert.throws(() => n.imprimir(db, id), /2\.4/); assert.throws(() => n.imprimir(db, 'nada'), /encontrado/);
+  const fila = { fila: 'Etiquetas', uri: 'usb://Tomate/MDK-006', driver: 'GoBox', padrao: true, parada: false, motivo: '<b>', espera: 'x', extra: 1 };
+  assert.ok(!n.sinal(db, { pub, versao: '2.4', impressora: [fila, null, 'x'] }).imprimir); let x = n.listar(db).notebooks[0]; assert.deepEqual(x.impressora, [{ fila: 'Etiquetas', uri: 'usb://Tomate/MDK-006', driver: 'GoBox', padrao: true, parada: false, motivo: ' b ', espera: 0 }]);
+  assert.ok(n.imprimir(db, id).notebooks[0].imprimindo); const o = n.sinal(db, { pub, versao: '2.4' }).imprimir; n.imprimir(db, id); assert.equal(n.sinal(db, { pub, versao: '2.4' }).imprimir.id, o.id);
+  n.sinal(db, { pub, versao: '2.4', impresso: { id: 'outro', ok: true } }); assert.ok(n.listar(db).notebooks[0].imprimindo);
+  assert.ok(!n.sinal(db, { pub, versao: '2.4', impresso: { id: o.id, ok: true, texto: '2 etiquetas' } }).imprimir); x = n.listar(db).notebooks[0]; assert.ok(!x.imprimindo && x.impressao.ok); assert.equal(x.impressao.texto, '2 etiquetas');
+  n.imprimir(db, id); const l = JSON.parse(db.prepare("SELECT json FROM financeiro WHERE chave = 'notebooks'").get().json); l[0].imprimir.em = new Date(Date.now() - 3600_000).toISOString(); db.prepare("UPDATE financeiro SET json = ? WHERE chave = 'notebooks'").run(JSON.stringify(l));
+  assert.ok(!n.sinal(db, { pub, versao: '2.4' }).imprimir); x = n.listar(db).notebooks[0]; assert.ok(!x.imprimindo && x.semResposta); db.close();
+});

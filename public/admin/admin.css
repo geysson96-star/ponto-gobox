@@ -719,3 +719,6 @@ a.item-menu { display: flex; align-items: center; gap: 12px; text-decoration: no
 
 .nb-novo { margin: 0 20px 16px; padding: 14px 16px; border-radius: 16px; background: #FFF6E5; }
 .nb-novo p { margin: 0 0 10px; }
+.nb-impressora { margin: 0 20px 16px; padding: 14px 16px; border-radius: 16px; background: #F4F6FB; }
+.nb-impressora h3 { margin: 0 0 6px; font-size: 15px; }
+.nb-impressora p { margin: 0 0 10px; }

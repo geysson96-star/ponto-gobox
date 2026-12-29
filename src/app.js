@@ -636,6 +636,7 @@ function createApp({ config, db }) {
   admin.post('/notebook', requireAdmin, nbRota((req) => notebook.sinal(db, req.body || {}, 'Administrador')));
   app.post('/notebook/api/sinal', rateLimit({ windowMs: 60_000, limit: 30, legacyHeaders: false }), nbRota((req) => notebook.sinalAssinado(db, config, req.body || {})));
   admin.post('/notebooks/:id/autorizar', requireAdmin, nbRota((req) => { notebook.autorizar(db, req.params.id); return notebook.listar(db, config); }));
+  admin.post('/notebooks/:id/imprimir', requireAdmin, nbRota((req) => { notebook.imprimir(db, req.params.id); return notebook.listar(db, config); }));
   admin.get('/notebooks', requireAdmin, nbRota(() => notebook.listar(db, config)));
   // Notebook com a mesma senha do painel: confirma a senha atual e iguala os que faltam.
   admin.post('/notebooks/igualar', requireAdmin, loginLimiter, async (req, res) => {

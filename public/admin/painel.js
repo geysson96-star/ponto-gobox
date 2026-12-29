@@ -367,6 +367,16 @@
   let relogioNb = null;
   const msgNb = (texto, erro) => { const m = $('#nb-msg'); m.textContent = texto; m.classList.toggle('erro', Boolean(erro)); };
   const haNb = (iso) => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 5 ? 'ligado agora' : m < 60 ? `visto há ${m} min` : `visto em ${new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`; };
+  // Impressora de etiquetas do notebook: como ela está e o teste de longe.
+  function cartaoImpressora(n) {
+    const d = document.createElement('div'); d.className = 'nb-impressora'; const p = (t, c) => { const x = document.createElement(c || 'p'); x.textContent = t; return x; };
+    const f = (n.impressora || []).find((x) => x.padrao) || (n.impressora || [])[0]; const r = n.impressao;
+    d.append(p('Impressora de etiquetas', 'h3'), p(!f ? 'Nenhuma impressora configurada no notebook.' : `${f.fila}: ${f.parada ? `parada${f.motivo ? ` (${f.motivo})` : ''}` : f.espera ? `${f.espera} na fila` : 'pronta'}.`));
+    if (n.imprimindo) d.append(p('Pedido enviado. As etiquetas saem em até 2 minutos.')); else if (n.semResposta) d.append(p('O notebook não respondeu ao último teste. Veja se ele está ligado e com internet.'));
+    if (r) d.append(p(r.ok ? `${r.texto} Se as duas saíram em branco, o problema é o papel ou a cabeça da impressora. Se só a 1ª saiu em branco, é o sistema.` : r.texto));
+    const b = p(n.imprimindo ? 'Imprimindo…' : 'Imprimir 2 etiquetas de teste', 'button'); b.type = 'button'; b.className = 'botao-secundario botao-medio'; b.disabled = n.imprimindo;
+    b.addEventListener('click', async () => { b.disabled = true; try { desenharNb(await api(`/notebooks/${n.id}/imprimir`, { method: 'POST' })); msgNb(''); } catch (e) { b.disabled = false; msgNb(e.message, true); } }); d.append(b); return d;
+  }
   function desenharNb({ notebooks: todos }) {
     const notebooks = todos.filter((n) => n.autorizado); const novos = todos.filter((n) => !n.autorizado);
     $('#nb-campos').hidden = !notebooks.some((n) => !n.igual && !n.pendente);
@@ -375,7 +385,8 @@
       d.append(t, b); return d; }));
     $('#nb-estado').textContent = !todos.length ? 'O notebook ainda não apareceu. Ele entra aqui sozinho, uns 15 minutos depois de ligar com internet.'
       : notebooks.map((n) => `${n.nome} (${n.codigo}), versão ${n.versao}: ${haNb(n.visto)}. ${n.pendente ? 'Recebendo a sua senha do painel, leva uns 2 minutos com ele ligado.' : n.igual ? 'Já usa a mesma senha deste painel.' : n.falhou ? 'A senha não entrou. Use uma de 8 ou mais letras sem acento, números e símbolos comuns.' : 'Ainda usa uma senha diferente. Digite a sua senha do painel para igualar.'}`).join(' ');
-    clearTimeout(relogioNb); if (!$('#nb-form').closest('.aba').hidden) relogioNb = setTimeout(carregarNb, 20000);
+    $('#nb-impressora').replaceChildren(...notebooks.filter((n) => parseFloat(n.versao) >= 2.4).map(cartaoImpressora));
+    clearTimeout(relogioNb); if (!$('#nb-form').closest('.aba').hidden) relogioNb = setTimeout(carregarNb, notebooks.some((n) => n.imprimindo) ? 8000 : 20000);
   }
   async function carregarNb() { try { desenharNb(await api('/notebooks')); } catch (e) { msgNb(e.message, true); } }
   $('#nb-form')?.addEventListener('submit', async (ev) => {

@@ -10,6 +10,10 @@ function ler(db) { const r = db.prepare('SELECT json FROM financeiro WHERE chave
 function gravar(db, l) { db.prepare('INSERT INTO financeiro (chave, json) VALUES (?, ?) ON CONFLICT(chave) DO UPDATE SET json = excluded.json').run(CHAVE, JSON.stringify(l)); }
 const impressao = (pub) => crypto.createHash('sha256').update(pub.export({ type: 'spki', format: 'der' })).digest('hex').slice(0, 32);
 
+// Impressora de etiquetas: o notebook conta como ela está e imprime duas etiquetas de teste quando o painel pede.
+const VALE_IMPRIMIR = 20 * 60_000;
+const texto = (t, n) => String(t ?? '').replace(/[\x00-\x1f<>]/g, ' ').slice(0, n);
+const filas = (v) => (Array.isArray(v) ? v : []).slice(0, 4).filter((f) => f && typeof f === 'object').map((f) => ({ fila: texto(f.fila, 40), uri: texto(f.uri, 80), driver: texto(f.driver, 80), padrao: f.padrao === true, parada: f.parada === true, motivo: texto(f.motivo, 120), espera: Math.min(999, Math.max(0, Number(f.espera) || 0)) }));
 /** O notebook dá sinal (com a sessão de quem entrou nele) e recebe a troca pendente, se houver. */
 function sinal(db, b = {}, quem = '', confiavel = true) {
   let pub; try { pub = crypto.createPublicKey(String(b.pub || '').slice(0, 1200)); } catch { throw erro('Chave inválida.'); }
@@ -20,14 +24,17 @@ function sinal(db, b = {}, quem = '', confiavel = true) {
   n.nome = String(b.nome || 'Notebook').replace(/[^\p{L}\p{N} ._-]/gu, '').slice(0, 40) || 'Notebook'; n.versao = String(b.versao || '').replace(/[^\w.-]/g, '').slice(0, 12); if (quem) n.quem = String(quem).slice(0, 40); n.visto = agora();
   if (n.autorizado === false) { gravar(db, l); return { aguardando: true, ordem: null }; }
   if (n.pendente && b.feito === n.pendente.id) { if (b.ok === true) { n.trocadaEm = agora(); n.falhou = false; n.marca = n.pendente.marca || ''; } else n.falhou = true; delete n.pendente; console.log(`[notebook] senha do dono ${n.falhou ? 'não entrou' : 'trocada'}: ${id.slice(0, 6)}`); }
-  gravar(db, l); return { ordem: n.pendente ? { id: n.pendente.id, caixa: n.pendente.caixa } : null };
+  if (Array.isArray(b.impressora)) n.impressora = filas(b.impressora);
+  if (n.imprimir && b.impresso && b.impresso.id === n.imprimir.id) { n.impressao = { em: agora(), ok: b.impresso.ok === true, texto: texto(b.impresso.texto, 300), ident: texto(b.impresso.ident, 120) }; delete n.imprimir; }
+  const imprimir = n.imprimir && Date.now() - new Date(n.imprimir.em) < VALE_IMPRIMIR ? { imprimir: { id: n.imprimir.id } } : {};
+  gravar(db, l); return { ordem: n.pendente ? { id: n.pendente.id, caixa: n.pendente.caixa } : null, ...imprimir };
 }
 /** Sinal sem ninguém logado no site: vale a assinatura da chave do notebook. Só depois de autorizado no painel ele recebe
  *  a troca de senha e a sessão da equipe (é ela que deixa o GoBox Equipe abrir direto, sem segundo login). */
 function sinalAssinado(db, config, { pub, dados, ass } = {}) {
   let ok = false; try { ok = crypto.verify('sha256', Buffer.from(String(dados)), crypto.createPublicKey(String(pub || '').slice(0, 1200)), Buffer.from(String(ass || ''), 'base64')); } catch { ok = false; }
   if (!ok) throw erro('Assinatura inválida.', 403); let d; try { d = JSON.parse(dados); } catch { throw erro('Pedido inválido.'); } if (!d || Math.abs(Date.now() / 1000 - Number(d.t)) > 3600) throw erro('Relógio do notebook errado.');
-  const r = sinal(db, { pub, nome: d.nome, versao: d.versao, feito: d.feito, ok: d.ok }, d.papel === 'dono' ? 'dono' : '', false);
+  const r = sinal(db, { pub, nome: d.nome, versao: d.versao, feito: d.feito, ok: d.ok, impressora: d.impressora, impresso: d.impresso }, d.papel === 'dono' ? 'dono' : '', false);
   if (!r.aguardando && d.papel === 'equipe') { try { const s = require('./equipe').sessaoDoCelular(db, config, `nb:${impressao(crypto.createPublicKey(pub))}`, d.atual); if (s.cookie) { const c = s.cookie.split(';')[0]; r.sessao = { cookie: c.slice(0, c.indexOf('=')), valor: c.slice(c.indexOf('=') + 1) }; } } catch { /* nenhum acesso da equipe ligado */ } }
   if (!r.aguardando) r.passe = passe(db, impressao(crypto.createPublicKey(pub)), d.passe);
   return r;
@@ -54,6 +61,12 @@ function trocar(db, id, { nova, repetida } = {}, marca = '') {
   const l = ler(db); const n = l.find((x) => x.id === id); if (!n) throw erro('Notebook não encontrado.', 404); if (n.autorizado === false) throw erro('Autorize este notebook primeiro.', 409); const oid = crypto.randomBytes(8).toString('hex');
   n.pendente = { id: oid, em: agora(), marca, caixa: crypto.publicEncrypt({ key: n.pub, padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, Buffer.from(JSON.stringify({ id: oid, s }))).toString('base64') }; n.falhou = false; gravar(db, l); return listar(db);
 }
+/** Pede as duas etiquetas de teste. O pedido vale 20 minutos: notebook desligado não imprime de surpresa no outro dia. */
+function imprimir(db, id) {
+  const l = ler(db); const n = l.find((x) => x.id === id); if (!n) throw erro('Notebook não encontrado.', 404); if (n.autorizado === false) throw erro('Autorize este notebook primeiro.', 409);
+  if (!((parseFloat(n.versao) || 0) >= 2.4)) throw erro('Este notebook ainda vai receber a atualização 2.4. Deixe ligado com internet por uns 15 minutos.', 409);
+  if (!n.imprimir || Date.now() - new Date(n.imprimir.em) >= VALE_IMPRIMIR) n.imprimir = { id: crypto.randomBytes(8).toString('hex'), em: agora() }; delete n.impressao; gravar(db, l); return listar(db);
+}
 function excluir(db, id) { require('./equipe').sairCelular(db, `nb:${id}`); gravar(db, ler(db).filter((x) => x.id !== id)); return listar(db); }
-const listar = (db, config = {}) => ({ notebooks: ler(db).map((n) => ({ id: n.id, codigo: n.id.slice(0, 6).toUpperCase(), nome: n.nome, versao: n.versao, quem: n.quem || '', autorizado: n.autorizado !== false, visto: n.visto, desde: n.desde, igual: Boolean(n.marca) && n.marca === marcaDe(config), pendente: Boolean(n.pendente), falhou: Boolean(n.falhou), trocadaEm: n.trocadaEm || null })) });
-module.exports = { doPasse, marcaDe, igualar, sinal, sinalAssinado, autorizar, trocar, excluir, listar };
+const listar = (db, config = {}) => ({ notebooks: ler(db).map((n) => ({ id: n.id, codigo: n.id.slice(0, 6).toUpperCase(), nome: n.nome, versao: n.versao, quem: n.quem || '', autorizado: n.autorizado !== false, visto: n.visto, desde: n.desde, igual: Boolean(n.marca) && n.marca === marcaDe(config), pendente: Boolean(n.pendente), falhou: Boolean(n.falhou), trocadaEm: n.trocadaEm || null, impressora: n.impressora || null, impressao: n.impressao || null, imprimindo: Boolean(n.imprimir) && Date.now() - new Date(n.imprimir.em) < VALE_IMPRIMIR, semResposta: Boolean(n.imprimir) && Date.now() - new Date(n.imprimir.em) >= VALE_IMPRIMIR })) });
+module.exports = { doPasse, marcaDe, igualar, sinal, sinalAssinado, autorizar, trocar, imprimir, excluir, listar };
