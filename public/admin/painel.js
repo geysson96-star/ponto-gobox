@@ -243,7 +243,7 @@
       const chave = el('input', { type: 'checkbox', 'aria-label': 'Ligar ou desligar os deliveries' }); chave.checked = deliveries;
       chave.addEventListener('change', async () => {
         const sim = chave.checked;
-        if (!sim && !confirm('Desligar os deliveries?\n\nPara: links e aplicativo dos entregadores, mensagens de sacas nos grupos, relatórios de rota e cadastro de novos entregadores.\n\nO histórico e os pagamentos ficam guardados. Você pode religar aqui quando quiser.')) { chave.checked = true; return; }
+        if (!sim && !confirm('Desligar os deliveries?\n\nPara: links e aplicativo dos entregadores, mensagens de sacas no grupo Delivery, relatórios de rota e cadastro de novos entregadores.\n\nAs mensagens da Next continuam. O histórico e os pagamentos ficam guardados. Você pode religar aqui quando quiser.')) { chave.checked = true; return; }
         chave.disabled = true;
         try { const { ajustes: a } = await api('/site', { method: 'PUT', body: { deliveries: sim } }); aplicarMenu(a.menuOculto, a.deliveries); if (!sim) window.goboxTrocarAba('ajustes'); }
         catch (e) { chave.checked = !sim; alert(e.message); }
@@ -251,7 +251,7 @@
       });
       c.replaceChildren(el('label', { class: 'fin-chave' }, chave, el('span', { class: 'fin-chave-trilho', 'aria-hidden': 'true' })),
         el('div', null, el('strong', null, deliveries ? 'Deliveries ligados' : 'Deliveries desligados'),
-          el('p', { class: 'nota' }, deliveries ? 'Desligue se parar com as entregas do Mercado Livre: some do painel e do celular da equipe tudo o que é dos entregadores.' : 'Os links, o aplicativo, as mensagens de sacas e o menu Entregas estão parados. Ligue para voltar tudo como era.')));
+          el('p', { class: 'nota' }, deliveries ? 'Desligue se parar com as entregas do Mercado Livre: some do painel e do celular da equipe tudo o que é dos entregadores. As mensagens da Next continuam.' : 'Os links, o aplicativo, as mensagens do grupo Delivery e o menu Entregas estão parados. As mensagens da Next continuam. Ligue para voltar tudo como era.')));
     }
   }
   function aplicarMenu(ocultos, comEntregas) {

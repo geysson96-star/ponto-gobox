@@ -167,7 +167,7 @@ function darOndas(dados, e) {
 }
 
 function criarAviso(dados, e, tipo, grupo, agora, generico = false) {
-  if (dados.semDeliveries) return null; // entregas desligadas: registra a saca, sem mensagem para os entregadores
+  if (dados.semDeliveries && grupo !== 'nex') return null; // deliveries desligados: só a Next continua recebendo mensagem
   if (dados.avisos.some((a) => a.envio === e.chave && a.tipo === tipo && !a.generico && (a.grupo || 'delivery') === grupo)) return null;
   const aviso = {
     id: crypto.randomBytes(6).toString('hex'),
@@ -324,9 +324,13 @@ function comTexto(dados, a) {
 
 // Robô do WhatsApp: pega o próximo aviso pronto (e o reserva para não sair duas vezes).
 function reservarProximo(db, { agora = Date.now() } = {}) {
-  if (!site.deliveriesLigados(db)) return null;
   const dados = ler(db, agora);
   let mudou = expirarReservas(dados, agora);
+  if (!site.deliveriesLigados(db)) { // o que estava na fila do grupo Delivery não sai mais (nem depois de religar)
+    const total = dados.avisos.length;
+    dados.avisos = dados.avisos.filter((a) => a.grupo === 'nex' || a.situacao !== 'pendente');
+    if (dados.avisos.length !== total) mudou = true;
+  }
   const a = dados.config.ativo ? dados.avisos.find((x) => pronto(dados, x, agora)) : null;
   if (a) { a.situacao = 'enviando'; a.reservadoEm = new Date(agora).toISOString(); mudou = true; }
   if (mudou) gravar(db, dados, agora);
@@ -363,6 +367,7 @@ function enviarAgora(db, chave, grupo, { agora = Date.now() } = {}) {
   if (!dados.config.ativo) throw new Error('Ligue "Enviar para o grupo" antes.');
   const e = dados.envios[chave];
   if (!e) throw new Error('Envio não encontrado.');
+  if (grupo !== 'nex' && !site.deliveriesLigados(db)) throw new Error('Os deliveries estão desligados em Configurações.');
   if (!gruposDo(e).includes(grupo)) throw new Error('Este envio não tem sacas desse tipo.');
   const a = novoAvisoManual(dados, e, grupo, agora);
   gravar(db, dados, agora);
@@ -381,7 +386,7 @@ function reenviarHoje(db, { agora = Date.now() } = {}) {
     .sort((a, b) => String(a.caminhoEm || '9').localeCompare(String(b.caminhoEm || '9')));
   for (const e of envios) {
     for (const g of gruposDo(e)) {
-      if (naFila(e, g)) continue;
+      if (naFila(e, g) || (g !== 'nex' && !site.deliveriesLigados(db))) continue;
       novoAvisoManual(dados, e, g, agora);
       n += 1;
     }
@@ -397,6 +402,7 @@ function reenviar(db, id) {
   if (!a) return null;
   if (!dados.config.ativo) throw new Error('Ligue o envio para o grupo antes de reenviar.');
   if (a.generico) throw new Error('Este é um aviso antigo (mensagem geral, sem separar Delivery e Next). Use "Enviar agora" no envio.');
+  if (a.grupo !== 'nex' && !site.deliveriesLigados(db)) throw new Error('Os deliveries estão desligados em Configurações.');
   a.situacao = 'pendente'; a.erro = null; a.enviadoEm = null; delete a.reservadoEm;
   gravar(db, dados, null);
   return comTexto(dados, a);

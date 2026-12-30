@@ -255,6 +255,7 @@ function criarRotas({ db, config, rastreio }) {
   const SIT = { pendente: 'na_fila', enviando: 'na_fila', enviado: 'enviada', falhou: 'falhou', teste: 'teste' };
   r.get('/sacas', exigir, (req, res) => {
     const s = sacas.resumo(db);
+    const comDelivery = require('./site').deliveriesLigados(db); // desligado: a equipe vê só as sacas da Next
     const msg = (chave, grupo) => {
       const doGrupo = s.avisos.filter((a) => a.envio === chave && a.grupo === grupo && !a.generico)
         .sort((x, y) => String(y.criadoEm).localeCompare(String(x.criadoEm)));
@@ -271,15 +272,15 @@ function criarRotas({ db, config, rastreio }) {
       };
     };
     res.json({
-      deliveries: require('./site').deliveriesLigados(db),
+      deliveries: comDelivery,
       hoje: s.hoje, ultimaLeitura: s.ultimaLeitura, envioLigado: Boolean(s.config.ativo),
-      envios: s.envios.filter((e) => e.hoje).map((e) => {
+      envios: s.envios.filter((e) => e.hoje && (comDelivery || (e.extra || 0) > 0)).map((e) => {
         const previa = (g) => (e.previas.find((p) => p.grupo === g) || {}).texto || '';
         return {
           chave: e.chave, numero: e.numero, status: e.status, onda: e.onda || null,
-          caminhoEm: e.caminhoEm || null, chegouEm: e.recebidoEm || null, sacas: e.sacas ?? null,
+          caminhoEm: e.caminhoEm || null, chegouEm: e.recebidoEm || null, sacas: comDelivery ? e.sacas ?? null : e.extra,
           detalhe: e.entregar !== null && e.entregar !== undefined,
-          delivery: (e.entregar || 0) > 0 ? {
+          delivery: comDelivery && (e.entregar || 0) > 0 ? {
             sacas: e.entregar, pacotes: e.pacotes ?? null, paradas: e.paradas ?? null,
             zonas: Array.isArray(e.zonas) ? e.zonas.map((z) => ({ nome: z.nome, pacotes: z.pacotes, paradas: z.paradas })) : [],
             mensagem: msg(e.chave, 'delivery'), texto: previa('delivery')
