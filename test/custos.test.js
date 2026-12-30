@@ -58,3 +58,14 @@ test('Custos do ano: soma os meses completos e deixa fora o que as notas mostram
   assert.deepEqual([a.meses.length, a.faturamento, a.imposto.valor, a.total], [2, 5000, 300, 500]);
   assert.deepEqual(f.relatorioAno(db, ano).meses.slice(9).map((m) => m.custos), [null, 220, 280]);
 });
+
+test('Dia a dia: a soma dos dias fecha com o total do mês, sem o excesso de contagens antigas', () => {
+  const db = openDb(':memory:'); const mes = f.mesAtual();
+  const p = db.prepare("INSERT INTO packages (source, code, active, first_seen_at, last_updated_at, tipo, situacao, recebido_em) VALUES ('correios', ?, 1, ?, ?, 'envio', 'enviado', ?)");
+  const t = `${mes}-01T12:00:00.000Z`; for (let i = 0; i < 7; i += 1) p.run(`AA${100000000 + i}BR`, t, t, t);
+  f.gravar(db, `diario:${mes}`, { 1: { entraram: 10, entraramPor: { correios: 10 }, sairam: 0, ganho: { shopee: 0, ml: 0, correios: 12 }, total: 12 } });
+  const total = f.resumo(db, mes).total; assert.equal(total, 8.4);
+  const d = f.diaADia(db, mes);
+  assert.equal(d.dias[0].entraram, 7);
+  assert.equal(Math.round(d.dias.reduce((s, l) => s + l.total, 0) * 100) / 100, total);
+});

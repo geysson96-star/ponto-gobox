@@ -563,10 +563,24 @@ function calcularDias(db, mes) {
     linha.total = centavos(linha.ganho.shopee + linha.ganho.ml + linha.ganho.correios);
     // Pacotes antigos já apagados: vale o que foi guardado quando ainda existiam.
     const g = guardado[i + 1];
-    if (g && g.entraram > linha.entraram) linha = { ...g, dia: i + 1, guardado: true };
+    // Só nesse caso: num dia recente a contagem pode baixar porque o portal corrigiu a data ou tirou o pacote, e vale a de agora.
+    const antigo = Date.now() - Date.parse(`${mes}-${String(i + 1).padStart(2, '0')}T12:00:00Z`) > 50 * 86400_000;
+    if (g && g.entraram > linha.entraram && (antigo || linha.entraram < g.entraram * 0.5)) linha = { ...g, ganho: { ...g.ganho }, dia: i + 1, guardado: true };
     else if (linha.entraram || linha.sairam || linha.total) novoGuardado[i + 1] = { entraram: linha.entraram, entraramPor: linha.entraramPor, sairam: linha.sairam, ganho: linha.ganho, total: linha.total };
     lista.push(linha);
   }
+  // A soma dos dias fecha com o total do mês, empresa por empresa, até nos centavos.
+  for (const k of ['shopee', 'ml', 'correios']) {
+    const soma = lista.reduce((t, l) => t + (l.ganho[k] || 0), 0);
+    if (soma <= 0) continue;
+    let resto = centavos(alvo[k]); let maior = null;
+    for (const l of lista) {
+      l.ganho[k] = centavos((l.ganho[k] || 0) * alvo[k] / soma); resto -= l.ganho[k];
+      if (!maior || l.ganho[k] > maior.ganho[k]) maior = l;
+    }
+    maior.ganho[k] = centavos(maior.ganho[k] + resto);
+  }
+  for (const l of lista) l.total = centavos(l.ganho.shopee + l.ganho.ml + l.ganho.correios);
   if (JSON.stringify(novoGuardado) !== JSON.stringify(guardado)) gravar(db, `diario:${mes}`, novoGuardado);
   const passados = lista.slice(0, hoje);
   const comMovimento = passados.filter((l) => l.entraram || l.total);

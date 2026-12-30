@@ -398,7 +398,7 @@
     const variacao = ref && media ? Math.round(((valorDia(ref) - media) / media) * 100) : null;
     $('#dia-metricas').replaceChildren(
       metrica(`Ganho hoje${nomeFiltro}`, ref ? val(valorDia(ref)) : '—', ref ? `${num(entraramDia(ref))} pacotes${variacao !== null ? ` · ${variacao >= 0 ? '+' : ''}${variacao}% vs. média` : ''}` : 'mês encerrado'),
-      metrica('Acumulado no mês', val(somaMes), liquido ? `sobra ${saldo(somaSobra)} depois dos custos` : `${num(dias.reduce((s, l) => s + entraramDia(l), 0))} pacotes entraram`),
+      metrica('Acumulado no mês', val(somaMes), liquido ? `sobra ${saldo(somaSobra)}${d.hoje ? `, com ${d.hoje} dias de custo` : ' depois dos custos'}` : `${num(dias.reduce((s, l) => s + entraramDia(l), 0))} pacotes entraram`),
       metrica('Média por dia', val(media), liquido ? `sobra ${saldo(somaSobra / dias.length)} por dia` : `${comMov.length} dias com movimento`),
       metrica('Melhor dia', melhor ? val(valorDia(melhor)) : '—', melhor ? `${nomeDia(d.mes, melhor.dia)}${liquido ? ` · sobrou ${saldo(sobraL(melhor))}` : ''}` : ''));
 
