@@ -142,3 +142,5 @@ body.no-mapa .eq-layout { height: 100dvh; min-height: 0; } body.no-mapa .eq-cont
 @media (min-width: 721px) and (max-width: 980px) { .eq-nav { gap: 2px; padding: 8px 12px; justify-content: space-between; } .eq-nav button, .eq-nav a { gap: 6px; padding: 0 9px; font-size: 13.5px; } .eq-nav i { display: none; } .eq-nav em { display: inline; font-style: normal; } }
 @media (min-width: 721px) and (max-width: 840px) { .eq-nav svg { display: none; } }
 @media (min-width: 1500px) { .eq-conteudo { max-width: 1240px; } }
+
+.eq-nav button[hidden] { display: none; }

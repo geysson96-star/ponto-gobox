@@ -23,6 +23,7 @@ const PADRAO = {
   abas: { frete: true, entregador: true },
   selos: true,
   manutencao: false,
+  deliveries: true, // entregas do Mercado Livre pelos entregadores: desligado, some e para tudo o que é deles
   menuOculto: []
 };
 
@@ -44,6 +45,7 @@ function ajustes(db) {
     abas: { ...PADRAO.abas, ...(s.abas || {}) },
     selos: bool(s.selos, PADRAO.selos),
     manutencao: bool(s.manutencao, PADRAO.manutencao),
+    deliveries: bool(s.deliveries, PADRAO.deliveries),
     menuOculto: Array.isArray(s.menuOculto) ? [...new Set(trocaAntiga(s.menuOculto))].filter((x) => ABAS_MENU.includes(x)) : []
   };
 }
@@ -73,6 +75,7 @@ function salvar(db, corpo, agora = Date.now()) {
   if (c.abas) a.abas = { frete: bool(c.abas.frete, a.abas.frete), entregador: bool(c.abas.entregador, a.abas.entregador) };
   a.selos = bool(c.selos, a.selos);
   a.manutencao = bool(c.manutencao, a.manutencao);
+  a.deliveries = bool(c.deliveries, a.deliveries);
   if (Array.isArray(c.menuOculto)) a.menuOculto = [...new Set(trocaAntiga(c.menuOculto).filter((x) => ABAS_MENU.includes(x)))];
   garantir(db);
   db.prepare(`INSERT INTO financeiro (chave, json) VALUES (?, ?)
@@ -92,7 +95,7 @@ function publico(db, agora = Date.now()) {
     aviso: [a.aviso.ativo && a.aviso.texto, fecha].filter(Boolean).join(' · ') || null,
     horario: a.horario.ativo ? { linhas: a.horario.linhas, endereco: a.horario.endereco, mapa: a.horario.mapa || null } : null,
     whatsapp: zap,
-    abas: a.abas,
+    abas: { ...a.abas, entregador: a.abas.entregador && a.deliveries },
     selos: a.selos,
     manutencao: a.manutencao
   };
@@ -104,4 +107,6 @@ function paraPainel(db, agora = Date.now()) {
   return { ...a, fechados: { ...a.fechados, linhas: a.fechados.dias.map(fechados.escrever), proximos: fechados.proximos(a.fechados, a.horario.linhas, { agora, dias: 120 }).slice(0, 4).map((p) => ({ texto: fechados.frase(p, agora), motivo: p.motivo })) } };
 }
 
-module.exports = { ajustes, salvar, publico, paraPainel, ABAS_MENU };
+const deliveriesLigados = (db) => ajustes(db).deliveries;
+
+module.exports = { deliveriesLigados, ajustes, salvar, publico, paraPainel, ABAS_MENU };

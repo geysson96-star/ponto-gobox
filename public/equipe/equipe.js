@@ -250,7 +250,11 @@
     }
     return n;
   }
-  function marcarBadge(d) { const n = pendencias(d); const b = $('#badge-sacas'); b.hidden = !n; b.textContent = String(n); }
+  // Entregas desligadas pelo dono: somem as sacas e os entregadores.
+  function mostrarEntregas(sim) {
+    for (const t of ['sacas', 'entregadores']) { $(`.eq-nav [data-tela="${t}"]`).hidden = !sim; if (!sim && !$(`#tela-${t}`).hidden) trocarTela('inicio'); }
+  }
+  function marcarBadge(d) { mostrarEntregas(d.deliveries !== false); const n = pendencias(d); const b = $('#badge-sacas'); b.hidden = !n; b.textContent = String(n); }
   async function atualizarBadge() { try { marcarBadge(await api('/sacas')); marcarLocBadge(await api('/localizar')); } catch { /* sem contador */ } }
   setInterval(() => { if (!document.hidden && !$('#tela-equipe').hidden) atualizarBadge(); }, 60_000);
 
@@ -272,10 +276,10 @@
         card('agencia', 'Pacotes na agência', num(p.total), [`Shopee ${num(pf.shopee)} · ML ${num(pf.ml)} · Correios ${num(pf.correios)}`]),
         card('localizar', 'Pacotes com pendência', l.faltam ? num(l.faltam) : 'Nenhum', [l.faltam ? l.grupos.filter((g) => g.faltam).map((g) => `${g.titulo} ${num(g.faltam)}`).join(' · ') : 'Tudo em dia'], l.faltam > 0),
         ...(g ? [card('devolver', 'Para devolver', g.total ? num(g.total) : 'Nenhum', [g.total ? `${num(g.clientes)} ${g.clientes === 1 ? 'cliente' : 'clientes'}` : 'Escaneie os pacotes parados'])] : []),
-        card('sacas', 'Sacas Delivery hoje', num(del), [`${num(nex)} sacas Next · ${chegaram} de ${s.envios.length} ${s.envios.length === 1 ? 'envio chegou' : 'envios chegaram'}`]),
-        ...(m ? [card('entregadores', 'Entregadores', m.emRota ? `${num(m.emRota)} em rota` : m.comRota ? `${num(m.comRota)} com rota` : 'Lançar rota', [m.comRota ? `${num(m.entregues)} entregues · ${num(m.pendentes)} faltam` : 'Rastreamento do dia', m.alertas ? `${num(m.alertas)} ${m.alertas === 1 ? 'alerta' : 'alertas'} agora` : ''].filter(Boolean), m.alertas > 0)] : []),
+        ...(s.deliveries === false ? [] : [card('sacas', 'Sacas Delivery hoje', num(del), [`${num(nex)} sacas Next · ${chegaram} de ${s.envios.length} ${s.envios.length === 1 ? 'envio chegou' : 'envios chegaram'}`])]),
+        ...(m && s.deliveries !== false ? [card('entregadores', 'Entregadores', m.emRota ? `${num(m.emRota)} em rota` : m.comRota ? `${num(m.comRota)} com rota` : 'Lançar rota', [m.comRota ? `${num(m.entregues)} entregues · ${num(m.pendentes)} faltam` : 'Rastreamento do dia', m.alertas ? `${num(m.alertas)} ${m.alertas === 1 ? 'alerta' : 'alertas'} agora` : ''].filter(Boolean), m.alertas > 0)] : []),
         el('a', { class: 'eq-card eq-so-celular', href: '/frete' }, el('span', { class: 'eq-card-tit' }, 'Cotar frete'), el('b', {}, 'Abrir')),
-        card('sacas', 'Mensagens dos grupos', pend ? `${pend} para enviar` : 'Em dia', [s.envioLigado ? 'Toque para ver e enviar' : 'Envio desligado pelo administrador'], pend > 0));
+        ...(s.deliveries === false ? [] : [card('sacas', 'Mensagens dos grupos', pend ? `${pend} para enviar` : 'Em dia', [s.envioLigado ? 'Toque para ver e enviar' : 'Envio desligado pelo administrador'], pend > 0)]));
     } catch (e) { $('#resumo').replaceChildren(el('p', { class: 'nota erro' }, e.message)); }
   }
   // ---------- início ----------

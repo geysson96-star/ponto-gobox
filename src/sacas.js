@@ -15,6 +15,7 @@
 
 const crypto = require('node:crypto');
 const eventos = require('./eventos');
+const site = require('./site');
 
 const CHAVE = '__sacas';
 const FUSO = 'America/Bahia';
@@ -166,6 +167,7 @@ function darOndas(dados, e) {
 }
 
 function criarAviso(dados, e, tipo, grupo, agora, generico = false) {
+  if (dados.semDeliveries) return null; // entregas desligadas: registra a saca, sem mensagem para os entregadores
   if (dados.avisos.some((a) => a.envio === e.chave && a.tipo === tipo && !a.generico && (a.grupo || 'delivery') === grupo)) return null;
   const aviso = {
     id: crypto.randomBytes(6).toString('hex'),
@@ -219,6 +221,7 @@ function avisarLancado(dados, e, agora) {
 // Registra os envios lidos agora. Devolve um resumo do que mudou.
 function registrar(db, lista, { agora = Date.now() } = {}) {
   const dados = ler(db, agora);
+  dados.semDeliveries = !site.deliveriesLigados(db);
   const hoje = diaDe(agora);
   const resumo = { envios: 0, novosAvisos: 0 };
   const limpos = (Array.isArray(lista) ? lista : []).slice(0, 60).map(limpar).filter(Boolean)
@@ -275,6 +278,7 @@ function registrar(db, lista, { agora = Date.now() } = {}) {
     if (atual.status !== 'a_caminho') delete atual.aguardaCaminho;
     resumo.envios += 1;
   }
+  delete dados.semDeliveries;
   dados.ultimaLeitura = new Date(agora).toISOString();
   gravar(db, dados, agora);
   return resumo;
@@ -320,6 +324,7 @@ function comTexto(dados, a) {
 
 // Robô do WhatsApp: pega o próximo aviso pronto (e o reserva para não sair duas vezes).
 function reservarProximo(db, { agora = Date.now() } = {}) {
+  if (!site.deliveriesLigados(db)) return null;
   const dados = ler(db, agora);
   let mudou = expirarReservas(dados, agora);
   const a = dados.config.ativo ? dados.avisos.find((x) => pronto(dados, x, agora)) : null;

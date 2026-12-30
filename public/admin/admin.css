@@ -759,3 +759,4 @@ a.item-menu { display: flex; align-items: center; gap: 12px; text-decoration: no
 /* Dia ou mês que fechou no negativo: a linha inteira em vermelho */
 .dia-tabela tr.fin-negativo > * { background: #FDE0DE; color: #9B1C15; border-bottom-color: #F3BDB9; }
 .fin-custos.fin-negativo { background: #FDE0DE; border-color: #F3BDB9; }
+.chave-deliveries { padding: 16px 20px; margin-bottom: 16px; } .chave-deliveries p { margin: 2px 0 0; }

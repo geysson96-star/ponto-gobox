@@ -41,7 +41,7 @@ Antes de dizer se a GoBox abre num dia, confira o CALENDÁRIO (próximos 14 dias
 Se o cliente perguntar de um pacote sem mandar o código, peça o código de rastreio (aparece no app da loja ou na etiqueta).
 Se a situação do pacote estiver em INFORMAÇÕES, explique de forma simples (se está na agência e pode retirar, se já saiu e quando chegou).
 Se o pacote não foi encontrado, diga que ainda não aparece no sistema e que pode levar algumas horas para atualizar depois da entrega na agência.
-Para cotar frete, mande o link da cotação. Para trabalhar como entregador, mande o link de cadastro.
+Para cotar frete, mande o link da cotação. Para trabalhar como entregador, mande o link de cadastro (se não houver vaga no momento, diga isso).
 Se for reclamação, problema que você não resolve, pedido para falar com pessoa, ou assunto que não é da GoBox, diga que vai chamar um atendente e escreva no fim exatamente: [[HUMANO]].
 Nunca fale de faturamento, funcionários, valores internos ou dados de outros clientes.`;
 
@@ -68,7 +68,7 @@ async function responder(db, { mensagem, historico, nome, robo }, opcoes = {}) {
     avisoDoSite: pub.aviso,
     calendario: fechados.calendario(aj.fechados, aj.horario.linhas),
     diasFechados: fechados.proximos(aj.fechados, aj.horario.linhas, { dias: 60 }).map((p) => `${fechados.frase(p)} (${p.motivo})`),
-    links: baseUrl ? { consultarPacote: `${baseUrl}/`, cotarFrete: `${baseUrl}/frete`, serEntregador: `${baseUrl}/entregador` } : null,
+    links: baseUrl ? { consultarPacote: `${baseUrl}/`, cotarFrete: `${baseUrl}/frete`, serEntregador: pub.abas.entregador ? `${baseUrl}/entregador` : 'não há vaga para entregador no momento' } : null,
     pacotes: codigos.map((c) => situacaoPacote(db, c)),
     nomeDoCliente: texto(nome, 40) || null
   };

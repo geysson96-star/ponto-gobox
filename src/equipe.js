@@ -271,6 +271,7 @@ function criarRotas({ db, config, rastreio }) {
       };
     };
     res.json({
+      deliveries: require('./site').deliveriesLigados(db),
       hoje: s.hoje, ultimaLeitura: s.ultimaLeitura, envioLigado: Boolean(s.config.ativo),
       envios: s.envios.filter((e) => e.hoje).map((e) => {
         const previa = (g) => (e.previas.find((p) => p.grupo === g) || {}).texto || '';

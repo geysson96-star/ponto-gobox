@@ -272,6 +272,7 @@ function createApp({ config, db }) {
     catch (e) { console.error('[rotas-ml] erro', e.message); res.status(e.status || 500).json({ erro: e.message }); }
   });
   setInterval(() => {
+    if (!require('./site').deliveriesLigados(db)) return;
     try { rotasMl.avisoDiario(db, config.DATA_DIR); rotasMl.relatorioSemanal(db, config.DATA_DIR); } catch (e) { console.error('[rotas-ml] aviso', e.message); }
   }, 5 * 60_000).unref();
 
@@ -284,6 +285,16 @@ function createApp({ config, db }) {
     lista = lista.filter((x) => x.caminho !== a.caminho).concat([{ caminho: a.caminho.slice(0, 300), em: a.em, corpo: a.corpo }]).slice(-30);
     fs.writeFileSync(arq, JSON.stringify(lista, null, 1));
     res.json({ ok: true });
+  });
+
+  // Entregas desligadas em Configurações: os links dos motoristas, a devolução pelo link, o cadastro e o app de rota param de aceitar.
+  const DOS_ENTREGADORES = /^\/(rota|devolver|api\/rota|api\/devolver|api\/rastreio|api\/entregadores)(\/|$)/;
+  app.use((req, res, next) => {
+    if (!DOS_ENTREGADORES.test(req.path) || require('./site').deliveriesLigados(db)) return next();
+    const aviso = 'As entregas da GoBox estão pausadas no momento.';
+    res.set('Cache-Control', 'no-store').status(410);
+    if (req.path.startsWith('/api/')) return res.json({ erro: aviso });
+    return res.type('html').send(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GoBox</title><body style="font:18px/1.5 system-ui,sans-serif;color:#001866;display:grid;place-items:center;min-height:90vh;margin:0;padding:24px;text-align:center"><div><h1 style="font-size:26px">Entregas pausadas</h1><p>${aviso} Dúvidas? Fale com a agência.</p></div></body></html>`);
   });
 
   // Monitoramento dos entregadores (GPS do app GoBox Entregador).

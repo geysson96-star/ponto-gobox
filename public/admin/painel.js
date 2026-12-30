@@ -235,7 +235,29 @@
   // ================= Site público e menu =================
   // Os nomes vêm do próprio menu. Configurações fica sempre à vista: é por ela que se mostra de novo o que foi escondido.
   const NOMES_MENU = Object.fromEntries($$('.item-menu[data-aba]').filter((b) => b.dataset.aba !== 'ajustes').map((b) => [b.dataset.aba, (b.querySelector('span') || b).textContent.trim()]));
-  function aplicarMenu(ocultos) {
+  // Entregas desligadas: o grupo "Entregas" sai do menu; o botão para religar fica em Configurações.
+  let deliveries = true;
+  const DAS_ENTREGAS = ['entregas', 'monitoramento', 'motoboys'];
+  function desenharDeliveries() {
+    for (const c of $$('[data-deliveries]')) {
+      const chave = el('input', { type: 'checkbox', 'aria-label': 'Ligar ou desligar os deliveries' }); chave.checked = deliveries;
+      chave.addEventListener('change', async () => {
+        const sim = chave.checked;
+        if (!sim && !confirm('Desligar os deliveries?\n\nPara: links e aplicativo dos entregadores, mensagens de sacas nos grupos, relatórios de rota e cadastro de novos entregadores.\n\nO histórico e os pagamentos ficam guardados. Você pode religar aqui quando quiser.')) { chave.checked = true; return; }
+        chave.disabled = true;
+        try { const { ajustes: a } = await api('/site', { method: 'PUT', body: { deliveries: sim } }); aplicarMenu(a.menuOculto, a.deliveries); if (!sim) window.goboxTrocarAba('ajustes'); }
+        catch (e) { chave.checked = !sim; alert(e.message); }
+        chave.disabled = false;
+      });
+      c.replaceChildren(el('label', { class: 'fin-chave' }, chave, el('span', { class: 'fin-chave-trilho', 'aria-hidden': 'true' })),
+        el('div', null, el('strong', null, deliveries ? 'Deliveries ligados' : 'Deliveries desligados'),
+          el('p', { class: 'nota' }, deliveries ? 'Desligue se parar com as entregas do Mercado Livre: some do painel e do celular da equipe tudo o que é dos entregadores.' : 'Os links, o aplicativo, as mensagens de sacas e o menu Entregas estão parados. Ligue para voltar tudo como era.')));
+    }
+  }
+  function aplicarMenu(ocultos, comEntregas) {
+    if (comEntregas !== undefined) deliveries = comEntregas;
+    ocultos = deliveries ? ocultos : [...(ocultos || []), ...DAS_ENTREGAS];
+    desenharDeliveries();
     for (const b of $$('.item-menu')) b.hidden = (ocultos || []).includes(b.dataset.aba);
     for (const g of $$('.grupo-menu')) g.hidden = !g.querySelector('.item-menu:not([hidden])');
     for (const r of $$('.menu-rotulo')) { let n = r.nextElementSibling; let tem = false; while (n && !n.matches('.menu-rotulo')) { tem = tem || !n.hidden; n = n.nextElementSibling; } r.hidden = !tem; }
@@ -274,7 +296,7 @@
     if (corpo.manutencao && !confirm('Ligar o modo manutenção? Os clientes vão ver “Voltamos em instantes” até você desligar.')) return;
     try {
       const { ajustes: a } = await api('/site', { method: 'PUT', body: corpo });
-      aplicarMenu(a.menuOculto); mostrarFechados(a);
+      aplicarMenu(a.menuOculto, a.deliveries); mostrarFechados(a);
       $('#site-msg').textContent = `Salvo às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.`;
     } catch (e) { $('#site-msg').textContent = e.message; }
   });
@@ -398,7 +420,7 @@
   window.goboxAcessoEquipe = { abrir() { carregarNb(); return carregarEq(); }, fechar() { clearTimeout(relogioNb); } };
 
   window.addEventListener('gobox:painel', async () => {
-    try { const { ajustes: a } = await api('/site'); aplicarMenu(a.menuOculto); } catch { /* menu completo */ }
+    try { const { ajustes: a } = await api('/site'); aplicarMenu(a.menuOculto, a.deliveries); } catch { /* menu completo */ }
     try { const d = await api('/visao-geral'); contador('motoboys', d.entregadores.pendente); contador('sacas', falhasSacas(d.sacas)); contador('senhas', d.senhas ? d.senhas.trocar : 0); window.__goboxUltimaFalhaSacas = d.sacas.ultimaFalha; } catch { /* sem contadores */ }
   });
 }());
